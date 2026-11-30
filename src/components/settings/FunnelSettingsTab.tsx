@@ -640,7 +640,7 @@ export type FunnelSettingsTabProps = {
 
 export function FunnelSettingsTab({
   appOrigin,
-  prospectsHref = "/coach/prospects",
+  prospectsHref = "/coach/pipeline",
   coachSlug,
   onCoachSlugChange,
   landingEyebrow,

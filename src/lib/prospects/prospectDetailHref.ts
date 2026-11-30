@@ -6,7 +6,7 @@ export function prospectDetailHref(
   isAdmin: boolean
 ): string | null {
   if (!contactId) return null;
-  const base = isAdmin ? "/admin/prospects" : "/coach/prospects";
+  const base = isAdmin ? "/admin/pipeline" : "/coach/pipeline";
   return `${base}/${encodeURIComponent(contactId)}`;
 }
 

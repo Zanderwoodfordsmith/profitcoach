@@ -445,7 +445,7 @@ export default function LandingVariantPage() {
       error={editError}
       hasChanges={Object.keys(landingOverrides).length > 0}
       onReset={resetWording}
-      doneHref="/coach/campaigns/magnets/boss-score"
+      doneHref="/coach/lead-magnets/boss-score"
     />
   ) : null;
 

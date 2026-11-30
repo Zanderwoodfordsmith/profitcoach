@@ -238,7 +238,7 @@ export function CampaignAudiencePanel({ campaigns }: Props) {
     if (!selected || isBlacklist) return;
     if (
       !window.confirm(
-        `Delete “${selected.name}”? People on it are not deleted from Prospects.`
+        `Delete “${selected.name}”? People on it are not deleted from Contacts.`
       )
     ) {
       return;

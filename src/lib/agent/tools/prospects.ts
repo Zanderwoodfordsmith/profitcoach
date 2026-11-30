@@ -53,11 +53,35 @@ import {
   loadGoogleSearchImportJob,
   syncGoogleSearchImportJob,
 } from "@/lib/googleSearch/importJob";
-import { getOkLinkedInAccount } from "@/lib/unipile/outreachAccounts";
-import { linkedInSearch, unipileLinkedInAccountError } from "@/lib/unipile/client";
+import { salesNavSearchAccount } from "@/lib/unipile/linkedinSearchAccount";
+import { checkSearch } from "@/lib/launch/listQuality";
+import { listFitLabel } from "@/lib/pool/fit";
 
 import type { AgentToolContext, AgentToolDef, AgentToolInput } from "../types";
+import { isDraft, readableBlueprint } from "./blueprintRead";
 import { AgentToolError, coachOf, num, plural, str, strList } from "./util";
+
+/** What Ava's check found, for her to say before she suggests a list (29 Nov). */
+function checkSummary(check: Awaited<ReturnType<typeof checkSearch>>) {
+  if (!check.ok) return { counted: false, problem: check.problem };
+  const q = check.quality;
+  return {
+    counted: check.size != null,
+    people: check.size,
+    rough_count: check.borrowed || undefined,
+    checked: q ? `${q.fit} of ${q.checked} fit (${listFitLabel(q.fit, q.checked)})` : null,
+    sample: q?.people.map((p) => ({ name: p.name, role: p.role, company: p.company, fit: p.label, why: p.why })),
+    note: [
+      check.borrowed ? "Counted on Zander's Sales Navigator, as the coach has none: a rough count." : null,
+      check.throttled ? "LinkedIn slowed the check down: try again shortly." : null,
+      check.size != null && check.size < 300 ? "Under 300 people: too small to run on its own. Widen it or join it with a similar list." : null,
+      q && listFitLabel(q.fit, q.checked) === "bad" ? "Fewer than 4 in 10 fit: change the words before suggesting it." : null,
+      q?.note || null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined,
+  };
+}
 
 /** Sales Navigator search building, imports from Sales Navigator and Google Maps. */
 
@@ -244,25 +268,22 @@ export const prospectTools: AgentToolDef[] = [
     label: "Reading the blueprint",
     needsCoach: true,
     description:
-      "The targeting from the active coach's Practice Blueprint: prospect criteria, the avatar and the ideal client from their AI brain. Empty fields mean it has not been written yet.",
+      "The targeting from the active coach's Practice Blueprint: prospect criteria, the avatar and the ideal client from their AI brain. Empty fields mean it has not been written yet. In admin mode it includes Ava's launch drafts not released yet, listed in unreleased_drafts.",
     input_schema: { type: "object", properties: {} },
     run: async (_input, ctx) => {
       const coach = coachOf(ctx);
-      const [{ data: practice }, { data: profile }] = await Promise.all([
-        supabaseAdmin
-          .from("coach_practice_knowledge")
-          .select("built_sections")
-          .eq("coach_id", coach.id)
-          .maybeSingle(),
+      const [row, { data: profile }] = await Promise.all([
+        readableBlueprint(ctx),
         supabaseAdmin.from("profiles").select("ai_context, location").eq("id", coach.id).maybeSingle(),
       ]);
-      const built = sanitizeBuiltSections(practice?.built_sections ?? {});
+      const built = row.built_sections;
       const brain = (profile?.ai_context ?? {}) as Record<string, unknown>;
       return {
         coach_location: profile?.location ?? null,
         prospect_criteria: sectionText(built, "market:criteria"),
         avatar: sectionText(built, "market:avatar"),
         ideal_client: typeof brain.ideal_client === "string" ? brain.ideal_client.slice(0, 2_000) : null,
+        unreleased_drafts: ["market:criteria", "market:avatar"].filter((key) => isDraft(built[key])),
       };
     },
   },
@@ -270,7 +291,7 @@ export const prospectTools: AgentToolDef[] = [
     name: "build_sales_nav_search",
     label: "Building the search",
     description:
-      "Build a Sales Navigator people-search URL. The classroom base search is always applied: owner, founder, CEO and managing director titles; coach, consultant and recruiter excluded on title and company. You add the narrowing. Use company_includes OR keywords, never both, except a keyword NOT on its own (NOT (agency OR marketing)), which only leaves people out.",
+      "Build a Sales Navigator people-search URL. The classroom base search is always applied: owner, founder, CEO and managing director titles; coach, consultant and recruiter excluded on title and company. You add the narrowing. Use company_includes OR keywords, never both, except a keyword NOT on its own (NOT (agency OR marketing)), which only leaves people out. Every search is counted and 30 of its people checked against the coach's list boxes: say how many people and how many of 30 fit before you suggest it, and change any list under 300 people or with fewer than 4 in 10 fitting first.",
     input_schema: {
       type: "object",
       properties: {
@@ -310,11 +331,15 @@ export const prospectTools: AgentToolDef[] = [
       },
       required: ["location"],
     },
-    run: async (input) => {
+    run: async (input, ctx) => {
       const criteria = salesNavCriteriaFromInput(input);
       const built = buildSalesNavSearch(criteria);
       if ("error" in built) throw new AgentToolError(built.error);
+      const check = ctx.coach
+        ? checkSummary(await checkSearch(ctx.coach.id, built.url, { label: "Sales Navigator search", why: "" }, { allowBca: ctx.mode === "admin" }))
+        : { counted: false, problem: "Choose a coach first, so the search can be counted and checked." };
       return {
+        check,
         url: built.url,
         region: built.region,
         criteria: {
@@ -336,7 +361,7 @@ export const prospectTools: AgentToolDef[] = [
     label: "Checking how many people match",
     needsCoach: true,
     description:
-      "Count a Sales Navigator people search on the coach's own LinkedIn, without importing. Cleans a pasted link: drops a session id, and when the link already contains the filters, drops someone else's saved-search id so the search does not open blank. Returns the count, a short read of the filters, and a list name. Call this before start_sales_nav_import.",
+      "Count a Sales Navigator people search and check 10 of its people against the coach's list boxes, without importing. Runs on the coach's LinkedIn (for BCA, Zander's Sales Navigator when the coach has none). Cleans a pasted link: drops a session id, and when the link already contains the filters, drops someone else's saved-search id so the search does not open blank. Returns the count, a short read of the filters, and a list name. Call this before start_sales_nav_import.",
     input_schema: {
       type: "object",
       properties: {
@@ -358,52 +383,31 @@ export const prospectTools: AgentToolDef[] = [
           adjustments: prepared.adjustments,
         };
       }
-      const linkedIn = await getOkLinkedInAccount(coach.id);
-      if (!linkedIn?.unipile_account_id) {
-        return {
-          can_import: false,
-          problem: `${coach.name} has no connected LinkedIn account. They need to connect LinkedIn, with Sales Navigator, on the Campaigns page first.`,
-          adjustments: prepared.adjustments,
-        };
-      }
-      const res = await linkedInSearch({
-        account_id: linkedIn.unipile_account_id,
-        url: prepared.url,
-        limit: 1,
-        timeoutMs: 30_000,
-      });
-      if (!res.ok) {
-        return {
-          can_import: false,
-          problem: unipileLinkedInAccountError(res),
-          adjustments: prepared.adjustments,
-          url: prepared.url,
-        };
-      }
-      const total = res.data?.paging?.total_count;
-      const count =
-        typeof total === "number" && Number.isFinite(total) ? Math.floor(total) : null;
       const summary =
         prepared.classified.kind === "query" || prepared.classified.kind === "passthrough"
           ? summarizeSalesNavSearch(prepared.url)
           : null;
-      const cap = 2_500;
+      const name =
+        summary?.suggested_list_name ??
+        (prepared.classified.kind === "saved_people" ? "Saved Sales Nav search" : "Sales Nav import");
+      // The same check as Ava's launch plans: count it and look at 30 people (29 Nov).
+      const check = await checkSearch(coach.id, prepared.url, { label: name, why: "" }, { allowBca: ctx.mode === "admin" });
+      if (!check.ok) {
+        return { can_import: false, problem: check.problem, adjustments: prepared.adjustments, url: prepared.url };
+      }
       return {
         can_import: true,
-        people: count,
-        capped_at: count != null && count > cap ? cap : null,
         adjustments: prepared.adjustments,
         filters: summary,
-        suggested_list_name:
-          summary?.suggested_list_name ??
-          (prepared.classified.kind === "saved_people" ? "Saved Sales Nav search" : "Sales Nav import"),
+        suggested_list_name: name,
         url: prepared.url,
-        note:
-          count == null
+        ...checkSummary(check),
+        count_note:
+          check.size == null
             ? "Sales Navigator did not report a total. You can still import."
-            : count > cap
-              ? `Sales Navigator reports ${count.toLocaleString("en-GB")} people. One search only returns the first ${cap.toLocaleString("en-GB")}, so offer to narrow it (one company size, or a smaller area) before importing everyone.`
-              : `Sales Navigator reports ${count.toLocaleString("en-GB")} people on ${coach.name}'s account.`,
+            : check.size > 2_500 && prepared.classified.kind === "saved_people"
+              ? "A saved search only brings in its first 2,500 people. Paste the search itself to get everyone."
+              : `Sales Navigator reports ${check.size.toLocaleString("en-GB")} people. Big lists are fine: the import gets past LinkedIn's 2,500 a search itself, so never split a list by size.`,
       };
     },
   },
@@ -412,7 +416,7 @@ export const prospectTools: AgentToolDef[] = [
     label: "Starting the Sales Navigator import",
     needsCoach: true,
     description:
-      "Import people from a Sales Navigator people-search URL into a new list in the coach's pool, using their connected LinkedIn account. Strips a session id, and a saved-search id when the link already has filters. Asks for confirmation. Call preview_sales_nav_search first so you can tell them how many people match.",
+      "Import people from a Sales Navigator people-search URL into a new list in the coach's pool, using their connected LinkedIn account (for BCA, Zander's Sales Navigator when the coach has none). Strips a session id, and a saved-search id when the link already has filters. Asks for confirmation. Call preview_sales_nav_search first so you can tell them how many people match.",
     input_schema: {
       type: "object",
       properties: {
@@ -440,8 +444,8 @@ export const prospectTools: AgentToolDef[] = [
       if (prepared.classified.kind === "rejected") {
         return { error: prepared.classified.message };
       }
-      const linkedIn = await getOkLinkedInAccount(coach.id).catch(() => null);
-      if (!linkedIn) {
+      const account = await salesNavSearchAccount(coach.id, { allowBca: ctx.mode === "admin" }).catch(() => null);
+      if (!account) {
         return {
           error: `${coach.name} has no connected LinkedIn account. They need to connect LinkedIn (with Sales Navigator) on the Campaigns page first.`,
         };
@@ -455,7 +459,7 @@ export const prospectTools: AgentToolDef[] = [
           { label: "Search", value: str(input, "search_summary") || "Sales Navigator people search" },
           { label: "How many", value: limit ? `Up to ${limit.toLocaleString("en-GB")} people` : "Everyone (up to 2,500)" },
           { label: "Saved to list", value: str(input, "list_name") },
-          { label: "Runs on", value: `${linkedIn.display_name ?? "their"} LinkedIn account, a few minutes` },
+          { label: "Runs on", value: account.borrowed ? "Zander's Sales Navigator (they have none yet), a few minutes" : "Their LinkedIn account, a few minutes" },
         ],
         warning: [
           ...prepared.adjustments,
@@ -477,7 +481,7 @@ export const prospectTools: AgentToolDef[] = [
         salesNavUrl: str(input, "sales_nav_url"),
         poolLimit: limit ?? undefined,
         saveListName: str(input, "list_name"),
-      });
+      }, { allowBca: ctx.mode === "admin" });
       return {
         job_id: job.jobId,
         kind: "sales_nav",

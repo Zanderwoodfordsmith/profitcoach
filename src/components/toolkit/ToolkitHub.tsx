@@ -67,7 +67,7 @@ const cardTitle = (title: string) => title.replace(/^Post - /, "");
 /** One Toolkit sub-tab: the brochure, one group of your graphics, or the brand graphics. */
 export function ToolkitHub({ view }: { view: ToolkitGraphicsView }) {
   const pathname = usePathname() ?? "";
-  const linksHref = pathname.startsWith("/admin") ? "/admin/share" : "/coach/share";
+  const linksHref = pathname.startsWith("/admin") ? "/admin/toolkit/links" : "/coach/toolkit/links";
   const { impersonatingCoachId } = useImpersonation();
   const [details, setDetails] = useState<ToolkitDetails | null>(null);
   const [coach, setCoach] = useState<PrintCoach>(PLACEHOLDER_COACH as PrintCoach);

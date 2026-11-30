@@ -185,7 +185,7 @@ export function DashboardTopActions({
 
   const settingsHref = variant === "coach" ? "/coach/settings" : "/admin/account";
   const communityHref = variant === "coach" ? "/coach/community" : "/admin/community";
-  const prospectsHref = variant === "coach" ? "/coach/prospects" : "/admin/prospects";
+  const prospectsHref = variant === "coach" ? "/coach/pipeline" : "/admin/pipeline";
   const prospectsEnabled = variant === "coach";
 
   useEffect(() => {

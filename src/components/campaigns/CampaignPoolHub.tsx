@@ -8,18 +8,38 @@ import { useImpersonation } from "@/contexts/ImpersonationContext";
 import {
   BadgeCheck,
   Ban,
-  Check,
   ChevronRight,
   ChevronDown,
   ListFilter,
   ListMinus,
   ListPlus,
   Loader2,
+  MousePointerClick,
   Plus,
+  Sparkles,
   Tags,
   Trash2,
   UserSearch,
+  GripVertical,
+  Mail,
+  Phone,
 } from "lucide-react";
+import { formatPhoneDisplay, phoneToTelHref } from "@/lib/formatPhoneDisplay";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  type DragEndEvent,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { ImportPoolModal } from "@/components/campaigns/ImportPoolModal";
 import { SmartListEmptyState, TagGauge } from "@/components/campaigns/SmartListEmptyState";
 import { PoolEmptyState } from "@/components/campaigns/PoolEmptyState";
@@ -51,6 +71,7 @@ import {
 } from "@/components/prospects/ProspectsTableViewBar";
 import { ProspectLeadSubtitle } from "@/components/prospects/ProspectLeadSubtitle";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
+import { PremiumMark } from "@/components/prospects/PremiumMark";
 import { ProspectTagChip } from "@/components/prospects/ProspectTagChip";
 import { ProspectTagsPopover } from "@/components/prospects/ProspectTagsPopover";
 import {
@@ -76,10 +97,7 @@ import { LeadHoverCard, leadCardLoader } from "@/components/leads/LeadHoverCard"
 import { FitCheck } from "@/components/leads/FitCheck";
 import { fitOption } from "@/lib/pool/fit";
 import { formatShortDate } from "@/lib/formatShortDate";
-import {
-  buildGroupedTableItems,
-  toggleCollapsedGroupKey,
-} from "@/lib/table/groupedTableItems";
+import { toggleCollapsedGroupKey } from "@/lib/table/groupedTableItems";
 import { normalizePoolWebsite } from "@/lib/pool/identity";
 import {
   estimateGoogleMapsFindPersonCostUsd,
@@ -104,9 +122,13 @@ import {
   comparePoolPeople,
   DEFAULT_POOL_COLUMN_ORDER,
   DEFAULT_POOL_COLUMN_VISIBILITY,
-  groupPoolRows,
+  flattenPoolGroups,
+  groupPoolRowsNested,
   POOL_COLUMN_LAYOUT_VERSION,
   POOL_GROUP_FIELDS,
+  POOL_GROUP_MAX_LEVELS,
+  poolGroupFields,
+  poolGroupOrderLabels,
   POOL_TABLE_COLUMN_OPTIONS,
   poolDisplayName,
   poolLeadCompany,
@@ -115,8 +137,7 @@ import {
   poolWebsiteHref,
   type PoolColumnKey,
   type PoolColumnVisibility,
-  type PoolGroupField,
-  type PoolGroupOrder,
+  type PoolGroupSection,
   type PoolPerson,
   type PersistedPoolGrouping,
 } from "@/lib/pool/poolPeople";
@@ -124,6 +145,7 @@ import {
   createDefaultPoolTableViewSettings,
   normalizePoolTableViewSettings,
   POOL_SORT_VERSION,
+  POOL_GROUPING_VERSION,
   type PoolTableViewSettings,
 } from "@/lib/pool/poolTableViews";
 import {
@@ -136,6 +158,7 @@ import {
 import {
   createEmptySmartRules,
   SMART_LIST_TEMPLATES,
+  smartTemplateSort,
   poolRowMatchesSmartRules,
   type PoolSmartRules,
 } from "@/lib/pool/smartListRules";
@@ -179,6 +202,35 @@ type CampaignOption = {
 };
 
 /** Campaign column: the first campaign's name, "+1" for each other one, all of them on hover. */
+/** A list tab on Contacts the coach can drag to a new place (smart list tabs drag in ProspectsTableViewBar). */
+function SortableListTab({
+  id,
+  className,
+  children,
+}: {
+  id: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.35 : 1,
+        zIndex: isDragging ? 10 : undefined,
+      }}
+      className={`${className} touch-none cursor-grab active:cursor-grabbing`}
+      {...attributes}
+      {...listeners}
+    >
+      {children}
+    </div>
+  );
+}
+
 function PoolCampaignNames({ names }: { names: string[] }) {
   const more = names.length - 1;
   return (
@@ -214,7 +266,8 @@ function PoolStatusCell({
   status: NonNullable<PoolPerson["outreach_status"]>;
   at: string | null;
 }) {
-  if (status === "none") return <span className="text-slate-400">—</span>;
+  // A real state, not a gap: plain grey words, no pill, so progress still stands out.
+  if (status === "none") return <span className="text-slate-400">Not contacted</span>;
   const age = outreachAgeLabel(at);
   return (
     <span
@@ -243,12 +296,19 @@ type Props = {
   linkedInConnected?: boolean;
   emailConnected?: boolean;
   whatsappConnected?: boolean;
+  /** Makes a campaign from the Add to campaign menu and returns it. */
+  onCreateCampaign?: (
+    name: string,
+    channel: NewCampaignChannel
+  ) => Promise<CampaignOption>;
 };
 
 const DROPDOWN =
   "absolute left-0 z-[90] mt-1 w-56 rounded-md border border-slate-200 bg-white p-3 shadow-lg";
 
 const CAMPAIGN_PICKER_WIDTH = 288;
+/** Most people one "Ask Ava" covers (CHECK_FIT_BACKGROUND_MAX on the server). */
+const AVA_CHECK_MAX = 1000;
 
 function warmPoolPerson(
   row: PoolPerson,
@@ -279,6 +339,23 @@ function warmPoolPerson(
   }
 }
 
+type NewCampaignChannel = "linkedin" | "email" | "whatsapp";
+
+/** Channel for a campaign made from the picker: the first one the people can be reached on. */
+function newCampaignChannelFor(people: PoolPerson[]): NewCampaignChannel {
+  if (people.some((row) => row.linkedinCampaignable)) return "linkedin";
+  if (people.some((row) => row.emailCampaignable)) return "email";
+  if (people.some((row) => row.whatsappCampaignable)) return "whatsapp";
+  return "linkedin";
+}
+
+const NEW_CAMPAIGN_CHANNEL_LABEL: Record<NewCampaignChannel, string> = {
+  linkedin: "LinkedIn",
+  email: "Email",
+  whatsapp: "WhatsApp",
+};
+
+/** Find or create a campaign, like the Tags menu: search at the top, Create at the bottom. */
 function PoolCampaignPickerList({
   people,
   campaigns,
@@ -289,6 +366,7 @@ function PoolCampaignPickerList({
   whatsappConnected,
   onToggleCampaign,
   onPick,
+  onCreate,
 }: {
   people: PoolPerson[];
   campaigns: CampaignOption[];
@@ -299,62 +377,117 @@ function PoolCampaignPickerList({
   whatsappConnected: boolean;
   onToggleCampaign?: (campaign: CampaignOption) => void;
   onPick: (campaignId: string) => void;
+  onCreate?: (name: string, channel: NewCampaignChannel) => void;
 }) {
-  if (campaigns.length === 0) {
-    return (
-      <p className="px-3 py-3 text-xs text-slate-600">
-        Create a campaign first, then add people from the pool.
-      </p>
-    );
-  }
+  const [draft, setDraft] = useState("");
+  const query = draft.trim();
+  const queryKey = query.toLowerCase();
+  const shown = query
+    ? campaigns.filter((campaign) =>
+        campaign.name.toLowerCase().includes(queryKey)
+      )
+    : campaigns;
+  const exact = campaigns.find(
+    (campaign) => campaign.name.trim().toLowerCase() === queryKey
+  );
+  const newChannel = newCampaignChannelFor(people);
+  const canCreate = Boolean(onCreate && query && !exact);
 
   return (
     <>
-      {campaigns.map((campaign) => {
-        const fitCount = people.filter((row) =>
-          poolRowFitsCampaignChannel(row, campaign.channel)
-        ).length;
-        const isRunning = campaign.status === "running";
-        const isEmail = campaign.channel === "email";
-        const isWhatsApp = campaign.channel === "whatsapp";
-        const canToggle =
-          campaign.status !== "completed" &&
-          (isRunning ||
-            (isEmail
-              ? emailConnected
-              : isWhatsApp
-                ? whatsappConnected
-                : linkedInConnected));
-        return (
-          <div
-            key={campaign.id}
-            className="flex items-center gap-2.5 px-2.5 py-1.5 hover:bg-slate-50"
-          >
-            <CampaignOnOffToggle
-              size="sm"
-              on={isRunning}
-              busy={toggleBusy}
-              disabled={!canToggle && !isRunning}
-              onChange={() => onToggleCampaign?.(campaign)}
-            />
-            <button
-              type="button"
-              disabled={fitCount === 0 || actionBusy}
-              title={
-                fitCount === 0
-                  ? isEmail
-                    ? "None of the selection have an email"
-                    : "None of the selection have a LinkedIn profile"
-                  : undefined
-              }
-              className="min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-left text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-              onClick={() => onPick(campaign.id)}
+      <div className="border-b border-slate-100 px-3 pb-2.5 pt-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (actionBusy) return;
+            if (canCreate) onCreate?.(query, newChannel);
+            else if (exact) onPick(exact.id);
+          }}
+        >
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={actionBusy}
+            maxLength={120}
+            placeholder={
+              onCreate ? "Find or create a campaign" : "Find a campaign"
+            }
+            aria-label={
+              onCreate ? "Find or create a campaign" : "Find a campaign"
+            }
+            className={fieldClass("input", "small")}
+          />
+        </form>
+      </div>
+      <div className="max-h-64 overflow-y-auto py-1">
+        {shown.map((campaign) => {
+          const fitCount = people.filter((row) =>
+            poolRowFitsCampaignChannel(row, campaign.channel)
+          ).length;
+          const isRunning = campaign.status === "running";
+          const isEmail = campaign.channel === "email";
+          const isWhatsApp = campaign.channel === "whatsapp";
+          const canToggle =
+            campaign.status !== "completed" &&
+            (isRunning ||
+              (isEmail
+                ? emailConnected
+                : isWhatsApp
+                  ? whatsappConnected
+                  : linkedInConnected));
+          return (
+            <div
+              key={campaign.id}
+              className="flex items-center gap-2.5 px-2.5 py-1.5 hover:bg-slate-50"
             >
-              {campaign.name}
-            </button>
-          </div>
-        );
-      })}
+              <CampaignOnOffToggle
+                size="sm"
+                on={isRunning}
+                busy={toggleBusy}
+                disabled={!canToggle && !isRunning}
+                onChange={() => onToggleCampaign?.(campaign)}
+              />
+              <button
+                type="button"
+                disabled={fitCount === 0 || actionBusy}
+                title={
+                  fitCount === 0
+                    ? isEmail
+                      ? "None of the selection have an email"
+                      : "None of the selection have a LinkedIn profile"
+                    : undefined
+                }
+                className="min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-left text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => onPick(campaign.id)}
+              >
+                {campaign.name}
+              </button>
+            </div>
+          );
+        })}
+        {canCreate ? (
+          <button
+            type="button"
+            disabled={actionBusy}
+            onClick={() => onCreate?.(query, newChannel)}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm font-medium text-sky-800 hover:bg-sky-50 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">Create “{query}”</span>
+            <span className="shrink-0 text-xs font-normal text-slate-500">
+              {NEW_CAMPAIGN_CHANNEL_LABEL[newChannel]}
+            </span>
+          </button>
+        ) : null}
+        {shown.length === 0 && !canCreate ? (
+          <p className="px-3 py-3 text-sm text-slate-500">
+            {campaigns.length === 0
+              ? "No campaigns yet. Type a name to create one."
+              : "No campaign with that name."}
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }
@@ -456,6 +589,7 @@ export function CampaignPoolHub({
   linkedInConnected = false,
   emailConnected = false,
   whatsappConnected = false,
+  onCreateCampaign,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
@@ -471,6 +605,8 @@ export function CampaignPoolHub({
   }, []);
   const [activeViewId, setActiveViewId] = useState<"pool" | string>("pool");
   const [importLists, setImportLists] = useState<AudienceListSummary[]>([]);
+  /** Lists BCA released that the coach opened this visit (job 322). */
+  const seenListIds = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -528,12 +664,14 @@ export function CampaignPoolHub({
   /** "+ List" menu position (portalled: the tab bar scrolls sideways). */
   const [newListMenuPos, setNewListMenuPos] = useState<{ top: number; left: number } | null>(null);
   const newListBtnRef = useRef<HTMLButtonElement | null>(null);
+  const addListToolbarBtnRef = useRef<HTMLButtonElement | null>(null);
   const newListMenuRef = useRef<HTMLDivElement | null>(null);
   const [matchMenuOpen, setMatchMenuOpen] = useState(false);
   const [sortField, setSortField] = useState<PoolTableViewSettings["sortField"]>("import_order");
   const [sortOrder, setSortOrder] = useState<PoolTableViewSettings["sortOrder"]>("asc");
   const [grouping, setGrouping] = useState<PersistedPoolGrouping>({
     field: null,
+    thenBy: [],
     order: "asc",
     manualOrder: {},
   });
@@ -584,6 +722,8 @@ export function CampaignPoolHub({
   const [tagsRowId, setTagsRowId] = useState<string | null>(null);
   const [tagsBusy, setTagsBusy] = useState(false);
   const [fitMenuOpen, setFitMenuOpen] = useState(false);
+  /** Check fit menu: do it yourself (swipe) or ask Ava. */
+  const [checkFitMenuOpen, setCheckFitMenuOpen] = useState(false);
   const [listMenuOpen, setListMenuOpen] = useState<"add" | "remove" | null>(
     null
   );
@@ -649,6 +789,7 @@ export function CampaignPoolHub({
         sortOrder,
         sortVersion: POOL_SORT_VERSION,
         grouping,
+        groupingVersion: POOL_GROUPING_VERSION,
         columnVisibility,
         columnOrder,
         columnLayoutVersion: POOL_COLUMN_LAYOUT_VERSION,
@@ -681,11 +822,45 @@ export function CampaignPoolHub({
           const bAt = Date.parse(b.created_at || b.updated_at || "") || 0;
           return aAt - bAt;
         });
-      setImportLists(lists.slice(-12));
+      // Tabs the coach dragged keep their place; lists never moved follow, oldest first.
+      const ordered = lists.slice(-12).sort((a, b) => {
+        const aOrder = a.tab_order ?? Number.MAX_SAFE_INTEGER;
+        const bOrder = b.tab_order ?? Number.MAX_SAFE_INTEGER;
+        return aOrder - bOrder;
+      });
+      setImportLists(
+        ordered.map((list) => (seenListIds.current.has(list.id) ? { ...list, bca_new: false } : list))
+      );
     } catch {
       // keep current tabs
     }
   }, [getAuthHeaders]);
+
+  const listTabSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  );
+
+  function handleListTabDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = importLists.findIndex((list) => list.id === active.id);
+    const newIndex = importLists.findIndex((list) => list.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+    const next = arrayMove(importLists, oldIndex, newIndex).map((list, index) => ({
+      ...list,
+      tab_order: index,
+    }));
+    setImportLists(next);
+    void (async () => {
+      const headers = await getAuthHeaders();
+      if (!headers) return;
+      await fetch("/api/coach/lead-lists/order", {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: next.map((list) => list.id) }),
+      }).catch(() => undefined);
+    })();
+  }
 
   useEffect(() => {
     if (renamingImportListId) renameImportInputRef.current?.focus();
@@ -699,7 +874,11 @@ export function CampaignPoolHub({
     if (!newListMenuPos) return;
     function onDoc(e: MouseEvent) {
       const target = e.target as Node;
-      if (newListBtnRef.current?.contains(target) || newListMenuRef.current?.contains(target)) {
+      if (
+        newListBtnRef.current?.contains(target) ||
+        addListToolbarBtnRef.current?.contains(target) ||
+        newListMenuRef.current?.contains(target)
+      ) {
         return;
       }
       setNewListMenuPos(null);
@@ -1007,7 +1186,7 @@ export function CampaignPoolHub({
   }, [watchedImports, getAuthHeaders, reloadPeople, loadImportLists]);
 
   useEffect(() => {
-    if (!menu && !campaignMenu && !listMenuOpen && !matchMenuOpen && !fitMenuOpen) return;
+    if (!menu && !campaignMenu && !listMenuOpen && !matchMenuOpen && !fitMenuOpen && !checkFitMenuOpen) return;
     function handlePointerDown(e: MouseEvent) {
       const target = e.target as Node;
       if (toolbarRef.current?.contains(target)) return;
@@ -1025,10 +1204,11 @@ export function CampaignPoolHub({
       setListMenuOpen(null);
       setMatchMenuOpen(false);
       setFitMenuOpen(false);
+      setCheckFitMenuOpen(false);
     }
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [campaignMenu, fitMenuOpen, listMenuOpen, matchMenuOpen, menu]);
+  }, [campaignMenu, checkFitMenuOpen, fitMenuOpen, listMenuOpen, matchMenuOpen, menu]);
 
   useEffect(() => {
     if (menu) setMatchMenuOpen(false);
@@ -1076,32 +1256,32 @@ export function CampaignPoolHub({
       .sort((a, b) => comparePoolPeople(a, b, sortField, sortOrder));
   }, [activeSmartRules, filters, people, query, sortField, sortOrder]);
 
-  const groupField: PoolGroupField | null = grouping.field;
+  const groupFields = poolGroupFields(grouping);
+  const groupField = groupFields[0] ?? null;
+  const groupFieldsKey = groupFields.join(",");
   const groupSections = useMemo(() => {
-    if (!groupField) return null;
-    return groupPoolRows(
+    if (!groupFieldsKey) return null;
+    return groupPoolRowsNested(
       filtered,
-      groupField,
+      groupFieldsKey.split(",") as typeof groupFields,
       grouping.order,
-      grouping.manualOrder[groupField] ?? []
+      grouping.manualOrder
     );
-  }, [filtered, groupField, grouping.manualOrder, grouping.order]);
+  }, [filtered, groupFieldsKey, grouping.manualOrder, grouping.order]);
 
-  const displayPeople = useMemo(
-    () =>
-      groupSections
-        ? groupSections.flatMap((section) => section.people)
-        : filtered,
-    [filtered, groupSections]
-  );
+  const displayPeople = useMemo(() => {
+    if (!groupSections) return filtered;
+    // People in the order the innermost groups show them.
+    const leaves = (sections: PoolGroupSection[]): PoolPerson[] =>
+      sections.flatMap((section) =>
+        section.children?.length ? leaves(section.children) : section.people
+      );
+    return leaves(groupSections);
+  }, [filtered, groupSections]);
 
   const groupedItems = useMemo(() => {
     if (!groupSections?.length) return null;
-    return buildGroupedTableItems(
-      groupSections,
-      collapsedGroupKeys,
-      (section) => section.people
-    );
+    return flattenPoolGroups(groupSections, collapsedGroupKeys);
   }, [collapsedGroupKeys, groupSections]);
 
   const paginationLength = groupedItems?.length ?? displayPeople.length;
@@ -1203,6 +1383,7 @@ export function CampaignPoolHub({
       )
       .map((campaign) => campaign.name);
 
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
   const allMatchingSelected =
@@ -1249,6 +1430,13 @@ export function CampaignPoolHub({
     [selectedPeople]
   );
   const selectedCount = selectedIds.length;
+  /** Who Check fit covers: the people ticked, or everyone the table shows. */
+  const checkFitRows = useMemo(() => {
+    if (!selectedIds.length) return filtered;
+    // Everyone ticked, even if a search now hides some of them.
+    const picked = new Set(selectedIds);
+    return people.filter((row) => picked.has(row.id));
+  }, [filtered, people, selectedIds]);
   const selectedCommonTags = useMemo(() => {
     if (!selectedPeople.length) return [] as string[];
     let common = normalizeProspectTags(selectedPeople[0]?.tags);
@@ -1344,7 +1532,7 @@ export function CampaignPoolHub({
 
   useEffect(() => {
     setPage(1);
-  }, [query, filters, activeSmartRules, sortField, sortOrder, grouping.field]);
+  }, [query, filters, activeSmartRules, sortField, sortOrder, groupFieldsKey]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -1365,9 +1553,38 @@ export function CampaignPoolHub({
     setSelectedIds((prev) => [...new Set([...prev, ...pageIds])]);
   }
 
-  async function addToCampaign(campaignId: string, personIds?: string[]) {
+  /** Create a campaign from the picker, then add the same people to it. */
+  async function createCampaignAndAdd(
+    name: string,
+    channel: NewCampaignChannel,
+    personIds?: string[]
+  ) {
+    if (!onCreateCampaign) return;
+    setBusy(true);
+    setError(null);
+    let campaign: CampaignOption;
+    try {
+      campaign = await onCreateCampaign(name, channel);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the campaign.");
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    await addToCampaign(campaign.id, personIds, {
+      ...campaign,
+      channel: campaign.channel ?? channel,
+    });
+  }
+
+  async function addToCampaign(
+    campaignId: string,
+    personIds?: string[],
+    created?: CampaignOption
+  ) {
     if (!listId) return;
-    const campaign = activeCampaigns.find((row) => row.id === campaignId);
+    const campaign =
+      created ?? activeCampaigns.find((row) => row.id === campaignId);
     const sourcePeople = personIds?.length
       ? people.filter((row) => personIds.includes(row.id))
       : selectedPeople;
@@ -1592,7 +1809,7 @@ export function CampaignPoolHub({
           headers,
           body: JSON.stringify(
             pick === "check"
-              ? { action: "check_fit", item_ids: ids.slice(0, 200) }
+              ? { action: "check_fit", item_ids: ids.slice(0, AVA_CHECK_MAX) }
               : { action: "set_fit", item_ids: ids, fit: pick === "clear" ? null : pick }
           ),
         }
@@ -1600,13 +1817,23 @@ export function CampaignPoolHub({
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
         labelled?: number;
+        started?: boolean;
+        count?: number;
       };
       if (!res.ok) throw new Error(body.error || "Could not change their fit.");
+      if (pick === "check" && body.started) {
+        const count = Number(body.count ?? 0);
+        setNotice(
+          `Ava is checking ${count.toLocaleString()} people. Their fit fills in over the next few minutes.` +
+            (ids.length > AVA_CHECK_MAX ? ` Ask again after for the other ${(ids.length - AVA_CHECK_MAX).toLocaleString()}.` : "")
+        );
+        return;
+      }
       if (pick === "check") {
         const labelled = Number(body.labelled ?? 0);
         setNotice(
           labelled
-            ? `Ava checked ${labelled.toLocaleString()} ${labelled === 1 ? "person" : "people"}.${ids.length > 200 ? " Pick the rest for the next 200." : ""}`
+            ? `Ava checked ${labelled.toLocaleString()} ${labelled === 1 ? "person" : "people"}.`
             : "Ava had nobody new to check. People you've set yourself keep your call."
         );
         await reloadPeople();
@@ -1961,6 +2188,20 @@ export function CampaignPoolHub({
     }
   }
 
+  /** The coach opened a list BCA released (job 322): it stops showing New. */
+  async function markListSeen(id: string) {
+    // Opening the tab reloads the lists, which can land before this save, so they skip New for it too.
+    seenListIds.current.add(id);
+    setImportLists((current) => current.map((list) => (list.id === id ? { ...list, bca_new: false } : list)));
+    const headers = await getAuthHeaders();
+    if (!headers) return;
+    await fetch(`/api/coach/lead-lists/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ seen: true }),
+    }).catch(() => null);
+  }
+
   async function renameImportList(id: string, name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -2017,9 +2258,6 @@ export function CampaignPoolHub({
         return [...prev, created].slice(-12);
       });
       setActiveViewId(created.id);
-      setNotice(
-        `Created “${created.name}”. Open All, select people, then Add to list.`
-      );
       await loadImportLists();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create list.");
@@ -2038,6 +2276,7 @@ export function CampaignPoolHub({
     setActiveViewId("pool");
     await tableViews.addViewWithSettings(trimmed, {
       ...createDefaultPoolTableViewSettings(),
+      ...smartTemplateSort(template),
       columnVisibility,
       columnOrder,
       smartRules: rules ?? createEmptySmartRules(),
@@ -2265,11 +2504,72 @@ export function CampaignPoolHub({
                   </button>
                 )}
               </LeadHoverCard>
-              {row.linkedin_premium ? (
-                <span className="text-kicker font-medium uppercase text-amber-700">
-                  Premium
-                </span>
+              {!columnVisibility.linkedin ? (
+                row.linkedin_url ? (
+                  <a
+                    href={row.linkedin_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 self-center opacity-50 grayscale transition hover:opacity-100 hover:grayscale-0"
+                    title="Open LinkedIn"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <LinkedInSolidIcon className="h-3.5 w-3.5" />
+                    <span className="sr-only">LinkedIn</span>
+                  </a>
+                ) : row.canFindPerson ? (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => void findPerson([row.id])}
+                    className="text-xs font-medium text-[#0c5290] hover:underline disabled:opacity-50"
+                  >
+                    Find on LinkedIn
+                  </button>
+                ) : null
               ) : null}
+              {!columnVisibility.contact_info && row.email?.trim() ? (
+                <a
+                  href={`mailto:${row.email.trim()}`}
+                  className="inline-flex shrink-0 self-center text-slate-400 transition hover:text-sky-700"
+                  title={row.email.trim()}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Mail className="h-3.5 w-3.5" aria-hidden />
+                  <span className="sr-only">Email {row.email.trim()}</span>
+                </a>
+              ) : null}
+              {!columnVisibility.contact_info && row.phone?.trim()
+                ? (() => {
+                    const phoneLabel =
+                      formatPhoneDisplay(row.phone.trim()) ?? row.phone.trim();
+                    const telHref = phoneToTelHref(row.phone.trim());
+                    const icon = (
+                      <>
+                        <Phone className="h-3.5 w-3.5" aria-hidden />
+                        <span className="sr-only">Phone {phoneLabel}</span>
+                      </>
+                    );
+                    return telHref ? (
+                      <a
+                        href={telHref}
+                        className="inline-flex shrink-0 self-center text-slate-400 transition hover:text-sky-700"
+                        title={phoneLabel}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {icon}
+                      </a>
+                    ) : (
+                      <span
+                        className="inline-flex shrink-0 self-center text-slate-400"
+                        title={phoneLabel}
+                      >
+                        {icon}
+                      </span>
+                    );
+                  })()
+                : null}
+              {row.linkedin_premium ? <PremiumMark /> : null}
               {row.open_profile ? (
                 <span className="text-kicker font-medium uppercase text-sky-700">
                   Open profile
@@ -2317,12 +2617,12 @@ export function CampaignPoolHub({
                     disabled={
                       actionBusy ||
                       !row.campaignable ||
-                      activeCampaigns.length === 0
+                      (activeCampaigns.length === 0 && !onCreateCampaign)
                     }
                     title={
                       !row.campaignable
                         ? "Needs a LinkedIn profile or email first"
-                        : activeCampaigns.length === 0
+                        : activeCampaigns.length === 0 && !onCreateCampaign
                           ? "Create a campaign first"
                           : "Add to campaign"
                     }
@@ -2354,7 +2654,7 @@ export function CampaignPoolHub({
                     disabled={
                       actionBusy ||
                       !row.campaignable ||
-                      activeCampaigns.length === 0
+                      (activeCampaigns.length === 0 && !onCreateCampaign)
                     }
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2424,7 +2724,7 @@ export function CampaignPoolHub({
                   href={row.linkedin_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex text-[#0c5290] hover:underline"
+                  className="inline-flex opacity-50 grayscale transition hover:opacity-100 hover:grayscale-0"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <LinkedInSolidIcon className="h-4 w-4" />
@@ -2516,7 +2816,7 @@ export function CampaignPoolHub({
       ) : null}
       {fitCheckOpen && listId ? (
         <FitCheck
-          rows={filtered}
+          rows={checkFitRows}
           listId={listId}
           headers={getAuthHeaders}
           loadCard={loadLeadCard}
@@ -2560,6 +2860,7 @@ export function CampaignPoolHub({
                   }
                 >
                   <option value="import_order">Sales Nav order</option>
+                  <option value="connected">Date connected</option>
                   <option value="name">Name</option>
                   <option value="company">Company</option>
                   <option value="created_at">Date added</option>
@@ -2585,57 +2886,85 @@ export function CampaignPoolHub({
           groupMenu={
             <div
               role="menu"
-              className="absolute left-0 z-[90] mt-1 w-56 rounded-md border border-slate-200 bg-white py-2 shadow-lg"
+              className="absolute left-0 z-[90] mt-1 w-64 rounded-md border border-slate-200 bg-white py-2 shadow-lg"
             >
-              <p className="px-3 pb-1 text-kicker font-semibold uppercase text-slate-500">
-                Group by
-              </p>
-              <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center justify-between px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                onClick={() => setGrouping({ ...grouping, field: null })}
-              >
-                None
-                {!groupField ? (
-                  <Check className="h-3.5 w-3.5 text-sky-600" aria-hidden />
-                ) : null}
-              </button>
-              {POOL_GROUP_FIELDS.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center justify-between px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                  onClick={() =>
-                    setGrouping({ ...grouping, field: option.key })
-                  }
-                >
-                  {option.label}
-                  {groupField === option.key ? (
-                    <Check className="h-3.5 w-3.5 text-sky-600" aria-hidden />
-                  ) : null}
-                </button>
-              ))}
+              <div className="px-3 pb-1 text-xs font-medium text-slate-600">
+                Order
+                <div className="mt-1 grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-0.5">
+                  {(
+                    [
+                      { key: "asc", label: poolGroupOrderLabels(groupField).asc },
+                      { key: "desc", label: poolGroupOrderLabels(groupField).desc },
+                    ] as const
+                  ).map((option) => {
+                    const active =
+                      option.key === "desc"
+                        ? grouping.order === "desc"
+                        : grouping.order !== "desc";
+                    return (
+                      <button
+                        key={option.key}
+                        type="button"
+                        aria-pressed={active}
+                        className={`rounded px-2 py-1 text-xs font-medium ${
+                          active
+                            ? "bg-sky-600 text-white"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                        onClick={() =>
+                          setGrouping({ ...grouping, order: option.key })
+                        }
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="my-2 border-t border-slate-200" />
-              <label className="block px-3 pb-1 text-xs font-medium text-slate-600">
-                Group order
-                <select
-                  className={fieldClass("select", "small", "mt-1")}
-                  disabled={!groupField}
-                  value={grouping.order}
-                  onChange={(e) =>
-                    setGrouping({
-                      ...grouping,
-                      order: e.target.value as PoolGroupOrder,
-                    })
-                  }
-                >
-                  <option value="asc">A → Z</option>
-                  <option value="desc">Z → A</option>
-                  <option value="manual">Manual</option>
-                </select>
-              </label>
+              {Array.from({ length: POOL_GROUP_MAX_LEVELS }, (_, i) => i)
+                // Show the next level only once the one above is set.
+                .filter((i) => i <= groupFields.length)
+                .map((i) => {
+                  const above = groupFields.slice(0, i);
+                  return (
+                    <label
+                      key={i}
+                      className={`block px-3 pb-1 text-xs font-medium text-slate-600 ${i ? "mt-2" : ""}`}
+                    >
+                      {i === 0 ? "Group by" : "Then by"}
+                      <select
+                        className={fieldClass("select", "small", "mt-1")}
+                        value={groupFields[i] ?? ""}
+                        onChange={(e) => {
+                          const value = e.target.value as typeof groupFields[number] | "";
+                          // Changing a level keeps the levels under it; None clears them.
+                          const next = value
+                            ? [
+                                ...above,
+                                value,
+                                ...groupFields.slice(i + 1).filter((f) => f !== value),
+                              ]
+                            : above;
+                          setGrouping({
+                            ...grouping,
+                            field: next[0] ?? null,
+                            thenBy: next.slice(1),
+                          });
+                        }}
+                      >
+                        <option value="">None</option>
+                        {POOL_GROUP_FIELDS.filter(
+                          (option) => !above.includes(option.key)
+                        ).map((option) => (
+                          <option key={option.key} value={option.key}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
             </div>
           }
           fieldsLabel="Columns"
@@ -2890,8 +3219,8 @@ export function CampaignPoolHub({
                       onPick={(pick) => void applyFit(selectedIds, pick)}
                       button={
                         <TableToolbarButton
-                          label="Fit"
-                          title="Good, OK or Bad fit, or ask Ava to check"
+                          label="Set fit"
+                          title="Mark them Good, OK or Bad yourself"
                           disabled={actionBusy}
                           active={fitMenuOpen}
                           aria-expanded={fitMenuOpen}
@@ -2962,7 +3291,7 @@ export function CampaignPoolHub({
                         : `Add ${campaignableSelected.length} to campaign`}
                   </button>
                   {campaignMenu?.kind === "bulk" ? (
-                    <div className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                    <div className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
                       <PoolCampaignPickerList
                         people={campaignMenuPeople}
                         campaigns={activeCampaigns}
@@ -2973,6 +3302,12 @@ export function CampaignPoolHub({
                         whatsappConnected={whatsappConnected}
                         onToggleCampaign={onToggleCampaign}
                         onPick={(campaignId) => void addToCampaign(campaignId)}
+                        onCreate={
+                          onCreateCampaign
+                            ? (name, channel) =>
+                                void createCampaignAndAdd(name, channel)
+                            : undefined
+                        }
                       />
                     </div>
                   ) : null}
@@ -3071,22 +3406,101 @@ export function CampaignPoolHub({
                   ) : null}
                 </div>
               ) : null}
-              {selectedCount === 0 && listId ? (
-                <button
-                  type="button"
-                  data-tour="pool-check-fit"
-                  disabled={loading || filtered.length === 0}
-                  onClick={() => {
-                    setMatchMenuOpen(false);
-                    setFitCheckOpen(true);
-                  }}
-                  className={buttonClass("second", "normal", "shrink-0")}
-                  title="One person at a time: swipe or use the arrow keys"
-                >
-                  Check fit
-                </button>
+              {listId ? (
+                <div className="relative" data-pool-fit-menu="">
+                  <button
+                    type="button"
+                    data-tour="pool-check-fit"
+                    disabled={loading || actionBusy || checkFitRows.length === 0}
+                    aria-haspopup="menu"
+                    aria-expanded={checkFitMenuOpen}
+                    onClick={() => {
+                      setMatchMenuOpen(false);
+                      setFitMenuOpen(false);
+                      setCheckFitMenuOpen((open) => !open);
+                    }}
+                    className={buttonClass("second", "normal", "shrink-0")}
+                  >
+                    Check fit
+                  </button>
+                  {checkFitMenuOpen ? (
+                    <div role="menu" className="absolute right-0 z-30 mt-1 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                      <p className="px-3 py-1.5 text-kicker font-medium uppercase text-slate-400">
+                        {selectedCount > 0
+                          ? `Check the ${checkFitRows.length.toLocaleString()} you ticked`
+                          : `Check ${checkFitRows.length === 1 ? "1 person" : `${checkFitRows.length.toLocaleString()} people`}`}
+                      </p>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setCheckFitMenuOpen(false);
+                          setFitCheckOpen(true);
+                        }}
+                        className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-slate-50"
+                      >
+                        <MousePointerClick className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-slate-800">Do it myself</span>
+                          <span className="block text-xs text-slate-500">Go through them one at a time. Ava then sorts the rest your way.</span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setCheckFitMenuOpen(false);
+                          void applyFit(
+                            checkFitRows.map((row) => row.id),
+                            "check"
+                          );
+                        }}
+                        className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-slate-50"
+                      >
+                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-slate-800">Ask Ava</span>
+                          <span className="block text-xs text-slate-500">
+                            {checkFitRows.length > 200
+                              ? "Ava checks them in the background. It takes a few minutes."
+                              : "Ava checks them now against your Ideal Client."}{" "}
+                            Anyone you&apos;ve set yourself keeps your call.
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
-              {activeSmartRules ? (
+              {/* Same menu as "+ List" in the tab bar, which scrolls out of sight once there are a few tabs.
+                  Add list and Add people step aside while people are ticked, so the bar stays on one row. */}
+              {selectedCount === 0 ? (
+              <button
+                ref={addListToolbarBtnRef}
+                type="button"
+                disabled={busy}
+                aria-haspopup="menu"
+                aria-expanded={Boolean(newListMenuPos)}
+                onClick={() => {
+                  setMatchMenuOpen(false);
+                  if (newListMenuPos) {
+                    setNewListMenuPos(null);
+                    return;
+                  }
+                  const rect = addListToolbarBtnRef.current?.getBoundingClientRect();
+                  if (!rect) return;
+                  setNewListMenuPos({
+                    top: rect.bottom + 4,
+                    left: Math.max(8, Math.min(rect.right - 256, window.innerWidth - 264)),
+                  });
+                }}
+                className={buttonClass("second", "normal", "shrink-0")}
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                Add list
+              </button>
+              ) : null}
+              {selectedCount > 0 ? null : activeSmartRules ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -3184,6 +3598,15 @@ export function CampaignPoolHub({
           }}
           afterViews={
             <>
+                <DndContext
+                  sensors={listTabSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleListTabDragEnd}
+                >
+                <SortableContext
+                  items={importLists.map((list) => list.id)}
+                  strategy={horizontalListSortingStrategy}
+                >
                 {importLists.map((list) => {
                   const job = watchedImports.find(
                     (j) => j.saveListId === list.id
@@ -3279,13 +3702,20 @@ export function CampaignPoolHub({
                   }
 
                   return (
-                    <div
+                    <SortableListTab
                       key={list.id}
+                      id={list.id}
                       className={`group relative flex shrink-0 items-stretch rounded-tl-md rounded-tr-md ${tabSurface}`}
                     >
+                      <span className="ml-0.5 flex items-center text-slate-400" aria-hidden>
+                        <GripVertical className="h-3.5 w-3.5" />
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setActiveViewId(list.id)}
+                        onClick={() => {
+                          setActiveViewId(list.id);
+                          if (list.bca_new && !impersonatingCoachId) void markListSeen(list.id);
+                        }}
                         title={list.name}
                         className={`inline-flex items-center gap-1.5 px-2 py-1.5 pr-6 text-sm font-medium transition-colors ${
                           selected ? "" : "max-w-[14rem]"
@@ -3298,13 +3728,24 @@ export function CampaignPoolHub({
                           />
                         ) : null}
                         <span className="min-w-0 truncate">{list.name}</span>
+                        {list.bca_new ? (
+                          <span
+                            className={badgeClass("blue", "shrink-0")}
+                            title={impersonatingCoachId ? "New for the coach until they open it" : "New from BCA"}
+                          >
+                            New
+                          </span>
+                        ) : null}
                         {!importing && list.item_count > 0 ? (
                           <span className="shrink-0 text-xs font-normal text-slate-500">
                             {list.item_count.toLocaleString()}
                           </span>
                         ) : null}
                       </button>
-                      <div className="absolute right-0.5 top-1/2 -translate-y-1/2">
+                      <div
+                        className="absolute right-0.5 top-1/2 -translate-y-1/2"
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
                         <TabOverflowMenu
                           label={list.name}
                           canRename={!importing}
@@ -3341,9 +3782,11 @@ export function CampaignPoolHub({
                           />
                         </span>
                       ) : null}
-                    </div>
+                    </SortableListTab>
                   );
                 })}
+                </SortableContext>
+                </DndContext>
                 {addingList ? (
                   <form
                     className="flex items-center gap-2 rounded-tl-md rounded-tr-md border-b-[3px] border-transparent px-2 py-1.5"
@@ -3477,7 +3920,7 @@ export function CampaignPoolHub({
           )
         : null}
 
-      <div data-tour="pool-table" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl border border-t-0 border-slate-200 bg-white shadow-sm">
+      <div data-tour="pool-table" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl border border-t-0 border-slate-200 bg-white shadow-sm md:rounded-b-none md:border-b-0">
 
       {error ? (
         <div className="shrink-0 px-4 pt-3">
@@ -3532,7 +3975,7 @@ export function CampaignPoolHub({
               />
             ))}
           </colgroup>
-          <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <thead className="bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
             <tr>
               <th
                 className="overflow-hidden px-1 py-2 text-center"
@@ -3669,7 +4112,19 @@ export function CampaignPoolHub({
                                 />
                               );
                             }
-                            return "This list is empty.";
+                            return (
+                              <PoolEmptyState
+                                listName={
+                                  importLists.find((list) => list.id === activeViewId)?.name?.trim() ||
+                                  "This list"
+                                }
+                                onPick={(preset) => {
+                                  setImportPreset(preset);
+                                  setImportOpen(true);
+                                }}
+                                onOpenAll={() => setActiveViewId("pool")}
+                              />
+                            );
                           }
                           return activeSmartRules ? (
                             <SmartListEmptyState
@@ -3703,11 +4158,68 @@ export function CampaignPoolHub({
                 if (item.type === "header") {
                   const section = item.section;
                   const collapsed = collapsedGroupKeys.has(section.key);
+                  const depth = section.depth ?? 0;
+                  // Top level darkest; groups inside groups step lighter and indent.
+                  const shade =
+                    depth === 0
+                      ? "border-slate-200 bg-slate-100"
+                      : depth === 1
+                        ? "border-slate-100 bg-slate-50"
+                        : "border-slate-100 bg-white";
+                  const groupIds = section.people.map((row) => row.id);
+                  const pickedInGroup = groupIds.filter((id) =>
+                    selectedIdSet.has(id)
+                  ).length;
+                  const groupAllPicked =
+                    groupIds.length > 0 && pickedInGroup === groupIds.length;
+                  const share = section.parentTotal
+                    ? (section.people.length / section.parentTotal) * 100
+                    : null;
+                  const shareLabel =
+                    share == null
+                      ? null
+                      : share > 0 && share < 1
+                        ? "<1%"
+                        : `${Math.round(share)}%`;
                   return (
                     <tr key={`group:${section.key}`}>
                       <td
-                        colSpan={2 + shownColumnOptions.length}
-                        className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500"
+                        className={`border-t ${shade} overflow-hidden px-1 py-2 text-center`}
+                        style={{
+                          width: TABLE_CHECKBOX_COL_WIDTH,
+                          maxWidth: TABLE_CHECKBOX_COL_WIDTH,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={groupAllPicked}
+                          ref={(el) => {
+                            if (el)
+                              el.indeterminate =
+                                pickedInGroup > 0 && !groupAllPicked;
+                          }}
+                          disabled={actionBusy || groupIds.length === 0}
+                          onChange={() => {
+                            if (groupAllPicked) {
+                              const drop = new Set(groupIds);
+                              setSelectedIds((prev) =>
+                                prev.filter((id) => !drop.has(id))
+                              );
+                            } else {
+                              setSelectedIds((prev) => [
+                                ...new Set([...prev, ...groupIds]),
+                              ]);
+                            }
+                          }}
+                          aria-label={`Select all ${groupIds.length} in ${section.label}`}
+                          title={`Select all ${groupIds.length} in this group`}
+                          className="rounded border-slate-300 text-[#0c5290]"
+                        />
+                      </td>
+                      <td
+                        colSpan={1 + shownColumnOptions.length}
+                        className={`border-t ${shade} py-2 pr-3 text-xs font-semibold uppercase tracking-wide text-slate-600`}
+                        style={{ paddingLeft: 4 + depth * 20 }}
                       >
                         <button
                           type="button"
@@ -3731,8 +4243,13 @@ export function CampaignPoolHub({
                             />
                           )}
                           <span>{section.label}</span>
-                          <span className="font-medium normal-case text-slate-400">
+                          <span className="font-medium normal-case text-slate-500">
                             {section.people.length}
+                            {shareLabel ? (
+                              <span className="text-slate-400">
+                                {" "}({shareLabel})
+                              </span>
+                            ) : null}
                           </span>
                         </button>
                       </td>
@@ -3780,6 +4297,9 @@ export function CampaignPoolHub({
           activeViewId === "pool"
             ? null
             : importLists.find((list) => list.id === activeViewId)?.name ?? null
+        }
+        fillListId={
+          activeViewId !== "pool" && !loading && people.length === 0 ? activeViewId : null
         }
         audienceLists={importLists.map((list) => ({
           id: list.id,
@@ -3839,7 +4359,7 @@ export function CampaignPoolHub({
         ? createPortal(
             <div
               data-pool-campaign-menu=""
-              className="fixed z-[220] w-72 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+              className="fixed z-[220] w-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
               style={{
                 top: rowCampaignMenuPos.top,
                 left: rowCampaignMenuPos.left,
@@ -3860,6 +4380,16 @@ export function CampaignPoolHub({
                   if (!personId) return;
                   void addToCampaign(campaignId, [personId]);
                 }}
+                onCreate={
+                  onCreateCampaign
+                    ? (name, channel) => {
+                        const personId =
+                          campaignMenu.kind === "row" ? campaignMenu.id : null;
+                        if (!personId) return;
+                        void createCampaignAndAdd(name, channel, [personId]);
+                      }
+                    : undefined
+                }
               />
             </div>,
             document.body

@@ -94,20 +94,13 @@ export function PageActivity({ page, onShow }: { page: BlueprintLink; onShow?: (
             }}
           />
           {withLists && waitingByPage[LIST_SCOPE] ? (
-            <ActivityTab
-              key={LIST_SCOPE}
-              coachId={knowledge.coach_id}
-              coachName={coachName}
-              scope={{ key: LIST_SCOPE, label: "Prospect lists", ava: { toWrite: [], missing: [], ready: false } }}
-              className="mt-4 border-t border-slate-100 pt-4"
-              embedded
-              refreshKey={turns}
-              onChanged={() => {
-                reload();
-                setSaves((n) => n + 1);
-              }}
-              onOpenPart={() => {}}
-            />
+            // Checked and imported in the coach's Prospects now, where the lists live (job 322).
+            <p className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-700">
+              Ava&apos;s prospect lists are waiting.{" "}
+              <a href={`/coach/contacts?impersonate=${knowledge.coach_id}`} className="font-semibold text-sky-700 hover:underline">
+                Check them in Contacts
+              </a>
+            </p>
           ) : null}
         </div>
       ) : null}

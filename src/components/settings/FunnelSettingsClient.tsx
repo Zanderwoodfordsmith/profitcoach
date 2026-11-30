@@ -218,7 +218,7 @@ export function FunnelSettingsClient({ embed = false }: FunnelSettingsClientProp
     <div className="flex flex-col gap-6">
       <FunnelSettingsTab
         appOrigin={appOrigin}
-        prospectsHref={isAdmin ? "/admin/prospects" : "/coach/prospects"}
+        prospectsHref={isAdmin ? "/admin/pipeline" : "/coach/pipeline"}
         coachSlug={coachSlug}
         onCoachSlugChange={setCoachSlug}
         landingEyebrow={landingEyebrow}

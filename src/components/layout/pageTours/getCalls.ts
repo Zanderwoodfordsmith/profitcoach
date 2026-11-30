@@ -70,11 +70,11 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
       body: "Their company, where they are in your pipeline, any calls booked and the campaigns they're in. All here, so you never reply blind.",
     },
   ],
-  "get-calls/Prospects": [
+  "get-calls/Contacts": [
     {
       selector: '[aria-label="Saved prospect views"]',
-      title: "Your prospect lists",
-      body: "Each tab is one list of owners. The first tab holds everyone. Tap + List to start a new one, say for one town or trade.",
+      title: "Your lists",
+      body: "Each tab is one list. The first tab holds everyone. Tap + List to start a new one, say for one town or trade.",
     },
     {
       selector: '[data-tour="pool-add-people"]',
@@ -95,8 +95,8 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
     },
     {
       selector: '[data-tour="pool-check-fit"]',
-      title: "Check fit, one at a time",
-      body: "Go through a list one business at a time. Swipe or use the arrow keys to say yes or no. Ava sorts the rest the way you did.",
+      title: "Check fit",
+      body: "Do it yourself, one business at a time (Ava then sorts the rest the way you did), or ask Ava to check them all. Tick people first to check just those.",
       fallback: '[aria-label="Saved prospect views"]',
       fallbackBody: "Open one of your lists and a Check fit button shows up. Go through it one business at a time, and Ava sorts the rest the way you did.",
     },
@@ -158,6 +158,50 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
       selector: '[data-tour="campaigns-invites"]',
       title: "Invites still waiting",
       body: "LinkedIn stops you sending if too many invites sit unanswered. Auto-clean takes back the oldest ones so you stay under the limit.",
+    },
+  ],
+  "get-calls/Calls": [
+    {
+      selector: '[data-tour="calls-calendar"]',
+      title: "Every sales call in one calendar",
+      body: "When an owner books a call with you, it lands here by itself. You see your whole week at a glance, so nothing catches you out.",
+    },
+    {
+      selector: '[aria-label="Calendar range"]',
+      title: "Day, week or month",
+      body: "Switch how much you see at once. The arrows beside it move back and forward, and Today brings you home.",
+    },
+    {
+      selector: '[aria-label="Calendar key"]',
+      title: "Colours tell you how it went",
+      body: "Each call takes the colour of its status: confirmed, completed, no-show or cancelled. Grey blocks come from your own calendar.",
+    },
+    {
+      selector: '[data-tour="calls-event"]',
+      title: "Open a call",
+      body: "Tap a call to see who it's with, the join link, and the recording when there is one. Mark it completed or no-show after, so your numbers stay true.",
+      fallback: '[data-tour="calls-calendar"]',
+      fallbackBody: "When a call is booked, it shows here. Tap it to see who it's with, the join link and the recording. Mark it completed or no-show after, so your numbers stay true.",
+    },
+    {
+      selector: '[data-tour="calls-filter"]',
+      title: "Pick which calendars show",
+      body: "Choose which booking calendars you see, and whether to show calls, busy times from your own calendar, or both.",
+    },
+    {
+      selector: '[aria-label="Calls view"]',
+      title: "Calendar or list",
+      body: "Prefer a list? Switch here to see every call in rows you can search, filter and sort.",
+    },
+    {
+      selector: '[data-tour="calls-add"]',
+      title: "Add a call yourself",
+      body: "Booked someone on the phone or in a chat? Pick them from your list and add the call here, so it sits with the rest.",
+    },
+    {
+      selector: '[data-tour="calls-settings"]',
+      title: "Set up your booking pages",
+      body: "Booking pages holds the pages owners use to pick a time. Open one to change its words. Connect your Google or Outlook calendar here too, so they can only book when you're free.",
     },
   ],
   "get-calls/Content": [

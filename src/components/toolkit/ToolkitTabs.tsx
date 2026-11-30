@@ -23,7 +23,7 @@ export function parseToolkitView(raw: string | null): ToolkitGraphicsView {
 }
 
 function viewHref(prefix: string, id: ToolkitView): string {
-  if (id === "links") return `${prefix}/share`;
+  if (id === "links") return `${prefix}/toolkit/links`;
   if (id === "brochure") return `${prefix}/toolkit`;
   return `${prefix}/toolkit?view=${id}`;
 }

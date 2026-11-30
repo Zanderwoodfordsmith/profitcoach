@@ -53,7 +53,7 @@ When a campaign is quiet, look at where it stops.
 
 ## Length
 
-LinkedIn allows 300 characters in a connection note, once the merge fields are filled in. Count {first_name} as 10 characters and {company} as 30 (the campaign builder counts the same way); the whole note must come to 300 or under. With only {first_name}, that leaves 290 characters for your own words. {company} costs 30, which is another reason to call out the industry instead.
+LinkedIn allows 300 characters in a connection note, once the merge fields are filled in. Count {first_name} as 10 characters, {their_business} as 35 and {company} as 30 (the campaign builder counts the same way); the whole note must come to 300 or under. With {first_name} and {their_business}, that leaves 255 characters for your own words.
 
 Follow-ups: message 1 can be longer (up to about 600 characters). Messages 2 to 5 stay under 300.
 
@@ -63,7 +63,7 @@ Answer within the hour. Offer two specific times, with the calendar link as a ba
 
 ## Tokens
 
-Use {first_name} and {company} exactly. Anything the coach fills in by hand goes in [square brackets].
+Use {first_name}, {their_business} and {company} exactly. {their_business} is the default callout in the connection note ("I see you run {their_business}."). Anything the coach fills in by hand goes in [square brackets].
 
 ## Test next (not proven yet)
 
@@ -78,4 +78,4 @@ One coach's test can't settle these: at about 1 interested reply per 100 request
 
 No Open Profile message: not written for now (Zander, 2 Nov 2026).
 
-A B version of the connection request is written only when asked for, under its own heading "Connection request B": the same rules, a different angle. The campaign sends A to half the list and B to the other half.
+Every connection campaign has a B version of the connection request, under its own heading "Connection request B": the same note with one part changed, usually the hook (see "The A/B test" in note.md). The campaign sends A to half the list and B to the other half.

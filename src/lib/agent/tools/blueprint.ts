@@ -20,6 +20,7 @@ import { recordChatDraft } from "@/lib/launch/jobActivity";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 import type { AgentToolContext, AgentToolDef, AgentToolInput, GateDecision } from "../types";
+import { isDraft, readableBlueprint } from "./blueprintRead";
 import { AgentToolError, coachOf, optStr, str } from "./util";
 
 /**
@@ -258,12 +259,12 @@ export const blueprintTools: AgentToolDef[] = [
     label: "Checking the blueprint",
     needsCoach: true,
     description:
-      "The Practice Blueprint sections we write for the active coach, in build order (each one builds on the ones before it): key, title, whether it is written, when, and whether it was edited by hand. The LinkedIn profile (linkedin:rewrite) is last.",
+      "The Practice Blueprint sections we write for the active coach, in build order (each one builds on the ones before it): key, title, whether it is written, when, and whether it was edited by hand. unreleased_draft means Ava's launch draft is written but not released to the coach yet. The LinkedIn profile (linkedin:rewrite) is last.",
     input_schema: { type: "object", properties: {} },
     run: async (_input, ctx) => {
       const coach = coachOf(ctx);
       const [built, linkedin] = await Promise.all([
-        ensurePracticeKnowledge(coach.id).then((row) => row.built_sections),
+        readableBlueprint(ctx).then((row) => row.built_sections),
         loadOptimizerRow(coach.id),
       ]);
       return {
@@ -276,6 +277,7 @@ export const blueprintTools: AgentToolDef[] = [
               written: Boolean(built[key]),
               written_on: built[key]?.generated_at ? String(built[key]!.generated_at).slice(0, 10) : null,
               edited_by_hand: Boolean(built[key]?.edited_at),
+              unreleased_draft: isDraft(built[key]),
               needs: sectionByKey(key)?.section.needs ?? [],
             })),
           {
@@ -296,7 +298,7 @@ export const blueprintTools: AgentToolDef[] = [
     modes: ["admin"],
     label: "Reading the blueprint section",
     needsCoach: true,
-    description: "The written text of one blueprint section, as Markdown.",
+    description: "The written text of one blueprint section, as Markdown. unreleased_draft means it is Ava's launch draft, not released to the coach yet.",
     input_schema: {
       type: "object",
       properties: { section: { type: "string", description: 'Key such as "market:pains"' } },
@@ -312,13 +314,14 @@ export const blueprintTools: AgentToolDef[] = [
         for (const part of WRITE_EVERY_PART) parts[part] = textForSection(part, row.snapshot, row.draft);
         return { section: key, title: sectionTitle(key), written: !emptyDraft(row.draft), text: partsMarkdown(parts) };
       }
-      const section = (await ensurePracticeKnowledge(coach.id)).built_sections[key];
+      const section = (await readableBlueprint(ctx)).built_sections[key];
       if (!section) return { section: key, title: sectionTitle(key), written: false };
       const text = blocksToMarkdown(section.blocks);
       return {
         section: key,
         title: sectionTitle(key),
         written: true,
+        unreleased_draft: isDraft(section),
         text: text.length > 9_000 ? `${text.slice(0, 9_000)}\n[Truncated.]` : text,
       };
     },

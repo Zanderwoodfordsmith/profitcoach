@@ -1,8 +1,8 @@
 /**
  * Lead list quality (job 271, 23 Nov): before anything is imported, pull a
- * page of people from each Sales Navigator search and have Ava check 10 of
+ * page of people from each Sales Navigator search and have Ava check 30 of
  * them against the coach's "Who goes on your list" box. Lists are then ranked
- * by how many good people they should hold (size × share that fit), so a big,
+ * by listScore (people who fit, less half the ones who don't), so a big,
  * clean list goes first and a small or noisy one drops down.
  *
  * Job 278: each person is Good, OK or Bad (the same labels the Pool uses),
@@ -15,13 +15,17 @@ import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { asFitLabel, type FitLabel } from "@/lib/pool/fit";
 import { listValue, textValue } from "@/lib/practiceKnowledge/sourced";
 import type { PracticeKnowledgeRow, Sourced } from "@/lib/practiceKnowledge/types";
+import { findPracticeKnowledge } from "@/lib/practiceKnowledge/store";
 import { linkedInSearch } from "@/lib/unipile/client";
+import { salesNavSearchAccount } from "@/lib/unipile/linkedinSearchAccount";
 import { nextUnipileUrlSearchCursor, salesNavUrlForUnipile } from "@/lib/unipile/linkedinSearchCursor";
 
 import type { ListPerson, ListQuality, ProspectSearchDraft } from "./jobActivity";
 
-/** People Ava checks per list (the playbook's spot check). */
-export const QUALITY_SAMPLE = 10;
+/** People Ava checks per list (30 Nov: 30, up from 10, so 6 in 10 against 4 in 10 isn't luck). */
+export const QUALITY_SAMPLE = 30;
+/** A check this short (LinkedIn stopped answering part way) is noise: it can't drop, fix or replace a list. */
+export const MIN_CHECKED = Math.ceil(QUALITY_SAMPLE * 0.6);
 
 function text(v: unknown, max = 160): string {
   return typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
@@ -87,10 +91,10 @@ async function searchPage(
 }
 
 /**
- * How many people a search finds and 10 of them, before anything is imported.
+ * How many people a search finds and 30 of them, before anything is imported.
  * LinkedIn puts its best matches first, so the top page is the cleanest part
  * of any list (Zander, 23 Nov: Tea and coffee scored 10/10 on its top page,
- * while its middle held cafés, coffee vans and afternoon teas). So Ava's 10
+ * while its middle held cafés, coffee vans and afternoon teas). So Ava's 30
  * come from the start, the middle and the end of what LinkedIn shows: three
  * LinkedIn calls a list instead of one. Null size when LinkedIn won't say.
  */
@@ -105,7 +109,7 @@ export async function searchSample(
   const pageOf = (r: Awaited<ReturnType<typeof searchPage>>) => (r && "people" in r ? r.people : []);
   const shown = Math.min(first.total ?? first.people.length, LINKEDIN_SHOWS);
   if (shown <= PAGE * 3) {
-    // A small list: read it all and spread the 10 across it.
+    // A small list: read it all and spread the 30 across it.
     const rest = await Promise.all(
       Array.from({ length: Math.ceil(shown / PAGE) - 1 }, (_, i) => searchPage(accountId, url, (i + 1) * PAGE))
     );
@@ -120,7 +124,8 @@ export async function searchSample(
     searchPage(accountId, url, Math.max(PAGE * 2, shown - PAGE)),
   ]);
   const seen = new Set<string>();
-  const people = [...spread(first.people, 4), ...spread(pageOf(middle), 3), ...spread(pageOf(end), 3)].filter((p) => {
+  const third = QUALITY_SAMPLE / 3;
+  const people = [...spread(first.people, third), ...spread(pageOf(middle), third), ...spread(pageOf(end), third)].filter((p) => {
     const key = p.url || p.name;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -163,7 +168,7 @@ export function listBrief(row: PracticeKnowledgeRow): string {
     .join("\n");
 }
 
-/** Who fits: the same three labels for the 10-person list check and for every person in the Pool. */
+/** Who fits: the same three labels for the 30-person list check and for every person in the Pool. */
 export const FIT_RULES = `Label each person "good", "ok" or "bad":
 - "good": they own or run the business (owner, founder, co-founder, managing director, CEO, managing partner, or a title the list box names), and it's clearly a real firm in the coach's market.
 - "ok": probably right, but you can't be sure from what's here: the title is vague, or the company could be in the market but its name and headline don't say.
@@ -260,7 +265,7 @@ export const MAX_FIX_TRIES = 3;
 const FIX_RULES = `How to fix it (Zander's method, from his Find More Prospects With Keyword Search lesson):
 1. Compare the wording. Look at the company names, roles, headlines and LinkedIn industries of the good people against the bad ones. Find words the bad ones share that the good ones don't use (café, shop, tearoom, supplier, distributor, agency), and words the good ones share that the bad ones don't (manufacturer, producer, brand, roaster, distillery).
 2. Only act on a pattern: at least 2 bad people share it. One odd person is not a pattern.
-3. Give up to ${MAX_FIX_TRIES} different tries. Each one is tested on LinkedIn (counted, and 10 new people checked from the top, middle and end), and only the best goes in, so make them different kinds:
+3. Give up to ${MAX_FIX_TRIES} different tries. Each one is tested on LinkedIn (counted, and ${QUALITY_SAMPLE} new people checked from the top, middle and end), and only the best goes in, so make them different kinds:
    a. Company-name words to leave out. They only check the company name, so they're the safest (agency, marketing, wholesale, distribution, merchants, café, tearoom).
    b. A keyword NOT. The keyword bar searches the whole profile (headline, about, past jobs), so it also catches a café whose name doesn't say café: NOT (shop OR café OR cafe OR "coffee shop" OR tearoom). Careful with words good firms use too: a brand may say "supplier to Waitrose", so NOT supplier can cut good people. The test will show it.
    c. A keyword the good ones use, to keep only them: (manufacturer OR manufacturing OR producer OR brand). This makes a list much smaller, so it's a test: it only goes in if the list stays big enough. You can join b and c: (manufacturer OR producer) NOT (shop OR café).
@@ -343,17 +348,51 @@ JSON only.`;
   return { pattern, tries };
 }
 
-/** How many good people a list should hold: its size times the share that fit. */
-export function goodPeople(search: Pick<ProspectSearchDraft, "size" | "quality">): number {
-  if (search.size === null) return -1;
+/**
+ * How good a list is (Zander, 30 Nov): the people who fit, less half the ones
+ * who don't, because a wrong person still uses up an invite. So 1,000 at 6/10
+ * (400) beats 1,500 at 4/10 (150), and 1,000 at 8/10 (700) beats 300 at 10/10
+ * (300). It reaches zero at a third fitting, about where a list is dropped.
+ */
+export const WRONG_PERSON_COST = 0.5;
+export function listScore(search: Pick<ProspectSearchDraft, "size" | "quality">): number {
+  if (search.size === null) return -Infinity;
   const q = search.quality;
-  return q?.checked ? (search.size * q.fit) / q.checked : search.size;
+  if (!q?.checked) return search.size;
+  const share = q.fit / q.checked;
+  return search.size * (share - WRONG_PERSON_COST * (1 - share));
 }
 
-/** Most good people first; lists LinkedIn couldn't count go last; ties keep their order. */
+/** Best score first; lists LinkedIn couldn't count go last; ties keep their order. */
 export function rankSearches<T extends Pick<ProspectSearchDraft, "size" | "quality">>(list: T[]): T[] {
   return list
     .map((s, i) => ({ s, i }))
-    .sort((a, b) => goodPeople(b.s) - goodPeople(a.s) || a.i - b.i)
+    .sort((a, b) => listScore(b.s) - listScore(a.s) || a.i - b.i)
     .map(({ s }) => s);
+}
+
+/**
+ * Count one search and check 30 of its people against the coach's list boxes,
+ * the same check as Ava's launch plans (29 Nov: every list Ava suggests gets
+ * checked, in chat too). Runs on the coach's Sales Navigator, or Zander's when
+ * BCA asked and the coach has none (a rough count: his 2nd and 3rd, not theirs).
+ */
+export async function checkSearch(
+  coachId: string,
+  url: string,
+  list: { label: string; why: string },
+  opts: { allowBca: boolean }
+): Promise<
+  | { ok: true; size: number | null; borrowed: boolean; quality: ListQuality | null; throttled: boolean }
+  | { ok: false; problem: string }
+> {
+  let account: { accountId: string; borrowed: boolean };
+  try {
+    account = await salesNavSearchAccount(coachId, opts);
+  } catch (err) {
+    return { ok: false, problem: err instanceof Error ? err.message : "LinkedIn isn't connected." };
+  }
+  const [sample, row] = await Promise.all([searchSample(account.accountId, url), findPracticeKnowledge(coachId).catch(() => null)]);
+  const quality = row && sample.people.length ? await judgeList(listBrief(row), list, sample.people).catch(() => null) : null;
+  return { ok: true, size: sample.size, borrowed: account.borrowed, quality, throttled: sample.throttled };
 }

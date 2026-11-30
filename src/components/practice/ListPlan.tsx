@@ -1,17 +1,19 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useContext, useMemo, useState } from "react";
 import { ChevronDown, Download, ExternalLink, Factory, Info, Loader2, Pencil, RefreshCw, TextSearch } from "lucide-react";
 
 import { badgeClass } from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/Button";
 import { fieldClass } from "@/components/ui/Field";
 import { LeadHoverCard, leadCardLoader } from "@/components/leads/LeadHoverCard";
-import { usePractice } from "./PracticeProvider";
+import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
+import { PracticeContext } from "./PracticeProvider";
 import type { ActivityItem, ListFix, ListQuality, ProspectSearchDraft } from "@/lib/launch/jobActivity";
 import { fitOption, listFitLabel, type FitLabel } from "@/lib/pool/fit";
 import { keywordsOnlyExclude, parseSalesNavSearchUrl } from "@/lib/salesNavigator/parseSalesNavFilters";
 import { summarizeSalesNavSearch } from "@/lib/salesNavigator/salesNavSearchSummary";
+import { rewriteSalesNavUrlHeadcounts } from "@/lib/salesNavigator/salesNavUrlRewrite";
 
 /** Under this many people a list is too small for an automated campaign on its own (job 271). */
 const SMALL_LIST = 300;
@@ -37,6 +39,9 @@ const STAFF_BANDS = [
   { id: "51-200", label: "51 to 200" },
   { id: "201-500", label: "201 to 500" },
 ];
+
+/** Ava's lists shown before "Other lists Ava tested". */
+const SHOW_FIRST = 6;
 
 /** One row: searches that are the same apart from staff size, shown as one list. */
 type Group = { key: string; label: string; searches: ProspectSearchDraft[]; parts: Parts; sizes: string[] };
@@ -119,6 +124,20 @@ function groupSearches(searches: ProspectSearchDraft[], parts: Parts[]): Group[]
   return [...groups.values()];
 }
 
+/**
+ * The row's link opens one search with every size the row shows (29 Nov): a
+ * row saying "1 to 50" used to open only its first search, the 1 to 10 one.
+ */
+function groupUrl(group: Group): string {
+  const first = group.searches[0]!.url;
+  if (group.searches.length < 2) return first;
+  try {
+    return rewriteSalesNavUrlHeadcounts(first, [...new Set(group.sizes)]);
+  } catch {
+    return first;
+  }
+}
+
 function people(searches: ProspectSearchDraft[]): number | null {
   const known = searches.filter((s) => typeof s.size === "number");
   return known.length ? known.reduce((sum, s) => sum + (s.size ?? 0), 0) : null;
@@ -160,6 +179,7 @@ export function ListPlan({
   const [showBase, setShowBase] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [showRest, setShowRest] = useState(false);
   const ticks = useMemo(() => Object.fromEntries(searches.map((s) => [s.id, on[s.id] ?? s.on])), [searches, on]);
 
   const parts = useMemo(() => searches.map((s) => partsOf(s.url)), [searches]);
@@ -187,6 +207,9 @@ export function ListPlan({
 
   const isOn = (g: Group) => g.searches.some((s) => ticks[s.id]);
   const tickedGroups = groups.filter(isOn);
+  // Ava's best 6 show first (Zander, 30 Nov); the rest she tested fold away. A ticked list always shows.
+  const shownGroups = showRest ? groups : groups.filter((g, i) => i < SHOW_FIRST || isOn(g));
+  const restCount = groups.length - groups.filter((g, i) => i < SHOW_FIRST || isOn(g)).length;
   const tickedSearches = searches.filter((s) => ticks[s.id]);
   const total = people(tickedSearches);
   const thinking = typeof item.payload.thinking === "string" ? item.payload.thinking : "";
@@ -255,7 +278,7 @@ export function ListPlan({
               disabled={busy || !onSize}
               onClick={() => void onSize?.()}
               className={buttonClass("second", "normal")}
-              title="Counts each list on LinkedIn and has Ava check 10 people from it, then puts the lists with the most good people first. Nothing is imported."
+              title="Counts each list on LinkedIn and has Ava check 30 people from it, then puts the best lists first: the people who fit, less half the ones who don't. Nothing is imported."
             >
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
               Check lists
@@ -292,7 +315,7 @@ export function ListPlan({
               <th className="px-2.5 py-2.5 text-right font-medium">People</th>
               <th
                 className="px-2.5 py-2.5 text-right font-medium"
-                title="Of 10 people Ava checked from the list, how many she'd message. Good: 7 or more. OK: 4 to 6. Bad: under 4."
+                title="Of the 30 people Ava checked from the list, how many she'd message. Good: 7 in 10 or more. OK: 4 to 6 in 10. Bad: under 4 in 10."
               >
                 Fit
               </th>
@@ -302,7 +325,7 @@ export function ListPlan({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {groups.map((group) => {
+            {shownGroups.map((group) => {
               const p = group.parts;
               const used = isOn(group);
               const expanded = open === group.key;
@@ -364,7 +387,7 @@ export function ListPlan({
                     </td>
                     <td className="hidden whitespace-nowrap px-2.5 py-2.5 @5xl:table-cell">
                       <a
-                        href={group.searches[0]!.url}
+                        href={groupUrl(group)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-sky-700 hover:underline"
@@ -453,6 +476,18 @@ export function ListPlan({
           </tbody>
         </table>
       </div>
+
+      {restCount ? (
+        <button
+          type="button"
+          onClick={() => setShowRest((v) => !v)}
+          aria-expanded={showRest}
+          className="-mt-3 inline-flex items-center gap-1 text-ui font-medium text-sky-700 hover:underline"
+        >
+          {showRest ? "Hide the other lists" : `Other lists Ava tested (${restCount})`}
+          <ChevronDown className={`size-4 transition-transform ${showRest ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      ) : null}
 
       {dropped.length && !readOnly ? <Dropped lists={dropped} /> : null}
 
@@ -647,7 +682,7 @@ function EditField({ id, label, hint, children }: { id: string; label: string; h
   );
 }
 
-/** "Good 8/10": of the people Ava checked, how many she'd message. Good 7+, OK 4 to 6, Bad under 4 (job 278). */
+/** "Good 24/30": of the people Ava checked, how many she'd message. Good 7 in 10+, OK 4 to 6, Bad under 4 (job 278). */
 function Fit({ quality }: { quality: ListQuality | null }) {
   if (!quality?.checked) return <span className="text-slate-300">–</span>;
   const option = fitOption(listFitLabel(quality.fit, quality.checked));
@@ -665,7 +700,8 @@ function labelOf(person: ListQuality["people"][number]): FitLabel {
 
 /** Who Ava checked from the list and what she made of them. */
 function Checked({ quality }: { quality: ListQuality }) {
-  const { authHeaders } = usePractice();
+  // Prospects shows the plan outside the Blueprint (job 322): the coach being viewed's headers there.
+  const authHeaders = useContext(PracticeContext)?.authHeaders ?? getCoachAuthHeaders;
   const loadCard = useMemo(() => leadCardLoader(authHeaders), [authHeaders]);
   const count = (label: FitLabel) => quality.people.filter((p) => labelOf(p) === label).length;
   const parts = (["good", "ok", "bad"] as const).map((l) => (count(l) ? `${count(l)} ${fitOption(l).short}` : "")).filter(Boolean);
@@ -742,7 +778,7 @@ function Checked({ quality }: { quality: ListQuality }) {
   );
 }
 
-/** Lists Ava took out because 3 or fewer in 10 of the people she checked fit (Zander, 23 Nov). */
+/** Lists Ava took out because fewer than 4 in 10 of the people she checked fit (Zander, 23 Nov). */
 function Dropped({ lists }: { lists: ProspectSearchDraft[] }) {
   return (
     <div className="max-w-[68ch] text-ui text-slate-700">

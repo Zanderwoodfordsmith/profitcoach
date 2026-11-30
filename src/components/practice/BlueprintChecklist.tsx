@@ -253,7 +253,7 @@ export function useSetupSteps() {
           : undefined,
       look:
         prospects && !facts?.prospects_reviewed_at
-          ? { label: "See them", href: "/coach/prospects" }
+          ? { label: "See them", href: "/coach/pipeline" }
           : undefined,
     },
     {

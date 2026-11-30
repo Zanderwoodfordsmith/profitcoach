@@ -4,7 +4,7 @@ export function prospectWorkspacePath(
   options?: { admin?: boolean }
 ): string {
   const base = options?.admin
-    ? `/admin/prospects/${encodeURIComponent(contactId)}`
-    : `/coach/prospects/${encodeURIComponent(contactId)}`;
+    ? `/admin/pipeline/${encodeURIComponent(contactId)}`
+    : `/coach/pipeline/${encodeURIComponent(contactId)}`;
   return base;
 }

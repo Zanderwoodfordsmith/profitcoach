@@ -1,50 +1,6 @@
 import type { PageTourStep } from "./types";
 
 export const WIN_CLIENTS_TOURS: Record<string, PageTourStep[]> = {
-  "win-clients/Calls": [
-    {
-      selector: '[data-tour="calls-calendar"]',
-      title: "Every sales call in one calendar",
-      body: "When an owner books a call with you, it lands here by itself. You see your whole week at a glance, so nothing catches you out.",
-    },
-    {
-      selector: '[aria-label="Calendar range"]',
-      title: "Day, week or month",
-      body: "Switch how much you see at once. The arrows beside it move back and forward, and Today brings you home.",
-    },
-    {
-      selector: '[aria-label="Calendar key"]',
-      title: "Colours tell you how it went",
-      body: "Each call takes the colour of its status: confirmed, completed, no-show or cancelled. Grey blocks come from your own calendar.",
-    },
-    {
-      selector: '[data-tour="calls-event"]',
-      title: "Open a call",
-      body: "Tap a call to see who it's with, the join link, and the recording when there is one. Mark it completed or no-show after, so your numbers stay true.",
-      fallback: '[data-tour="calls-calendar"]',
-      fallbackBody: "When a call is booked, it shows here. Tap it to see who it's with, the join link and the recording. Mark it completed or no-show after, so your numbers stay true.",
-    },
-    {
-      selector: '[data-tour="calls-filter"]',
-      title: "Pick which calendars show",
-      body: "Choose which booking calendars you see, and whether to show calls, busy times from your own calendar, or both.",
-    },
-    {
-      selector: '[aria-label="Calls view"]',
-      title: "Calendar or list",
-      body: "Prefer a list? Switch here to see every call in rows you can search, filter and sort.",
-    },
-    {
-      selector: '[data-tour="calls-add"]',
-      title: "Add a call yourself",
-      body: "Booked someone on the phone or in a chat? Pick them from your list and add the call here, so it sits with the rest.",
-    },
-    {
-      selector: '[data-tour="calls-settings"]',
-      title: "Set up your booking pages",
-      body: "Booking pages holds the pages owners use to pick a time. Open one to change its words. Connect your Google or Outlook calendar here too, so they can only book when you're free.",
-    },
-  ],
   "win-clients/Pipeline": [
     {
       selector: '[data-tour="pipeline-board"]',

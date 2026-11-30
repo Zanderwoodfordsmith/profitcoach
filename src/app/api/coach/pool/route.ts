@@ -119,6 +119,18 @@ function outreachFor(
   return state;
 }
 
+/** LinkedIn's own connection date; else the campaign's, while connected is still their status. */
+function connectedAtFor(
+  url: string | null,
+  outreach: OutreachState,
+  membership: CampaignMembership
+): string | null {
+  const slug = linkedInSlugFromUrl(url);
+  const fromNetwork = slug ? membership.connectedBySlug.get(slug) : undefined;
+  if (fromNetwork) return fromNetwork;
+  return outreach.status === "connected" ? outreach.at : null;
+}
+
 function mapPoolItem(
   item: Record<string, unknown>,
   membership: CampaignMembership,
@@ -199,6 +211,7 @@ function mapPoolItem(
     in_campaign: campaignIds.length > 0,
     outreach_status: outreach.status,
     outreach_status_at: outreach.at,
+    connected_at: connectedAtFor(url, outreach, membership),
     blacklisted:
       (url ? blacklisted.has(url) : false) ||
       (email ? blacklistedEmails.has(email) : false),
@@ -242,6 +255,7 @@ async function loadPoolCampaignMembership(
         )
         .eq("coach_id", coachId)
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     ),
     fetchAllSupabasePagesParallel<{
@@ -471,6 +485,7 @@ export async function GET(request: Request) {
         .eq("coach_id", auth.userId)
         .eq("list_id", activeListId)
         .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
         .range(0, previewLimit - 1);
       if (previewError) {
         throw new Error(previewError.message || "Unable to load pool.");
@@ -509,6 +524,7 @@ export async function GET(request: Request) {
           .eq("coach_id", auth.userId)
           .eq("list_id", activeListId)
           .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
           .range(from, to)
       ),
       loadPoolCampaignMembership(auth.userId),

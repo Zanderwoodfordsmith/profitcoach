@@ -10,7 +10,7 @@ import {
 const pages = [
   { path: "/coach/settings?tab=profile", label: "Your profile", group: "Settings" },
   { path: "/coach/campaigns", label: "Campaigns", group: "Get Clients" },
-  { path: "/coach/campaigns?tab=magnets", label: "Lead magnets", group: "Get Clients" },
+  { path: "/coach/lead-magnets", label: "Lead magnets", group: "Get Clients" },
 ];
 
 describe("activePageLinkQuery", () => {
@@ -63,7 +63,7 @@ describe("insertPageLink", () => {
     );
     assert.equal(
       next,
-      "See [Lead magnets](https://www.theprofitcoach.com/coach/campaigns?tab=magnets)  now"
+      "See [Lead magnets](https://www.theprofitcoach.com/coach/lead-magnets)  now"
     );
     assert.equal(next[caret - 1], " ");
     assert.equal(next.slice(caret), " now");
@@ -74,7 +74,7 @@ describe("insertPageLink", () => {
     const html = supportMarkdownToEmailInnerHtml(next);
     assert.match(
       html,
-      /href="https:\/\/www\.theprofitcoach\.com\/coach\/campaigns\?tab=magnets"/
+      /href="https:\/\/www\.theprofitcoach\.com\/coach\/lead-magnets"/
     );
     assert.match(html, />Lead magnets</);
   });

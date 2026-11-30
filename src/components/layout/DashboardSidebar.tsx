@@ -34,6 +34,7 @@ import {
 } from "@/components/layout/dashboardNavItems";
 import type { CoachAccessTier, CoachFeature } from "@/lib/coachAccess/tiers";
 import { membershipSidebarPromoEnabled } from "@/lib/membership/preview";
+import { isClientRecordPath } from "@/lib/campaigns/hubView";
 import { MembershipSidebarPromo } from "@/components/membership/MembershipSidebarPromo";
 import { SidebarAvaItem } from "@/components/layout/SidebarAvaItem";
 import { AvaHalo } from "@/components/ava/AvaHalo";
@@ -319,7 +320,7 @@ export function DashboardSidebar({
       return lastTabIsWin ? getClientsHubHomeHref(prefix) : getClientsHref;
     }
     if (item.toolsHub === "win-clients") {
-      return lastTabIsWin ? getClientsHref : `${prefix}/calls`;
+      return lastTabIsWin ? getClientsHref : `${prefix}/pipeline`;
     }
     if (item.toolsHub === "coach-clients") return keepClientsHref;
     if (item.toolsHub === "blueprint") return blueprintHref;
@@ -328,7 +329,7 @@ export function DashboardSidebar({
 
   const isToolsNavActive = (item: DashboardNavItem) => {
     if (item.toolsHub === "get-clients") {
-      return isToolsHubPath(pathname, getClientsHrefs);
+      return isToolsHubPath(pathname, getClientsHrefs) && !isClientRecordPath(pathname);
     }
     if (item.toolsHub === "win-clients") {
       return isToolsHubPath(pathname, winClientsHrefs);

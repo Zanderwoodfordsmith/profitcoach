@@ -1,5 +1,5 @@
 import {
-  createDefaultPoolTableViewSettings,
+  createAllPoolTableViewSettings,
   createPoolTableView,
   DEFAULT_POOL_TABLE_VIEW_NAME,
   isDefaultProspectTableViewName,
@@ -38,7 +38,7 @@ function mapViewRow(row: ViewRow): PoolTableView {
   const isAll = isDefaultProspectTableViewName(row.name);
   return createPoolTableView(
     isAll ? DEFAULT_POOL_TABLE_VIEW_NAME : row.name,
-    normalizePoolTableViewSettings(row.settings),
+    normalizePoolTableViewSettings(row.settings, { allView: isAll }),
     {
       id: row.id,
       createdBy: row.owner_id,
@@ -153,7 +153,7 @@ async function ensureOwnerAllView(
         owner_id: ownerId,
         surface: SURFACE,
         name: DEFAULT_POOL_TABLE_VIEW_NAME,
-        settings: createDefaultPoolTableViewSettings(),
+        settings: createAllPoolTableViewSettings(),
       })
       .select("id, owner_id, surface, name, settings, created_at, updated_at")
       .single();

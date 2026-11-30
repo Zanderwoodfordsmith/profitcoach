@@ -127,6 +127,30 @@ const nextConfig: NextConfig = {
         destination: "/boss-exact/boss-assessment.html",
         permanent: true,
       },
+      // 30 Nov (job 324): addresses match the tab names. Old ones forward.
+      ...(["coach", "admin"] as const).flatMap((side) => [
+        { source: `/${side}/prospects`, destination: `/${side}/pipeline`, permanent: false },
+        { source: `/${side}/prospects/:path*`, destination: `/${side}/pipeline/:path*`, permanent: false },
+        { source: `/${side}/script/simulator`, destination: `/${side}/call-practice`, permanent: false },
+        { source: `/${side}/script/simulator/:path*`, destination: `/${side}/call-practice/:path*`, permanent: false },
+        { source: `/${side}/script`, destination: `/${side}/scripts`, permanent: false },
+        { source: `/${side}/script/:path*`, destination: `/${side}/scripts/:path*`, permanent: false },
+        { source: `/${side}/linkedin`, destination: `/${side}/content`, permanent: false },
+        { source: `/${side}/share`, destination: `/${side}/toolkit/links`, permanent: false },
+        {
+          source: `/${side}/campaigns`,
+          has: [{ type: "query" as const, key: "tab", value: "(?:pool|lists)" }],
+          destination: `/${side}/contacts`,
+          permanent: false,
+        },
+        {
+          source: `/${side}/campaigns`,
+          has: [{ type: "query" as const, key: "tab", value: "magnets" }],
+          destination: `/${side}/lead-magnets`,
+          permanent: false,
+        },
+        { source: `/${side}/campaigns/magnets/:id`, destination: `/${side}/lead-magnets/:id`, permanent: false },
+      ]),
       {
         // The Profile Optimizer now lives in the Blueprint's LinkedIn page.
         source: "/coach/linkedin-profile",

@@ -44,15 +44,15 @@ describe("getClientsLastTabKeyForPathname", () => {
     assert.equal(getClientsLastTabKeyForPathname("/coach/calls"), "calls");
     assert.equal(
       getClientsLastTabKeyForPathname(
-        "/coach/prospects/11111111-1111-1111-1111-111111111111"
+        "/coach/pipeline/11111111-1111-1111-1111-111111111111"
       ),
       "prospects"
     );
     assert.equal(
-      getClientsLastTabKeyForPathname("/admin/linkedin"),
+      getClientsLastTabKeyForPathname("/admin/content"),
       "content"
     );
-    assert.equal(getClientsLastTabKeyForPathname("/coach/share"), "links");
+    assert.equal(getClientsLastTabKeyForPathname("/coach/toolkit/links"), "links");
   });
 
   it("ignores hub satellites and other apps", () => {
@@ -116,7 +116,7 @@ describe("getClientsTabItems stay rememberable", () => {
           key,
           `unmapped Get Calls / Win Clients tab ${item.href} — add it to lastHubTab`
         );
-        // Lead Lists / Lead Magnets (`?tab=`) and Call Practice (`/script/simulator`) come back to their page.
+        // Toolkit Links and the rest come back to their page.
         const path = item.href.split("?")[0] ?? item.href;
         const back = hrefForGetClientsLastTab(prefix, key);
         assert.ok(path === back || path.startsWith(`${back}/`), `${item.href} comes back as ${back}`);

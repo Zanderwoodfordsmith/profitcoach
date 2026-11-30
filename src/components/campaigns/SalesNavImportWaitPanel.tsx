@@ -1,6 +1,7 @@
 "use client";
 
-import { UserSearch } from "lucide-react";
+import { ArrowUpRight, UserSearch } from "lucide-react";
+import { buttonClass } from "@/components/ui/Button";
 import {
   salesNavImportBarPercent,
   type SalesNavImportProgressView,
@@ -55,44 +56,62 @@ function detailLine(view: SalesNavImportProgressView): string {
   return `Next: ${rest}, then ${last}. ${tail}`;
 }
 
+/** A Sales Navigator import filling a list: centred, like the list's start screen. */
 export function SalesNavImportWaitPanel({ listName, view }: Props) {
   const pct = salesNavImportBarPercent(view);
   const status = statusLine(view);
-  const description =
-    view.name && view.name !== listName
-      ? view.name
-      : "Pulling people from Sales Navigator.";
+  const search = view.name && view.name !== listName ? view.name : null;
 
   return (
-    <div className="flex max-w-xl items-start gap-3 text-left">
-      <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-[#0c5290]">
-        <UserSearch className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+    <div className="mx-auto w-full max-w-xl py-6 text-center sm:py-10">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-[#0c5290]">
+        <UserSearch className="h-6 w-6" strokeWidth={2.25} aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-900">{listName}</p>
-        <p className="mt-0.5 truncate text-xs text-slate-600">{description}</p>
-        <div
-          className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-200"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct ?? undefined}
-          aria-label={status}
-        >
-          {pct == null ? (
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-[#0c5290]" />
-          ) : (
-            <div
-              className="h-full rounded-full bg-[#0c5290] transition-[width] duration-700 ease-out"
-              style={{ width: `${pct}%` }}
-            />
-          )}
-        </div>
-        <p className="mt-2 text-sm font-medium tabular-nums text-slate-900" aria-live="polite">
-          {status}
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">{detailLine(view)}</p>
+      <h2 className="mt-5 text-3xl font-semibold tracking-tight text-balance text-slate-950 sm:text-4xl">
+        {listName}
+      </h2>
+      <p className="mx-auto mt-3 max-w-md text-lg leading-snug text-slate-600">
+        We&apos;re bringing these people in from Sales Navigator.
+        {search ? <span className="block text-base text-slate-500">{search}</span> : null}
+      </p>
+
+      <div
+        className="mx-auto mt-8 h-3 max-w-md overflow-hidden rounded-full bg-slate-200"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct ?? undefined}
+        aria-label={status}
+      >
+        {pct == null ? (
+          <div className="h-full w-1/3 animate-pulse rounded-full bg-[#0c5290]" />
+        ) : (
+          <div
+            className="h-full rounded-full bg-[#0c5290] transition-[width] duration-700 ease-out"
+            style={{ width: `${pct}%` }}
+          />
+        )}
       </div>
+      <p className="mt-3 text-base font-semibold tabular-nums text-slate-900" aria-live="polite">
+        {status}
+      </p>
+      <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-slate-600">
+        {detailLine(view)}
+      </p>
+
+      {view.searchUrl ? (
+        <div className="mt-8 flex justify-center">
+          <a
+            href={view.searchUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClass("second")}
+          >
+            See the search in Sales Navigator
+            <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }

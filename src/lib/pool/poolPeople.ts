@@ -5,8 +5,11 @@ import {
   formatProspectPersonName,
 } from "@/lib/prospectDisplayFormat";
 import { SALES_NAV_HEADCOUNT_BANDS } from "@/lib/salesNavigator/headcountBands";
-import { fitRank, type FitLabel } from "@/lib/pool/fit";
-import type { PoolOutreachStatus } from "@/lib/pool/outreachStatus";
+import { fitOption, fitRank, type FitLabel } from "@/lib/pool/fit";
+import {
+  POOL_OUTREACH_STATUS_OPTIONS,
+  type PoolOutreachStatus,
+} from "@/lib/pool/outreachStatus";
 
 export type PoolPerson = {
   id: string;
@@ -55,6 +58,8 @@ export type PoolPerson = {
   outreach_status?: PoolOutreachStatus;
   /** When that status started; null when unknown. */
   outreach_status_at?: string | null;
+  /** When they connected with the coach on LinkedIn; null when not connected or unknown. */
+  connected_at?: string | null;
   blacklisted: boolean;
   /** Can enroll in at least one channel (LinkedIn, email, or WhatsApp). */
   campaignable: boolean;
@@ -97,51 +102,50 @@ export const POOL_TABLE_COLUMN_OPTIONS: Array<{
   key: PoolColumnKey;
   label: string;
 }> = [
+  // Default order (30 Nov): what a coach acts on first, the rarely filled ones after.
   { key: "fit", label: "Fit" },
+  { key: "headcount", label: "Headcount" },
+  { key: "tags", label: "Tags" },
+  { key: "status", label: "Status" },
+  { key: "campaign", label: "Campaign" },
+  { key: "created_at", label: "Date added" },
   { key: "contact_info", label: "Contact Info" },
+  { key: "source", label: "Source" },
+  { key: "linkedin", label: "LinkedIn" },
   { key: "title", label: "Title" },
   { key: "company", label: "Company" },
   { key: "website", label: "Website" },
-  { key: "source", label: "Source" },
-  { key: "campaign", label: "Campaign" },
-  { key: "status", label: "Status" },
-  { key: "created_at", label: "Date added" },
-  { key: "linkedin", label: "LinkedIn" },
   { key: "address", label: "Address" },
-  { key: "headcount", label: "Headcount" },
   { key: "city", label: "City" },
   { key: "postcode", label: "Postcode" },
   { key: "industry", label: "Industry" },
-  { key: "tags", label: "Tags" },
 ];
 
+/**
+ * 30 Nov: Contact Info (blank on Sales Nav imports), Source (one list per tab)
+ * and LinkedIn (now an icon beside the name) hidden; Headcount shown.
+ */
 export const DEFAULT_POOL_COLUMN_VISIBILITY: PoolColumnVisibility = {
   fit: true,
-  contact_info: true,
+  contact_info: false,
   title: false,
   company: false,
   website: false,
-  source: true,
+  source: false,
   campaign: true,
   status: true,
   created_at: true,
-  linkedin: true,
+  linkedin: false,
   address: false,
-  headcount: false,
+  headcount: true,
   city: false,
   postcode: false,
   industry: false,
   tags: true,
 };
 
-/** Folded into the name cell; hidden unless a saved view opted in after this layout. */
-export const POOL_LEAD_FOLDED_COLUMN_KEYS: PoolColumnKey[] = [
-  "title",
-  "company",
-  "website",
-];
-
-export const POOL_COLUMN_LAYOUT_VERSION = 3;
+/** 4 (30 Nov): every saved tab reset once to the new default columns and order. */
+export const POOL_COLUMN_LAYOUT_VERSION = 4;
 
 export const DEFAULT_POOL_COLUMN_ORDER: PoolColumnKey[] =
   POOL_TABLE_COLUMN_OPTIONS.map((option) => option.key);
@@ -187,17 +191,30 @@ export const POOL_HEADCOUNT_FILTER_OPTIONS: Array<{
 
 export type PoolSortField =
   | "import_order"
+  | "connected"
   | "name"
   | "company"
   | "created_at"
   | "source";
 export type PoolSortOrder = "asc" | "desc";
 
-export type PoolGroupField = "source" | "company" | "campaign" | "tags";
+export type PoolGroupField =
+  | "fit"
+  | "status"
+  | "source"
+  | "company"
+  | "headcount"
+  | "industry"
+  | "city"
+  | "campaign"
+  | "tags";
 export type PoolGroupOrder = "asc" | "desc" | "manual";
 
 export type PersistedPoolGrouping = {
+  /** First level. */
   field: PoolGroupField | null;
+  /** Groups inside groups, e.g. Fit then Headcount. Up to two more levels. */
+  thenBy?: PoolGroupField[];
   order: PoolGroupOrder;
   manualOrder: Record<string, string[]>;
 };
@@ -210,15 +227,49 @@ export function activityPriority(row: { open_profile?: boolean | null; linkedin_
 }
 
 export function defaultPoolGrouping(): PersistedPoolGrouping {
-  return { field: null, order: "asc", manualOrder: {} };
+  return { field: null, thenBy: [], order: "asc", manualOrder: {} };
+}
+
+/** Words for the order toggle. Fit, Status and Headcount run in their own order, not A to Z. */
+export function poolGroupOrderLabels(
+  field: PoolGroupField | null
+): { asc: string; desc: string } {
+  switch (field) {
+    case "fit":
+      return { asc: "Good first", desc: "Bad first" };
+    case "status":
+      return { asc: "Not contacted first", desc: "Booked first" };
+    case "headcount":
+      return { asc: "Smallest first", desc: "Largest first" };
+    default:
+      return { asc: "A → Z", desc: "Z → A" };
+  }
+}
+
+/** Most levels of groups inside groups. */
+export const POOL_GROUP_MAX_LEVELS = 3;
+
+/** The fields to group by, top level first, no repeats. */
+export function poolGroupFields(grouping: PersistedPoolGrouping): PoolGroupField[] {
+  if (!grouping.field) return [];
+  const fields: PoolGroupField[] = [grouping.field];
+  for (const field of grouping.thenBy ?? []) {
+    if (!fields.includes(field)) fields.push(field);
+  }
+  return fields.slice(0, POOL_GROUP_MAX_LEVELS);
 }
 
 export const POOL_GROUP_FIELDS: Array<{
   key: PoolGroupField;
   label: string;
 }> = [
+  { key: "fit", label: "Fit" },
+  { key: "status", label: "Status" },
   { key: "source", label: "Source" },
   { key: "company", label: "Company" },
+  { key: "headcount", label: "Headcount" },
+  { key: "industry", label: "Industry" },
+  { key: "city", label: "City" },
   { key: "campaign", label: "Campaign" },
   { key: "tags", label: "Tags" },
 ];
@@ -386,6 +437,11 @@ export type PoolGroupSection = {
   key: string;
   label: string;
   people: PoolPerson[];
+  /** 0 = top level, 1 = a group inside a group, and so on. */
+  depth?: number;
+  /** People in the group above (or the whole list at the top), for the share shown in brackets. */
+  parentTotal?: number;
+  children?: PoolGroupSection[];
 };
 
 export function poolSourceLabel(source: string): string {
@@ -534,6 +590,34 @@ export function poolGroupIdentity(
   field: PoolGroupField
 ): { key: string; label: string; rank: number } {
   switch (field) {
+    case "fit": {
+      // Same order campaigns use: Good, OK, not checked yet, Bad.
+      const rank = fitRank(row.fit);
+      if (!row.fit) return { key: "fit:none", label: "Not checked", rank };
+      return { key: `fit:${row.fit}`, label: fitOption(row.fit).label, rank };
+    }
+    case "status": {
+      // Pipeline order: Not contacted first, Booked last.
+      const status = row.outreach_status ?? "none";
+      const rank = POOL_OUTREACH_STATUS_OPTIONS.findIndex((o) => o.key === status);
+      return {
+        key: `status:${status}`,
+        label: POOL_OUTREACH_STATUS_OPTIONS[rank]?.label ?? "Not contacted",
+        rank: Math.max(rank, 0),
+      };
+    }
+    case "industry":
+    case "city": {
+      const value = (field === "industry" ? row.industry : row.city)?.trim() ?? "";
+      if (!value) {
+        return {
+          key: `${field}:none`,
+          label: field === "industry" ? "No industry" : "No city",
+          rank: 1,
+        };
+      }
+      return { key: `${field}:${value.toLowerCase()}`, label: value, rank: 0 };
+    }
     case "source": {
       const label = poolSourceLabel(row.source);
       return {
@@ -548,6 +632,21 @@ export function poolGroupIdentity(
         key: `company:${label.toLowerCase()}`,
         label,
         rank: row.company?.trim() ? 0 : 1,
+      };
+    }
+    case "headcount": {
+      // Rank by band size so groups run small to large, not A to Z.
+      const size = row.team_size?.trim() ?? "";
+      if (!size) {
+        return { key: "headcount:none", label: "No headcount", rank: 999 };
+      }
+      const index = SALES_NAV_HEADCOUNT_BANDS.findIndex(
+        (band) => band.label.toLowerCase() === size.toLowerCase()
+      );
+      return {
+        key: `headcount:${size.toLowerCase()}`,
+        label: size,
+        rank: index === -1 ? SALES_NAV_HEADCOUNT_BANDS.length : index,
       };
     }
     case "campaign": {
@@ -621,6 +720,53 @@ export function groupPoolRows(
   return sections.map(({ key, label, people }) => ({ key, label, people }));
 }
 
+/** Groups inside groups: each level splits the one above it. Keys carry the parent's key. */
+export function groupPoolRowsNested(
+  rows: PoolPerson[],
+  fields: PoolGroupField[],
+  order: PoolGroupOrder,
+  manualOrder: Record<string, string[]> = {},
+  depth = 0,
+  parentKey = ""
+): PoolGroupSection[] {
+  const [field, ...rest] = fields;
+  if (!field) return [];
+  return groupPoolRows(rows, field, order, manualOrder[field] ?? []).map((section) => {
+    const key = parentKey ? `${parentKey}/${section.key}` : section.key;
+    return {
+      ...section,
+      key,
+      depth,
+      parentTotal: rows.length,
+      children: rest.length
+        ? groupPoolRowsNested(section.people, rest, order, manualOrder, depth + 1, key)
+        : undefined,
+    };
+  });
+}
+
+export type PoolGroupedItem =
+  | { type: "header"; section: PoolGroupSection }
+  | { type: "row"; section: PoolGroupSection; row: PoolPerson };
+
+/** Flatten nested groups into table rows. A closed group hides everything inside it. */
+export function flattenPoolGroups(
+  sections: PoolGroupSection[],
+  collapsedKeys: Set<string>
+): PoolGroupedItem[] {
+  const items: PoolGroupedItem[] = [];
+  for (const section of sections) {
+    items.push({ type: "header", section });
+    if (collapsedKeys.has(section.key)) continue;
+    if (section.children?.length) {
+      items.push(...flattenPoolGroups(section.children, collapsedKeys));
+    } else {
+      for (const row of section.people) items.push({ type: "row", section, row });
+    }
+  }
+  return items;
+}
+
 export function comparePoolPeople(
   a: PoolPerson,
   b: PoolPerson,
@@ -642,6 +788,9 @@ export function comparePoolPeople(
       break;
     case "created_at":
       result = time(a.created_at) - time(b.created_at);
+      break;
+    case "connected":
+      result = time(a.connected_at) - time(b.connected_at);
       break;
     case "source":
       result = poolSourceLabel(a.source).localeCompare(poolSourceLabel(b.source));

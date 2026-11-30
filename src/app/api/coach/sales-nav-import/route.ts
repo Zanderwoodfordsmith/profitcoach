@@ -39,9 +39,12 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as SalesNavImportRequest;
 
   try {
+    // An admin on the coach's page (only admins may impersonate) can borrow Zander's Sales Navigator.
+    const byAdmin = Boolean(request.headers.get("x-impersonate-coach-id")?.trim());
     const { job, poolId, saveList } = await startSalesNavImport(
       auth.coachId,
-      body
+      body,
+      { allowBca: byAdmin }
     );
     return NextResponse.json({
       jobId: job.jobId,

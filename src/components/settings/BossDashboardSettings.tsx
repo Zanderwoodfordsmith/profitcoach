@@ -260,8 +260,8 @@ export function BossDashboardSettings({
     if (tab === "funnel" || tab === "get-clients") {
       router.replace(
         variant === "admin"
-          ? "/admin/campaigns?tab=magnets"
-          : "/coach/campaigns?tab=magnets"
+          ? "/admin/lead-magnets"
+          : "/coach/lead-magnets"
       );
       return;
     }

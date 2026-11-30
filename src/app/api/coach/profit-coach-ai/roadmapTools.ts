@@ -79,7 +79,7 @@ export const ROADMAP_TOOLS: Anthropic.Messages.Tool[] = [
         },
         app_path: {
           type: "string",
-          description: "App route this job relates to, e.g. /admin/linkedin",
+          description: "App route this job relates to, e.g. /admin/content",
         },
         checklist: {
           type: "array",

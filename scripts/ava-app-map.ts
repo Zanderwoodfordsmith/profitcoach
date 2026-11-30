@@ -43,9 +43,9 @@ const SKIP_ROUTES = new Set(["/coach/[...missing]", "/coach/page-not-available"]
  * Hidden by code the page itself doesn't show:
  * - /coach/signature*: Compass and Scorecard are admin-only; src/app/coach/layout.tsx sends coaches to Classroom.
  * - /coach/academy/compass: the old Classroom catalog, only reached from old links.
- * - /coach/prospects/open: a loading step that opens a person from the Pool.
+ * - /coach/pipeline/open: a loading step that opens a person from the Pool.
  */
-const HIDDEN_PREFIXES = ["/coach/signature", "/coach/academy/compass", "/coach/prospects/open"];
+const HIDDEN_PREFIXES = ["/coach/signature", "/coach/academy/compass", "/coach/pipeline/open"];
 
 type PageEntry = {
   path: string;
@@ -203,7 +203,7 @@ const SCHEMA = {
     tabs: {
       type: "array",
       description:
-        "Tabs inside this page, in screen order. Leave out the shared row of section tabs (e.g. the Get Calls tabs Lead Lists, Campaigns, Conversations… or the Win Clients tabs Calls, Pipeline, Scripts…), which link to other pages. path = the link that opens that tab, if the code shows one (e.g. /coach/campaigns?tab=pool), else null.",
+        "Tabs inside this page, in screen order. Leave out the shared row of section tabs (e.g. the Get Calls tabs Lead Lists, Campaigns, Conversations… or the Win Clients tabs Calls, Pipeline, Scripts…), which link to other pages. path = the link that opens that tab, if the code shows one (e.g. /coach/contacts), else null.",
       items: {
         type: "object",
         additionalProperties: false,

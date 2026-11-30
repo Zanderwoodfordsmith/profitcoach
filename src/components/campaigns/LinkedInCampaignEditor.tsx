@@ -588,7 +588,7 @@ export function LinkedInCampaignEditor() {
     if (!campaign?.source_playbook_id) return;
     const magnet = magnetForPlaybookId(campaign.source_playbook_id);
     if (!magnet) return;
-    router.replace(`${prefix}/campaigns/magnets/${magnet.id}`);
+    router.replace(`${prefix}/lead-magnets/${magnet.id}`);
   }, [campaign, prefix, router]);
 
   const statusCounts = useMemo(() => {

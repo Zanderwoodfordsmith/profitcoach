@@ -180,7 +180,8 @@ export async function POST(request: Request) {
         break;
       case "import":
         if (!body.id) return fail("Missing searches.");
-        await importSearches(body.id, userId, body.picks);
+        // text: BCA's note to the coach, into their Prospects chat (job 322).
+        await importSearches(body.id, userId, body.picks, body.text);
         break;
       case "edit_search": {
         if (!body.id || !body.searchIds?.length) return fail("Missing list.");

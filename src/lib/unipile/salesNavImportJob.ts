@@ -45,7 +45,7 @@ import {
   nextUnipileUrlSearchCursor,
   salesNavUrlForUnipile,
 } from "@/lib/unipile/linkedinSearchCursor";
-import { requireLiveLinkedInUnipileAccount } from "@/lib/unipile/linkedinSearchAccount";
+import { salesNavSearchAccount } from "@/lib/unipile/linkedinSearchAccount";
 import { mapUnipileSearchItem } from "@/lib/unipile/salesNavLeads";
 
 const UNIPILE_PAGE_SIZE = 100;
@@ -144,6 +144,8 @@ function searchTotalCount(
 
 export async function createUnipileSalesNavImportJob(opts: {
   coachId: string;
+  /** BCA started it: may run on Zander's Sales Navigator when the coach has none (29 Nov). */
+  allowBca?: boolean;
   salesNavUrl: string;
   name?: string | null;
   takePages?: number;
@@ -171,7 +173,7 @@ export async function createUnipileSalesNavImportJob(opts: {
     );
   }
 
-  const unipileAccountId = await requireLiveLinkedInUnipileAccount(opts.coachId);
+  const { accountId: unipileAccountId } = await salesNavSearchAccount(opts.coachId, { allowBca: Boolean(opts.allowBca) });
   await supersedeRunningSalesNavImports({ coachId: opts.coachId });
 
   const requestedTakePages = normalizeRequestedTakePages(opts.takePages);

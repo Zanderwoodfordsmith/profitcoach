@@ -16,7 +16,7 @@ type PageRow = {
 
 /**
  * The coach's public pages in one place: open one to change its words on the page itself,
- * or copy its link. Shown in Win Clients → Calls → Booking pages and Get Calls → Toolkit → Links.
+ * or copy its link. Shown in Get Calls → Calls → Booking pages and Get Calls → Toolkit → Links.
  * Each calendar's booking page is edited from its own row there (CalendarPageButtons).
  */
 export function YourPagesCard({ slug, appOrigin }: { slug: string; appOrigin: string }) {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { POOL_COLUMN_LAYOUT_VERSION } from "./poolPeople";
 import {
+  createAllPoolTableViewSettings,
   createDefaultPoolTableViewSettings,
   normalizePoolTableViewSettings,
   poolTableViewSettingsEqual,
@@ -101,7 +102,7 @@ describe("pool table views", () => {
     assert.equal(settings.industryFilter, "Plumber");
   });
 
-  it("folds title company website into the name cell and keeps Contact Info", () => {
+  it("resets views saved before the 30 Nov layout to the new default columns", () => {
     const settings = normalizePoolTableViewSettings({
       columnVisibility: {
         title: true,
@@ -126,10 +127,20 @@ describe("pool table views", () => {
     assert.equal(settings.columnVisibility.title, false);
     assert.equal(settings.columnVisibility.company, false);
     assert.equal(settings.columnVisibility.website, false);
-    assert.equal(settings.columnVisibility.contact_info, true);
+    assert.equal(settings.columnVisibility.contact_info, false);
+    assert.equal(settings.columnVisibility.source, false);
+    assert.equal(settings.columnVisibility.linkedin, false);
+    assert.equal(settings.columnVisibility.headcount, true);
     assert.equal(settings.columnVisibility.address, false);
     assert.equal(settings.columnLayoutVersion, POOL_COLUMN_LAYOUT_VERSION);
-    assert.equal(settings.columnOrder[0], "contact_info");
+    assert.deepEqual(settings.columnOrder.slice(0, 6), [
+      "fit",
+      "headcount",
+      "tags",
+      "status",
+      "campaign",
+      "created_at",
+    ]);
   });
 
   it("drops legacy email and phone columns", () => {
@@ -149,7 +160,7 @@ describe("pool table views", () => {
       },
       columnOrder: ["email", "phone", "source"],
     } as never);
-    assert.equal(settings.columnVisibility.contact_info, true);
+    assert.equal(settings.columnVisibility.contact_info, false);
     assert.equal(
       settings.columnOrder.includes("email" as never),
       false
@@ -218,7 +229,43 @@ describe("pool table views", () => {
     assert.equal(settings.sortField, "name");
   });
 
+  it("moves Connections lists on the old default to newest connection first", () => {
+    const settings = normalizePoolTableViewSettings({
+      sortField: "import_order",
+      sortOrder: "asc",
+      sortVersion: 1,
+      smartTemplate: "connections",
+    });
+    assert.equal(settings.sortField, "connected");
+    assert.equal(settings.sortOrder, "desc");
+  });
+
+  it("keeps a sort someone picked on a Connections list", () => {
+    const settings = normalizePoolTableViewSettings({
+      sortField: "name",
+      sortOrder: "asc",
+      sortVersion: 1,
+      smartTemplate: "connections",
+    });
+    assert.equal(settings.sortField, "name");
+  });
+
   it("defaults new views to Sales Nav order", () => {
     assert.equal(createDefaultPoolTableViewSettings().sortField, "import_order");
+  });
+
+  it("groups All by fit (30 Nov); other tabs start ungrouped", () => {
+    assert.equal(createAllPoolTableViewSettings().grouping.field, "fit");
+    assert.equal(createDefaultPoolTableViewSettings().grouping.field, null);
+    // A saved All tab from before moves to fit once...
+    const old = { grouping: { field: null, thenBy: [], order: "asc", manualOrder: {} } };
+    assert.equal(normalizePoolTableViewSettings(old, { allView: true }).grouping.field, "fit");
+    assert.equal(normalizePoolTableViewSettings(old).grouping.field, null);
+    // ...keeps a grouping the coach chose...
+    const byCompany = { grouping: { field: "company", thenBy: [], order: "asc", manualOrder: {} } };
+    assert.equal(normalizePoolTableViewSettings(byCompany, { allView: true }).grouping.field, "company");
+    // ...and stays ungrouped once the coach turns grouping off.
+    const turnedOff = normalizePoolTableViewSettings({ ...createAllPoolTableViewSettings(), grouping: old.grouping });
+    assert.equal(normalizePoolTableViewSettings(turnedOff, { allView: true }).grouping.field, null);
   });
 });

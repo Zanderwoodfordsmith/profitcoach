@@ -20,6 +20,10 @@ export type AudienceListSummary = {
   from_pool_import: boolean;
   /** The Sales Navigator search this list was imported from, when it came from one. */
   sales_nav_url?: string | null;
+  /** BCA released it from Ava's plan and the coach hasn't opened it yet (job 322): shows New. */
+  bca_new?: boolean;
+  /** Where the coach dragged this list's tab on Contacts (0 = first); null until they move one. */
+  tab_order?: number | null;
 };
 
 export function audienceItemSourceLabel(source: string): string {

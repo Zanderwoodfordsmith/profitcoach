@@ -157,7 +157,8 @@ function remapPath(pathname: string, target: "admin" | "coach"): string | null {
   if (matchesPrefix(pathname, "/coach/settings")) {
     return `/admin/account${pathname.slice("/coach/settings".length)}`;
   }
-  if (matchesPrefix(pathname, "/coach/contacts")) {
+  // A client's pages under /coach/contacts/<id>; /coach/contacts itself is the Contacts tab.
+  if (pathname.startsWith("/coach/contacts/")) {
     return `/admin/clients${pathname.slice("/coach/contacts".length)}`;
   }
   if (matchesPrefix(pathname, "/coach/clients")) {

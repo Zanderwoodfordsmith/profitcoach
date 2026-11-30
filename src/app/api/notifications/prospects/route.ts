@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   }
 
   const coachId = auth.userId;
-  const prospectsHref = "/coach/prospects";
+  const prospectsHref = "/coach/pipeline";
 
   const baseColumns =
     "id, full_name, email, business_name, job_title, prospect_status, type, created_at";

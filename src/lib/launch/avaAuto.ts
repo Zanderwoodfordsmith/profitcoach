@@ -24,11 +24,12 @@ import { keywordsOnlyExclude, parseSalesNavSearchUrl } from "@/lib/salesNavigato
 import { summarizeSalesNavSearch } from "@/lib/salesNavigator/salesNavSearchSummary";
 import { startSalesNavImport } from "@/lib/salesNavigator/startImport";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { requireLiveLinkedInUnipileAccount } from "@/lib/unipile/linkedinSearchAccount";
+import { BCA_SALES_NAV_PROFILE_ID, requireLiveLinkedInUnipileAccount } from "@/lib/unipile/linkedinSearchAccount";
 
 import { avaWorkFor, fillableAnswer, missingFor, pageScope } from "./avaWork";
 import { inputPrint, withOpenDrafts } from "./drafts";
-import { goodPeople, inBatches, judgeList, listBrief, proposeListFixes, rankSearches, searchSample } from "./listQuality";
+import { markListNewForCoach, noteCoachAboutProspects } from "./prospectsRelease";
+import { inBatches, judgeList, listBrief, listScore, MIN_CHECKED, proposeListFixes, QUALITY_SAMPLE, rankSearches, searchSample } from "./listQuality";
 import { whatNextMessage } from "./whatNext";
 import {
   add,
@@ -59,8 +60,8 @@ export const LIST_SCOPE = "lead-list";
 
 /** People on a coach's list: aim for 1,000 to 2,500, and 200 at least (20 Nov: messages still go out in a thin market). */
 export const LIST_TARGET = { floor: 200, aim: 1_000, most: 2_500 };
-/** Up to 20 lists, so each sector can split into the things those firms make (19 Nov). Sizes stay together, 1 to 50 (Zander, 21 Nov). */
-const MAX_LISTS = 20;
+/** Ava plans and tests up to 12 lists, then shows her best 6 (Zander, 30 Nov: 20 was too many). Sizes stay together, 1 to 50 (21 Nov). */
+const MAX_LISTS = 12;
 
 /** The writing rules ban dashes as punctuation; the model still slips them in. */
 function plain(text: string): string {
@@ -247,8 +248,8 @@ The base search is added for you on every list: 2nd and 3rd degree connections, 
 
 What a good plan looks like:
 - 2 to ${MAX_LISTS} separate lists, never more than ${MAX_LISTS}: cover every sector in the list box before splitting any further. Split by sub-sector, so each list is clean and the coach can see what's in it. Example (Paul Hamnett, gyms): "Gyms", "Padel, tennis and squash clubs", "Boutique fitness studios".
-- Go deep. Break each sector into the things those firms actually make or do, and give each its own list with its own words. Example (drinks): "Spirits" (vodka, whisky, whiskey, gin, rum, distillery), "Wine" (wine, wines, vineyard, winery), "Beer and cider" (brewery, brewing, ales, cider), "Tea and coffee" (tea, coffee, roasters), "Soft drinks" (juice, kombucha, soda, cordial).
-- One way in per list: company-name words OR an industry, not both (Zander's rule, 21 Nov). Both together shrinks the list far too much, and LinkedIn's industry labels are often wrong, so a company-name list almost never gets an industry. An industry on its own is a good list when it only holds the coach's market (for example Distilleries, Breweries, Wineries; exact names from the industry list below). Rarely, an industry list can take a few company-name words to narrow it. When a word also names shops, cafés or salons (coffee, tea, bakery, beauty), leave those out with exclude words (shop, café, cafe, salon) instead of adding an industry. Never use broad industries (Manufacturing, Retail, Wholesale) on their own.
+- Every list is tested (counted, and ${QUALITY_SAMPLE} people checked), then only the best 6 are shown first, so give each list a real chance of being one of them. Split a sector only where its firms name themselves differently and would take a different message. Example (drinks): "Spirits" (vodka, whisky, whiskey, gin, rum, distillery), "Wine" (wine, wines, vineyard, winery), "Beer and cider" (brewery, brewing, ales, cider). Never make tiny lists just to cover every niche.
+- One way in per list, most of the time: company-name words OR an industry (Zander's rule, 21 Nov). Both together often shrinks the list too much, and LinkedIn's industry labels are often wrong. The exception (Zander, 30 Nov): a niche whose company words other trades share too (racing, performance, classic) can take an industry group plus company-name words, which is often the cleanest list. Example (motorsport): Motor Vehicle Manufacturing, Motor Vehicle Parts Manufacturing, Retail Motor Vehicles, Vehicle Repair and Maintenance, Wholesale Motor Vehicles and Parts, with motorsport, racing, performance, classic, restoration, tuning, motorcycles: 702 people and 23 of 30 fitting, against 9 of 30 for the words alone. The connection note's business type and location keep a mixed list personal. An industry on its own is a good list when it only holds the coach's market (for example Distilleries, Breweries, Wineries; exact names from the industry list below). Rarely, an industry list can take a few company-name words to narrow it. When a word also names shops, cafés or salons (coffee, tea, bakery, beauty), leave those out with exclude words (shop, café, cafe, salon) instead of adding an industry. Never use broad industries (Manufacturing, Retail, Wholesale) on their own.
 - Staff size: use 1 to 50 (both "1-10" and "11-50" in the same list) for almost every list, about 95% of the time. 11 to 50 is the ideal client, but many industries have few firms at 11 to 50 on LinkedIn, and many owners never link their staff, so a 30-person firm often shows as 1 to 10. We find each firm's real size when the list comes in, and the coach can filter to 11 to 50 later. Never split a list by size or because it is big, and never make separate 1 to 10 lists. Add "51-200" only when the list box asks for bigger firms.
 - Aim for ${LIST_TARGET.aim.toLocaleString("en-GB")} to ${LIST_TARGET.most.toLocaleString("en-GB")} people in total. ${LIST_TARGET.floor} is the least, so messages can still go out in a thin market. A big list (5,000 people or more) is fine: the import gets past LinkedIn's 2,500 a search on its own, so never split a list for size.
 - Team sizes allowed: "1-10", "11-50", "51-200", "201-500".
@@ -303,7 +304,7 @@ Return the whole new plan, every list you keep, in the same JSON. In "thinking",
     }
   }
 
-  // Ava checks 10 people from each list, then the lists go in order of good people (size × share that fit),
+  // Ava checks 30 people from each list, then the lists go in order of listScore (fit less half the misfits),
   // so a small or noisy list is never the first to go out; then tick from the top up to 2,500 people.
   const brief = listBrief(row);
   const qualities = await Promise.all(planned.map((p, i) => judgeList(brief, p.draft, counted.samples[i] ?? [])));
@@ -339,7 +340,7 @@ Return the whole new plan, every list you keep, in the same JSON. In "thinking",
     coachId,
     jobKey: LIST_SCOPE,
     kind: "searches",
-    body: accountId ? "" : "Their LinkedIn isn't connected, so nothing can import yet.",
+    body: accountId ? "" : "Their LinkedIn isn't connected yet. Imports run on Zander's Sales Navigator for now.",
     payload: {
       searches,
       dropped: dropped.length ? dropped : undefined,
@@ -374,7 +375,7 @@ const LIST_SIZE_RULES = `How to fix the plan now you know the sizes:
 - A list under ${SMALL_LIST} people is too small for an automated campaign on its own, and must never be the first list. For each one:
   1. Widen it: if it has company-name words AND an industry, take the industry off (one way in per list). Or add more of the words those firms really put in their names (singular, plural, -ing, the products they make).
   2. Or combine it with a similar list that takes the same message (cookies + crisps + snacks → one snacks list). Never combine lists that need a different message.
-  3. If neither works, keep it as it is, low in the order: a small, specific list is still useful for a one-off campaign. Drop a list only when it's off the coach's market. (Lists where 3 or fewer in 10 people fit are dropped after the quality check.)
+  3. If neither works, keep it as it is, low in the order: a small, specific list is still useful for a one-off campaign. Drop a list only when it's off the coach's market. (Lists where fewer than 4 in 10 people fit are dropped after the quality check.)
 - Never split a list because it's big. Lists over 2,500 are fine: the import gets past LinkedIn's limit itself.
 - Aim for 500 or more people a list where the market allows, and ${LIST_TARGET.aim.toLocaleString("en-GB")} to ${LIST_TARGET.most.toLocaleString("en-GB")} in total.
 - Put the biggest, cleanest lists first. The first list is the one the coach starts with, so make it the strongest.
@@ -411,8 +412,7 @@ function buildPlannedLists(lists: PlannedList[] | undefined, region: string): { 
 
 const SIZE_BANDS = ["1-10", "11-50", "51-200", "201-500"];
 
-/** Zander Demo: holds Zander's own LinkedIn with Sales Navigator, used only to count searches (21 Nov). */
-const BCA_COUNT_PROFILE_ID = "5cb89c87-88a9-4cfc-9f95-9591f74f8529";
+const BCA_COUNT_PROFILE_ID = BCA_SALES_NAV_PROFILE_ID;
 
 /**
  * Counts for these searches: on the coach's LinkedIn first. When that gives
@@ -450,14 +450,14 @@ async function countSearches(
 }
 
 /**
- * A list that bad goes (Zander, 23 Nov): 3 or fewer in 10 of the people Ava
- * checked fit, after her fix has had its try. It needs 6 or more checked, so a
+ * A list that bad goes (Zander, 23 Nov): fewer than 4 in 10 of the people Ava
+ * checked fit, after her fix has had its try. It needs MIN_CHECKED or more checked, so a
  * thin sample can't drop it, and a plan never loses every list. Lists BCA
  * edits by hand are never dropped. Dropped lists are kept aside to show why.
  */
 function dropBadLists(searches: ProspectSearchDraft[]): { kept: ProspectSearchDraft[]; dropped: ProspectSearchDraft[] } {
   const bad = (s: ProspectSearchDraft) =>
-    Boolean(s.quality && s.quality.checked >= 6 && listFitLabel(s.quality.fit, s.quality.checked) === "bad");
+    Boolean(s.quality && s.quality.checked >= MIN_CHECKED && listFitLabel(s.quality.fit, s.quality.checked) === "bad");
   const kept = searches.filter((s) => !bad(s));
   if (!kept.length) return { kept: searches, dropped: [] };
   const stamp = Date.now().toString(36);
@@ -470,8 +470,8 @@ function dropBadLists(searches: ProspectSearchDraft[]): { kept: ProspectSearchDr
  * people word their profiles and tests up to 3 different changes the way
  * Zander's keyword lesson does: company words to leave out, a keyword NOT
  * (shop OR café), a keyword the good ones use (manufacturer OR producer).
- * LinkedIn counts each try and she checks 10 new people from across it. The
- * try with the most good people goes in, only when more of them fit and the
+ * LinkedIn counts each try and she checks 30 new people from across it. The
+ * try with the best listScore goes in, only when more of them fit and the
  * list stays over 300; otherwise the old search stays, with what she tried.
  * A list she has already tried keeps its result until the list is edited.
  */
@@ -486,7 +486,8 @@ async function fixWeakLists(
   return inBatches(searches, 3, async (s) => {
       const q = s.quality;
       const bad = q ? q.people.filter((p) => (p.label ?? (p.fit ? "good" : "bad")) === "bad").length : 0;
-      if (s.fix || !q || q.checked < 6 || bad < 2 || s.size === null || s.size < SMALL_LIST) return s;
+      // A pattern, not one odd person: 2 in 10 or more of those checked are Bad.
+      if (s.fix || !q || q.checked < MIN_CHECKED || bad < Math.max(2, q.checked * 0.2) || s.size === null || s.size < SMALL_LIST) return s;
       const old = summarizeSalesNavSearch(s.url);
       const keywords = parseSalesNavSearchUrl(s.url).keywordsBoolean ?? "";
       const before = { fit: q.fit, checked: q.checked, size: s.size };
@@ -534,11 +535,11 @@ async function fixWeakLists(
       // LinkedIn stopped answering before any try was counted: try again next time.
       if (!results.some((r) => r.quality)) return s;
       const share = q.fit / q.checked;
-      // A try needs 6 or more people checked to count (a short sample is noise).
+      // A try needs MIN_CHECKED or more people checked to count (a short sample is noise).
       const better = results.filter(
-        (r) => r.url && r.size !== null && r.size >= SMALL_LIST && r.quality && r.quality.checked >= 6 && r.quality.fit / r.quality.checked > share
+        (r) => r.url && r.size !== null && r.size >= SMALL_LIST && r.quality && r.quality.checked >= MIN_CHECKED && r.quality.fit / r.quality.checked > share
       );
-      const best = better.sort((x, y) => goodPeople({ size: y.size, quality: y.quality ?? undefined }) - goodPeople({ size: x.size, quality: x.quality ?? undefined }))[0];
+      const best = better.sort((x, y) => listScore({ size: y.size, quality: y.quality ?? undefined }) - listScore({ size: x.size, quality: x.quality ?? undefined }))[0];
       const tries = results.map((r) => ({
         change: r.change,
         ...(r.quality && r.size !== null ? { after: { fit: r.quality.fit, checked: r.quality.checked, size: r.size } } : {}),
@@ -649,7 +650,7 @@ export async function sizeProspectSearches(id: string, userId: string | null): P
       "LinkedIn wouldn't count these. Counting needs Sales Navigator on the coach's LinkedIn or on Zander's (connected on Zander Demo). Check that one is still connected."
     );
   }
-  // Ava checks 10 people from each list, then the lists go in order of good people (size × share that fit).
+  // Ava checks 30 people from each list, then the lists go in order of listScore (fit less half the misfits).
   const brief = listBrief(row);
   const qualities = await Promise.all(list.map((s, i) => judgeList(brief, s, counted.samples[i] ?? [])));
   const { kept, dropped } = dropBadLists(
@@ -661,7 +662,7 @@ export async function sizeProspectSearches(id: string, userId: string | null): P
         if (counted.sizes[i] === null) return s;
         // A short sample (LinkedIn stopped answering part way) never replaces a full check.
         const fresh = qualities[i];
-        const quality = fresh && (fresh.checked >= 6 || !s.quality) ? fresh : s.quality;
+        const quality = fresh && (fresh.checked >= MIN_CHECKED || !s.quality) ? fresh : s.quality;
         return { ...s, size: counted.sizes[i], roughSize: counted.rough, quality };
       })
     )
@@ -682,7 +683,13 @@ export async function sizeProspectSearches(id: string, userId: string | null): P
  * LinkedIn. One import runs at a time per coach (a new one replaces a running
  * one), so the first starts now and the rest wait for continueListImports.
  */
-export async function importSearches(id: string, userId: string | null, picks?: { id: string; on: boolean }[]): Promise<ActivityItem> {
+export async function importSearches(
+  id: string,
+  userId: string | null,
+  picks?: { id: string; on: boolean }[],
+  /** BCA's note to the coach, into their Support chat about Prospects (job 322). */
+  message?: string
+): Promise<ActivityItem> {
   const item = await getItem(id);
   if (item.kind !== "searches" || item.status !== "open") throw new Error("These searches aren't waiting any more.");
   const chosen = new Map((picks ?? []).map((p) => [p.id, p.on]));
@@ -690,17 +697,19 @@ export async function importSearches(id: string, userId: string | null, picks?: 
   const toImport = searches.filter((s) => s.on);
   if (!toImport.length) throw new Error("Tick at least one list to import.");
   const first = toImport[0];
-  const started = await startSalesNavImport(item.coach_id, { salesNavUrl: first.url, name: first.label, saveListName: first.label });
+  const started = await startSalesNavImport(item.coach_id, { salesNavUrl: first.url, name: first.label, saveListName: first.label }, { allowBca: true });
+  await markListNewForCoach(started.saveList.id as string);
   const edited = searches.some((s, i) => s.on !== (item.payload.searches ?? [])[i]?.on);
   await resolve(id, "saved", userId, {
     edited: item.edited || edited,
     payload: { ...item.payload, searches, imported: [{ label: first.label, list: started.saveList.id as string }] },
   });
+  const noted = userId && message?.trim() ? await noteCoachAboutProspects(item.coach_id, userId, message).catch(() => false) : false;
   return add({
     coachId: item.coach_id,
     jobKey: item.job_key,
     kind: "event",
-    body: `Importing ${toImport.map((s) => s.label).join(", ")} into their Pool, one list at a time. The coach checks the list once it's in.`,
+    body: `Importing ${toImport.map((s) => s.label).join(", ")} into their Prospects, one list at a time, each marked New.${noted ? " Your message went into their Prospects chat." : ""}`,
     createdBy: userId,
   });
 }
@@ -727,7 +736,8 @@ export async function continueListImports(): Promise<number> {
       .in("status", ["pending", "running"]);
     if (count) continue;
     try {
-      const run = await startSalesNavImport(row.coach_id, { salesNavUrl: next.url, name: next.label, saveListName: next.label });
+      const run = await startSalesNavImport(row.coach_id, { salesNavUrl: next.url, name: next.label, saveListName: next.label }, { allowBca: true });
+      await markListNewForCoach(run.saveList.id as string);
       await supabaseAdmin
         .from("launch_job_activity")
         .update({ payload: { ...row.payload, imported: [...imported, { label: next.label, list: run.saveList.id as string }] } })

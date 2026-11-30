@@ -119,7 +119,7 @@ const bossProgrammeLinks = [
     hint: "Full 50-question report with coach + level preview controls.",
   },
   {
-    href: "/admin/prospects",
+    href: "/admin/pipeline",
     label: "Internal prospect dashboard",
     hint: "Open prospects, then select a prospect record.",
   },

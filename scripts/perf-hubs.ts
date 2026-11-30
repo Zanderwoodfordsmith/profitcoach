@@ -23,16 +23,16 @@ const FRESH_BUDGET_MS = 500;
 const CLICK_BUDGET_MS = 100;
 
 const TABS: [string, string][] = [
-  ["Prospects", "/coach/campaigns?tab=pool"],
+  ["Prospects", "/coach/contacts"],
   ["Campaigns", "/coach/campaigns"],
   ["Conversations", "/coach/conversations"],
-  ["Content", "/coach/linkedin"],
+  ["Content", "/coach/content"],
   ["Newsletter", "/coach/newsletters"],
-  ["Lead Magnets", "/coach/campaigns?tab=magnets"],
+  ["Lead Magnets", "/coach/lead-magnets"],
   ["Calls", "/coach/calls"],
-  ["Pipeline", "/coach/prospects"],
-  ["Scripts", "/coach/script"],
-  ["Call Practice", "/coach/script/simulator"],
+  ["Pipeline", "/coach/pipeline"],
+  ["Scripts", "/coach/scripts"],
+  ["Call Practice", "/coach/call-practice"],
   ["Scoreboard", "/coach/scoreboard"],
 ];
 
@@ -97,7 +97,7 @@ async function main() {
   }
 
   // Clicks: start on each hub, then click every tab in its bar in turn.
-  for (const start of ["/coach/campaigns?tab=pool", "/coach/calls"]) {
+  for (const start of ["/coach/contacts", "/coach/calls"]) {
     await page.goto(`${BASE}${start}`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(5000);
     const nav = () => page.locator('nav[aria-label$="tools"]').first();

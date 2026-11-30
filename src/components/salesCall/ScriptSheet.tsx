@@ -176,7 +176,7 @@ function Message({ block, fill }: { block: Extract<Block, { type: "message" }>; 
 /** A link to another script, under /coach or /admin, whichever the coach is on. */
 function See({ block }: { block: Extract<Block, { type: "see" }> }) {
   const prefix = usePathname()?.startsWith("/admin") ? "/admin" : "/coach";
-  const href = `${prefix}/script/${block.script}${block.part ? `?part=${block.part}` : ""}`;
+  const href = `${prefix}/scripts/${block.script}${block.part ? `?part=${block.part}` : ""}`;
   return (
     <Link href={href} className={`inline-flex items-center gap-1.5 text-[#0c5290] hover:underline ${BODY}`}>
       {block.text}

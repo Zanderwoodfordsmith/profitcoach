@@ -1,3 +1,4 @@
+import { ownedImportList } from "@/lib/leadLists/importIntoList";
 import {
   createCoachAudienceList,
   defaultPoolImportListName,
@@ -88,25 +89,29 @@ export function planGoogleSearchImport(
 
 export async function startGoogleSearchImport(
   coachId: string,
-  plan: GoogleSearchImportPlan
+  plan: GoogleSearchImportPlan,
+  /** Fill this list the coach already has open, instead of making a new one. */
+  opts: { saveListId?: string } = {}
 ) {
   const pool = await ensureCoachPool(coachId);
-  const saveList = await createCoachAudienceList({
-    coachId,
-    name: plan.saveListName,
-    source: "google_search",
-    filters: {
-      from_pool_import: true,
-      search_term: plan.searchTerm,
-      search_terms: plan.searchTerms,
-      queries: plan.queries,
-      location: plan.location.locationQuery,
-      country_code: plan.location.countryCode,
-      state_code: plan.location.stateCode,
-      max_results: plan.maxResults,
-      list_cap: MAX_LIST_ITEMS_TOTAL,
-    },
-  });
+  const saveList =
+    (await ownedImportList(coachId, opts.saveListId)) ??
+    (await createCoachAudienceList({
+      coachId,
+      name: plan.saveListName,
+      source: "google_search",
+      filters: {
+        from_pool_import: true,
+        search_term: plan.searchTerm,
+        search_terms: plan.searchTerms,
+        queries: plan.queries,
+        location: plan.location.locationQuery,
+        country_code: plan.location.countryCode,
+        state_code: plan.location.stateCode,
+        max_results: plan.maxResults,
+        list_cap: MAX_LIST_ITEMS_TOTAL,
+      },
+    }));
   const job = await createGoogleSearchJob({
     coachId,
     listId: pool.id,

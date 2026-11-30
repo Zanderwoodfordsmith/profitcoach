@@ -10,9 +10,8 @@ import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import type { PageTourStep } from "./pageTours";
 import { startCustomTour } from "./SectionTour";
 
-/** Zander's referral link: two months of Sales Navigator free (20 Nov). */
-const SALES_NAV_REFERRAL_URL =
-  "https://www.linkedin.com/premium/redeem/?upsellOrderOrigin=sn_referral_promotion&coupon=rbt8JKG-x&customKey=ref_s&redeemTypeV2=REFERRAL_COUPON";
+/** Help answer holding the current referral links (each works once and expires, so they live there). */
+const SALES_NAV_FREE_HREF = "/coach/support?tab=help&a=sales-nav-free";
 
 const ABOUT_YOU_HREF = "/coach/blueprint/about";
 
@@ -57,7 +56,7 @@ function copyFor(need: Need, left: number): { text: string; button: string } {
       };
     case "sales_navigator":
       return {
-        text: "We build your prospect lists in LinkedIn Sales Navigator. Get 2 months free with our link.",
+        text: "We build your prospect lists in LinkedIn Sales Navigator. Get 2 months free with one of our links.",
         button: "Get 2 months free",
       };
   }
@@ -192,16 +191,9 @@ export function CoachSetupBar({
           {copy.button}
         </Link>
       ) : need === "sales_navigator" ? (
-        <button
-          type="button"
-          onClick={() => {
-            window.open(SALES_NAV_REFERRAL_URL, "_blank", "noopener,noreferrer");
-            setOpened(true);
-          }}
-          className={primary}
-        >
+        <Link href={SALES_NAV_FREE_HREF} onClick={() => setOpened(true)} className={primary}>
           {copy.button}
-        </button>
+        </Link>
       ) : (
         <button type="button" onClick={() => void connect()} disabled={busy} className={primary}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

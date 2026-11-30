@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     maxResults?: number;
     maxPlaces?: number;
     saveListName?: string;
+    saveListId?: string;
   };
 
   const plan = planGoogleSearchImport({
@@ -42,7 +43,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const started = await startGoogleSearchImport(auth.coachId, plan);
+    const started = await startGoogleSearchImport(auth.coachId, plan, {
+      saveListId: body.saveListId,
+    });
     return NextResponse.json({
       jobId: started.jobId,
       status: "running" as const,

@@ -895,9 +895,9 @@ function AvaNavMark({ mark }: { mark: "open" | "ready" | null }) {
  */
 const LIVES_IN_APP: Record<string, { text: string; href: string; label: string }> = {
   lists: {
-    text: "Your lists live in Prospects. This page shows the plan and what came in. To change who's on a list, or to tag people VIP or Referral, use Prospects.",
-    href: "/coach/campaigns?tab=pool",
-    label: "Open Prospects",
+    text: "Your lists live in Contacts. This page shows the plan and what came in. To change who's on a list, or to tag people VIP or Referral, use Contacts.",
+    href: "/coach/contacts",
+    label: "Open Contacts",
   },
   campaigns: {
     text: "Your campaigns run in Get Calls, under Campaigns. Changes on this page don't change a campaign that's already running, so make them in Campaigns.",

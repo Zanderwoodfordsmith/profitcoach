@@ -500,7 +500,8 @@ function NeedsBadge({ needs }: { needs: "zander" | "pam" }) {
 
 /* ---------- Answer text: paragraphs and [label](url) links ---------- */
 
-const LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
+/** [label](url) links and **bold** text. */
+const LINK = /\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*/g;
 
 const STEP = /^\d+\.\s+/;
 
@@ -529,6 +530,11 @@ function renderInline(text: string): ReactNode[] {
   for (const m of text.matchAll(LINK)) {
     const start = m.index ?? 0;
     if (start > last) out.push(text.slice(last, start));
+    last = start + m[0].length;
+    if (m[3]) {
+      out.push(<strong key={start}>{m[3]}</strong>);
+      continue;
+    }
     const href = m[2];
     const external = /^https?:/.test(href);
     out.push(
@@ -542,7 +548,6 @@ function renderInline(text: string): ReactNode[] {
         </Link>
       )
     );
-    last = start + m[0].length;
   }
   if (last < text.length) out.push(text.slice(last));
   return out;

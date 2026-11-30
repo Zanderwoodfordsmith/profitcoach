@@ -19,6 +19,7 @@ import { ensurePracticeKnowledge, patchPracticeKnowledge, saveBuiltSection } fro
 import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 
 import type { AgentShow, AgentToolDef, AgentToolInput } from "../types";
+import { isDraft, readableBlueprint } from "./blueprintRead";
 import { AgentToolError, bool, coachOf, num, str } from "./util";
 
 /**
@@ -181,14 +182,14 @@ export const blueprintAvaTools: AgentToolDef[] = [
     label: "Looking at the blueprint",
     needsCoach: true,
     description:
-      "The coach's whole Practice Blueprint at a glance: every page and section in order, whether it holds the coach's answers or copy BCA wrote, its status (to do, review, done), who it waits on, and how many answers are still open. Pass the page they are on to have it listed first.",
+      "The coach's whole Practice Blueprint at a glance: every page and section in order, whether it holds the coach's answers or copy BCA wrote, its status (to do, review, done), who it waits on, and how many answers are still open. unreleased_draft (admin only) means Ava's launch draft is written but not released to the coach yet. Pass the page they are on to have it listed first.",
     input_schema: {
       type: "object",
       properties: { page: { type: "string", description: 'Page slug they are on, e.g. "offer"' } },
     },
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
-      const row = await ensurePracticeKnowledge(coach.id);
+      const row = await readableBlueprint(ctx);
       const first = pageSlug(input);
       const pages = BLUEPRINT_GROUPS.flatMap((group) => group.pages)
         .filter((page) => page.sections.some((s) => s.face !== "stored"))
@@ -205,7 +206,9 @@ export const blueprintAvaTools: AgentToolDef[] = [
               holds: ref.section.source === "we_build" ? "copy BCA wrote" : "the coach's answers",
               status: work.tracked ? work.status : "optional",
               waiting_on: work.owner,
-              ...(ref.section.source === "we_build" ? { written: Boolean(row.built_sections[ref.key]) } : { open_answers: open }),
+              ...(ref.section.source === "we_build"
+                ? { written: Boolean(row.built_sections[ref.key]), unreleased_draft: isDraft(row.built_sections[ref.key]) }
+                : { open_answers: open }),
             };
           }),
         }));
@@ -259,7 +262,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
     label: "Reading the section",
     needsCoach: true,
     description:
-      "One Blueprint section in full. For answer sections: every answer with its label, example and why we ask (structured answers come back raw too, so you can keep their shape). For written sections: the copy as Markdown and when it was written.",
+      "One Blueprint section in full. For answer sections: every answer with its label, example and why we ask (structured answers come back raw too, so you can keep their shape). For written sections: the copy as Markdown and when it was written; unreleased_draft (admin only) means it is Ava's launch draft, not released to the coach yet.",
     input_schema: {
       type: "object",
       properties: { section: { type: "string", description: 'Section key, e.g. "story:results"' } },
@@ -268,7 +271,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
       const ref = sectionRef(input);
-      const row = await ensurePracticeKnowledge(coach.id);
+      const row = await readableBlueprint(ctx);
       const work = sectionWorkflow(ref, row);
       const base = {
         section: ref.key,
@@ -285,6 +288,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
           ...base,
           holds: "copy BCA wrote",
           written: Boolean(built),
+          unreleased_draft: isDraft(built),
           written_on: built?.generated_at?.slice(0, 10) ?? null,
           edited_by_hand: editedByHand(built),
           text: text.length > 9_000 ? `${text.slice(0, 9_000)}\n[Truncated.]` : text,

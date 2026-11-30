@@ -39,7 +39,7 @@ export function LeadMagnetsList({ coachSlug, appOrigin }: Props) {
         const slug = coachSlug || "your-slug";
         const path = magnet.pathForSlug(slug);
         const copyUrl = magnetShareCopyUrl(path, appOrigin);
-        const editorHref = `${prefix}/campaigns/magnets/${magnet.id}`;
+        const editorHref = `${prefix}/lead-magnets/${magnet.id}`;
 
         return (
           <li

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function AdminFunnelSettingsPage() {
-  redirect("/admin/campaigns?tab=magnets");
+  redirect("/admin/lead-magnets");
 }

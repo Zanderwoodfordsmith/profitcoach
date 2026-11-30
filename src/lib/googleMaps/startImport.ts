@@ -1,3 +1,4 @@
+import { ownedImportList } from "@/lib/leadLists/importIntoList";
 import {
   createCoachAudienceList,
   defaultPoolImportListName,
@@ -83,24 +84,28 @@ export function planGoogleMapsImport(
 
 export async function startGoogleMapsImport(
   coachId: string,
-  plan: GoogleMapsImportPlan
+  plan: GoogleMapsImportPlan,
+  /** Fill this list the coach already has open, instead of making a new one. */
+  opts: { saveListId?: string } = {}
 ) {
   const pool = await ensureCoachPool(coachId);
-  const saveList = await createCoachAudienceList({
-    coachId,
-    name: plan.saveListName,
-    source: "google_maps",
-    filters: {
-      from_pool_import: true,
-      search_term: plan.searchTerm,
-      search_terms: plan.searchTerms,
-      location: plan.location.locationQuery,
-      country_code: plan.location.countryCode,
-      state_code: plan.location.stateCode,
-      max_places: plan.maxPlaces,
-      list_cap: MAX_LIST_ITEMS_TOTAL,
-    },
-  });
+  const saveList =
+    (await ownedImportList(coachId, opts.saveListId)) ??
+    (await createCoachAudienceList({
+      coachId,
+      name: plan.saveListName,
+      source: "google_maps",
+      filters: {
+        from_pool_import: true,
+        search_term: plan.searchTerm,
+        search_terms: plan.searchTerms,
+        location: plan.location.locationQuery,
+        country_code: plan.location.countryCode,
+        state_code: plan.location.stateCode,
+        max_places: plan.maxPlaces,
+        list_cap: MAX_LIST_ITEMS_TOTAL,
+      },
+    }));
   const job = await createGoogleMapsSearchJob({
     coachId,
     listId: pool.id,

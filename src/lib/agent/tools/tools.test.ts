@@ -100,7 +100,7 @@ describe("campaign step drafts", () => {
 
 describe("page links", () => {
   it("uses the mode's prefix", () => {
-    assert.equal(pageHref("coach", "pool")?.href, "/coach/campaigns?tab=pool");
+    assert.equal(pageHref("coach", "pool")?.href, "/coach/contacts");
     assert.equal(pageHref("admin", "calls")?.href, "/admin/calls");
     assert.equal(
       pageHref("coach", "campaign", "5cb89c87-88a9-4cfc-9f95-9591f74f8529")?.href,

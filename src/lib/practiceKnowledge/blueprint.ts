@@ -737,7 +737,7 @@ const GROUPS: BlueprintGroup[] = [
         slug: "lists",
         title: "Prospect lists",
         href: "/coach/blueprint/lists",
-        open: { href: "/coach/campaigns?tab=pool", label: "Open Prospects" },
+        open: { href: "/coach/contacts", label: "Open Contacts" },
         heading: "Who we reach out to",
         summary: "The lists of owners your campaigns go to: who is on each one, how we found them on LinkedIn, and how many came in.",
         short: "Who your campaigns go to, and how we found them.",

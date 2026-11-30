@@ -32,7 +32,7 @@ export function ScriptsOverview() {
         {SCRIPTS.map((s) => (
           <li key={s.id}>
             <Link
-              href={`${prefix}/script/${s.id}`}
+              href={`${prefix}/scripts/${s.id}`}
               data-tour={`script-${s.id}`}
               className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/80 bg-white/35 shadow-[0_16px_44px_rgba(15,23,42,0.14),0_3px_10px_rgba(15,23,42,0.06)] backdrop-blur-xl ring-1 ring-inset ring-white/55 transition duration-300 hover:bg-white/45 hover:shadow-[0_28px_56px_rgba(15,23,42,0.24),0_8px_18px_rgba(15,23,42,0.1),0_0_0_1px_rgba(12,82,144,0.12),0_0_22px_rgba(12,82,144,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             >
@@ -61,7 +61,7 @@ export function ScriptsOverview() {
       <CallSimBanner />
       {prefix === "/admin" ? (
         <Link
-          href="/admin/script/levers"
+          href="/admin/scripts/levers"
           className={cardClass("raised", "group mt-6 flex items-center justify-between gap-4 px-5 py-4 transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400")}
         >
           <span>
@@ -93,7 +93,7 @@ function ScriptsOverviewV1() {
           return (
             <li key={s.id}>
               <Link
-                href={`${prefix}/script/${s.id}`}
+                href={`${prefix}/scripts/${s.id}`}
                 className={cardClass("raised", "group flex h-full flex-col overflow-hidden transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-2")}
               >
                 <div className="relative flex aspect-[16/7] flex-col justify-between p-5" style={{ backgroundColor: s.colour }}>

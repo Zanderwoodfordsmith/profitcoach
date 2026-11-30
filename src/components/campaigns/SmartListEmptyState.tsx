@@ -10,11 +10,11 @@ import { buttonClass } from "@/components/ui/Button";
 /** Starting aims for tagging (28 Nov): a first target, and what great looks like. Not a ceiling. */
 export const TAG_AIMS: Record<"vip" | "referral", { start: number; great: number; tag: string }> = {
   vip: { start: 50, great: 100, tag: "VIP" },
-  referral: { start: 10, great: 20, tag: "Referral" },
+  referral: { start: 10, great: 20, tag: "Introducer" },
 };
 
 /**
- * The tagging gauge on the VIP and Referral lists (28 Nov): how many are
+ * The tagging gauge on the VIP and Introducers lists (28 Nov): how many are
  * tagged, against a start line and a great line. It keeps going past both.
  */
 export function TagGauge({
@@ -74,7 +74,7 @@ export function TagGauge({
 
 /**
  * What an empty smart list says (28 Nov). Ready-made lists explain how people
- * get in: Connections offers the import (or LinkedIn first), VIP and Referral
+ * get in: Connections offers the import (or LinkedIn first), VIP and Introducers
  * show the tag to add. Other smart lists point at their rules.
  */
 export function SmartListEmptyState({
@@ -92,7 +92,7 @@ export function SmartListEmptyState({
   hasConnections: boolean;
   onImportConnections: () => void;
   onShowRules: () => void;
-  /** Referral list only: they chose not to use their network for now. */
+  /** Introducers list only: they chose not to use their network for now. */
   referralOff?: boolean;
   onReferralOff?: (off: boolean) => void;
 }) {
@@ -162,11 +162,11 @@ export function SmartListEmptyState({
     const aim = TAG_AIMS[template];
     return (
       <Shell icon={vip ? <Star className="h-5 w-5" aria-hidden /> : <Handshake className="h-5 w-5" aria-hidden />}>
-        <Heading>{vip ? "Tag your VIPs" : "Tag people who could refer you"}</Heading>
+        <Heading>{vip ? "Tag your VIPs" : "Tag people who could introduce you"}</Heading>
         <Body>
           {vip
             ? "VIP is for the few people you'll message personally. Nobody is added for you: you choose them."
-            : "Ex-colleagues, suppliers, advisers, and accountants or solicitors who could introduce you. Nobody is added for you: you choose them."}
+            : "Friends, ex-colleagues and contacts who know business owners and could introduce you. Nobody is added for you: you choose them."}
         </Body>
         <ol className="mx-auto mt-5 flex max-w-sm flex-col gap-2.5 text-left text-sm text-slate-700">
           <Step n={1}>{vip ? "Open Connected owners, or any list." : "Open Connections, or any list."}</Step>
@@ -174,7 +174,7 @@ export function SmartListEmptyState({
           <Step n={3}>
             <span className="inline-flex flex-wrap items-center gap-1.5">
               Click <span className="font-semibold text-slate-900">Tags</span> and add
-              <ProspectTagChip tag={vip ? "VIP" : "Referral"} size="editor" />
+              <ProspectTagChip tag={vip ? "VIP" : "Introducer"} size="editor" />
             </span>
           </Step>
         </ol>

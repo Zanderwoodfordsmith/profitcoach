@@ -5,6 +5,8 @@ import {
   poolRowMatchesCityFilter,
   poolRowMatchesIndustryFilter,
   type PoolPerson,
+  type PoolSortField,
+  type PoolSortOrder,
 } from "@/lib/pool/poolPeople";
 import {
   isPoolOutreachStatus,
@@ -443,17 +445,27 @@ export const OWNER_TITLES = ["owner", "founder", "managing director", "MD", "CEO
  * Ready-made smart lists (28 Nov, the Prospects end state): every coach can
  * start one from the + List menu. The rules fill in and can be changed.
  */
-export const SMART_LIST_TEMPLATES: Array<{ key: string; name: string; hint: string; rules: () => PoolSmartRules }> = [
+export const SMART_LIST_TEMPLATES: Array<{
+  key: string;
+  name: string;
+  hint: string;
+  rules: () => PoolSmartRules;
+  /** Default sort for the list; missing = the usual import order. */
+  sort?: { sortField: PoolSortField; sortOrder: PoolSortOrder };
+}> = [
   {
     key: "connections",
     name: "Connections",
     hint: "Everyone you're connected to on LinkedIn",
     rules: () => ({ match: "any", items: CONNECTED_STATUSES.map(statusRule) }),
+    // Newest connections first: the warmest people (30 Nov).
+    sort: { sortField: "connected", sortOrder: "desc" },
   },
   {
     key: "connected-owners",
     name: "Connected owners",
     hint: "Owners, founders, MDs and CEOs you're connected to. Where to look for VIPs",
+    sort: { sortField: "connected", sortOrder: "desc" },
     rules: () => ({
       match: "all",
       items: [
@@ -471,8 +483,15 @@ export const SMART_LIST_TEMPLATES: Array<{ key: string; name: string; hint: stri
   },
   {
     key: "referral",
-    name: "Referral",
-    hint: "Everyone you tag Referral: people who could introduce you",
-    rules: () => ({ match: "all", items: [textRule("tag", "Referral", "has")] }),
+    name: "Introducers",
+    hint: "Everyone you tag Introducer: friends and contacts who could introduce you",
+    rules: () => ({ match: "all", items: [textRule("tag", "Introducer", "has")] }),
   },
 ];
+
+/** A ready-made list's own default sort, if it has one. */
+export function smartTemplateSort(
+  key: string | null | undefined
+): { sortField: PoolSortField; sortOrder: PoolSortOrder } | null {
+  return SMART_LIST_TEMPLATES.find((t) => t.key === key)?.sort ?? null;
+}

@@ -40,8 +40,15 @@ export async function GET(request: Request) {
     for (const list of lists ?? []) counts.set(list.id as string, Number(list.item_count) || 0);
   }
 
+  // Prospects names the coach in BCA's note when Ava's lists are released there (job 322).
+  const { data: coach } = check.callerIsAdmin
+    ? await supabaseAdmin.from("profiles").select("first_name, full_name").eq("id", coachId).maybeSingle()
+    : { data: null };
+  const coachFirst = ((coach?.first_name as string | null) || (coach?.full_name as string | null) || "").trim().split(/\s+/)[0] || null;
+
   return NextResponse.json({
     admin: check.callerIsAdmin,
+    coachFirst,
     released: released ? { ...released, imported: imported.map((i) => ({ ...i, count: counts.get(i.list) ?? null })) } : null,
     waiting,
   });

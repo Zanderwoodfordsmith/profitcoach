@@ -307,7 +307,7 @@ export function SalesCallWorkspace() {
   const { impersonatingCoachId } = useImpersonation();
   const [coachId, setCoachId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const scriptsHref = usePathname()?.startsWith("/admin") ? "/admin/script" : "/coach/script";
+  const scriptsHref = usePathname()?.startsWith("/admin") ? "/admin/scripts" : "/coach/scripts";
   // Other scripts link straight to a step, e.g. ?part=objections.
   const params = useSearchParams();
   const askedPhase = params.get("part");

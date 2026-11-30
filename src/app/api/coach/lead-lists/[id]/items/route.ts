@@ -17,7 +17,15 @@ import {
 } from "@/lib/leadLists/audienceLists";
 import { syncPersonAcrossLists } from "@/lib/leadLists/syncPersonAcrossLists";
 import { asFitLabel } from "@/lib/pool/fit";
-import { CHECK_FIT_MAX, checkPeopleFit, rerateListFit, setPeopleFit } from "@/lib/pool/fitCheck";
+import {
+  CHECK_FIT_BACKGROUND_MAX,
+  CHECK_FIT_MAX,
+  checkPeopleFit,
+  hasFitBrief,
+  NO_FIT_BRIEF,
+  rerateListFit,
+  setPeopleFit,
+} from "@/lib/pool/fitCheck";
 import { asFitBefore, asFitCall, makeFitCall, setFitReason, undoFitCall } from "@/lib/pool/fitCalls";
 import {
   MAX_PROSPECT_TAGS,
@@ -151,9 +159,20 @@ export async function POST(request: Request, ctx: Ctx) {
   }
 
   if (body.action === "check_fit") {
-    const itemIds = parseItemIds(body.item_ids, CHECK_FIT_MAX);
+    const itemIds = parseItemIds(body.item_ids, CHECK_FIT_BACKGROUND_MAX);
     if (!itemIds.length) {
       return NextResponse.json({ error: "Select people for Ava to check." }, { status: 400 });
+    }
+    // More than she can do while they wait: check the box is filled in, then carry on after the reply.
+    if (itemIds.length > CHECK_FIT_MAX) {
+      const coachId = auth.userId;
+      if (!(await hasFitBrief(coachId).catch(() => false))) {
+        return NextResponse.json({ error: NO_FIT_BRIEF }, { status: 400 });
+      }
+      after(async () => {
+        await checkPeopleFit(coachId, itemIds, CHECK_FIT_BACKGROUND_MAX).catch((err) => console.error("[check_fit]", err));
+      });
+      return NextResponse.json({ ok: true, started: true, count: itemIds.length });
     }
     try {
       const result = await checkPeopleFit(auth.userId, itemIds);

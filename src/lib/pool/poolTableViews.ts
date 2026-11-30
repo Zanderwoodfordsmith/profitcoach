@@ -4,7 +4,7 @@ import {
   DEFAULT_POOL_COLUMN_VISIBILITY,
   defaultPoolGrouping,
   POOL_COLUMN_LAYOUT_VERSION,
-  POOL_LEAD_FOLDED_COLUMN_KEYS,
+  POOL_GROUP_FIELDS,
   type PersistedPoolGrouping,
   type PoolColumnKey,
   type PoolColumnVisibility,
@@ -18,7 +18,7 @@ import {
   normalizePoolFilters,
   type PoolFilters,
 } from "@/lib/pool/poolFilters";
-import { normalizeSmartRules, type PoolSmartRules } from "@/lib/pool/smartListRules";
+import { normalizeSmartRules, smartTemplateSort, type PoolSmartRules } from "@/lib/pool/smartListRules";
 import { completeColumnOrder } from "@/lib/table/completeColumnOrder";
 import {
   DEFAULT_PROSPECT_TABLE_VIEW_NAME,
@@ -44,6 +44,8 @@ export type PoolTableViewSettings = PoolFilters & {
   /** Bumped when the default sort changes, so old defaults can move over. */
   sortVersion: number;
   grouping: PersistedPoolGrouping;
+  /** Bumped when All's default grouping changes, so saved All tabs move over once. */
+  groupingVersion: number;
   columnVisibility: PoolColumnVisibility;
   columnOrder: PoolColumnKey[];
   columnLayoutVersion: number;
@@ -77,11 +79,19 @@ export type PoolTableViewsStorage = {
   viewOrder: string[];
 };
 
-/** v1: default sort moved from Name A-Z to Sales Nav order. */
-export const POOL_SORT_VERSION = 1;
+/** v1: default sort moved from Name A-Z to Sales Nav order. v2: Connections lists sort newest connection first. */
+export const POOL_SORT_VERSION = 2;
+
+/** 1 (30 Nov): All is grouped by fit, Good first, so a list of mostly Bad people shows. */
+export const POOL_GROUPING_VERSION = 1;
+
+function allViewGrouping(): PersistedPoolGrouping {
+  return { field: "fit", thenBy: [], order: "asc", manualOrder: {} };
+}
 
 const POOL_SORT_FIELDS: PoolSortField[] = [
   "import_order",
+  "connected",
   "name",
   "company",
   "created_at",
@@ -100,13 +110,15 @@ function normalizeGrouping(raw: unknown): PersistedPoolGrouping {
   const defaults = defaultPoolGrouping();
   if (!raw || typeof raw !== "object") return defaults;
   const source = raw as Partial<PersistedPoolGrouping>;
-  const field: PoolGroupField | null =
-    source.field === "source" ||
-    source.field === "company" ||
-    source.field === "campaign" ||
-    source.field === "tags"
-      ? source.field
-      : null;
+  const asField = (value: unknown): PoolGroupField | null =>
+    POOL_GROUP_FIELDS.find((option) => option.key === value)?.key ?? null;
+  const field = asField(source.field);
+  const thenBy = field && Array.isArray(source.thenBy)
+    ? source.thenBy
+        .map(asField)
+        .filter((value): value is PoolGroupField => value !== null && value !== field)
+        .slice(0, 2)
+    : [];
   const order: PoolGroupOrder =
     source.order === "desc" || source.order === "manual" ? source.order : "asc";
   const manualOrder: Record<string, string[]> = {};
@@ -117,7 +129,7 @@ function normalizeGrouping(raw: unknown): PersistedPoolGrouping {
       }
     }
   }
-  return { field, order, manualOrder };
+  return { field, thenBy, order, manualOrder };
 }
 
 function normalizeColumns(source: Partial<PoolTableViewSettings>): {
@@ -137,11 +149,13 @@ function normalizeColumns(source: Partial<PoolTableViewSettings>): {
       if (typeof value === "boolean") columnVisibility[key] = value;
     }
   }
+  // Saved before the 30 Nov layout: start again from the new default columns and order.
   if (savedVersion < POOL_COLUMN_LAYOUT_VERSION) {
-    for (const key of POOL_LEAD_FOLDED_COLUMN_KEYS) {
-      columnVisibility[key] = DEFAULT_POOL_COLUMN_VISIBILITY[key];
-    }
-    columnVisibility.contact_info = true;
+    return {
+      columnVisibility: { ...DEFAULT_POOL_COLUMN_VISIBILITY },
+      columnOrder: [...DEFAULT_POOL_COLUMN_ORDER],
+      columnLayoutVersion: POOL_COLUMN_LAYOUT_VERSION,
+    };
   }
   const saved = Array.isArray(source.columnOrder)
     ? source.columnOrder.filter(isPoolColumnKey)
@@ -159,6 +173,15 @@ function normalizeColumns(source: Partial<PoolTableViewSettings>): {
  * Views saved before Sales Nav order existed still hold the old Name A-Z
  * default. Move those over; keep any sort someone picked on purpose.
  */
+/** A saved All tab from before grouping by fit, and not grouped by anything, moves to fit once. */
+function normalizeAllGrouping(source: Partial<PoolTableViewSettings>, allView: boolean): PersistedPoolGrouping {
+  const grouping = normalizeGrouping(source.grouping);
+  const savedVersion =
+    typeof source.groupingVersion === "number" && Number.isFinite(source.groupingVersion) ? source.groupingVersion : 0;
+  if (allView && savedVersion < 1 && !grouping.field) return allViewGrouping();
+  return grouping;
+}
+
 function normalizeSort(
   source: Partial<PoolTableViewSettings>,
   defaults: PoolTableViewSettings
@@ -171,6 +194,14 @@ function normalizeSort(
     typeof source.sortVersion === "number" && Number.isFinite(source.sortVersion)
       ? source.sortVersion
       : 0;
+  // A ready-made list with its own sort (Connections) still on the old default moves to it.
+  const templateSort = smartTemplateSort(source.smartTemplate);
+  const onOldDefault =
+    (savedVersion < 1 && sortField === "name" && sortOrder === "asc") ||
+    (savedVersion < 2 && sortField === "import_order" && sortOrder === "asc");
+  if (templateSort && onOldDefault) {
+    return { ...templateSort, sortVersion: POOL_SORT_VERSION };
+  }
   if (savedVersion < 1 && sortField === "name" && sortOrder === "asc") {
     return {
       sortField: defaults.sortField,
@@ -188,6 +219,7 @@ export function createDefaultPoolTableViewSettings(): PoolTableViewSettings {
     sortOrder: "asc",
     sortVersion: POOL_SORT_VERSION,
     grouping: defaultPoolGrouping(),
+    groupingVersion: POOL_GROUPING_VERSION,
     columnVisibility: { ...DEFAULT_POOL_COLUMN_VISIBILITY },
     columnOrder: [...DEFAULT_POOL_COLUMN_ORDER],
     columnLayoutVersion: POOL_COLUMN_LAYOUT_VERSION,
@@ -196,8 +228,14 @@ export function createDefaultPoolTableViewSettings(): PoolTableViewSettings {
   };
 }
 
+/** All's own starting settings: grouped by fit. Other tabs start ungrouped. */
+export function createAllPoolTableViewSettings(): PoolTableViewSettings {
+  return { ...createDefaultPoolTableViewSettings(), grouping: allViewGrouping() };
+}
+
 export function normalizePoolTableViewSettings(
-  raw: unknown
+  raw: unknown,
+  options?: { allView?: boolean }
 ): PoolTableViewSettings {
   const defaults = createDefaultPoolTableViewSettings();
   const source =
@@ -208,7 +246,8 @@ export function normalizePoolTableViewSettings(
   return {
     ...normalizePoolFilters(source),
     ...normalizeSort(source, defaults),
-    grouping: normalizeGrouping(source.grouping),
+    grouping: normalizeAllGrouping(source, options?.allView === true),
+    groupingVersion: POOL_GROUPING_VERSION,
     columnVisibility: columns.columnVisibility,
     columnOrder: columns.columnOrder,
     columnLayoutVersion: columns.columnLayoutVersion,

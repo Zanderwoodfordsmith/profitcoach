@@ -11,12 +11,12 @@ const PITCHES: Record<string, ToolsHubPitch> = {
   "Get Calls": {
     hub: "get-calls",
     headline: "Get owners to book a call with you.",
-    body: "Pick who you want to reach, start the talk on LinkedIn, and stay in front of them with posts and a newsletter. Everything that turns a stranger into a booked call lives here.",
+    body: "Pick who you want to reach, start the talk on LinkedIn, and stay in front of them with posts and a newsletter. Everything that turns a stranger into a booked call lives here, and so do the calls they book.",
   },
   "Win Clients": {
     hub: "win-clients",
     headline: "Turn calls into paying clients.",
-    body: "See every call and where each owner is up to. Use scripts that work, and practise until the close feels easy. Your Scoreboard shows how many calls it takes to hit your income.",
+    body: "See where each owner is up to. Use scripts that work, and practise until the close feels easy. Your Scoreboard shows how many calls it takes to hit your income.",
   },
   "Keep Clients": {
     hub: "keep-clients",
@@ -27,8 +27,8 @@ const PITCHES: Record<string, ToolsHubPitch> = {
 
 /** The longer "what it is and why it helps" for each tab, by tab label. */
 export const TOOLS_HUB_TAB_DETAIL: Record<string, string> = {
-  Prospects:
-    "The owners your campaigns can reach. Build a list from a Sales Navigator search or a file, check who fits, and drop anyone already in a campaign. A good list is half the work.",
+  Contacts:
+    "Everyone you know or could reach: your LinkedIn connections, plus owners from a Sales Navigator search or a file. Sort them into lists, check who fits, and drop anyone already in a campaign. A good list is half the work.",
   Campaigns:
     "LinkedIn campaigns that send your invite and follow-ups for you, at a safe pace. You set it up once and the conversations come to you.",
   Conversations:

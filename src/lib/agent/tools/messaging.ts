@@ -1,18 +1,21 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { connectionNoteLength } from "@/lib/campaigns/connectionNote";
-import { loadBlueprintContext } from "@/lib/practiceKnowledge/blueprintContext";
-import { blocksToMarkdown, sanitizeBuiltSections } from "@/lib/practiceKnowledge/blocks";
+import { blueprintContextFromRow } from "@/lib/practiceKnowledge/blueprintContext";
+import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import {
   CAMPAIGN_HANDOFFS,
   campaignMessages,
   campaignPlan,
   handoffById,
+  messageUnderHeading,
+  NOTE_VERSION_HEADINGS,
   toCampaignTokens,
   type CampaignHandoff,
 } from "@/lib/practiceKnowledge/campaignHandoff";
 import { replaceCampaignSteps, type CampaignStepInput } from "@/lib/unipile/campaigns";
 
 import type { AgentToolContext, AgentToolDef, AgentToolInput, GateDecision } from "../types";
+import { isDraft, readableBlueprint } from "./blueprintRead";
 import { loadCampaignRow } from "./campaigns";
 import { AgentToolError, coachOf, plural, str } from "./util";
 
@@ -110,13 +113,9 @@ async function stepsGate(
   };
 }
 
-async function blueprintSteps(coachId: string, handoff: CampaignHandoff) {
-  const { data } = await supabaseAdmin
-    .from("coach_practice_knowledge")
-    .select("built_sections")
-    .eq("coach_id", coachId)
-    .maybeSingle();
-  const section = sanitizeBuiltSections(data?.built_sections ?? {})[handoff.section];
+/** Admins also get Ava's unreleased launch draft of the campaign (see readableBlueprint). */
+async function blueprintSteps(ctx: AgentToolContext, handoff: CampaignHandoff) {
+  const section = (await readableBlueprint(ctx)).built_sections[handoff.section];
   if (!section) throw new AgentToolError(`The coach's blueprint has no ${handoff.id.replace("_", " ")} campaign written yet.`);
   const messages = campaignMessages(handoff, section);
   const plan = campaignPlan(handoff, section);
@@ -126,11 +125,21 @@ async function blueprintSteps(coachId: string, handoff: CampaignHandoff) {
   // The hand-off cuts long notes mid-word. Never save a cut note: hand the
   // messages back so the agent can shorten the note and use write_campaign_steps.
   const note = handoff.invite === "note" ? toCampaignTokens(messages[0] ?? "") : "";
+  const noteB = handoff.invite === "note" ? toCampaignTokens(messageUnderHeading(section.blocks, NOTE_VERSION_HEADINGS.b) ?? "") : "";
+  if (connectionNoteLength(noteB) > INVITE_NOTE_MAX) {
+    throw new AgentToolError(
+      `The blueprint's connection note B is ${connectionNoteLength(noteB)} characters once filled in; LinkedIn allows ${INVITE_NOTE_MAX}. ` +
+        `Nothing was saved. Shorten note B to fit (keep the one part it tests), and save with write_campaign_steps, B as the invite's variant_b ` +
+        `(invite, then waits of 1, 24, 48, 96 and 336 hours before each follow-up, follow-ups on remind). ` +
+        `Note B: ${JSON.stringify(noteB)}. The blueprint messages, in order: ${JSON.stringify(messages.map(toCampaignTokens))}`
+    );
+  }
   if (connectionNoteLength(note) > INVITE_NOTE_MAX) {
     throw new AgentToolError(
       `The blueprint's connection note is ${connectionNoteLength(note)} characters once filled in; LinkedIn allows ${INVITE_NOTE_MAX}. ` +
         `Nothing was saved. Shorten the note to fit, keep the rest, and save with write_campaign_steps ` +
         `(invite, then waits of 1, 24, 48, 96 and 336 hours before each follow-up, follow-ups on remind). ` +
+        (noteB ? `Keep note B as the invite's variant_b: ${JSON.stringify(noteB)}. ` : "") +
         `The blueprint messages, in order: ${JSON.stringify(messages.map(toCampaignTokens))}`
     );
   }
@@ -155,17 +164,17 @@ export const messagingTools: AgentToolDef[] = [
     label: "Reading what we know about the coach",
     needsCoach: true,
     description:
-      "What we know about the active coach for writing. The Practice Blueprint (their answers, voice and tone, offer, proof, and written guides) is the source of truth; the older brain fields fill gaps.",
+      "What we know about the active coach for writing. The Practice Blueprint (their answers, voice and tone, offer, proof, and written guides) is the source of truth; the older brain fields fill gaps. In admin mode it includes Ava's launch drafts not released yet, listed in unreleased_drafts: use them, and say they are drafts.",
     input_schema: { type: "object", properties: {} },
     run: async (_input, ctx) => {
       const coach = coachOf(ctx);
-      const [{ data: profile }, { data: practice }, blueprint] = await Promise.all([
+      const [{ data: profile }, row] = await Promise.all([
         supabaseAdmin.from("profiles").select("ai_context, full_name, location").eq("id", coach.id).maybeSingle(),
-        supabaseAdmin.from("coach_practice_knowledge").select("built_sections").eq("coach_id", coach.id).maybeSingle(),
-        loadBlueprintContext(coach.id),
+        readableBlueprint(ctx),
       ]);
       const brain = (profile?.ai_context ?? {}) as Record<string, unknown>;
-      const built = sanitizeBuiltSections(practice?.built_sections ?? {});
+      const built = row.built_sections;
+      const blueprint = blueprintContextFromRow(row);
       const section = (key: string) => {
         const blocks = built[key]?.blocks;
         return blocks?.length ? trimmed(blocksToMarkdown(blocks), 3_500) : null;
@@ -190,6 +199,7 @@ export const messagingTools: AgentToolDef[] = [
         blueprint_messaging_campaign: section("campaigns:conversation"),
         blueprint_reactivation: section("campaigns:reactivation"),
         blueprint: blueprint || null,
+        unreleased_drafts: Object.keys(built).filter((key) => isDraft(built[key])),
       };
     },
   },
@@ -208,13 +218,13 @@ export const messagingTools: AgentToolDef[] = [
       required: ["campaign_id", "campaign"],
     },
     gate: async (input, ctx) => {
-      const steps = await blueprintSteps(coachOf(ctx).id, handoffOf(input));
+      const steps = await blueprintSteps(ctx, handoffOf(input));
       return stepsGate(ctx, str(input, "campaign_id"), steps);
     },
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
       const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"));
-      const steps = await blueprintSteps(coach.id, handoffOf(input));
+      const steps = await blueprintSteps(ctx, handoffOf(input));
       await replaceCampaignSteps(campaign.id, steps);
       return { campaign: campaign.name, steps: steps.length, summary: summariseSteps(steps) };
     },
@@ -224,7 +234,7 @@ export const messagingTools: AgentToolDef[] = [
     label: "Saving the messages",
     needsCoach: true,
     description:
-      "Replace a campaign's whole sequence. Steps in order: an optional invite first (connection note, 300 characters or under with first name counted as 10 and company as 30, can be blank), then wait (wait_hours) and message steps. Messages default to remind (the coach approves each one); pass send_mode auto to send automatically. variant_b adds an A/B test. Use {{first_name}}, {{company}}, {{title}}, {{location}}. Asks for confirmation when the campaign is running.",
+      "Replace a campaign's whole sequence. Steps in order: an optional invite first (connection note, 300 characters or under with first name counted as 10 and company as 30, can be blank), then wait (wait_hours) and message steps. Messages default to remind (the coach approves each one); pass send_mode auto to send automatically. variant_b adds an A/B test: always give the invite one (one part changed, usually the hook). Use {{first_name}}, {{their_business}} (business type and location), {{company}}, {{title}}, {{location}}. Asks for confirmation when the campaign is running.",
     input_schema: {
       type: "object",
       properties: {

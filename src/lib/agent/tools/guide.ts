@@ -8,14 +8,14 @@ import { AgentToolError, coachOf, isUuid, str } from "./util";
 
 const PAGES: Record<string, { path: string; label: string }> = {
   campaigns: { path: "/campaigns", label: "Open Campaigns" },
-  pool: { path: "/campaigns?tab=pool", label: "Open Prospects" },
-  magnets: { path: "/campaigns?tab=magnets", label: "Open Lead Magnets" },
+  pool: { path: "/contacts", label: "Open Contacts" },
+  magnets: { path: "/lead-magnets", label: "Open Lead Magnets" },
   conversations: { path: "/conversations", label: "Open Conversations" },
   calls: { path: "/calls", label: "Open Calls" },
-  prospects: { path: "/prospects", label: "Open Pipeline" },
-  content: { path: "/linkedin", label: "Open Content" },
-  "call-practice": { path: "/script/simulator", label: "Open Call Practice" },
-  links: { path: "/share", label: "Open Links" },
+  prospects: { path: "/pipeline", label: "Open Pipeline" },
+  content: { path: "/content", label: "Open Content" },
+  "call-practice": { path: "/call-practice", label: "Open Call Practice" },
+  links: { path: "/toolkit/links", label: "Open Links" },
   "first-campaign": { path: "/first-campaign", label: "Open First Campaign" },
   blueprint: { path: "/practice", label: "Open the Practice Blueprint" },
 };
@@ -45,7 +45,7 @@ export const guideTools: AgentToolDef[] = [
     name: "link_to_page",
     label: "Finding the page",
     description:
-      "Give the person a button to a page in the app. Pass `path`: any page or tab path from the page map (app-pages.md), e.g. /coach/calls or /coach/campaigns?tab=pool; for a page about one item, fill in the real id. The older `page` keys still work; for one campaign use page \"campaign\" with campaign_id.",
+      "Give the person a button to a page in the app. Pass `path`: any page or tab path from the page map (app-pages.md), e.g. /coach/calls or /coach/contacts; for a page about one item, fill in the real id. The older `page` keys still work; for one campaign use page \"campaign\" with campaign_id.",
     input_schema: {
       type: "object",
       properties: {

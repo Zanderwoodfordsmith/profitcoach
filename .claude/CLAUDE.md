@@ -37,6 +37,9 @@ storage, migrations in `supabase/migrations`), Stripe billing, Vercel hosting.
   copy). Everyday words a 12-year-old understands. Never name or credit Jack.
 - **Never delete profiles or auth users as cleanup.** Community tables cascade
   from profiles. Keep the name, remove the login (admin "Remove access").
+- **Building a coach's lists by hand:** update Ava's list plan for that coach
+  (`launch_job_activity`, kind `searches`) with the new lists, counts and checks,
+  replacing the old plan, so the Prospects bar shows what was built and checked.
 - **After styling changes,** confirm the new classes landed in the served CSS.
   Turbopack can serve stale CSS: stop the server, delete `.next/dev`, restart.
 - **Security scans (Rafter) only when he asks.** Steps: `docs/security-scan.md`.

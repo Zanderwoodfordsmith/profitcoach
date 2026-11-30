@@ -34,7 +34,7 @@ export function PoolPersonOpenGate() {
   const pending = itemId ? peekPendingPoolPerson(itemId) : null;
   const [error, setError] = useState<string | null>(null);
   const hubPrefix = isAdmin ? "/admin" : "/coach";
-  const backHref = `${hubPrefix}/campaigns?tab=pool`;
+  const backHref = `${hubPrefix}/contacts`;
   const name = pending?.full_name?.trim() || "Opening…";
   const subtitle = [pending?.job_title, pending?.company]
     .map((part) => part?.trim())

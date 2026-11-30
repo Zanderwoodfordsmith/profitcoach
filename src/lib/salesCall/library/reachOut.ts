@@ -80,7 +80,7 @@ export const REACH_OUT_PARTS: ScriptPart[] = [
         "Plain text: no links, pictures, attachments or tracking until they reply.",
         "Write the first line yourself, from something true: a new hire, a job won, a recent post. Use first names and the everyday company name (\"Smith Engineering\", not \"Smith Engineering Holdings Ltd\").",
         "Answer replies within the hour. Answer their question, then offer two times.",
-        "Add everyone you email to Prospects, so you know who's had what.",
+        "Add everyone you email to Contacts, so you know who's had what.",
       ),
       h("Email 1, day 0: pick their sector"),
       note("Subject: pick one that doesn't look like a sale: \"Question, [Name]?\", \"[Company]\" or \"[Name], quick one\". The sector lines are drafts: change them to fit what you know."),

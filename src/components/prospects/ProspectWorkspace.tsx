@@ -56,7 +56,7 @@ export function ProspectWorkspace({ contactId }: Props) {
   const fromCampaigns = searchParams.get("from") === "campaigns";
   const hubPrefix = isAdmin ? "/admin" : "/coach";
   const backHref = fromPool
-    ? `${hubPrefix}/campaigns?tab=pool`
+    ? `${hubPrefix}/contacts`
     : fromCampaigns
       ? `${hubPrefix}/campaigns`
       : fromConversations

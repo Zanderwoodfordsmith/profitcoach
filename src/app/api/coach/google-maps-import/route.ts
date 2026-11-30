@@ -14,7 +14,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as GoogleMapsImportRequest;
+  const body = (await request.json().catch(() => ({}))) as GoogleMapsImportRequest & {
+    saveListId?: string;
+  };
 
   const plan = planGoogleMapsImport(body);
   if ("error" in plan) {
@@ -22,7 +24,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const started = await startGoogleMapsImport(auth.coachId, plan);
+    const started = await startGoogleMapsImport(auth.coachId, plan, {
+      saveListId: body.saveListId,
+    });
     return NextResponse.json({
       jobId: started.jobId,
       status: "running" as const,

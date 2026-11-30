@@ -17,11 +17,34 @@ import { cardClass } from "@/components/ui/Card";
 import type { LeadCard, LeadCompany } from "@/lib/leads/leadCard";
 
 const CARD_WIDTH = 400;
-const OPEN_MS = 450;
+const OPEN_MS = 150;
 const CLOSE_MS = 180;
+/** After a card closes, the next name opens straight away for this long (moving down the list). */
+const WARM_MS = 600;
+let lastCardOpenAt = 0;
 
 /** Cards by LinkedIn link, kept for the session across rows and pages. */
 const cardCache = new Map<string, LeadCard | null>();
+/** Fetches already under way, so hover and open share one request. */
+const inflight = new Map<string, Promise<LeadCard | null>>();
+
+function fetchOnce(
+  key: string,
+  person: LeadHoverPerson,
+  load: (person: LeadHoverPerson) => Promise<LeadCard | null>
+): Promise<LeadCard | null> {
+  const running = inflight.get(key);
+  if (running) return running;
+  const next = load(person)
+    .catch(() => null)
+    .then((card) => {
+      cardCache.set(key, card);
+      inflight.delete(key);
+      return card;
+    });
+  inflight.set(key, next);
+  return next;
+}
 
 export type LeadHoverPerson = {
   name: string;
@@ -161,7 +184,9 @@ export function LeadHoverCard({
   const triggerRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
   const [open, setOpen] = useState(false);
-  const [card, setCard] = useState<LeadCard | null | undefined>(() => cardCache.get(key));
+  const [fetched, setFetched] = useState<LeadCard | null | undefined>(() => cardCache.get(key));
+  // A hover elsewhere on the page may have filled the cache since this row mounted.
+  const card = fetched !== undefined ? fetched : cardCache.get(key);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const openTimer = useRef<number | null>(null);
@@ -173,13 +198,34 @@ export function LeadHoverCard({
     openTimer.current = null;
     closeTimer.current = null;
   }, []);
+  const canLoad = Boolean(person.linkedinUrl || person.companyId);
+  const latest = useRef({ person, load });
+  useEffect(() => {
+    latest.current = { person, load };
+  });
+
   const show = useCallback(() => {
     clearTimers();
-    openTimer.current = window.setTimeout(() => setOpen(true), OPEN_MS);
-  }, [clearTimers]);
+    // Start loading the moment the pointer arrives, so the card is ready when it opens.
+    if (canLoad && !cardCache.has(key)) void fetchOnce(key, latest.current.person, latest.current.load);
+    if (Date.now() - lastCardOpenAt < WARM_MS) {
+      lastCardOpenAt = Date.now();
+      setOpen(true);
+      return;
+    }
+    openTimer.current = window.setTimeout(() => {
+      lastCardOpenAt = Date.now();
+      setOpen(true);
+    }, OPEN_MS);
+  }, [clearTimers, canLoad, key]);
   const hide = useCallback(() => {
     clearTimers();
-    closeTimer.current = window.setTimeout(() => setOpen(false), CLOSE_MS);
+    closeTimer.current = window.setTimeout(() => {
+      setOpen((wasOpen) => {
+        if (wasOpen) lastCardOpenAt = Date.now();
+        return false;
+      });
+    }, CLOSE_MS);
   }, [clearTimers]);
   useEffect(() => () => clearTimers(), [clearTimers]);
 
@@ -190,23 +236,14 @@ export function LeadHoverCard({
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // Fetched once per person on first open. Latest person/load in a ref, so a
-  // parent re-render mid-fetch doesn't start another.
-  const canLoad = Boolean(person.linkedinUrl || person.companyId);
-  const latest = useRef({ person, load });
-  useEffect(() => {
-    latest.current = { person, load };
-  });
+  // Fetched once per person (usually already started on hover). Latest
+  // person/load in a ref, so a parent re-render mid-fetch doesn't start another.
   useEffect(() => {
     if (!open || card !== undefined || !canLoad) return;
-    const { person: who, load: fetchCard } = latest.current;
     let cancelled = false;
-    void fetchCard(who)
-      .catch(() => null)
-      .then((next) => {
-        cardCache.set(key, next);
-        if (!cancelled) setCard(next);
-      });
+    void fetchOnce(key, latest.current.person, latest.current.load).then((next) => {
+      if (!cancelled) setFetched(next);
+    });
     return () => {
       cancelled = true;
     };

@@ -111,42 +111,28 @@ function CoachClientsTabsNav({
   );
 }
 
-/** Lead Lists and Lead Magnets are `?tab=` on Campaigns, so these tabs need the query. */
-function SplitTabsSearch(props: {
-  pathname: string;
-  showAdminPreview: boolean;
-  markPending: (href: string) => void;
-}) {
-  const params = useSearchParams();
-  return <GetClientsTabsNav {...props} campaignsTab={params.get("tab")} />;
-}
-
 function GetClientsTabsNav({
   pathname,
   showAdminPreview,
   markPending,
-  campaignsTab = null,
 }: {
   pathname: string;
   showAdminPreview: boolean;
   markPending: (href: string) => void;
-  campaignsTab?: string | null;
 }) {
   const prefix = pathname.startsWith("/admin") ? "/admin" : "/coach";
   const win = isWinClientsPath(pathname);
   const tabItems = win ? winClientsTabItems(prefix) : getCallsTabItems(prefix);
   const onCampaigns = navLinkActive(pathname, `${prefix}/campaigns`);
-  const onPool = onCampaigns && (campaignsTab === "pool" || campaignsTab === "lists");
-  const onMagnets =
-    navLinkActive(pathname, `${prefix}/campaigns/magnets`) ||
-    (onCampaigns && campaignsTab === "magnets");
-  const simulatorHref = `${prefix}/script/simulator`;
+  const onPool = navLinkActive(pathname, `${prefix}/contacts`);
+  const onMagnets = navLinkActive(pathname, `${prefix}/lead-magnets`);
+  const simulatorHref = `${prefix}/call-practice`;
   const items = tabItems.filter((item: ToolsHubTabItem) => {
     if (item.adminPreview && !showAdminPreview) return false;
     return true;
   });
-  const contentHref = `${prefix}/linkedin`;
-  const toolkitHref = `${prefix}/share`;
+  const contentHref = `${prefix}/content`;
+  const toolkitHref = `${prefix}/toolkit/links`;
   return (
     <PageHeaderUnderlineTabs
       ariaLabel={win ? "Win Clients tools" : "Get Calls tools"}
@@ -176,13 +162,13 @@ function GetClientsTabsNav({
             ? isGetClientsContentPath(pathname)
             : item.href === toolkitHref
               ? isGetClientsToolkitPath(pathname)
-              : item.href === `${prefix}/campaigns?tab=pool`
+              : item.href === `${prefix}/contacts`
                   ? onPool
-                  : item.href === `${prefix}/campaigns?tab=magnets`
+                  : item.href === `${prefix}/lead-magnets`
                     ? onMagnets
                   : item.href === `${prefix}/campaigns`
-                    ? onCampaigns && !onPool && !onMagnets
-                    : item.href === `${prefix}/script`
+                    ? onCampaigns
+                    : item.href === `${prefix}/scripts`
                       ? navLinkActive(pathname, item.href) &&
                         !navLinkActive(pathname, simulatorHref)
                       : navLinkActive(pathname, item.href);
@@ -247,11 +233,7 @@ export function CoachToolsHubTabs(props: Props) {
       showAdminPreview: fallbackShowAdminPreview,
       markPending,
     };
-    return (
-      <Suspense fallback={<GetClientsTabsNav {...navProps} />}>
-        <SplitTabsSearch {...navProps} />
-      </Suspense>
-    );
+    return <GetClientsTabsNav {...navProps} />;
   }
 
   // Keep Clients: never flash an empty nav — Suspense fallback still lists every tab.

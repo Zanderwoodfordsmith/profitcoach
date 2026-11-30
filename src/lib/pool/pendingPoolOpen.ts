@@ -36,13 +36,13 @@ export function peekPendingPoolPerson(itemId: string): PendingPoolPerson | null 
 
 export function poolPersonHref(contactId: string, isAdmin: boolean): string {
   const base = isAdmin
-    ? `/admin/prospects/${encodeURIComponent(contactId)}`
-    : `/coach/prospects/${encodeURIComponent(contactId)}`;
+    ? `/admin/pipeline/${encodeURIComponent(contactId)}`
+    : `/coach/pipeline/${encodeURIComponent(contactId)}`;
   return `${base}?from=pool`;
 }
 
 export function poolOpenHref(itemId: string, isAdmin: boolean): string {
-  const base = isAdmin ? "/admin/prospects/open" : "/coach/prospects/open";
+  const base = isAdmin ? "/admin/pipeline/open" : "/coach/pipeline/open";
   return `${base}?item=${encodeURIComponent(itemId)}&from=pool`;
 }
 

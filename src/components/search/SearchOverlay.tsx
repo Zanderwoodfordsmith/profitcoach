@@ -129,7 +129,7 @@ function prospectHref(prefix: SearchPrefix, item: SearchProspectItem): string {
   const id = encodeURIComponent(item.id);
   if (item.kind === "client") return `${prefix}/clients/${id}`;
   if (item.kind === "conversation") return `${prefix}/conversations?conversation=${id}`;
-  return `${prefix}/prospects/${id}`;
+  return `${prefix}/pipeline/${id}`;
 }
 
 function prospectMeta(item: SearchProspectItem): string {

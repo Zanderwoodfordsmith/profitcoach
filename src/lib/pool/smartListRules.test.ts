@@ -196,10 +196,10 @@ describe("smart list templates (28 Nov)", () => {
     assert.equal(match("connected-owners", { outreach_status: "connected", job_title: "Founder", fit: "bad" }), false);
   });
 
-  it("VIP and Referral: only people tagged by the coach", () => {
+  it("VIP and Introducers: only people tagged by the coach", () => {
     assert.equal(match("vip", { tags: ["vip"] }), true);
     assert.equal(match("vip", { tags: [] }), false);
-    assert.equal(match("referral", { tags: ["Referral"] }), true);
+    assert.equal(match("referral", { tags: ["Introducer"] }), true);
     assert.equal(match("referral", { tags: ["VIP"] }), false);
   });
 });

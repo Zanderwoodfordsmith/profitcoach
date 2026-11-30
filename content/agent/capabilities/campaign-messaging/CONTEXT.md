@@ -28,10 +28,11 @@ The words a campaign sends: the connection request note, then wait and message s
 When they ask what works in outreach (note or no note, acceptance or reply rates, who answers, how fast to reply), answer from `outreach-research.md` in a few short bullets, with the caveat that fits and one thing to try. No tools needed.
 
 ## Sequence shape (connection campaign)
-- Step 0 `invite`: the connection note, following `note.md`. 300 characters or under, counting first name as 10 and company as 30. Can be blank for the softer conversation campaign.
+- Step 0 `invite`: the connection note, following `note.md`. 300 characters or under, counting first name as 10, business type and location as 35 and company as 30. Open with "Hi {{first_name}}, I see you run {{their_business}}." then a blank line between each part (callout, hook, "I ask because" proof, "Is this of interest?"), as in `note.md`. Can be blank for the softer conversation campaign.
+- Always give the invite a `variant_b` for an A/B test: the same note with one part changed, as in "The A/B test" in `note.md`. The hook most of the time, the result about 1 in 10 (only with a second real result as strong), the mechanism rarely. Tell them in one line what B tests.
 - Then pairs of `wait` and `message`, as in `follow-ups.md`: message 1 in the ad shape after 1 hour, then 1 day, 2 days, 4 days and 2 weeks.
 - Follow-up messages go on `remind` (the coach approves each before it sends) unless they ask for auto.
-- Use merge fields exactly: `{{first_name}}`, `{{company}}`, `{{title}}`, `{{location}}`.
+- Use merge fields exactly: `{{first_name}}`, `{{their_business}}` (business type and location, the default callout), `{{company}}`, `{{title}}`, `{{location}}`.
 
 ## The process
 1. Draft in the chat first: show the messages, short, numbered, with the wait before each.

@@ -67,7 +67,7 @@ function ScriptLibraryPage({ script, asked }: { script: ScriptCard; asked: strin
   }, [impersonatingCoachId]);
 
   const fill = (text: string) => fillText(text, { ...NO_SLOTS, price, me }, () => {}, undefined, gaps);
-  const base = `${prefix}/script/${script.id}`;
+  const base = `${prefix}/scripts/${script.id}`;
   const goPart = (id: string | null) => {
     if (script.parts) router.replace(id ? `${base}?part=${id}` : base);
     else router.push(id ? `${base}?part=${id}` : base);
@@ -91,7 +91,7 @@ function ScriptLibraryPage({ script, asked }: { script: ScriptCard; asked: strin
         aria-label={`${script.title} parts`}
         className="min-w-0 shrink-0 border-b border-[var(--app-subnav-rule)] bg-[var(--app-subnav-bg)] px-3 py-3 lg:sticky lg:top-[57px] lg:h-[calc(100dvh-57px)] lg:w-64 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-5"
       >
-        <Link href={`${prefix}/script`} className="mb-3 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-500 hover:text-slate-900">
+        <Link href={`${prefix}/scripts`} className="mb-3 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-500 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" aria-hidden />
           All scripts
         </Link>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 
 import type { ActivityItem } from "@/lib/launch/jobActivity";
 
@@ -14,15 +14,13 @@ type ListsData = { admin: boolean; released: Released | null; waiting: ActivityI
 /**
  * The Blueprint's Lead lists page (job 248, 21 Nov). Coaches see the lists we
  * built for them: how each one searches LinkedIn and how many people came in,
- * so it can be talked through. BCA also sees Ava's plan before it's imported,
- * to change it ("plan again") or import it.
+ * so it can be talked through. Ava's plan waiting for BCA is checked and
+ * imported in the coach's Prospects now (job 322); this page links there.
  */
 export function LeadListsPage() {
   const { authHeaders, sample, coachName } = usePractice();
   const [data, setData] = useState<ListsData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const first = coachName.split(/\s+/)[0] || "the coach";
 
   const fetchLists = useCallback(async (): Promise<ListsData | { error: string }> => {
@@ -32,15 +30,6 @@ export function LeadListsPage() {
     if (!res?.ok || !body) return { error: body?.error ?? "Could not load the lists." };
     return body;
   }, [authHeaders]);
-
-  const load = useCallback(
-    () =>
-      fetchLists().then((result) => {
-        if ("error" in result) setError(result.error);
-        else setData(result);
-      }),
-    [fetchLists]
-  );
 
   useEffect(() => {
     if (sample) return;
@@ -54,29 +43,6 @@ export function LeadListsPage() {
       alive = false;
     };
   }, [fetchLists, sample]);
-
-  async function act(body: Record<string, unknown>, done: string): Promise<boolean> {
-    setBusy(true);
-    setNote(null);
-    const headers = await authHeaders();
-    const res = await fetch("/api/admin/launch/activity", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(headers ?? {}) },
-      body: JSON.stringify(body),
-    }).catch(() => null);
-    const json = ((await res?.json().catch(() => null)) ?? null) as { error?: string; throttled?: boolean } | null;
-    const err = res?.ok ? null : (json?.error ?? "Something went wrong. Try again.");
-    setBusy(false);
-    // LinkedIn asked us to slow down part way (23 Nov): say so, rather than look finished.
-    setNote(
-      err ??
-        (json?.throttled
-          ? "LinkedIn asked us to slow down part way. Lists it didn't reach keep their last check. Press Check lists again in an hour."
-          : done)
-    );
-    await load();
-    return !err;
-  }
 
   if (sample) return <p className="text-read text-[var(--bp-muted)]">Your lists show here once we have built them.</p>;
   if (error) return <p className="text-sm text-rose-700">{error}</p>;
@@ -93,37 +59,26 @@ export function LeadListsPage() {
 
   return (
     <div className="space-y-10">
-      {waiting ? (
-        <section className="space-y-4">
-          <div className="bp-no-print flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-subhead font-semibold text-[var(--bp-ink)]">Ava&apos;s plan</h2>
-            <span
-              className="rounded-full bg-amber-50 px-2.5 py-0.5 text-ui text-amber-800 ring-1 ring-amber-200"
-              title={`Once it's imported, ${first} sees the lists and how many came in.`}
-            >
-              Not imported · only BCA sees this
-            </span>
-          </div>
-          {note ? (
-            <p className="text-ui text-slate-700" role="status">
-              {note}
-            </p>
-          ) : null}
-          <ListPlan
-            item={waiting}
-            busy={busy}
-            onReplan={(text) => act({ action: "draft_searches", coachId, text }, "Ava is planning the lists again. They show here when she's done.")}
-            onImport={(picks) => act({ action: "import", coachId, id: waiting.id, picks }, "Importing. Each list comes in one at a time.")}
-            onEdit={(searchIds, edit) => act({ action: "edit_search", coachId, id: waiting.id, searchIds, ...edit }, "Saved. LinkedIn counted it again and Ava checked 10 people from it.")}
-            onSize={() => act({ action: "size_searches", coachId, id: waiting.id }, "Counted and checked. Lists with the most good people are now at the top. A ≈ means BCA's LinkedIn counted it, so it's rough.")}
-          />
-        </section>
+      {waiting && coachId ? (
+        // Checked and imported in Prospects now, where the lists live (job 322, 29 Nov).
+        <div className="bp-no-print flex max-w-[62ch] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="min-w-0 flex-1 text-sm leading-relaxed text-slate-800">
+            Ava&apos;s lists for {first} are waiting. Check and import them in {first}&apos;s Prospects. Only BCA sees this.
+          </p>
+          {/* A full load, so "impersonate=" switches to this coach. */}
+          <a
+            href={`/coach/contacts?impersonate=${coachId}`}
+            className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-sky-700 hover:text-sky-800"
+          >
+            Open Contacts
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
+        </div>
       ) : null}
 
       {released ? (
         <section className="space-y-4">
-          {waiting ? <h2 className="text-subhead font-semibold text-[var(--bp-ink)]">Lists in the Pool</h2> : null}
-          <ListPlan item={released} busy={false} readOnly imported={released.imported} />
+                    <ListPlan item={released} busy={false} readOnly imported={released.imported} />
         </section>
       ) : !waiting ? (
         <p className="text-read text-[var(--bp-muted)]">

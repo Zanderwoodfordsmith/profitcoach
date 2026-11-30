@@ -15,14 +15,14 @@ export type AdminPreviewCoachRoute = {
 };
 
 export const ADMIN_PREVIEW_COACH_ROUTES: AdminPreviewCoachRoute[] = [
-  { prefix: "/coach/first-campaign", fallback: "/coach/prospects" },
-  { prefix: "/coach/ideal-client", fallback: "/coach/prospects" },
-  { prefix: "/coach/funnel-analyzer", fallback: "/coach/prospects" },
-  { prefix: "/coach/message-generator", fallback: "/coach/prospects" },
-  { prefix: "/coach/linkedin-profile", fallback: "/coach/prospects" },
+  { prefix: "/coach/first-campaign", fallback: "/coach/pipeline" },
+  { prefix: "/coach/ideal-client", fallback: "/coach/pipeline" },
+  { prefix: "/coach/funnel-analyzer", fallback: "/coach/pipeline" },
+  { prefix: "/coach/message-generator", fallback: "/coach/pipeline" },
+  { prefix: "/coach/linkedin-profile", fallback: "/coach/pipeline" },
   { prefix: "/coach/clients/coaching", fallback: "/coach/clients" },
   { prefix: "/coach/profit-levers", fallback: "/coach/clients" },
-  { prefix: "/coach/proposals", fallback: "/coach/script" },
+  { prefix: "/coach/proposals", fallback: "/coach/scripts" },
   { prefix: "/coach/welcome-packs", fallback: "/coach/clients" },
   {
     match: (pathname) => CLIENT_WORKSPACE_PATH.test(pathname),

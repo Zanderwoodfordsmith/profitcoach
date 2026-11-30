@@ -3,14 +3,19 @@
  * Stores an allowlisted tab key — never a freeform path.
  */
 
+import { isClientRecordPath } from "@/lib/campaigns/hubView";
+
 export type HubPrefix = "/coach" | "/admin";
 
 export type GetClientsLastTabKey =
+  | "contacts"
   | "campaigns"
+  | "lead-magnets"
   | "conversations"
   | "calls"
   | "prospects"
   | "script"
+  | "call-practice"
   | "content"
   | "newsletters"
   | "links"
@@ -18,11 +23,14 @@ export type GetClientsLastTabKey =
   | "scoreboard";
 
 export const GET_CLIENTS_LAST_TAB_KEYS: readonly GetClientsLastTabKey[] = [
+  "contacts",
   "campaigns",
+  "lead-magnets",
   "conversations",
   "calls",
   "prospects",
   "script",
+  "call-practice",
   "content",
   "newsletters",
   "links",
@@ -36,14 +44,17 @@ export const GET_CLIENTS_LAST_TAB_STORAGE_PREFIX = "pc-get-clients-last-tab";
 
 /** Keep in sync with the Get Calls and Win Clients tab hrefs (`getClientsTabItems`). */
 const TAB_HREF: Record<GetClientsLastTabKey, (prefix: HubPrefix) => string> = {
+  contacts: (prefix) => `${prefix}/contacts`,
   campaigns: (prefix) => `${prefix}/campaigns`,
+  "lead-magnets": (prefix) => `${prefix}/lead-magnets`,
   conversations: (prefix) => `${prefix}/conversations`,
   calls: (prefix) => `${prefix}/calls`,
-  prospects: (prefix) => `${prefix}/prospects`,
-  script: (prefix) => `${prefix}/script`,
-  content: (prefix) => `${prefix}/linkedin`,
+  prospects: (prefix) => `${prefix}/pipeline`,
+  script: (prefix) => `${prefix}/scripts`,
+  "call-practice": (prefix) => `${prefix}/call-practice`,
+  content: (prefix) => `${prefix}/content`,
   newsletters: (prefix) => `${prefix}/newsletters`,
-  links: (prefix) => `${prefix}/share`,
+  links: (prefix) => `${prefix}/toolkit/links`,
   toolkit: (prefix) => `${prefix}/toolkit`,
   scoreboard: (prefix) => `${prefix}/scoreboard`,
 };
@@ -76,6 +87,7 @@ export function getClientsLastTabKeyForPathname(
   const prefix = navPrefixFromPathname(pathname);
   if (!prefix) return null;
   const path = (pathname.split("?")[0] ?? pathname).replace(/\/$/, "") || pathname;
+  if (isClientRecordPath(path)) return null;
   const ranked = GET_CLIENTS_LAST_TAB_KEYS.map((key) => ({
     key,
     href: TAB_HREF[key](prefix),

@@ -21,8 +21,10 @@ export const FIT_LABELS_FROM = "2026-11-23T00:00:00Z";
 /** People per AI call, and calls at once. */
 const BATCH = 25;
 const AT_ONCE = 4;
-/** Most people one "Ask Ava to check" labels. */
+/** Most people one "Ask Ava" labels while the coach waits; more than this runs in the background. */
 export const CHECK_FIT_MAX = 200;
+/** Most people one background "Ask Ava" covers (about five minutes of checking). */
+export const CHECK_FIT_BACKGROUND_MAX = 1000;
 
 type PersonRow = {
   id: string;
@@ -218,19 +220,35 @@ function onePerPerson(rows: PersonRow[]): PersonRow[] {
   });
 }
 
-/** "Ask Ava to check": labels the picked people now, skipping anyone a person has labelled. */
-export async function checkPeopleFit(coachId: string, itemIds: string[]): Promise<{ labelled: number; skipped: number }> {
+export const NO_FIT_BRIEF = "Fill in Who goes on your list first (Your Ideal Client on the Blueprint), so Ava knows who fits.";
+
+/** Whether Ava has a list box to check people against. */
+export async function hasFitBrief(coachId: string): Promise<boolean> {
+  return Boolean(await coachBrief(coachId));
+}
+
+/** "Ask Ava": labels the picked people, skipping anyone a person has labelled. */
+export async function checkPeopleFit(
+  coachId: string,
+  itemIds: string[],
+  max = CHECK_FIT_MAX
+): Promise<{ labelled: number; skipped: number }> {
   const brief = await coachBrief(coachId);
-  if (!brief) throw new Error("Fill in Who goes on your list first (Your Ideal Client on the Blueprint), so Ava knows who fits.");
-  const ids = itemIds.slice(0, CHECK_FIT_MAX);
-  const { data, error } = await supabaseAdmin
-    .from("coach_lead_list_items")
-    .select(PERSON_SELECT)
-    .eq("coach_id", coachId)
-    .in("id", ids)
-    .or("fit_by.is.null,fit_by.eq.ava");
-  if (error) throw new Error(error.message);
-  const rows = onePerPerson((data ?? []) as PersonRow[]);
+  if (!brief) throw new Error(NO_FIT_BRIEF);
+  const ids = itemIds.slice(0, max);
+  const found: PersonRow[] = [];
+  // A few hundred ids at a time keeps the request short enough.
+  for (let i = 0; i < ids.length; i += CHECK_FIT_MAX) {
+    const { data, error } = await supabaseAdmin
+      .from("coach_lead_list_items")
+      .select(PERSON_SELECT)
+      .eq("coach_id", coachId)
+      .in("id", ids.slice(i, i + CHECK_FIT_MAX))
+      .or("fit_by.is.null,fit_by.eq.ava");
+    if (error) throw new Error(error.message);
+    found.push(...((data ?? []) as PersonRow[]));
+  }
+  const rows = onePerPerson(found);
   const labelled = await labelRows(coachId, brief, rows);
   return { labelled, skipped: itemIds.length - labelled };
 }
@@ -243,7 +261,8 @@ export async function checkPeopleFit(coachId: string, itemIds: string[]): Promis
 export async function labelNewPeopleFit(limit = 100): Promise<number> {
   const waiting: string[] = [];
   let labelled = 0;
-  for (let round = 0; round < 3 && labelled < limit; round += 1) {
+  // Each round skips coaches with no list box; enough rounds that they can't hold up everyone behind (30 Nov: a dozen or more held up Jack). It stops early when nobody is left.
+  for (let round = 0; round < 100 && labelled < limit; round += 1) {
     let q = supabaseAdmin
       .from("coach_lead_list_items")
       .select(PERSON_SELECT)

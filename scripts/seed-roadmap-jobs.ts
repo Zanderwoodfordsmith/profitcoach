@@ -206,7 +206,7 @@ const SEEDS: Seed[] = [
     notes:
       "LinkedIn publishing is already per-user under the hood (OAuth tokens + scheduled posts key on user_id). Built in the artifact + AI-panel pattern \u2014 the composer is the canvas, the brain drafts beside it.",
     blocked_by: "LinkedIn developer console: verify scopes for all members",
-    app_path: "/admin/linkedin",
+    app_path: "/admin/content",
     checklist: [
       "Coach access to the Content tab",
       "Connect-LinkedIn flow in coach settings",

@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
  * Prospects set up at launch (job 320, 28 Nov): every coach gets the
- * ready-made smart lists (Connections, Connected owners, VIP, Referral) and
+ * ready-made smart lists (Connections, Connected owners, VIP, Introducers) and
  * their LinkedIn connections imported once. Nothing is sent and nobody is
  * tagged. Safe to run again: it adds only what's missing.
  */
@@ -56,7 +56,7 @@ export async function ensureTemplateSmartLists(coachId: string): Promise<string[
     await createPoolTableViewForOwner({
       ownerId: coachId,
       name: t.name,
-      settings: { ...createDefaultPoolTableViewSettings(), smartRules: t.rules(), smartTemplate: t.key },
+      settings: { ...createDefaultPoolTableViewSettings(), ...t.sort, smartRules: t.rules(), smartTemplate: t.key },
     });
     made.push(t.name);
   }

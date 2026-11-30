@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function CoachLinksRedirectPage() {
-  redirect("/coach/share");
+  redirect("/coach/toolkit/links");
 }

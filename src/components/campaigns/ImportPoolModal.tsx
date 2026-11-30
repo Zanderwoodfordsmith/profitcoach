@@ -254,6 +254,8 @@ type Props = {
   /** List tab this import was opened from. Pool when they are on All. */
   currentListId?: string | null;
   currentListName?: string | null;
+  /** An empty list that's open: searches fill it instead of making a new list. */
+  fillListId?: string | null;
   audienceLists?: CsvListChoice[];
   onListReady?: (list: { id: string; name: string }) => void;
   onImportStarted?: (info: {
@@ -327,6 +329,7 @@ export function ImportPoolModal({
   onAddedPeople,
   currentListId = null,
   currentListName = null,
+  fillListId = null,
   audienceLists = [],
   onListReady,
 }: Props) {
@@ -633,6 +636,7 @@ export function ImportPoolModal({
         body: JSON.stringify({
           salesNavUrl: importUrl,
           ...(cap ? { poolLimit: cap } : {}),
+          ...(fillListId ? { saveListId: fillListId } : {}),
         }),
       });
       const body = (await res.json().catch(() => ({}))) as {
@@ -656,7 +660,7 @@ export function ImportPoolModal({
         id: body.jobId,
         name: saveListName,
         targetCount: body.targetCount,
-        resumeHref: `${prefix}/campaigns?tab=pool`,
+        resumeHref: `${prefix}/contacts`,
         saveListId: body.saveListId,
         kind: "sales_nav",
       });
@@ -704,6 +708,7 @@ export function ImportPoolModal({
         method: "POST",
         headers,
         body: JSON.stringify({
+          ...(fillListId ? { saveListId: fillListId } : {}),
           searchTerms,
           city: draft.location.trim(),
           countryCode: draft.country,
@@ -732,7 +737,7 @@ export function ImportPoolModal({
         id: body.jobId,
         name: saveListName,
         targetCount,
-        resumeHref: `${prefix}/campaigns?tab=pool`,
+        resumeHref: `${prefix}/contacts`,
         saveListId: body.saveListId,
         kind: "google_maps",
       });
@@ -795,6 +800,7 @@ export function ImportPoolModal({
         method: "POST",
         headers,
         body: JSON.stringify({
+          ...(fillListId ? { saveListId: fillListId } : {}),
           searchTerms,
           city: draft.location.trim(),
           countryCode: draft.country,
@@ -823,7 +829,7 @@ export function ImportPoolModal({
         id: body.jobId,
         name: saveListName,
         targetCount,
-        resumeHref: `${prefix}/campaigns?tab=pool`,
+        resumeHref: `${prefix}/contacts`,
         saveListId: body.saveListId,
         kind: "google_search",
       });

@@ -220,6 +220,8 @@ export function mapLeadListToSummary(row: {
     updated_at: row.updated_at ?? null,
     created_at: row.created_at ?? null,
     from_pool_import: filters?.from_pool_import === true,
+    bca_new: filters?.bca_new === true,
+    tab_order: typeof filters?.tab_order === "number" ? filters.tab_order : null,
   };
 }
 

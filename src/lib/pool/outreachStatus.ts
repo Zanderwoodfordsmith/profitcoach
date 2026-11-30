@@ -112,15 +112,15 @@ export function outreachDaysSince(at: string | null | undefined, now = Date.now(
   return Math.max(0, Math.floor((now - t) / DAY_MS));
 }
 
-/** "Connected · 3 months" style age for the table, or "" when unknown. */
+/** Short age beside the status in the table ("Connected 3d", "5mo", "2yrs"; 29 Nov), or "" when unknown. */
 export function outreachAgeLabel(at: string | null | undefined, now = Date.now()): string {
   const days = outreachDaysSince(at, now);
   if (days == null) return "";
   if (days < 1) return "today";
-  if (days < 14) return `${days} day${days === 1 ? "" : "s"}`;
-  if (days < 60) return `${Math.floor(days / 7)} weeks`;
-  if (days < 730) return `${Math.floor(days / 30)} months`;
-  return `${Math.floor(days / 365)} years`;
+  if (days < 14) return `${days}d`;
+  if (days < 60) return `${Math.floor(days / 7)}wk`;
+  if (days < 730) return `${Math.floor(days / 30)}mo`;
+  return `${Math.floor(days / 365)}yrs`;
 }
 
 /** LinkedIn profile slug from a normalised /in/ URL, lower case. */

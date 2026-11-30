@@ -34,7 +34,7 @@ const SCREEN_RULES: ScreenRule[] = [
     describe: "editing their own LinkedIn profile copy",
   },
   {
-    prefix: "/linkedin",
+    prefix: "/content",
     label: "Content",
     suggestedOutputId: "linkedin_content",
     describe: "planning and scheduling LinkedIn content",
@@ -82,14 +82,20 @@ const SCREEN_RULES: ScreenRule[] = [
     describe: "working on LinkedIn outreach campaigns",
   },
   {
-    prefix: "/prospects",
-    label: "Prospects",
+    prefix: "/contacts",
+    label: "Contacts",
     suggestedOutputId: "linkedin_connector",
-    describe: "looking at their prospect pipeline or list",
+    describe: "on Contacts, everyone they know or could reach, sorted into lists",
+  },
+  {
+    prefix: "/lead-magnets",
+    label: "Lead Magnets",
+    suggestedOutputId: null,
+    describe: "on Lead Magnets (their BOSS Score and other sign-up pages)",
   },
   {
     prefix: "/pipeline",
-    label: "Prospects",
+    label: "Pipeline",
     suggestedOutputId: "linkedin_connector",
     describe: "looking at their prospect pipeline or list",
   },

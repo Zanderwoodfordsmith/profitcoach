@@ -194,7 +194,7 @@ export function marketingNavItems(
 ): DashboardNavItem[] {
   const items: DashboardNavItem[] = [
     { href: `${prefix}/first-campaign`, label: "First Campaign", icon: IconRocket },
-    { href: `${prefix}/prospects`, label: "Prospects", icon: IconUserPlus },
+    { href: `${prefix}/pipeline`, label: "Prospects", icon: IconUserPlus },
     callsNavItem(prefix),
   ];
   if (options?.includeBossScore) {
@@ -258,9 +258,9 @@ export function coachToolsNavItems(prefix: "/coach" | "/admin"): DashboardNavIte
       toolsHub: "get-clients",
     },
     {
-      href: `${prefix}/calls`,
+      href: `${prefix}/pipeline`,
       label: "Win Clients",
-      description: "Your sales calls, pipeline and scripts",
+      description: "Your pipeline, scripts and call practice",
       icon: IconUserPlus,
       requiredFeature: "nav.marketing",
       toolsHub: "win-clients",
@@ -347,8 +347,8 @@ export function getClientsHubPaths(prefix: "/coach" | "/admin"): string[] {
     `${prefix}/campaigns`,
     `${prefix}/lead-magnets`,
     `${prefix}/pipeline`,
-    `${prefix}/linkedin`,
-    `${prefix}/share`,
+    `${prefix}/content`,
+    `${prefix}/toolkit/links`,
     `${prefix}/toolkit`,
   ];
   if (prefix === "/coach") {
@@ -357,7 +357,7 @@ export function getClientsHubPaths(prefix: "/coach" | "/admin"): string[] {
   if (prefix === "/admin") {
     paths.push(
       "/admin/lead-finder",
-      "/admin/linkedin",
+      "/admin/content",
       "/admin/newsletter"
     );
   }
@@ -366,22 +366,21 @@ export function getClientsHubPaths(prefix: "/coach" | "/admin"): string[] {
 
 /**
  * Get Clients became Get Calls + Win Clients (25 Nov 2026).
- * The line is the booked call: everything up to it is Get Calls, everything
- * after it (the call, its review, the pipeline, scripts) is Win Clients.
+ * Calls moved to Get Calls on 30 Nov (Zander): a section called Get Calls
+ * should hold the calls. Win Clients is the pipeline, scripts and practice.
  */
 export function winClientsHubPaths(prefix: "/coach" | "/admin"): string[] {
   return [
-    `${prefix}/calls`,
-    `${prefix}/prospects`,
     `${prefix}/pipeline`,
-    `${prefix}/script`,
+    `${prefix}/scripts`,
+    `${prefix}/call-practice`,
     `${prefix}/scoreboard`,
   ];
 }
 
 export function getCallsHubPaths(prefix: "/coach" | "/admin"): string[] {
   const win = winClientsHubPaths(prefix);
-  // Drop Win Clients pages and anything under them (Call Practice sits under Scripts).
+  // Drop Win Clients pages and anything under them.
   return getClientsHubPaths(prefix).filter(
     (path) => !isToolsHubPath(path.split("?")[0] ?? path, win)
   );
@@ -395,15 +394,16 @@ export function isWinClientsPath(pathname: string | null): boolean {
 
 /**
  * Get Calls tabs, in the order the work runs (Zander, 25 Nov 2026): who you'll
- * reach, how you reach them, the replies, then what you send people to.
+ * reach, how you reach them, the replies, the calls they book, then what you
+ * send people to.
  * Lead lists (the Pool) and Lead magnets come out of Campaigns, so it has no sub-tabs.
  */
 export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[] {
   return [
     {
-      href: `${prefix}/campaigns?tab=pool`,
-      label: "Prospects",
-      description: "The people your campaigns can reach",
+      href: `${prefix}/contacts`,
+      label: "Contacts",
+      description: "Everyone you know or could reach",
     },
     {
       href: `${prefix}/campaigns`,
@@ -416,7 +416,12 @@ export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[]
       description: "Your messages from LinkedIn, WhatsApp and email",
     },
     {
-      href: prefix === "/admin" ? "/admin/linkedin" : "/coach/linkedin",
+      href: `${prefix}/calls`,
+      label: "Calls",
+      description: "Sales calls in your calendar, with recordings",
+    },
+    {
+      href: prefix === "/admin" ? "/admin/content" : "/coach/content",
       label: "Content",
       description: "Plan and write your LinkedIn posts",
     },
@@ -426,12 +431,12 @@ export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[]
       description: "Write and edit your newsletter issues",
     },
     {
-      href: `${prefix}/campaigns?tab=magnets`,
+      href: `${prefix}/lead-magnets`,
       label: "Lead Magnets",
       description: "Your BOSS Score and other pages people can sign up on",
     },
     {
-      href: `${prefix}/share`,
+      href: `${prefix}/toolkit/links`,
       label: "Toolkit",
       description: "Your links, brochure and ready-made graphics",
     },
@@ -442,22 +447,17 @@ export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[]
 export function winClientsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[] {
   return [
     {
-      href: `${prefix}/calls`,
-      label: "Calls",
-      description: "Sales calls in your calendar, with recordings",
-    },
-    {
-      href: `${prefix}/prospects`,
+      href: `${prefix}/pipeline`,
       label: "Pipeline",
       description: "Everyone you're talking to, and where they are",
     },
     {
-      href: `${prefix}/script`,
+      href: `${prefix}/scripts`,
       label: "Scripts",
       description: "Every script for your calls with owners",
     },
     {
-      href: `${prefix}/script/simulator`,
+      href: `${prefix}/call-practice`,
       label: "Call Practice",
       description: "Practise your sales calls out loud and get a score",
     },
@@ -473,17 +473,17 @@ export function winClientsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem
 export function isGetClientsContentPath(pathname: string | null): boolean {
   if (!pathname) return false;
   return (
-    pathMatches(pathname, "/admin/linkedin") ||
-    pathMatches(pathname, "/coach/linkedin")
+    pathMatches(pathname, "/admin/content") ||
+    pathMatches(pathname, "/coach/content")
   );
 }
 
-/** Toolkit tab covers Links (`/share`) and the brochure and graphics (`/toolkit`). */
+/** Toolkit tab covers Links (`/toolkit/links`) and the brochure and graphics (`/toolkit`). */
 export function isGetClientsToolkitPath(pathname: string | null): boolean {
   if (!pathname) return false;
   return (
-    pathMatches(pathname, "/admin/share") ||
-    pathMatches(pathname, "/coach/share") ||
+    pathMatches(pathname, "/admin/toolkit/links") ||
+    pathMatches(pathname, "/coach/toolkit/links") ||
     pathMatches(pathname, "/admin/toolkit") ||
     pathMatches(pathname, "/coach/toolkit")
   );

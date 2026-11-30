@@ -544,15 +544,17 @@ export function prefetchGetClientsHref(href: string): void {
     prefetchHubJson("/api/coach/linkedin-outreach/invitations");
     prefetchHubJson("/api/coach/linkedin-outreach/ssi");
   }
+  // Contacts and Lead Magnets draw on the same screen as Campaigns.
+  else if (path.endsWith("/contacts") || path.endsWith("/lead-magnets")) prefetchCampaignsHub();
   else if (path.endsWith("/conversations")) prefetchConversationsHub();
   else if (path.endsWith("/calls")) prefetchCallsHub(admin);
-  else if (path.endsWith("/prospects")) prefetchProspectsHub(admin ? "admin" : "coach");
-  else if (path.endsWith("/linkedin")) prefetchContentHub();
+  else if (path.endsWith("/pipeline")) prefetchProspectsHub(admin ? "admin" : "coach");
+  else if (path.endsWith("/content")) prefetchContentHub();
   else if (path.endsWith("/newsletters")) prefetchLinkedInHistory();
-  else if (path.endsWith("/script/simulator")) {
+  else if (path.endsWith("/call-practice")) {
     // Same paths CallSimHome reads (kept here so this file doesn't pull in the page).
     prefetchHubJson("/api/coach/call-simulator");
     prefetchHubJson("/api/coach/sales-call/context");
   }
-  else if (path.endsWith("/share")) prefetchShareHub();
+  else if (path.endsWith("/toolkit/links")) prefetchShareHub();
 }

@@ -58,7 +58,21 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "List not found." }, { status: 404 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as { name?: string };
+  const body = (await request.json().catch(() => ({}))) as { name?: string; seen?: boolean };
+
+  // The coach opened a list BCA released (job 322): it stops showing New. BCA viewing as the coach leaves it.
+  if (body.seen === true) {
+    if (auth.callerIsAdmin) return NextResponse.json({ ok: true });
+    const { data: row } = await supabaseAdmin.from("coach_lead_lists").select("filters").eq("id", id).maybeSingle();
+    const filters =
+      row?.filters && typeof row.filters === "object" && !Array.isArray(row.filters)
+        ? { ...(row.filters as Record<string, unknown>) }
+        : {};
+    delete filters.bca_new;
+    await supabaseAdmin.from("coach_lead_lists").update({ filters }).eq("id", id).eq("coach_id", auth.userId);
+    return NextResponse.json({ ok: true });
+  }
+
   const name = body.name?.trim();
   if (!name) {
     return NextResponse.json({ error: "Give this list a name." }, { status: 400 });

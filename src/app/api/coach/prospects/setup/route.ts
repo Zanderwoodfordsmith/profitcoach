@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 /**
  * Prospects choices for one coach (28 Nov): whether they use their network
- * for referrals for now. The Referral list and the Launch view read it.
+ * for referrals for now. The Introducers list and the Launch view read it.
  */
 export async function GET(request: Request) {
   const check = await requireCoachRequest(request);

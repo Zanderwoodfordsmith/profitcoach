@@ -4473,8 +4473,8 @@ export function MessagingInbox({
     hideProspectLink || !selected?.contact_id
       ? null
       : pathname?.startsWith("/admin")
-        ? `/admin/prospects/${selected.contact_id}?from=conversations`
-        : `/coach/prospects/${selected.contact_id}?from=conversations`;
+        ? `/admin/pipeline/${selected.contact_id}?from=conversations`
+        : `/coach/pipeline/${selected.contact_id}?from=conversations`;
   const canOpenProspectProfile = Boolean(prospectHref);
 
   const openProspectProfile = useCallback(() => {
@@ -4709,8 +4709,8 @@ export function MessagingInbox({
                           },
                           {
                             key: "inPool" as const,
-                            label: "In Pool",
-                            hint: "Person is in your Campaigns pool",
+                            label: "In Contacts",
+                            hint: "Person is in your Contacts",
                           },
                           {
                             key: "isProspect" as const,

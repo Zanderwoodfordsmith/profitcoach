@@ -38,15 +38,15 @@ function memberDestinations(prefix: "/coach" | "/admin"): NotFoundDestination[] 
     {
       href: `${prefix}/conversations`,
       label: "Get Calls",
-      description: "Prospects, campaigns, conversations and content",
-      keywords: ["conversations", "campaign", "campaigns", "pool", "linkedin", "content", "message", "messages", "lead", "leads", "lists", "magnet", "magnets", "newsletter", "share", "toolkit"],
+      description: "Prospects, campaigns, conversations, calls and content",
+      keywords: ["calls", "call", "conversations", "campaign", "campaigns", "pool", "linkedin", "content", "message", "messages", "lead", "leads", "lists", "magnet", "magnets", "newsletter", "share", "toolkit"],
       listed: true,
     },
     {
-      href: `${prefix}/calls`,
+      href: `${prefix}/pipeline`,
       label: "Win Clients",
-      description: "Your sales calls, pipeline and scripts",
-      keywords: ["calls", "call", "prospect", "prospects", "pipeline", "script", "scripts", "practice", "simulator", "scoreboard", "proposal", "proposals"],
+      description: "Your pipeline, scripts and call practice",
+      keywords: ["prospect", "prospects", "pipeline", "script", "scripts", "practice", "simulator", "scoreboard", "proposal", "proposals"],
       listed: true,
     },
     {

@@ -127,7 +127,7 @@ function featureReaders(): { user: AvaFileUser; files: string[] }[] {
     },
     {
       // src/lib/salesCall/ai.ts reads these three from content/agent/references.
-      user: { kind: "feature", id: "sales-call", label: "Sales call pitch", href: "/admin/script" },
+      user: { kind: "feature", id: "sales-call", label: "Sales call pitch", href: "/admin/scripts" },
       files: ["profit-system-pitch.md", "pitch-examples.md", "phased-pitch.md"].map((f) => `agent/references/${f}`),
     },
   ];

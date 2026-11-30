@@ -215,10 +215,10 @@ export function FitSelectionMenu({
           <p className="px-3 py-1.5 text-kicker font-medium uppercase text-slate-400">
             Fit for {count.toLocaleString()} {count === 1 ? "person" : "people"}
           </p>
+          {/* Asking Ava lives in Check fit, so this menu only labels. */}
           <FitMenuItems
-            canCheck
+            canCheck={false}
             canClear
-            checkLabel={count > 200 ? "Ask Ava to check (first 200)" : "Ask Ava to check"}
             onPick={(pick) => {
               onOpenChange(false);
               onPick(pick);

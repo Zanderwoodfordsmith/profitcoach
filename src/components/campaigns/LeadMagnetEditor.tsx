@@ -493,7 +493,7 @@ export function LeadMagnetEditor() {
       <div className="space-y-3 py-16 text-center">
         <p className="text-sm text-slate-600">Lead magnet not found.</p>
         <Link
-          href={`${prefix}/campaigns?tab=magnets`}
+          href={`${prefix}/lead-magnets`}
           className="text-sm font-medium text-[#0c5290] hover:underline"
         >
           ← Back to lead magnets
@@ -735,7 +735,7 @@ export function LeadMagnetEditor() {
         coachSlug={coachSlug}
         appOrigin={appOrigin}
         impersonatingCoachId={impersonatingCoachId}
-        prospectsHref={`${prefix}/prospects`}
+        prospectsHref={`${prefix}/pipeline`}
         onSlugChange={setCoachSlug}
         onClose={() => setShareOpen(false)}
       />

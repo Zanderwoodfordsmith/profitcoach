@@ -67,7 +67,7 @@ type Props = {
 };
 
 const TAB_ITEMS: Array<{ id: AudienceMode; label: string }> = [
-  { id: "named", label: "Pool" },
+  { id: "named", label: "Contacts" },
   { id: "list", label: "Prospects" },
   { id: "search", label: "Search" },
   { id: "urls", label: "Paste URLs" },
@@ -1073,7 +1073,7 @@ export function CampaignAddProspectsModal({
           <div className="mt-4 grid grid-cols-2 gap-2 px-5">
             {(
               [
-                { id: "named" as const, label: "Pool", hint: "Imported people" },
+                { id: "named" as const, label: "Contacts", hint: "Everyone in your Contacts" },
                 {
                   id: "list" as const,
                   label: "Prospects",

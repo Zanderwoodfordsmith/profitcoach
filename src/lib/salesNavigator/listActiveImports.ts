@@ -5,7 +5,7 @@ import {
 } from "@/lib/salesNavigator/activeImportView";
 
 const ACTIVE_COLUMNS =
-  "id, name, status, progress_count, segment_index, segment_total, segment_plan, list_id, save_list_id, saved_to_list, started_at";
+  "id, name, status, progress_count, segment_index, segment_total, segment_plan, list_id, save_list_id, saved_to_list, started_at, sales_nav_url";
 
 /**
  * Imports the pool should show as in progress, including the short window

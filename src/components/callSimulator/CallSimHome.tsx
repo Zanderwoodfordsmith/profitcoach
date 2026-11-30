@@ -179,7 +179,7 @@ export function CallSimHome() {
     <div className={`sim ${figtree.className} pb-16`}>
       <section className="sim-room mx-auto mt-6 w-full max-w-[1280px] rounded-[2rem] px-5 pb-8 pt-6 sm:px-10 sm:pt-8">
         <header className="relative z-[2] flex flex-wrap items-center justify-between gap-3">
-          <Link href={`${prefix}/script`} className="inline-flex items-center gap-1.5 text-sm font-medium tracking-[0.02em] text-[var(--sim-cream-soft)] hover:text-[var(--sim-cream)]">
+          <Link href={`${prefix}/scripts`} className="inline-flex items-center gap-1.5 text-sm font-medium tracking-[0.02em] text-[var(--sim-cream-soft)] hover:text-[var(--sim-cream)]">
             <ArrowLeft className="h-4 w-4" aria-hidden /> Call simulator
           </Link>
           <button type="button" data-tour="callsim-surprise" className="sim-pill sim-pill-solid" onClick={surprise}>
@@ -293,7 +293,7 @@ export function CallSimHome() {
       {live ? (
         <SimCall
           setup={live}
-          onDone={(id) => router.push(`${prefix}/script/simulator/${id}`)}
+          onDone={(id) => router.push(`${prefix}/call-practice/${id}`)}
           onDropped={() => {
             setLive(null);
             void load();
@@ -440,7 +440,7 @@ function History({ sessions, prefix }: { sessions: CallSessionSummary[] | null; 
             const fromPart = s.start_part ? c?.parts.find((x) => x.id === s.start_part)?.label : null;
             return (
               <li key={s.id}>
-                <Link href={`${prefix}/script/simulator/${s.id}`} className="flex items-center gap-4 px-4 py-3 transition hover:bg-slate-50">
+                <Link href={`${prefix}/call-practice/${s.id}`} className="flex items-center gap-4 px-4 py-3 transition hover:bg-slate-50">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p?.face} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
                   <span className="min-w-0 flex-1">

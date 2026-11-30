@@ -1,16 +1,32 @@
 # Connection note
 
-The coach's most viewed message in their whole business. It has one job: get an owner to say "yes, tell me more". Count {first_name} as 10 characters and {company} as 30; the note must come to 300 or under (290 of your own words with only {first_name}). The notes that got 2% or more interest ran 255 to 265, so use the room for proof, not padding.
+The coach's most viewed message in their whole business. It has one job: get an owner to say "yes, tell me more". Count {first_name} as 10 characters, {their_business} as 35 and {company} as 30; the note must come to 300 or under (255 of your own words with {first_name} and {their_business}). The notes that got 2% or more interest ran 255 to 265, so use the room for proof, not padding.
+
+**The callout is {their_business} by default** (29 Nov 2026): "I see you run {their_business}." Ava fills it in for each person from their LinkedIn: what they run and where, such as "an Italian restaurant in Leeds" or "a UK telecoms reseller". It is true for every person even on a mixed list, and never blank. Write the callout by hand ("a UK [industry] company") only when the coach asks for it.
+
+**Put a blank line between each part** (30 Nov 2026, Zander): the callout, the hook, the "I ask because" proof, and "Is this of interest?" each sit on their own, with an empty line between them, the way the coaches' live notes are set out. Each line break counts as 1 character, so the four parts cost 6.
+
+> Hi {first_name}, I see you run {their_business}.
+>
+> Are you looking to [main desire]?
+>
+> I ask because ...
+>
+> Is this of interest?
+
+The templates below show the words; always set them out like this.
 
 ## The template (from the Classroom)
 
 Client proof, when the coach has results with clients:
 
-> Hi {first_name}, I see you run a [country] [industry] company. Are you looking to [main desire]? I ask because [Company] used a simple system to [before → after] in under [timeframe] by [the thing they think they need]. Is this of interest?
+> Hi {first_name}, I see you run {their_business}.
+> Are you looking to [main desire]? I ask because [Company] used a simple system to [before → after] in under [timeframe] by [the thing they think they need]. Is this of interest?
 
 Career proof, when the results are from their career or past businesses:
 
-> Hi {first_name}, I see you run a [country] [industry] company. Are you looking to [main desire]? I ask because during my [X] years as [role] at [Company] I used a simple system to [before → after] in under [timeframe] by [the thing they think they need]. Is this of interest?
+> Hi {first_name}, I see you run {their_business}.
+> Are you looking to [main desire]? I ask because during my [X] years as [role] at [Company] I used a simple system to [before → after] in under [timeframe] by [the thing they think they need]. Is this of interest?
 
 Tribe note, when there is no real number yet, or the list shares a group (a region, a role, a moment):
 
@@ -19,16 +35,25 @@ Tribe note, when there is no real number yet, or the list shares a group (a regi
 ## The 10-step checklist
 
 The note needs to be a 10 out of 10.
-1. **Length.** 300 or under, counting {first_name} as 10 and {company} as 30.
+1. **Length.** 300 or under, counting {first_name} as 10, {their_business} as 35 and {company} as 30.
 2. **Greeting.** "Hi {first_name},"
-3. **Specific callout.** The kind of business and the country: "I see you run a UK engineering company."
-4. **Hook as a question** about the one thing they want: "Are you looking to win bigger contracts?"
+3. **Specific callout.** "I see you run {their_business}." (the kind of business and where), then a blank line.
+4. **Hook as a question** on its own line, with a blank line after it, about the one thing they want: "Are you looking to win bigger contracts?"
 5. **"I ask because"** to justify the question.
 6. **"A simple system"** for curiosity.
 7. **Specific proof** with a before and after and a timeframe.
 8. **Mechanism** tied to the hook: the thing they already believe they need.
 9. **Their language.** Simple words they would use.
 10. **Interest ask:** "Is this of interest?"
+
+## The A/B test (every connection campaign)
+
+Every connection campaign gets a B note, so each campaign teaches us something. B is the same note with **one** part changed; everything else stays word for word, so we know what made the difference. Pick the part like this:
+- **The hook, most of the time (8 or 9 campaigns in 10).** A different want, or the same want said another way: growth against pain ("Are you looking to grow your profit?" against "Are you struggling to improve your margins?"), or a different word from the strong-words table. Use the coach's other "Main desire hooks" from Pain points when they have them.
+- **The result, about 1 in 10.** When the coach has a second real result, just as strong and at the owner's scale. Never invent one, and never fall back to a weaker one just to have a test: test the hook instead.
+- **The mechanism, rarely (about 1 in 20).** Only when the hook and result are strong and the open question is what the owner believes they need ("by getting off the tools" against "by winning more profitable jobs").
+
+Both notes follow every rule here, including the length. Say in one line which part B tests.
 
 ## Zander's review rules
 
@@ -41,6 +66,7 @@ From his reviews of 38 coach notes. These are the corrections he made most, most
 6. **Shorter timeframes are more believable.** Pick a win in months over one across 7 years, even if the 7-year one is bigger.
 7. **Proof at their scale.** A $400bn bank portfolio or a global firm's numbers feel unrelated to an owner. Pick the result closest to their size and world.
 8. **Name the role if it adds weight** ("during my 4 years as MD at CACI"), and say if it was in their industry.
+   **Outside their industry, name neither the client nor the industry** (30 Nov 2026). Say what the coach did: "get a UK brand 53% more orders in 2 weeks", never "get LloydsPharmacy…" to motorsport owners. A brand or sector from another world makes the owner think "that's not us". A famous name from their own world can still fail when it's out of their reach: "videos with Lewis Hamilton" reads as "I can't do that".
 9. **Small words.** "Run", not "lead" or "am the MD of": shorter, and it fits everyone on a broad list. "Simple", not "easy" (gimmicky), "approach" or "framework". "VP", not "Executive Partner".
 10. **End on "Is this of interest?"** Not "Curious?", "Let's connect", "Would you be open to exploring how this could help?" or the coach's name.
 

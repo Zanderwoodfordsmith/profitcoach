@@ -30,7 +30,7 @@ function redirectWithStatus(request: Request, status: string) {
   const appBaseUrl =
     process.env.APP_BASE_URL || new URL(request.url).origin || "http://localhost:3000";
   return NextResponse.redirect(
-    `${appBaseUrl}/admin/linkedin?linkedin=${encodeURIComponent(status)}`
+    `${appBaseUrl}/admin/content?linkedin=${encodeURIComponent(status)}`
   );
 }
 

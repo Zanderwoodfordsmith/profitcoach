@@ -1,11 +1,8 @@
 export const DEFAULT_PROSPECT_TAGS = [
   "VIP",
-  "Referral",
-  "Hot",
-  "Not now",
-  "No-show",
-  "Wrong fit",
   "Introducer",
+  "Not now",
+  "Wrong fit",
 ] as const;
 
 export type ProspectTagTone = {
@@ -24,19 +21,12 @@ const DEFAULT_TONES: Record<(typeof DEFAULT_PROSPECT_TAGS)[number], ProspectTagT
     hover: "hover:bg-amber-100",
     remove: "text-amber-800 hover:bg-amber-100",
   },
-  Referral: {
+  Introducer: {
     chip: "bg-violet-50 text-violet-950 ring-violet-200",
     swatch: "bg-violet-500",
     check: "border-violet-600 bg-violet-500 text-white",
     hover: "hover:bg-violet-100",
     remove: "text-violet-800 hover:bg-violet-100",
-  },
-  Hot: {
-    chip: "bg-rose-50 text-rose-950 ring-rose-200",
-    swatch: "bg-rose-500",
-    check: "border-rose-600 bg-rose-500 text-white",
-    hover: "hover:bg-rose-100",
-    remove: "text-rose-800 hover:bg-rose-100",
   },
   "Not now": {
     chip: "bg-slate-100 text-slate-800 ring-slate-300",
@@ -45,26 +35,12 @@ const DEFAULT_TONES: Record<(typeof DEFAULT_PROSPECT_TAGS)[number], ProspectTagT
     hover: "hover:bg-slate-200",
     remove: "text-slate-600 hover:bg-slate-200",
   },
-  "No-show": {
-    chip: "bg-orange-50 text-orange-950 ring-orange-200",
-    swatch: "bg-orange-500",
-    check: "border-orange-600 bg-orange-500 text-white",
-    hover: "hover:bg-orange-100",
-    remove: "text-orange-800 hover:bg-orange-100",
-  },
   "Wrong fit": {
     chip: "bg-stone-100 text-stone-800 ring-stone-300",
     swatch: "bg-stone-500",
     check: "border-stone-600 bg-stone-500 text-white",
     hover: "hover:bg-stone-200",
     remove: "text-stone-700 hover:bg-stone-200",
-  },
-  Introducer: {
-    chip: "bg-teal-50 text-teal-950 ring-teal-200",
-    swatch: "bg-teal-500",
-    check: "border-teal-600 bg-teal-500 text-white",
-    hover: "hover:bg-teal-100",
-    remove: "text-teal-800 hover:bg-teal-100",
   },
 };
 

@@ -118,7 +118,7 @@ export function TablePaginationFooter({
 
   return (
     <nav
-      className={`flex shrink-0 flex-col gap-3 border-t border-slate-100 bg-white py-3 sm:flex-row sm:items-center sm:justify-between ${className}`}
+      className={`flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-slate-50 py-1.5 sm:flex-row sm:items-center sm:justify-between ${className}`}
       aria-label={ariaLabel}
     >
       <div className="inline-flex items-center gap-2 text-sm text-slate-500">

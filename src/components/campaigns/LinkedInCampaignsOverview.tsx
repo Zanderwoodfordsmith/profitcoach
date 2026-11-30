@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { campaignsHubViewForPath } from "@/lib/campaigns/hubView";
 import {
   DndContext,
   KeyboardSensor,
@@ -697,9 +698,9 @@ export function LinkedInCampaignsOverview() {
   });
   const showSampleToggle =
     !impersonatingCoachId || isSamplePreviewCoachSlug(slugForSample);
-  const tab = searchParams.get("tab");
-  const magnetsTab = tab === "magnets";
-  const poolTab = tab === "pool" || tab === "lists";
+  const view = campaignsHubViewForPath(pathname);
+  const magnetsTab = view === "magnets";
+  const poolTab = view === "pool";
   const [poolHubMounted, setPoolHubMounted] = useState(poolTab);
   const linkedinConnected = searchParams.get("linkedin");
 
@@ -854,6 +855,37 @@ export function LinkedInCampaignsOverview() {
     }
   }
 
+  /** Creates the campaign and returns it (no page change). */
+  async function postCampaign(input: {
+    name: string;
+    libraryTemplateId?: string;
+    channel?: "linkedin" | "email" | "whatsapp";
+  }): Promise<{ id: string; name: string; status: string; channel?: string }> {
+    const headers = await authHeaders();
+    if (!headers) throw new Error("Sign in required.");
+    const res = await fetch("/api/coach/linkedin-outreach/campaigns", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        name: input.name.trim(),
+        channel: input.channel ?? "linkedin",
+        outreach_account_id:
+          input.channel === "email"
+            ? mailingAccount?.id ?? null
+            : input.channel === "whatsapp"
+              ? whatsappAccount?.id ?? null
+              : okLinkedInAccount?.id ?? null,
+        ...(input.libraryTemplateId
+          ? { library_template_id: input.libraryTemplateId }
+          : {}),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "Create failed.");
+    invalidateHubQuery(hubQueryKey("campaigns", impersonatingCoachId));
+    return body.campaign;
+  }
+
   async function createCampaign(input: {
     name: string;
     libraryTemplateId?: string;
@@ -862,32 +894,9 @@ export function LinkedInCampaignsOverview() {
     setBusy(true);
     setError(null);
     try {
-      const headers = await authHeaders();
-      if (!headers) throw new Error("Sign in required.");
-      const res = await fetch("/api/coach/linkedin-outreach/campaigns", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          name: input.name.trim(),
-          channel: input.channel ?? "linkedin",
-          outreach_account_id:
-            input.channel === "email"
-              ? mailingAccount?.id ?? null
-              : input.channel === "whatsapp"
-                ? whatsappAccount?.id ?? null
-                : okLinkedInAccount?.id ?? null,
-          ...(input.libraryTemplateId
-            ? { library_template_id: input.libraryTemplateId }
-            : {}),
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Create failed.");
+      const campaign = await postCampaign(input);
       setShowCreate(false);
-      invalidateHubQuery(hubQueryKey("campaigns", impersonatingCoachId));
-      router.push(
-        `${prefix}/campaigns/${body.campaign.id}?tab=steps`
-      );
+      router.push(`${prefix}/campaigns/${campaign.id}?tab=steps`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Create failed.");
     } finally {
@@ -1594,7 +1603,7 @@ export function LinkedInCampaignsOverview() {
         <div
           className={
             poolTab
-              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pt-4"
+              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               : "hidden"
           }
         >
@@ -1605,6 +1614,11 @@ export function LinkedInCampaignsOverview() {
               if (full) void quickToggle(full);
             }}
             toggleBusy={busy}
+            onCreateCampaign={async (name, channel) => {
+              const campaign = await postCampaign({ name, channel });
+              void load(true);
+              return campaign;
+            }}
             linkedInConnected={Boolean(okLinkedInAccount)}
             emailConnected={Boolean(mailingAccount)}
             whatsappConnected={Boolean(whatsappAccount)}

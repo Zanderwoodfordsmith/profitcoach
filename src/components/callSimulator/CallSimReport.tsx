@@ -86,14 +86,14 @@ export function CallSimReport({ id }: { id: string }) {
   const report = s.report;
   const facts = callFacts(call, prospect, s.difficulty);
   const fromPart = s.start_part ? call.parts.find((x) => x.id === s.start_part)?.label : null;
-  const again = `${prefix}/script/simulator?prospect=${prospect.id}&call=${call.id}&level=${s.difficulty}${s.start_part ? `&from=${s.start_part}` : ""}${
+  const again = `${prefix}/call-practice?prospect=${prospect.id}&call=${call.id}&level=${s.difficulty}${s.start_part ? `&from=${s.start_part}` : ""}${
     s.objections.length ? `&objections=${s.objections.join(",")}` : ""
   }`;
 
   return (
     <div className={`sim ${figtree.className} pb-20`}>
       <section className="sim-room mx-auto mt-6 w-full max-w-[1180px] rounded-[2rem] px-6 py-8 sm:px-10">
-        <Link href={`${prefix}/script/simulator`} className="relative z-[2] inline-flex items-center gap-1.5 text-sm text-[var(--sim-cream-soft)] hover:text-[var(--sim-cream)]">
+        <Link href={`${prefix}/call-practice`} className="relative z-[2] inline-flex items-center gap-1.5 text-sm text-[var(--sim-cream-soft)] hover:text-[var(--sim-cream)]">
           <ArrowLeft className="h-4 w-4" aria-hidden /> Call simulator
         </Link>
         <div className="relative z-[2] mt-6 grid items-center gap-8 md:grid-cols-[auto_1fr_auto]">
@@ -144,7 +144,7 @@ export function CallSimReport({ id }: { id: string }) {
                   <Repeat className="h-4 w-4" aria-hidden /> Practise again
                 </Link>
                 <Link
-                  href={`${prefix}/script/${call.script}`}
+                  href={`${prefix}/scripts/${call.script}`}
                   className={buttonClass("second")}
                 >
                   Open the script

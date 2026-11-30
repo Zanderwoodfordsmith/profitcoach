@@ -88,7 +88,7 @@ export default function CoachCallsPage() {
   return (
     <div className="flex flex-col gap-4">
       <StickyPageHeader
-        title="Win Clients"
+        title="Get Calls"
         description="Every booked sales call in one calendar, so you walk in ready and can look back at what was said."
         tabs={<CoachToolsHubTabs hub="get-clients" />}
       />

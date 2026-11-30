@@ -9,6 +9,7 @@ import {
   prepareSalesNavImportUrl,
   SalesNavImportRejectedError,
 } from "@/lib/salesNavigator/classifySalesNavUrl";
+import { ownedImportList } from "@/lib/leadLists/importIntoList";
 import { aiSalesNavImportListName } from "@/lib/salesNavigator/importListName";
 import { logRejectedSalesNavImport } from "@/lib/salesNavigator/logImportRun";
 import {
@@ -31,6 +32,8 @@ export type SalesNavImportRequest = {
   /** One of the pool size options; anything else imports everything. */
   poolLimit?: number;
   saveListName?: string;
+  /** Fill this list the coach already has open, instead of making a new one. */
+  saveListId?: string;
 };
 
 /**
@@ -59,7 +62,9 @@ async function findCoachSavedSearch(
 
 export async function startSalesNavImport(
   coachId: string,
-  input: SalesNavImportRequest
+  input: SalesNavImportRequest,
+  /** BCA started it (Launch, an admin on the coach's page): may borrow Zander's Sales Navigator. */
+  opts: { allowBca?: boolean } = {}
 ) {
   const prepared = prepareSalesNavImportUrl(input.salesNavUrl?.trim() || "");
   const salesNavUrl = prepared.url;
@@ -101,6 +106,7 @@ export async function startSalesNavImport(
     suggestedName = saved?.title ?? null;
   } else if (
     !input.saveListName?.trim() &&
+    !input.saveListId &&
     (classified.kind === "query" || classified.kind === "passthrough")
   ) {
     suggestedName = await aiSalesNavImportListName(salesNavUrl);
@@ -112,16 +118,19 @@ export async function startSalesNavImport(
     input.saveListName?.trim() ||
     suggestedName ||
     defaultPoolImportListName("sales_nav");
-  const saveList = await createCoachAudienceList({
-    coachId,
-    name: saveListName,
-    source: "sales_nav",
-    filters: {
-      from_pool_import: true,
-      pool_limit: poolLimit,
-      list_cap: MAX_LIST_ITEMS_TOTAL,
-    },
-  });
+  const intoList = await ownedImportList(coachId, input.saveListId);
+  const saveList =
+    intoList ??
+    (await createCoachAudienceList({
+      coachId,
+      name: saveListName,
+      source: "sales_nav",
+      filters: {
+        from_pool_import: true,
+        pool_limit: poolLimit,
+        list_cap: MAX_LIST_ITEMS_TOTAL,
+      },
+    }));
   try {
     const job = await createUnipileSalesNavImportJob({
       coachId,
@@ -132,14 +141,18 @@ export async function startSalesNavImport(
         : SALES_NAV_MAX_TAKE_PAGES,
       listId: pool.id,
       saveListId: saveList.id,
+      allowBca: opts.allowBca,
     });
     return { job, poolId: pool.id, saveList };
   } catch (err) {
-    await supabaseAdmin
-      .from("coach_lead_lists")
-      .delete()
-      .eq("id", saveList.id)
-      .eq("coach_id", coachId);
+    // Only remove a list this import made, never the coach's own.
+    if (!intoList) {
+      await supabaseAdmin
+        .from("coach_lead_lists")
+        .delete()
+        .eq("id", saveList.id)
+        .eq("coach_id", coachId);
+    }
     if (err instanceof SalesNavImportRejectedError) {
       await logRejectedSalesNavImport({
         coachId,

@@ -24,11 +24,12 @@ import { isPlaybooksReaderPath } from "@/lib/isPlaybooksReaderPath";
 import { useRequireSupabaseSession } from "@/hooks/useRequireSupabaseSession";
 import { GetClientsHubWarmup } from "@/components/layout/GetClientsHubWarmup";
 import { landingPathForRole } from "@/lib/auth/loginReturnPath";
+import { campaignsHubViewForPath } from "@/lib/campaigns/hubView";
 
 /** Admin pages that open one coach's record and need that coach's id. */
 function adminPageUsesCoachRecord(pathname: string): boolean {
   return (
-    pathname.startsWith("/admin/prospects/") ||
+    pathname.startsWith("/admin/pipeline/") ||
     pathname === "/admin/boss-pro" ||
     pathname.startsWith("/admin/boss-pro/")
   );
@@ -80,9 +81,10 @@ export default function AdminLayout({
   const coachesListPage = pathname === "/admin";
   const conversationsPage = pathname === "/admin/conversations";
   const supportInboxPage = pathname === "/admin/support";
-  const prospectsListPage = pathname === "/admin/prospects";
-  const campaignsListPage = pathname === "/admin/campaigns";
-  const prospectWorkspacePage = pathname.startsWith("/admin/prospects/");
+  const prospectsListPage = pathname === "/admin/pipeline";
+  // Contacts, Campaigns and Lead Magnets: one screen, so the same frame (or switching remounts it).
+  const campaignsListPage = campaignsHubViewForPath(pathname) !== null;
+  const prospectWorkspacePage = pathname.startsWith("/admin/pipeline/");
   const fullHeightInboxPage = conversationsPage || supportInboxPage;
   /** Inbox-style workspaces: panes run to the header and the shell edges. */
   const edgeToEdgeInbox =
@@ -238,7 +240,9 @@ export default function AdminLayout({
             className={`min-w-0 w-full pt-0 ${
               edgeToEdgeInbox
                 ? "h-dvh overflow-hidden px-0 pb-0 max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]"
-                : prospectsListPage || campaignsListPage
+                : campaignsListPage
+                ? "h-dvh overflow-hidden px-4 md:px-8 md:pb-0 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+                : prospectsListPage
                 ? "h-dvh overflow-hidden px-4 md:px-8 pb-3 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
                 : playbooksReader
                 ? "min-h-screen px-0 pb-10"

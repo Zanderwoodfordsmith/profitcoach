@@ -130,7 +130,7 @@ export function LinkedInNewsletterPanel() {
           } catch {
             // ignore quota / private mode
           }
-          router.push("/admin/linkedin?tab=compose");
+          router.push("/admin/content?tab=compose");
         }}
       />
     </div>

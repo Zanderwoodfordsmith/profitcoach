@@ -32,6 +32,7 @@ import {
 } from "@/lib/admin/coachDirectoryClient";
 import { fetchProfileRole } from "@/lib/getClients/cachedProfileRole";
 import { getSessionUser } from "@/lib/supabaseAccessToken";
+import { campaignsHubViewForPath } from "@/lib/campaigns/hubView";
 
 export default function CoachLayout({
   children,
@@ -167,9 +168,10 @@ export default function CoachLayout({
   const membershipPage = pathname === "/coach/membership";
   const conversationsPage = pathname === "/coach/conversations";
   const supportPage = pathname === "/coach/support";
-  const prospectsListPage = pathname === "/coach/prospects";
-  const campaignsListPage = pathname === "/coach/campaigns";
-  const prospectWorkspacePage = pathname.startsWith("/coach/prospects/");
+  const prospectsListPage = pathname === "/coach/pipeline";
+  // Contacts, Campaigns and Lead Magnets: one screen, so the same frame (or switching remounts it).
+  const campaignsListPage = campaignsHubViewForPath(pathname) !== null;
+  const prospectWorkspacePage = pathname.startsWith("/coach/pipeline/");
   /** Ava's own page: her room runs to the shell edges like an inbox. */
   const avaChatPage = pathname === "/coach/ava";
   /** Inbox-style workspaces: panes run to the header and the shell edges. */
@@ -319,7 +321,9 @@ export default function CoachLayout({
           className={`min-w-0 w-full pt-0 ${
             edgeToEdgeInbox
               ? "h-dvh overflow-hidden px-0 pb-0 max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]"
-              : prospectsListPage || campaignsListPage
+              : campaignsListPage
+              ? "h-dvh overflow-hidden px-4 md:px-8 md:pb-0 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+              : prospectsListPage
               ? "h-dvh overflow-hidden px-4 md:px-8 pb-3 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
               : membershipPage
               ? "min-h-screen px-0 pb-0"

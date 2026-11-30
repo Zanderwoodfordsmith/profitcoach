@@ -3,6 +3,7 @@ import {
   mapAudiencePeopleInput,
   recountLeadListItems,
   type AudienceListKind,
+  type AudienceListPerson,
 } from "@/lib/leadLists/audienceLists";
 import type { SalesNavImportLeadSnapshot } from "@/lib/salesNavigator/importLeadSnapshot";
 import { rankSalesNavSnapshot } from "@/lib/salesNavigator/importJob";
@@ -121,6 +122,7 @@ export async function flushSalesNavSnapshotToList(opts: {
     skipped += result.skipped;
     blacklisted += result.blacklisted;
   }
+  await fillBlankFirmographics({ coachId: opts.coachId, listId: opts.listId, people });
   await stampSalesNavRanks({
     listId: opts.listId,
     identityKeys: people.map((person) => `li:${person.linkedin_url}`),
@@ -128,6 +130,62 @@ export async function flushSalesNavSnapshotToList(opts: {
   });
   await recountLeadListItems(opts.listId);
   return { added, skipped, blacklisted };
+}
+
+const FILL_FIELDS = [
+  "team_size",
+  "industry",
+  "revenue_range",
+  "location",
+  "open_profile",
+  "linkedin_premium",
+] as const;
+
+/**
+ * People already on the list (e.g. LinkedIn connections, 30 Nov) are skipped
+ * by the insert. Give them what the search knows, such as headcount, but only
+ * where their box is still empty: never overwrite.
+ */
+async function fillBlankFirmographics(opts: {
+  coachId: string;
+  listId: string;
+  people: AudienceListPerson[];
+}) {
+  const byKey = new Map(opts.people.map((p) => [`li:${p.linkedin_url}`, p]));
+  const updates: Array<{ id: string; patch: Record<string, string | boolean> }> = [];
+  for (const chunk of toChunks([...byKey.keys()], 100)) {
+    const { data, error } = await supabaseAdmin
+      .from("coach_lead_list_items")
+      .select(`id, identity_key, ${FILL_FIELDS.join(", ")}`)
+      .eq("coach_id", opts.coachId)
+      .eq("list_id", opts.listId)
+      .in("identity_key", chunk);
+    if (error) {
+      console.error("fill blank firmographics:", error.message);
+      return;
+    }
+    for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
+      const person = byKey.get(String(row.identity_key ?? ""));
+      if (!person) continue;
+      const patch: Record<string, string | boolean> = {};
+      for (const field of FILL_FIELDS) {
+        const incoming = person[field];
+        const current = row[field];
+        const blank = current == null || (typeof current === "string" && !current.trim());
+        if (blank && incoming != null && incoming !== "") patch[field] = incoming;
+      }
+      if (Object.keys(patch).length) updates.push({ id: String(row.id), patch });
+    }
+  }
+  for (const chunk of toChunks(updates, 20)) {
+    await Promise.all(
+      chunk.map(async ({ id, patch }) => {
+        const { error } = await supabaseAdmin.from("coach_lead_list_items").update(patch).eq("id", id);
+        // Filling blanks is a bonus; never fail the import over it.
+        if (error) console.error("fill blank firmographics:", error.message);
+      })
+    );
+  }
 }
 
 /**

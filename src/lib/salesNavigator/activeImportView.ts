@@ -20,6 +20,8 @@ export type SalesNavImportProgressView = {
   upcomingLabels: string[];
   /** Sum of every band once LinkedIn has counted them all. */
   overallTotal: number | null;
+  /** The Sales Navigator search being pulled, to open and check. */
+  searchUrl: string | null;
 };
 
 type SegmentBits = {
@@ -62,6 +64,7 @@ export function toSalesNavImportProgressView(row: {
   save_list_id?: string | null;
   saved_to_list?: boolean | null;
   started_at?: string | null;
+  sales_nav_url?: string | null;
 }): SalesNavImportProgressView {
   const segments = readSegments(row.segment_plan);
   const segmentTotal = Math.max(
@@ -97,6 +100,9 @@ export function toSalesNavImportProgressView(row: {
     segmentTotalCount: current?.searchTotalCount ?? null,
     upcomingLabels: segments.slice(segmentIndex + 1).map((s) => s.label),
     overallTotal: overallTotal && overallTotal > 0 ? overallTotal : null,
+    searchUrl: /^https:\/\/(www\.)?linkedin\.com\//i.test(row.sales_nav_url ?? "")
+      ? row.sales_nav_url ?? null
+      : null,
   };
 }
 
@@ -143,6 +149,7 @@ export function watchedSalesNavProgressView(
     segmentTotalCount: target > 0 ? target : null,
     upcomingLabels: [],
     overallTotal: target > 0 ? target : null,
+    searchUrl: null,
   };
 }
 

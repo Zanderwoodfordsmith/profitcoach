@@ -6,14 +6,19 @@
  */
 export const NEW_PLAN_DRAFT_ID = "new-plan";
 
-export type NewPlanLesson = { id: string; title: string; note?: string; children?: string[] };
+export type NewPlanLesson = {
+  id: string;
+  title: string;
+  /** App tabs the lesson teaches. */
+  tabs?: string[];
+  note?: string;
+  children?: string[];
+};
 
 export type NewPlanSection = {
   id: string;
   title: string;
   outcome: string;
-  /** App tabs the section teaches. */
-  tabs: string[];
   lessons: NewPlanLesson[];
 };
 
@@ -36,35 +41,32 @@ const SEED_STAGES: SeedStage[] = [
       {
         title: "Ideal Clients",
         outcome: "Know who you help, why they fit, and how to use the list BCA builds for you.",
-        tabs: ["My Blueprint", "Lead Lists"],
         lessons: [
-          { title: "Understand Your Ideal Client" },
-          { title: "Check Your Market Page" },
-          { title: "Use Your Lead Lists" },
-          { title: "Check Fit, One at a Time", note: "Swipe through a list; Ava learns from it" },
+          { title: "Understand Your Ideal Client", tabs: ["My Blueprint"] },
+          { title: "Check Your Market Page", tabs: ["My Blueprint"] },
+          { title: "Use Your Prospect Lists", tabs: ["Contacts"] },
+          { title: "Check Fit, One at a Time", tabs: ["Contacts"], note: "Swipe through a list; Ava learns from it" },
         ],
       },
       {
         title: "Lead Engine",
         outcome: "Run the BCA lead system every week.",
-        tabs: ["Campaigns", "Content", "Newsletter", "Lead Magnets", "Toolkit"],
         lessons: [
           { title: "How the Lead Engine Works" },
-          { title: "Run Your Campaigns" },
-          { title: "Keep Your LinkedIn Safe", note: "LinkedIn score and invite clean-up" },
-          { title: "Post Content and Your Newsletter" },
-          { title: "Use Lead Magnets and Your Toolkit" },
+          { title: "Run Your Campaigns", tabs: ["Campaigns"] },
+          { title: "Keep Your LinkedIn Safe", tabs: ["Campaigns"], note: "LinkedIn score and invite clean-up" },
+          { title: "Post Content and Your Newsletter", tabs: ["Content", "Newsletter"] },
+          { title: "Use Lead Magnets and Your Toolkit", tabs: ["Lead Magnets", "Toolkit"] },
         ],
       },
       {
         title: "Book Calls",
         outcome: "Turn replies into booked calls that people turn up to.",
-        tabs: ["Conversations", "Calls"],
         lessons: [
-          { title: "Reply in Conversations", note: "Snippets and Ava drafting replies" },
-          { title: "Set Up Your Booking Pages", note: "Connect your calendar" },
-          { title: "Book and Confirm Calls" },
-          { title: "Get Prospects to Show Up" },
+          { title: "Reply in Conversations", tabs: ["Conversations"], note: "Snippets and Ava drafting replies" },
+          { title: "Set Up Your Booking Pages", tabs: ["Calls"], note: "Connect your calendar" },
+          { title: "Book and Confirm Calls", tabs: ["Calls"] },
+          { title: "Get Prospects to Show Up", tabs: ["Calls"] },
         ],
       },
     ],
@@ -76,38 +78,35 @@ const SEED_STAGES: SeedStage[] = [
       {
         title: "Pipeline",
         outcome: "Know who needs you next, and how much work it takes to hit your target.",
-        tabs: ["Pipeline", "Scoreboard", "Calls"],
         lessons: [
-          { title: "Set Your Targets on the Scoreboard" },
-          { title: "Manage Your Pipeline" },
-          { title: "Mark Every Call Done or No-Show", note: "Keeps the Scoreboard true" },
-          { title: "Know Who to Chase and When", note: "Who and when; Closing covers what to say" },
+          { title: "Set Your Targets on the Scoreboard", tabs: ["Scoreboard"] },
+          { title: "Manage Your Pipeline", tabs: ["Pipeline"] },
+          { title: "Mark Every Call Done or No-Show", tabs: ["Calls"], note: "Keeps the Scoreboard true" },
+          { title: "Know Who to Chase and When", tabs: ["Pipeline"], note: "Who and when; Closing covers what to say" },
         ],
       },
       {
         title: "Sales Calls",
         outcome: "Run the Constraint Call and the Profit Roadmap Call the BCA way.",
-        tabs: ["Scripts", "Call Practice", "Profit Levers"],
         lessons: [
-          { title: "Run the Constraint Call" },
-          { title: "Run the Profit Roadmap Call" },
-          { title: "Show the Prize with Profit Levers", note: "Profit Levers is admin-only today" },
-          { title: "Practise in Call Practice" },
+          { title: "Run the Constraint Call", tabs: ["Scripts"] },
+          { title: "Run the Profit Roadmap Call", tabs: ["Scripts"] },
+          { title: "Show the Prize with Profit Levers", tabs: ["Profit Levers"], note: "Profit Levers is admin-only today" },
+          { title: "Practise in Call Practice", tabs: ["Call Practice"] },
         ],
       },
       {
         title: "Closing",
         outcome: "Ask for the decision, handle doubts, and win back people who don't buy straight away.",
-        tabs: ["Scripts"],
         lessons: [
-          { title: "Find the Real Objection" },
+          { title: "Find the Real Objection", tabs: ["Scripts"] },
           {
-            title: "Handle Common Objections",
+            title: "Handle Common Objections", tabs: ["Scripts"],
             note: "One short video each, so Scripts and Ava can link to the right one",
             children: ["“I Need Time to Think”", "Money", "Partner", "Timing", "Fear"],
           },
-          { title: "Ask for the Decision", note: "Closing loops and final moves" },
-          { title: "Follow Up and Close" },
+          { title: "Ask for the Decision", tabs: ["Scripts"], note: "Closing loops and final moves" },
+          { title: "Follow Up and Close", tabs: ["Scripts"] },
         ],
       },
     ],
@@ -119,20 +118,18 @@ const SEED_STAGES: SeedStage[] = [
       {
         title: "Client Launch",
         outcome: "Take a new client from payment to a live 90-day plan.",
-        tabs: ["Clients"],
         lessons: [
-          { title: "Set Up a New Client" },
+          { title: "Set Up a New Client", tabs: ["Clients"] },
           { title: "The Profit System", note: "5 Levels, 3 Pillars, 9 Steps" },
-          { title: "Session 1: Profit System & Dashboard" },
-          { title: "Session 2: Leverage & Critical Issues" },
-          { title: "Session 3: 3-Year Plan" },
-          { title: "Session 4: 90-Day Plan" },
+          { title: "Session 1: Profit System & Dashboard", tabs: ["Clients"] },
+          { title: "Session 2: Leverage & Critical Issues", tabs: ["Clients"] },
+          { title: "Session 3: 3-Year Plan", tabs: ["Clients"] },
+          { title: "Session 4: 90-Day Plan", tabs: ["Clients"] },
         ],
       },
       {
         title: "Client Results",
         outcome: "Use the Profit System and COACH to help clients decide and make progress.",
-        tabs: ["Playbooks", "Client Simulator"],
         lessons: [
           {
             title: "Apply the Profit System",
@@ -148,20 +145,19 @@ const SEED_STAGES: SeedStage[] = [
             ],
           },
           { title: "Use the COACH Method" },
-          { title: "Run a Good Session" },
-          { title: "Share Playbooks" },
-          { title: "Practise in the Client Simulator" },
+          { title: "Run a Good Session", tabs: ["Clients"] },
+          { title: "Share Playbooks", tabs: ["Playbooks"] },
+          { title: "Practise in the Client Simulator", tabs: ["Client Simulator"] },
         ],
       },
       {
         title: "Retain and Expand",
         outcome: "Make progress easy to see, keep clients engaged, and earn renewals and referrals.",
-        tabs: ["BOSS Score"],
         lessons: [
           { title: "Prevent Overwhelm and Distraction" },
           { title: "Create Ownership and Progress" },
-          { title: "Show Progress with the BOSS Score", note: "Run it again to show how far they've come" },
-          { title: "Review Results and Renew" },
+          { title: "Show Progress with the BOSS Score", tabs: ["BOSS Score"], note: "Run it again to show how far they've come" },
+          { title: "Review Results and Renew", tabs: ["BOSS Score"] },
           { title: "Get Referrals" },
         ],
       },
@@ -198,10 +194,10 @@ export function defaultNewPlan(): NewPlanDoc {
       sections: stage.sections.map((section) => ({
         ...section,
         id: newPlanId(),
-        tabs: [...section.tabs],
         lessons: section.lessons.map((lesson) => ({
           ...lesson,
           id: newPlanId(),
+          tabs: lesson.tabs ? [...lesson.tabs] : undefined,
           children: lesson.children ? [...lesson.children] : undefined,
         })),
       })),
@@ -233,13 +229,14 @@ export function parseNewPlan(raw: unknown): NewPlanDoc | null {
         id: id(section.id),
         title: str(section.title, 200),
         outcome: str(section.outcome),
-        tabs: strList(section.tabs),
         lessons: records(section.lessons).map((lesson) => {
           const children = strList(lesson.children);
           const note = str(lesson.note, 500);
+          const tabs = strList(lesson.tabs);
           return {
             id: id(lesson.id),
             title: str(lesson.title, 300),
+            ...(tabs.length ? { tabs } : {}),
             ...(note ? { note } : {}),
             ...(children.length ? { children } : {}),
           };

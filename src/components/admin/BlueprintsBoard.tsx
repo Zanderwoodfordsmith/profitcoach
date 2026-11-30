@@ -1,6 +1,5 @@
 "use client";
 
-import { useLaunchColumns } from "@/components/admin/LaunchColumnsSwitch";
 import type { CampaignKind } from "@/lib/practiceKnowledge/boardData";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1089,17 +1088,16 @@ function LaunchCell({
  */
 type OutputColumn =
   | { key: string; label: string; hint: string; start?: boolean; kind: "page" | "lists"; page: string }
-  | { key: string; label: string; hint: string; start?: boolean; kind: "linkedin" | "salesnav" | "newsletters" | "posts" | "booking" | "connections" | "notbuilt" }
+  | { key: string; label: string; hint: string; start?: boolean; kind: "linkedin" | "newsletters" | "posts" | "booking" | "connections" | "notbuilt" }
   | { key: string; label: string; hint: string; start?: boolean; kind: "campaign"; campaign: CampaignKind; page?: string; appCant?: boolean };
 
 const OUTPUT_COLUMNS: OutputColumn[] = [
   { key: "about", label: "About You", hint: "Coach: About You", kind: "page", page: "about", start: true },
-  { key: "li", label: "LinkedIn", hint: "Coach: LinkedIn connected", kind: "linkedin" },
-  { key: "sn", label: "Sales Nav", hint: "Coach: Sales Navigator on their LinkedIn", kind: "salesnav" },
+  { key: "li", label: "LinkedIn", hint: "Coach: LinkedIn connected, with Sales Navigator (tick), without it (half), or not connected (cross)", kind: "linkedin" },
   { key: "market", label: "Ideal client", hint: "Build: ideal client, market and voice", kind: "page", page: "market", start: true },
   { key: "profile", label: "Profile", hint: "Build: LinkedIn profile", kind: "page", page: "linkedin" },
   { key: "lists", label: "Lists", hint: "Build: prospect lists. Hover for each list", kind: "lists", page: "lists" },
-  { key: "conns", label: "Connections", hint: "Build: their LinkedIn connections brought into Prospects, once at launch", kind: "connections" },
+  { key: "conns", label: "Connections", hint: "Build: their LinkedIn connections brought into Contacts, once at launch", kind: "connections" },
   { key: "connect", label: "Connect", hint: "Campaign: Connect, to people they aren't connected to", kind: "campaign", campaign: "connect", page: "campaigns", start: true },
   { key: "vip", label: "VIP", hint: "Campaign: VIP, personal messages to connected owners who fit", kind: "campaign", campaign: "vip", appCant: true },
   { key: "referral", label: "Referral", hint: "Campaign: Referral, to people they know", kind: "campaign", campaign: "referral", page: "campaigns" },
@@ -1147,6 +1145,17 @@ function OutputCampaignCell({ coach, column, waitingHere, href }: { coach: Board
   if (list.length) return <StepMark done={false} />;
   if (column.appCant) return <NotBuiltMark label={`${column.label}: the app can't set this up yet`} />;
   return <WaitingMark label={`No ${column.label} campaign yet`} />;
+}
+
+/** Half done: a ring with its left half filled (LinkedIn connected, no Sales Navigator). */
+function HalfMark({ label }: { label: string }) {
+  return (
+    <svg viewBox="0 0 14 14" className="h-3.5 w-3.5 shrink-0 text-amber-500" role="img" aria-label={label}>
+      <title>{label}</title>
+      <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M7 1a6 6 0 0 0 0 12Z" fill="currentColor" />
+    </svg>
+  );
 }
 
 function NotBuiltMark({ label }: { label: string }) {
@@ -1200,7 +1209,7 @@ function ListsCell({ coach, waiting, href, className }: { coach: BoardCoach; wai
   const card = (
     <span className="flex flex-col gap-2">
       <span className="block">
-        <span className="font-semibold text-slate-900">{fmt(pool)} people in Prospects</span>
+        <span className="font-semibold text-slate-900">{fmt(pool)} people in Contacts</span>
         <span className="block text-xs text-slate-500">Target: 1,000 to 2,500, as several lists</span>
       </span>
       {plan ? (
@@ -1376,9 +1385,9 @@ function PageLanes({
   };
   const withCheck = Boolean(checkByCoach);
   const withNote = Boolean(onSaveNote);
-  const launchColumns = useLaunchColumns();
-  // Outputs columns only on the Launch view (where the note and To check columns are).
-  const outputsMode = withNote && launchColumns === "outputs";
+  // The Launch view shows the agreed outputs as its columns (Zander picked Outputs over Pages, 28 Nov).
+  // Elsewhere this grid keeps one column per Blueprint page.
+  const outputsMode = withNote;
   // LinkedIn connected leads the coach's grey band, then a column per page, then the launch steps.
   const style = {
     gridTemplateColumns: `13rem ${withNote ? (outputsMode ? "16rem " : "19rem ") : ""}4.5rem 6rem ${withCheck ? "6.5rem " : ""}repeat(${
@@ -1566,14 +1575,20 @@ function PageLanes({
                       </span>
                     );
                   }
-                  if (c.kind === "linkedin") return <span key={c.key} className={cell}><ConnectedMark connected={lane.coach.linkedin_connected} /></span>;
-                  if (c.kind === "salesnav") {
+                  if (c.kind === "linkedin") {
+                    // One column for both (28 Nov): Sales Navigator only counts once LinkedIn is connected.
+                    const li = lane.coach.linkedin_connected;
+                    const sn = lane.coach.sales_navigator;
                     return (
                       <span key={c.key} className={cell}>
-                        {lane.coach.sales_navigator == null ? (
-                          <WaitingMark label="Can't tell until their LinkedIn is connected" />
+                        {!li ? (
+                          <ConnectedMark connected={false} />
+                        ) : sn === true ? (
+                          <ConnectedMark connected what="LinkedIn connected, with Sales Navigator" />
+                        ) : sn === false ? (
+                          <HalfMark label="LinkedIn connected, but no Sales Navigator yet" />
                         ) : (
-                          <ConnectedMark connected={lane.coach.sales_navigator} what="Sales Navigator" />
+                          <WaitingMark label="LinkedIn connected. Sales Navigator not checked (only checked for coaches on the launch list)" />
                         )}
                       </span>
                     );

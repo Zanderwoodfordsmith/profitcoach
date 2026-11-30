@@ -53,13 +53,6 @@ export const GATED_ROUTES: GatedRoute[] = [
       "Run LinkedIn outreach campaigns that start conversations and book calls, without leaving Profit Coach.",
   },
   {
-    prefix: "/coach/prospects",
-    feature: "nav.marketing",
-    title: "Prospects",
-    description:
-      "Track every lead in one pipeline and know exactly who needs a follow-up, so opportunities stop slipping through the cracks.",
-  },
-  {
     prefix: "/coach/pipeline",
     feature: "nav.marketing",
     title: "Pipeline",
@@ -67,11 +60,17 @@ export const GATED_ROUTES: GatedRoute[] = [
       "See every prospect on a simple board — who’s new, who’s in calls, and who needs a follow-up.",
   },
   {
-    prefix: "/coach/script",
+    prefix: "/coach/scripts",
     feature: "nav.marketing",
     title: "Scripts",
     description:
       "Every script for your calls with owners, from first contact to the close, with a pitch written around what each owner tells you.",
+  },
+  {
+    prefix: "/coach/call-practice",
+    feature: "nav.marketing",
+    title: "Call Practice",
+    description: "Practise your sales calls out loud and get a score.",
   },
   {
     prefix: "/coach/calls",
@@ -81,7 +80,7 @@ export const GATED_ROUTES: GatedRoute[] = [
       "See and manage your booked calls in one place, so your calendar and pipeline stay in sync.",
   },
   {
-    prefix: "/coach/share",
+    prefix: "/coach/toolkit/links",
     feature: "nav.marketing",
     title: "Links",
     description:
@@ -158,11 +157,19 @@ export const GATED_ROUTES: GatedRoute[] = [
       "Run the BOSS diagnostic for any client to show exactly where the money is and why your fee is justified.",
   },
   {
-    prefix: "/coach/contacts",
+    // A client's own pages (playbooks) under /coach/contacts/<id>.
+    prefix: "/coach/contacts/",
     feature: "nav.delivery",
     title: "Contacts",
     description:
       "Keep every client and prospect organised in one CRM, without building your own tech stack.",
+  },
+  {
+    // The Get Calls Contacts tab (job 324).
+    prefix: "/coach/contacts",
+    feature: "nav.marketing",
+    title: "Contacts",
+    description: "Everyone you know or could reach, sorted into lists you can add to campaigns.",
   },
 ];
 

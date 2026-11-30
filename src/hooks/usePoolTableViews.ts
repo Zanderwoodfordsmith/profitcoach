@@ -9,7 +9,7 @@ import {
   updatePoolTableViewRemote,
 } from "@/lib/pool/poolTableViewsClient";
 import {
-  createDefaultPoolTableViewSettings,
+  createAllPoolTableViewSettings,
   createPoolTableView,
   DEFAULT_POOL_TABLE_VIEW_NAME,
   isDefaultProspectTableViewName,
@@ -60,12 +60,27 @@ export function usePoolTableViews({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const applyingViewRef = useRef(false);
+  /**
+   * Tab switches, new tabs and deletes still waiting on the server. While any
+   * is waiting, the screen can show one tab's settings while the old tab is
+   * still marked active, so nothing autosaves (30 Nov: clicking two tabs
+   * quickly saved VIP's rules into Jack's Referral list).
+   */
+  const applyingViewRef = useRef(0);
+  /** The tab last clicked, so a slower earlier reply can't take over. */
+  const wantedViewIdRef = useRef<string | null>(null);
   const onApplySettingsRef = useRef(onApplySettings);
   onApplySettingsRef.current = onApplySettings;
 
   const applyPayload = useCallback((payload: PoolTableViewsPayload) => {
-    setStorage(payloadToStorage(payload));
+    const wanted = wantedViewIdRef.current;
+    setStorage(
+      payloadToStorage(
+        wanted && payload.views.some((view) => view.id === wanted)
+          ? { ...payload, activeViewId: wanted }
+          : payload
+      )
+    );
   }, []);
 
   const runMutation = useCallback(
@@ -91,7 +106,7 @@ export function usePoolTableViews({
       try {
         const headers = await getAuthHeaders();
         if (!headers) {
-          const defaults = createDefaultPoolTableViewSettings();
+          const defaults = createAllPoolTableViewSettings();
           const allView = createPoolTableView(DEFAULT_POOL_TABLE_VIEW_NAME, defaults, {
             canEdit: true,
           });
@@ -116,7 +131,7 @@ export function usePoolTableViews({
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Unable to load views.");
-        const defaults = createDefaultPoolTableViewSettings();
+        const defaults = createAllPoolTableViewSettings();
         const allView = createPoolTableView(DEFAULT_POOL_TABLE_VIEW_NAME, defaults, {
           canEdit: true,
         });
@@ -164,7 +179,12 @@ export function usePoolTableViews({
     async (viewId: string) => {
       const view = storage?.views.find((row) => row.id === viewId);
       if (!view) return;
-      if (viewId !== storage?.activeViewId && isDirty && activeView?.canEdit) {
+      if (
+        viewId !== storage?.activeViewId &&
+        isDirty &&
+        activeView?.canEdit &&
+        applyingViewRef.current === 0
+      ) {
         try {
           await updateActiveViewSettings(currentSettings);
         } catch (err) {
@@ -174,7 +194,8 @@ export function usePoolTableViews({
           return;
         }
       }
-      applyingViewRef.current = true;
+      wantedViewIdRef.current = viewId;
+      applyingViewRef.current += 1;
       onApplySettingsRef.current(view.settings);
       try {
         await runMutation((headers) =>
@@ -184,7 +205,7 @@ export function usePoolTableViews({
         setError(err instanceof Error ? err.message : "Unable to switch view.");
       } finally {
         queueMicrotask(() => {
-          applyingViewRef.current = false;
+          applyingViewRef.current -= 1;
         });
       }
     },
@@ -201,7 +222,7 @@ export function usePoolTableViews({
 
   useEffect(() => {
     if (!isDirty || !activeView?.canEdit) return;
-    if (applyingViewRef.current) return;
+    if (applyingViewRef.current > 0) return;
     const handle = window.setTimeout(() => {
       void updateActiveViewSettings(currentSettings).catch((err) => {
         setError(err instanceof Error ? err.message : "Unable to autosave view.");
@@ -214,7 +235,8 @@ export function usePoolTableViews({
     async (name: string) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      applyingViewRef.current = true;
+      wantedViewIdRef.current = null;
+      applyingViewRef.current += 1;
       onApplySettingsRef.current(currentSettings);
       try {
         setError(null);
@@ -229,7 +251,7 @@ export function usePoolTableViews({
         setError(err instanceof Error ? err.message : "Unable to save view.");
       } finally {
         queueMicrotask(() => {
-          applyingViewRef.current = false;
+          applyingViewRef.current -= 1;
         });
       }
     },
@@ -241,7 +263,8 @@ export function usePoolTableViews({
     async (name: string, settings: PoolTableViewSettings) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      applyingViewRef.current = true;
+      wantedViewIdRef.current = null;
+      applyingViewRef.current += 1;
       onApplySettingsRef.current(settings);
       try {
         setError(null);
@@ -256,7 +279,7 @@ export function usePoolTableViews({
         setError(err instanceof Error ? err.message : "Unable to save list.");
       } finally {
         queueMicrotask(() => {
-          applyingViewRef.current = false;
+          applyingViewRef.current -= 1;
         });
       }
     },
@@ -273,7 +296,8 @@ export function usePoolTableViews({
         view.name,
         (storage?.views ?? []).map((row) => row.name)
       );
-      applyingViewRef.current = true;
+      wantedViewIdRef.current = null;
+      applyingViewRef.current += 1;
       onApplySettingsRef.current(settings);
       try {
         setError(null);
@@ -290,7 +314,7 @@ export function usePoolTableViews({
         );
       } finally {
         queueMicrotask(() => {
-          applyingViewRef.current = false;
+          applyingViewRef.current -= 1;
         });
       }
     },
@@ -333,10 +357,10 @@ export function usePoolTableViews({
 
   const revertChanges = useCallback(() => {
     if (!activeView) return;
-    applyingViewRef.current = true;
+    applyingViewRef.current += 1;
     onApplySettingsRef.current(activeView.settings);
     queueMicrotask(() => {
-      applyingViewRef.current = false;
+      applyingViewRef.current -= 1;
     });
   }, [activeView]);
 
@@ -396,10 +420,10 @@ export function usePoolTableViews({
             payload.views.find((row) => isDefaultProspectTableViewName(row.name)) ??
             payload.views[0];
           if (next) {
-            applyingViewRef.current = true;
+            applyingViewRef.current += 1;
             onApplySettingsRef.current(next.settings);
             queueMicrotask(() => {
-              applyingViewRef.current = false;
+              applyingViewRef.current -= 1;
             });
           }
         }
