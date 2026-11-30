@@ -46,6 +46,84 @@ function startOfWeekMonday(dt: DateTime): DateTime {
   return dt.startOf("day").minus({ days: weekday - 1 });
 }
 
+/** First and last moment shown for a range (same bounds the grid uses). */
+function rangeBoundsIso(cursor: DateTime, range: CalendarRange): [string, string] {
+  let first = cursor;
+  let last = cursor;
+  if (range === "week") {
+    first = startOfWeekMonday(cursor);
+    last = first.plus({ days: 6 });
+  } else if (range === "month") {
+    first = startOfWeekMonday(cursor.startOf("month"));
+    last = first.plus({ days: 41 });
+  }
+  return [
+    first.startOf("day").toUTC().toISO() ?? "",
+    last.endOf("day").toUTC().toISO() ?? "",
+  ];
+}
+
+type BusyLoad = {
+  blocks: CalendarBusyBlock[];
+  connected: boolean;
+  error: string | null;
+};
+
+// Calendar events already loaded, kept for the session so going back to a
+// week (or back to Calls) shows them at once. Refreshed quietly after a minute.
+const BUSY_FRESH_MS = 60_000;
+const busyCache = new Map<
+  string,
+  { at: number; data?: BusyLoad; pending?: Promise<BusyLoad | null> }
+>();
+
+function busyKey(coachId: string | null | undefined, from: string, to: string) {
+  return `${coachId ?? "self"}|${from}|${to}`;
+}
+
+function loadBusy(
+  coachId: string | null | undefined,
+  from: string,
+  to: string
+): Promise<BusyLoad | null> {
+  const key = busyKey(coachId, from, to);
+  const entry = busyCache.get(key);
+  if (entry?.pending) return entry.pending;
+  const pending = (async (): Promise<BusyLoad | null> => {
+    const headers = await getCoachAuthHeaders(coachId ?? null);
+    if (!headers) return { blocks: [], connected: false, error: null };
+    const res = await fetch(
+      `/api/coach/calendar-busy?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      { headers }
+    ).catch(() => null);
+    const body = (await res?.json().catch(() => ({}))) as {
+      intervals?: CalendarBusyBlock[];
+      connected?: boolean;
+      calendar_error?: string | null;
+      error?: string;
+    };
+    if (!res?.ok) {
+      return {
+        blocks: [],
+        connected: true,
+        error: body?.error || "Could not load calendar events.",
+      };
+    }
+    const data: BusyLoad = {
+      blocks: Array.isArray(body.intervals) ? body.intervals : [],
+      connected: body.connected !== false,
+      error: body.calendar_error?.trim() || null,
+    };
+    busyCache.set(key, { at: Date.now(), data });
+    return data;
+  })().finally(() => {
+    const now = busyCache.get(key);
+    if (now?.pending === pending) busyCache.set(key, { at: now.at, data: now.data });
+  });
+  busyCache.set(key, { at: entry?.at ?? 0, data: entry?.data, pending });
+  return pending;
+}
+
 function filterCalls(
   calls: CallRow[],
   selectedCalendarNames: Set<string> | null,
@@ -96,26 +174,102 @@ function formatEventCardTimeRange(start: DateTime, end: DateTime): string {
   return `${clock(start, sameMeridiem)} – ${clock(end, false)}`;
 }
 
+/** Shorter events are too small for two lines: title only, like Google. */
+const TITLE_ONLY_UNDER_MINUTES = 45;
+
 function EventCardCopy({
   title,
   timeRange,
+  titleOnly = false,
 }: {
   title: string;
   timeRange: string;
+  titleOnly?: boolean;
 }) {
   return (
     <>
       <div className="truncate text-ui font-semibold leading-tight">
         {title}
       </div>
-      <div className="truncate text-ui font-medium leading-tight opacity-90">
-        {timeRange}
-      </div>
+      {titleOnly ? null : (
+        <div className="truncate text-ui font-medium leading-tight opacity-90">
+          {timeRange}
+        </div>
+      )}
     </>
   );
 }
 
-const timedEventCardInsetClass = "absolute left-0 right-2";
+/** Starts closer together than this sit side by side in equal columns. */
+const SAME_START_MINUTES = 15;
+/** How far an event inside a longer one is indented when it sits on top. */
+const NESTED_INDENT_PX = 10;
+
+type TimedLayout = {
+  start: number;
+  end: number;
+  leftPct: number;
+  rightPct: number;
+  indentPx: number;
+  z: number;
+  stacked: boolean;
+};
+
+/**
+ * Google Calendar style overlap layout. Items must be sorted by start, longer
+ * first. Each item is placed against the topmost earlier item it overlaps:
+ * - about the same start: the two share the space side by side;
+ * - inside the earlier one: sits on top, indented a little;
+ * - only partly overlapping: sits on top, starting halfway across.
+ */
+function layoutTimedEvents(
+  items: { start: number; end: number }[]
+): TimedLayout[] {
+  const placed: TimedLayout[] = [];
+  items.forEach((item, index) => {
+    const z = Math.min(index + 1, 19);
+    const under = placed.filter((p) => p.start < item.end && p.end > item.start);
+    const parent = under[under.length - 1];
+    if (!parent) {
+      placed.push({ ...item, leftPct: 0, rightPct: 0, indentPx: 0, z, stacked: false });
+      return;
+    }
+    const mid =
+      parent.leftPct + (100 - parent.leftPct - parent.rightPct) / 2;
+    if (item.start - parent.start < SAME_START_MINUTES) {
+      const rightPct = parent.rightPct;
+      parent.rightPct = 100 - mid;
+      placed.push({ ...item, leftPct: mid, rightPct, indentPx: 0, z, stacked: false });
+    } else if (item.end <= parent.end) {
+      placed.push({
+        ...item,
+        leftPct: parent.leftPct,
+        rightPct: parent.rightPct,
+        indentPx: parent.indentPx + NESTED_INDENT_PX,
+        z,
+        stacked: true,
+      });
+    } else {
+      placed.push({
+        ...item,
+        leftPct: mid,
+        rightPct: parent.rightPct,
+        indentPx: 0,
+        z,
+        stacked: true,
+      });
+    }
+  });
+  return placed;
+}
+
+function timedLayoutStyle(layout: TimedLayout) {
+  return {
+    left: `calc(${layout.leftPct}% + ${layout.indentPx}px)`,
+    right: `calc(${layout.rightPct}% + 8px)`,
+    zIndex: layout.z,
+  };
+}
 
 function busyOverlapsDay(
   block: CalendarBusyBlock,
@@ -255,6 +409,46 @@ function TimedDayGrid({
             const isToday = d.hasSame(now, "day");
             const dayStart = d.set({ hour: GRID_START_HOUR, minute: 0 });
             const dayEnd = d.startOf("day").plus({ days: 1 });
+            type TimedItem =
+              | { kind: "busy"; block: CalendarBusyBlock; start: DateTime; end: DateTime }
+              | { kind: "call"; call: CallRow; start: DateTime; end: DateTime };
+            const items: TimedItem[] = [];
+            const callTimes = new Set<string>();
+            for (const call of dayCalls) {
+              if (!call.start_time) continue;
+              const start = DateTime.fromISO(call.start_time, { zone: timezone });
+              const end = call.end_time
+                ? DateTime.fromISO(call.end_time, { zone: timezone })
+                : start.plus({ minutes: 30 });
+              callTimes.add(`${start.toMillis()}:${end.toMillis()}`);
+              items.push({ kind: "call", call, start, end });
+            }
+            for (const block of dayBusy) {
+              const start = DateTime.fromISO(block.starts_at, { zone: timezone });
+              const end = DateTime.fromISO(block.ends_at, { zone: timezone });
+              // A booking made here is also in Google: show the call once.
+              if (callTimes.has(`${start.toMillis()}:${end.toMillis()}`)) continue;
+              items.push({
+                kind: "busy",
+                block,
+                start: start < dayStart ? dayStart : start,
+                end: end > dayEnd ? dayEnd : end,
+              });
+            }
+            const positioned = items.map((item) => {
+              const topMin = Math.max(0, item.start.diff(dayStart, "minutes").minutes);
+              const dur = Math.max(20, item.end.diff(item.start, "minutes").minutes);
+              return { item, topMin, dur };
+            });
+            positioned.sort(
+              (a, b) =>
+                a.topMin - b.topMin ||
+                b.dur - a.dur ||
+                (a.item.kind === "call" ? -1 : 1) - (b.item.kind === "call" ? -1 : 1)
+            );
+            const layouts = layoutTimedEvents(
+              positioned.map((p) => ({ start: p.topMin, end: p.topMin + p.dur }))
+            );
             return (
               <div
                 key={key}
@@ -269,73 +463,50 @@ function TimedDayGrid({
                     style={{ height: HOUR_PX }}
                   />
                 ))}
-                {dayBusy.map((block) => {
-                  const start = DateTime.fromISO(block.starts_at, {
-                    zone: timezone,
-                  });
-                  const end = DateTime.fromISO(block.ends_at, {
-                    zone: timezone,
-                  });
-                  const clipStart = start < dayStart ? dayStart : start;
-                  const clipEnd = end > dayEnd ? dayEnd : end;
-                  const topMin = Math.max(
-                    0,
-                    clipStart.diff(dayStart, "minutes").minutes
-                  );
-                  const dur = Math.max(
-                    20,
-                    clipEnd.diff(clipStart, "minutes").minutes
-                  );
+                {positioned.map(({ item, topMin, dur }, index) => {
+                  const layout = layouts[index];
                   const top = (topMin / 60) * HOUR_PX;
                   const height = (dur / 60) * HOUR_PX;
-                  return (
-                    <div
-                      key={block.id}
-                      className={`${timedEventCardInsetClass} z-[1] overflow-hidden rounded-r-md border px-1.5 py-1 text-left ${blockedSlotCalendarClass}`}
-                      style={{
-                        top,
-                        height: Math.min(height, HOUR_PX * GRID_HOURS - top),
-                      }}
-                      title={`${block.title} · ${formatEventCardTimeRange(clipStart, clipEnd)}`}
-                    >
-                      <EventCardCopy
-                        title={block.title}
-                        timeRange={formatEventCardTimeRange(clipStart, clipEnd)}
-                      />
-                    </div>
-                  );
-                })}
-                {dayCalls.map((call) => {
-                  if (!call.start_time) return null;
-                  const start = DateTime.fromISO(call.start_time, {
-                    zone: timezone,
-                  });
-                  const end = call.end_time
-                    ? DateTime.fromISO(call.end_time, { zone: timezone })
-                    : start.plus({ minutes: 30 });
-                  const topMin = Math.max(
-                    0,
-                    start.diff(dayStart, "minutes").minutes
-                  );
-                  const dur = Math.max(20, end.diff(start, "minutes").minutes);
-                  const top = (topMin / 60) * HOUR_PX;
-                  const height = (dur / 60) * HOUR_PX;
+                  const style = {
+                    ...timedLayoutStyle(layout),
+                    top,
+                    height: Math.min(height, HOUR_PX * GRID_HOURS - top),
+                  };
+                  const stackedClass = layout.stacked ? "ring-1 ring-white" : "";
+                  const titleOnly = dur < TITLE_ONLY_UNDER_MINUTES;
+                  const padClass = titleOnly ? "py-0.5" : "py-1";
+                  const timeRange = formatEventCardTimeRange(item.start, item.end);
+                  if (item.kind === "busy") {
+                    return (
+                      <div
+                        key={item.block.id}
+                        className={`absolute overflow-hidden rounded-r-md border px-1.5 ${padClass} text-left ${blockedSlotCalendarClass} ${stackedClass}`}
+                        style={style}
+                        title={`${item.block.title} · ${timeRange}`}
+                      >
+                        <EventCardCopy
+                          title={item.block.title}
+                          timeRange={timeRange}
+                          titleOnly={titleOnly}
+                        />
+                      </div>
+                    );
+                  }
+                  const call = item.call;
                   return (
                     <button
                       key={call.id}
                       type="button"
                       data-tour="calls-event"
                       onClick={() => onSelectCall?.(call)}
-                      className={`${timedEventCardInsetClass} z-10 overflow-hidden rounded-r-md border px-1.5 py-1 text-left shadow-sm ${callStatusCalendarClass(call.status_normalized)}`}
-                      style={{
-                        top,
-                        height: Math.min(height, HOUR_PX * GRID_HOURS - top),
-                      }}
-                      title={`${getCallDisplayName(call)} · ${call.prospect_name} · ${formatEventCardTimeRange(start, end)}`}
+                      className={`absolute overflow-hidden rounded-r-md border px-1.5 ${padClass} text-left shadow-sm ${callStatusCalendarClass(call.status_normalized)} ${stackedClass}`}
+                      style={style}
+                      title={`${getCallDisplayName(call)} · ${call.prospect_name} · ${timeRange}`}
                     >
                       <EventCardCopy
                         title={call.prospect_name || getCallDisplayName(call)}
-                        timeRange={formatEventCardTimeRange(start, end)}
+                        timeRange={timeRange}
+                        titleOnly={titleOnly}
                       />
                     </button>
                   );
@@ -373,9 +544,23 @@ export function CallsWeekView({
   const { impersonatingCoachId } = useImpersonation();
   const [anchor, setAnchor] = useState(() => new Date());
   const [range, setRange] = useState<CalendarRange>("week");
-  const [busyBlocks, setBusyBlocks] = useState<CalendarBusyBlock[]>([]);
-  const [busyConnected, setBusyConnected] = useState(true);
-  const [busyError, setBusyError] = useState<string | null>(null);
+  // Start from events already loaded this session, so coming back is instant.
+  const [initialBusy] = useState(() => {
+    const [from, to] = rangeBoundsIso(
+      DateTime.fromJSDate(anchor).setZone(timezone).startOf("day"),
+      "week"
+    );
+    return busyCache.get(busyKey(impersonatingCoachId, from, to))?.data ?? null;
+  });
+  const [busyBlocks, setBusyBlocks] = useState<CalendarBusyBlock[]>(
+    () => initialBusy?.blocks ?? []
+  );
+  const [busyConnected, setBusyConnected] = useState(
+    () => initialBusy?.connected ?? true
+  );
+  const [busyError, setBusyError] = useState<string | null>(
+    () => initialBusy?.error ?? null
+  );
   const [busyLoading, setBusyLoading] = useState(false);
 
   const now = DateTime.now().setZone(timezone);
@@ -401,44 +586,37 @@ export function CallsWeekView({
   useEffect(() => {
     if (!rangeStartIso || !rangeEndIso) return;
     let cancelled = false;
-    setBusyLoading(true);
-    void (async () => {
-      const headers = await getCoachAuthHeaders(impersonatingCoachId);
-      if (!headers) {
-        if (!cancelled) {
-          setBusyBlocks([]);
-          setBusyConnected(false);
-          setBusyError(null);
-          setBusyLoading(false);
-        }
-        return;
-      }
-      const res = await fetch(
-        `/api/coach/calendar-busy?from=${encodeURIComponent(rangeStartIso)}&to=${encodeURIComponent(rangeEndIso)}`,
-        { headers }
-      );
-      const body = (await res.json().catch(() => ({}))) as {
-        intervals?: CalendarBusyBlock[];
-        connected?: boolean;
-        calendar_error?: string | null;
-        error?: string;
-      };
-      if (cancelled) return;
-      if (!res.ok) {
-        setBusyBlocks([]);
-        setBusyError(body.error || "Could not load calendar events.");
-        setBusyLoading(false);
-        return;
-      }
-      setBusyBlocks(Array.isArray(body.intervals) ? body.intervals : []);
-      setBusyConnected(body.connected !== false);
-      setBusyError(body.calendar_error?.trim() || null);
+    function apply(data: BusyLoad) {
+      setBusyBlocks(data.blocks);
+      setBusyConnected(data.connected);
+      setBusyError(data.error);
       setBusyLoading(false);
-    })();
+    }
+    const cached = busyCache.get(busyKey(impersonatingCoachId, rangeStartIso, rangeEndIso));
+    if (cached?.data) apply(cached.data);
+    else setBusyLoading(true);
+
+    const stale = !cached?.data || Date.now() - cached.at > BUSY_FRESH_MS;
+    const load = stale
+      ? loadBusy(impersonatingCoachId, rangeStartIso, rangeEndIso)
+      : Promise.resolve(cached?.data ?? null);
+    void load.then((data) => {
+      if (cancelled || !data) return;
+      apply(data);
+      // Fetch the next and previous range ahead, so the arrows feel instant.
+      const unit = range === "day" ? "days" : range === "week" ? "weeks" : "months";
+      const base = DateTime.fromISO(rangeStartIso).setZone(timezone);
+      const pivot = range === "month" ? base.plus({ days: 7 }).startOf("month") : base;
+      for (const direction of [1, -1]) {
+        const [from, to] = rangeBoundsIso(pivot.plus({ [unit]: direction }), range);
+        const near = busyCache.get(busyKey(impersonatingCoachId, from, to));
+        if (!near?.data && !near?.pending) void loadBusy(impersonatingCoachId, from, to);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [rangeStartIso, rangeEndIso, impersonatingCoachId]);
+  }, [rangeStartIso, rangeEndIso, impersonatingCoachId, range, timezone]);
 
   const showAppointments = viewType !== "blocked";
   const showBlocked = viewType !== "appointments";
@@ -559,7 +737,7 @@ export function CallsWeekView({
             title="Connect your calendar"
             description="See your Google or Outlook events next to your calls, so your whole week is in one place."
             action={{ label: "Connect calendar", href: settingsHref }}
-            details="Your bookings work either way. Connecting also keeps busy times off your booking page and adds meeting links to new calls. You can disconnect it any time in Booking pages."
+            details="Your bookings work either way. Connecting also keeps busy times off your booking page and adds meeting links to new calls. You can disconnect it any time in Calendar settings."
           />
         </div>
       ) : null}
@@ -573,7 +751,7 @@ export function CallsWeekView({
                 href={settingsHref}
                 className="font-medium text-amber-950 underline decoration-amber-400 underline-offset-2 hover:text-amber-800"
               >
-                Reconnect in Booking pages
+                Reconnect in Calendar settings
               </Link>
             </p>
           ) : null}

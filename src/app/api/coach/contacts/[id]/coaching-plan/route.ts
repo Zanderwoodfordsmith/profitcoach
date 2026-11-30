@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 type RouteContext = { params: Promise<{ id: string }> };
 
 const MIGRATION_HINT =
-  "Apply the contacts.coaching_plan migration, then retry.";
+  "The coaching plan isn't available right now. Message Support and we'll sort it.";
 
 async function loadContactForPlan(contactId: string): Promise<{
   contact: {

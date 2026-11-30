@@ -39,7 +39,7 @@ export function isUnipileConfigured(): boolean {
 
 /** HTTP 401 / `errors/invalid_credentials` on workspace calls = API key, not LinkedIn. */
 export const UNIPILE_WORKSPACE_API_KEY_ERROR =
-  "Unipile rejected the workspace API key — this is not your LinkedIn login. In the Unipile dashboard for this DSN, create a new API key, set UNIPILE_API_KEY, and restart the server.";
+  "Connected accounts aren't working right now. Message Support and we'll sort it.";
 
 export function isUnipileWorkspaceApiKeyError(
   result: UnipileResult<unknown>
@@ -126,7 +126,7 @@ export async function unipileFetch<T>(
 ): Promise<UnipileResult<T>> {
   const { dsn, apiKey } = unipileConfig();
   if (!dsn || !apiKey) {
-    return { ok: false, status: 0, error: "Unipile is not configured." };
+    return { ok: false, status: 0, error: "Connected accounts aren't working right now. Message Support and we'll sort it." };
   }
 
   const url = `${dsn}${path.startsWith("/") ? path : `/${path}`}`;
@@ -194,7 +194,7 @@ async function unipileFormFetch<T>(
 ): Promise<UnipileResult<T>> {
   const { dsn, apiKey } = unipileConfig();
   if (!dsn || !apiKey) {
-    return { ok: false, status: 0, error: "Unipile is not configured." };
+    return { ok: false, status: 0, error: "Connected accounts aren't working right now. Message Support and we'll sort it." };
   }
   const url = `${dsn}${path.startsWith("/") ? path : `/${path}`}`;
   try {
@@ -1027,7 +1027,7 @@ async function unipileFetchBinary(
 ): Promise<UnipileResult<{ bytes: Uint8Array; contentType: string | null }>> {
   const { dsn, apiKey } = unipileConfig();
   if (!dsn || !apiKey) {
-    return { ok: false, status: 0, error: "Unipile is not configured." };
+    return { ok: false, status: 0, error: "Connected accounts aren't working right now. Message Support and we'll sort it." };
   }
 
   const url = `${dsn}${path.startsWith("/") ? path : `/${path}`}`;

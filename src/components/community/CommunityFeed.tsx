@@ -18,7 +18,7 @@ import { CreatePostModal } from "@/components/community/CreatePostModal";
 import { peekCommunityDraftHandoff } from "@/lib/communityDraftHandoff";
 import { PostCard } from "@/components/community/PostCard";
 import {
-  communityAccessHint,
+  communityErrorText,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
 import {
@@ -1836,16 +1836,8 @@ export function CommunityFeed() {
         } catch (e) {
           if (!cancelled) {
             const msg = supabaseErrorMessage(e);
-            const hint = communityAccessHint(msg);
             setLoadError(
-              [
-                "Failed while loading categories (table community_categories).",
-                "",
-                msg,
-                hint ?? "",
-              ]
-                .filter(Boolean)
-                .join("\n")
+              communityErrorText(msg, "Couldn\'t load the community. Refresh to try again.")
             );
           }
           return;
@@ -1879,16 +1871,8 @@ export function CommunityFeed() {
       } catch (e) {
         if (!cancelled) {
           const msg = supabaseErrorMessage(e);
-          const hint = communityAccessHint(msg);
           setLoadError(
-            [
-              "Failed while loading posts (table community_posts or joined profiles).",
-              "",
-              msg,
-              hint ?? "",
-            ]
-              .filter(Boolean)
-              .join("\n")
+            communityErrorText(msg, "Couldn\'t load posts. Refresh to try again.")
           );
         }
       } finally {

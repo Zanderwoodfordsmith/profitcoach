@@ -151,7 +151,7 @@ function snippetsFromApifyItems(items: unknown[]): ResearchSnippet[] {
 async function searchRedditViaApify(query: string): Promise<ResearchSnippet[]> {
   const token = process.env.APIFY_TOKEN?.trim();
   if (!token) {
-    throw new Error("APIFY_TOKEN not configured.");
+    throw new Error("Market research isn't available right now. Message Support and we'll sort it.");
   }
 
   const actorId =

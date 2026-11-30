@@ -274,7 +274,8 @@ function CalendarPrefsPanel({
 }
 
 /**
- * Calls → Booking pages integrations: Unipile Google, Unipile Outlook, Zoom.
+ * Calls → Calendar settings integrations: one "Your calendar" row (Google or Outlook)
+ * until one is connected, then that provider's row; plus Zoom.
  */
 export function GoogleCalendarBookingCard({
   forSlug = null,
@@ -671,6 +672,11 @@ export function GoogleCalendarBookingCard({
   }
 
   const googleNeedsReconnect = Boolean(connected && status?.calendar_error);
+  // Hardly anyone connects both, so until one is connected show a single
+  // "Your calendar" row with a choice; after that, only the connected one.
+  const showCalendarChoice = !compact && !connected && !outlookConnected;
+  const showGoogleRow = compact || connected;
+  const showOutlookRow = !compact && outlookConnected;
 
   function reconnectButton(provider: "GOOGLE" | "OUTLOOK") {
     const opening =
@@ -737,14 +743,53 @@ export function GoogleCalendarBookingCard({
       ) : null}
       {!configured ? (
         <p className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          Unipile isn&apos;t configured on this environment yet.
+          Connecting calendars isn&apos;t working right now. Message Support
+          and we&apos;ll sort it.
         </p>
       ) : null}
 
       <div className="divide-y divide-slate-100">
-        <IntegrationRow
-          mark={<GoogleCalendarMark className="h-7 w-7" />}
-          title="Google"
+        {showCalendarChoice ? (
+          <IntegrationRow
+            mark={
+              <span className="relative block h-7 w-7" aria-hidden>
+                <GoogleCalendarMark className="absolute left-0 top-0 h-5 w-5" />
+                <OutlookMark className="absolute bottom-0 right-0 h-5 w-5" />
+              </span>
+            }
+            title="Your calendar"
+            subtitle="Busy times, meeting links and mail"
+            action={
+              canManage ? (
+                <span className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={connecting !== null || !configured}
+                    onClick={() => void connectProvider("GOOGLE")}
+                    className="text-sm font-medium text-teal-700 hover:text-teal-800 disabled:opacity-60"
+                  >
+                    {connecting === "google" ? "Opening…" : "Google"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={connecting !== null || !configured}
+                    onClick={() => void connectProvider("OUTLOOK")}
+                    className="text-sm font-medium text-teal-700 hover:text-teal-800 disabled:opacity-60"
+                  >
+                    {connecting === "outlook" ? "Opening…" : "Outlook"}
+                  </button>
+                </span>
+              ) : (
+                <span className="text-xs text-slate-400">View only</span>
+              )
+            }
+          />
+        ) : null}
+
+        {showGoogleRow ? (
+          <IntegrationRow
+            mark={<GoogleCalendarMark className="h-7 w-7" />}
+            title="Google"
           subtitle={googleSubtitle()}
           action={googleAction}
         >
@@ -765,9 +810,10 @@ export function GoogleCalendarBookingCard({
               disconnectLabel="Disconnect"
             />
           ) : null}
-        </IntegrationRow>
+          </IntegrationRow>
+        ) : null}
 
-        {!compact ? (
+        {showOutlookRow ? (
           <IntegrationRow
             mark={<OutlookMark className="h-7 w-7" />}
             title="Outlook"
@@ -838,7 +884,7 @@ export function GoogleCalendarBookingCard({
                   ? `${zoom.email} · unique meeting per booking`
                   : "Unique meeting per booking"
                 : zoom?.configured === false
-                  ? "Zoom OAuth is not configured yet"
+                  ? "Zoom can't be connected right now. Message Support."
                   : "Unique meeting link on each booking"
             }
             action={

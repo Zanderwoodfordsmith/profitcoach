@@ -8,7 +8,7 @@ import { coachBookPath } from "@/lib/shareLinks/bookUrl";
 /**
  * Edit buttons for one booking calendar: its booking page and, for the Constraint Call
  * (discovery), the full call page too. Each opens in a new tab, ready to edit in place.
- * Used on the calendar rows in Calls → Booking pages and Toolkit → Links.
+ * Used on the calendar rows in Calls → Calendar settings and Toolkit → Links.
  */
 export function CalendarPageButtons({
   coachSlug,

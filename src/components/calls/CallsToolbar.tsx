@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ArrowUpDown, CalendarPlus, Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpDown, CalendarPlus, Search, SlidersHorizontal, X } from "lucide-react";
 import { FilterSlidersIcon } from "@/components/icons/FilterSlidersIcon";
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
 import {
@@ -48,25 +48,67 @@ export function CallsToolbar({
     onMenuChange(menu === next ? null : next);
   }
 
+  // Search is an icon until it's used (it stays open while it holds words), like Contacts.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const showSearch = searchOpen || search.trim().length > 0;
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
+  function closeSearch() {
+    onSearchChange("");
+    setSearchOpen(false);
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <label className="relative w-44 shrink-0 sm:w-56">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search calls…"
-            className={fieldClass("input", "normal", "pl-9")}
-          />
-        </label>
+        <CallsViewSwitcher view={view} onChange={onViewChange} />
 
         <div className="flex shrink-0 items-center gap-1">
+          {showSearch ? (
+            <label className="relative w-44 shrink-0 sm:w-56">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              <input
+                ref={searchRef}
+                type="text"
+                value={search}
+                onChange={(e) => onSearchChange(e.target.value)}
+                onBlur={() => {
+                  if (!search.trim()) setSearchOpen(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") closeSearch();
+                }}
+                placeholder="Search calls…"
+                aria-label="Search"
+                className={fieldClass("input", "normal", "pl-9 pr-8")}
+              />
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={closeSearch}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close search"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </label>
+          ) : (
+            <TableToolbarButton
+              label="Search"
+              onClick={() => {
+                onMenuChange(null);
+                setSearchOpen(true);
+              }}
+              icon={<Search className="h-5 w-5 text-slate-500" strokeWidth={2} aria-hidden />}
+            />
+          )}
+
           <div data-tour="calls-filter" className="relative scroll-mt-20">
             <TableToolbarButton
               label="Filter"
@@ -115,9 +157,8 @@ export function CallsToolbar({
             strokeWidth={2.25}
             aria-hidden
           />
-          Booking pages
+          Calendar settings
         </button>
-        <CallsViewSwitcher view={view} onChange={onViewChange} />
         <button
           type="button"
           onClick={() => {

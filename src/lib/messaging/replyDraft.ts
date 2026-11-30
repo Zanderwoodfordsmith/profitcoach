@@ -47,7 +47,7 @@ export async function draftReplyForConversation(input: {
 }): Promise<ReplyDraftResult> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
-    return { ok: false, status: 503, error: "Reply suggestions are not configured." };
+    return { ok: false, status: 503, error: "Reply suggestions aren't available right now." };
   }
 
   const page = await loadThreadMessagePage({

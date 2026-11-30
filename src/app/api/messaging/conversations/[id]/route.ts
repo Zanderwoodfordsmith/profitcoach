@@ -837,7 +837,7 @@ export async function POST(
 
   if (!isBirdConfigured()) {
     return NextResponse.json(
-      { error: "Messaging is not configured (Bird)." },
+      { error: "Text messages can't be sent right now. Message Support and we'll sort it." },
       { status: 503 }
     );
   }
@@ -848,7 +848,7 @@ export async function POST(
   );
   if (!sender.smsFrom) {
     return NextResponse.json(
-      { error: "SMS sender number is not configured." },
+      { error: "Text messages can't be sent right now. Message Support and we'll sort it." },
       { status: 503 }
     );
   }

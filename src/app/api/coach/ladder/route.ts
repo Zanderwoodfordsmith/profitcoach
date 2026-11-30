@@ -307,7 +307,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Ladder achievements table is missing. Apply the latest database migration.",
+            "Your ladder can't be saved right now. Message Support and we'll sort it.",
         },
         { status: 500 }
       );
@@ -394,7 +394,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Ladder columns are not available yet. Apply the latest database migration.",
+          "Your ladder can't be saved right now. Message Support and we'll sort it.",
       },
       { status: 500 }
     );

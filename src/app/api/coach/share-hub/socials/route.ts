@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
 
   if (error?.code === "42703") {
     return NextResponse.json(
-      { error: "Social links are not available yet. Apply the latest database migration." },
+      { error: "Social links aren't available right now. Message Support and we'll sort it." },
       { status: 503 }
     );
   }

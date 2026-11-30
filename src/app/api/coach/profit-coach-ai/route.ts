@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { error: "Server is not configured with ANTHROPIC_API_KEY." },
+      { error: "Ava isn't available right now. Please try again in a few minutes." },
       { status: 500 }
     );
   }

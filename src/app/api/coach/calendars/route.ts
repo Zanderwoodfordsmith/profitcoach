@@ -13,6 +13,7 @@ import {
   requireCoachOrAdmin,
   resolveCoachTarget,
 } from "@/lib/booking/resolveCoachTarget";
+import { loadZoomConnectionStatus } from "@/lib/booking/zoomMeetings";
 
 export async function GET(request: Request) {
   const auth = await requireCoachOrAdmin(request);
@@ -44,6 +45,7 @@ export async function GET(request: Request) {
   const calendars = await ensureDefaultCoachCalendars(target.coach.id);
   const timezone = await loadCoachTimezone(target.coach.id);
   const { rules } = await loadBookingSettingsForCoach(target.coach.id);
+  const zoom = await loadZoomConnectionStatus(target.coach.id);
 
   return NextResponse.json({
     slug: target.coach.slug,
@@ -51,6 +53,7 @@ export async function GET(request: Request) {
     rules,
     calendars,
     is_self: target.isSelf,
+    zoom_connected: zoom.connected,
   });
 }
 

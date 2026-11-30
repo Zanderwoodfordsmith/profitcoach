@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T08:08:29.944Z",
+  "generatedAt": "2026-11-30T10:53:36.660Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -469,26 +469,27 @@
     {
       "path": "/coach/call-practice",
       "adminPath": "/admin/call-practice",
-      "hash": "ba458eaaa9ced00a",
+      "hash": "22457524f27691ea",
       "coachVisible": true,
       "title": "Call Practice",
       "where": "Win Clients → Call Practice",
-      "summary": "Practise a sales call out loud with an AI business owner, then get a score and a report.",
+      "summary": "Practise a sales call out loud with an AI owner, then get a score and a report.",
       "tabs": [],
       "controls": [
-        "**Surprise me** button at the top right: picks an owner, a call and a level for you",
+        "**Surprise me** button at the top: picks a random owner, call and level",
         "Row of owner faces in the middle: click a face or use the arrows to choose who you practise with",
-        "**Start** button in the middle: begins the call (uses your microphone)",
-        "Call menu on the right (**What to practise**): choose which sales call to practise, grouped by type, with minutes shown",
-        "**Start at** chips: **The whole call** or a later part of the call (only on some calls)",
-        "**Objections** chips with a small **Surprise me**: pick up to four objections to face, in order (only on the objection calls)",
-        "**Level** buttons: pick how tough the owner is",
-        "**Voice speed**: **Normal** or **Quick**",
-        "**Tips during the call** switch",
-        "**Your calls** list at the bottom: each past call with date, level, result and score; click one to open its report",
-        "Link at the top left, **Call simulator**, goes back to Scripts"
+        "Call menu (shows the call name, e.g. under a group heading): pick which call to practise, each with its minutes",
+        "**Start at** chips (**The whole call** or a part of the call): begin from a later part, on calls that allow it",
+        "**Objections** chips with **Surprise me**: pick up to four objections to face, in order, on the objection calls",
+        "**Level** switch (the difficulty levels): choose how tough the owner is",
+        "**Voice speed** switch: **Normal** or **Quick**",
+        "**Tips during the call** switch: tips on or off",
+        "**Start** button: begins the call using your microphone",
+        "**Your calls** list at the bottom: past calls with date, level, how it ended, score and a link to the report",
+        "Link at top left **Call simulator**: goes back to Scripts",
+        "During the call: **Script** button (shows a script that follows what you say), **Help** button, **Pause**, mute microphone button, and **End and get feedback**"
       ],
-      "notes": "The microphone must be allowed in the browser, and Start is greyed out if voice isn't set up or this month's practice minutes are used up (they reset on the 1st, shared with the Client Simulator). During the call, buttons include **Script**, **Help**, **Pause** and **End and get feedback**, and **End without saving** appears after pausing or when ending. Admin-only links are not on this page for coaches."
+      "notes": "Needs microphone permission in the browser (Chrome, Edge or Safari work best). Practice minutes are limited each month and reset on the 1st; they are shared with the Client Simulator. If a message says call practice isn't available, the coach should message Support."
     },
     {
       "path": "/coach/call-practice/[id]",
@@ -517,40 +518,40 @@
     {
       "path": "/coach/calls",
       "adminPath": "/admin/calls",
-      "hash": "89a4fcacc2e10fca",
+      "hash": "879012d2d328d866",
       "coachVisible": true,
       "title": "Calls",
       "where": "Get Calls → Calls",
-      "summary": "See every booked sales call in a calendar or list, add a call for a prospect, mark how each call went, and set up your booking pages.",
+      "summary": "See every booked sales call on a calendar or in a list, add a call for a prospect, mark how each call went, and set up your booking calendars.",
       "tabs": [
         {
-          "label": "Calendar view",
+          "label": "Calendar",
           "path": "/coach/calls"
         },
         {
-          "label": "List view",
+          "label": "List",
           "path": "/coach/calls?tab=list"
         },
         {
-          "label": "Booking pages",
+          "label": "Calendar settings",
           "path": "/coach/calls?tab=settings"
         }
       ],
       "controls": [
-        "**Search calls…** box at the top",
-        "**Filter** button: in calendar view pick which calendars to show and the **Type**; in list view pick **Timing** and **Call status**",
-        "**Sort** button (list view only): **Sort by** and **Order**",
-        "**Booking pages** button: opens your booking page setup",
-        "Calendar and list switch (two icons next to Booking pages)",
-        "**Add a call** button: pick a prospect with **Search prospects…**, then choose a calendar, a date and time, and press **Confirm**",
-        "**Today**, previous and next arrows, and **Day** / **Week** / **Month** buttons in the calendar",
-        "Click a call to open a pop-up with **Join meeting**, **Watch recording**, the transcript, status buttons (**Confirmed**, **Completed**, **No-show**, **Cancelled**) and **Open contact**",
-        "In list view, the **Call status** drop-down on each row changes the status",
-        "In Booking pages: **Your pages** (**Edit page**, copy link), **Booking calendars** with **New calendar**, an on/off switch, **Call page** / **Booking page** edit buttons, copy booking link and a menu with **Edit** and **Delete**",
-        "**Weekly hours** box with **Timezone** and **Save hours**",
-        "**Calls** back link at the top of Booking pages"
+        "**Calendar view** and **List view** icon buttons at the top left switch between the week calendar and the table",
+        "**Search** icon opens a **Search calls…** box",
+        "**Filter** icon: in Calendar view it has Calendars and Type; in List view it has Timing (All, Upcoming, Past) and Call status",
+        "**Sort** icon (List view only): Sort by Call time, Date added, Prospect or Call status, plus Order",
+        "**Calendar settings** button opens your booking calendars and connections",
+        "**Add a call** button: pick a prospect in the **Search prospects…** box, choose a calendar and time, then press **Confirm**",
+        "**Today**, previous and next arrows, and **Day** / **Week** / **Month** buttons above the calendar",
+        "Calendar key showing Confirmed, Completed, No-show, Cancelled and Imported colours",
+        "Click a call on the calendar to open a box with the time, status, **Join meeting**, **Watch recording**, the transcript, status buttons and **Open contact**",
+        "List columns: Prospect, Contact info, Date added, Call time, Calendar, Call status (a drop-down to change it)",
+        "**Connect calendar** button in the **Connect your calendar** banner (Google or Outlook)",
+        "In Calendar settings: **Calendar provider** drop-down (Profit Coach calendars or CRM calendar) and the **Calls** back link"
       ],
-      "notes": "Connecting your Google or Outlook calendar is optional: bookings work without it, and the **Connect calendar** prompt in the calendar view takes you to Booking pages. Clicking a call row opens the client's page only if your account has the Keep Clients area. The page heading reads \"Get Calls\".}"
+      "notes": "The page heading reads Get Calls. Connecting Google or Outlook is optional: bookings work without it, but it shows your events and adds meeting links. Clicking a list row opens the contact only if the coach has client hub access. Zoom must be connected before it can be chosen for a calendar.}"
     },
     {
       "path": "/coach/clients",
@@ -579,11 +580,11 @@
     {
       "path": "/coach/community",
       "adminPath": "/admin/community",
-      "hash": "87f56e364cffa710",
+      "hash": "794f369d4644484d",
       "coachVisible": true,
       "title": "Community",
       "where": "Academy → Community",
-      "summary": "Read posts, wins and questions from other coaches, and write your own post.",
+      "summary": "Read posts from other coaches, share wins and questions, and open a post to like and comment.",
       "tabs": [
         {
           "label": "Community",
@@ -603,21 +604,21 @@
         }
       ],
       "controls": [
-        "**Write something…** box at the top opens the new post box",
-        "**Title** and body fields in the new post box",
-        "**Where to post** drop-down in the new post box (pick a category)",
-        "**Add photos or videos** button and **Add video** button (paste a YouTube, Loom, Vimeo or Wistia link, or upload a file)",
-        "**Add a poll** button, with **Add option** and **Remove poll**",
-        "**Post** and **Cancel** buttons in the new post box",
+        "**Write something…** box at the top: opens the new post box",
+        "**Title** and body fields in the new post box (body supports @mentions and formatting)",
+        "**Where to post** drop-down in the new post box: pick a category",
+        "**Post** button and **Cancel** button in the new post box",
+        "Photo and video buttons (**Add photos or videos**, **Add a video**) in the new post box; the video pop-up takes a YouTube, Loom, Vimeo or Wistia link",
+        "**Add a poll** button in the new post box: add options with **Add option**, remove with **Remove poll**",
         "Category buttons row: **All** plus each category, to filter posts",
-        "Filter button beside the categories: **All posts**, **Unread**, **Read**, **Favourites**",
-        "**Mark all as read** link, shown when the Unread filter is on",
-        "Click a post to open it and read or add comments",
-        "**Previous**, **Next** and page numbers under the feed, with a count like \"1-20 of 85\"",
-        "Next live call line under the box, links to the Calendar",
-        "Side panel next to the feed (community sidebar)"
+        "Filter button at the right of the categories (**All posts**, **Unread**, **Read**, **Favourites**)",
+        "**Mark all as read** link shown when Unread is chosen",
+        "Post cards: click one to open it and read, like and comment",
+        "Next-call line under the post box: links to the calendar, shows **Live** when a call is on",
+        "Page buttons **Previous**, numbers and **Next** at the bottom when there are many posts",
+        "Side panel on the right (community members and recently active)"
       ],
-      "notes": "Favourites shows posts you starred from the ⋯ menu inside a post (Add to favourites). Only admins can post in Announcements, schedule posts, or use Write with Ava and Also send to WhatsApp; coaches never see those. The Academy tabs row is shared with Classroom, Calendar and Resources."
+      "notes": "Favourites: open a post, tap the menu (⋯) and choose Add to favourites. Coaches cannot post in Announcements, and scheduling posts, Write with Ava and WhatsApp sending are admin-only, so don't offer them. The Feedback category only shows if the coach's plan includes the feedback channel."
     },
     {
       "path": "/coach/community/[postSlug]",
@@ -634,11 +635,11 @@
     {
       "path": "/coach/community/calendar",
       "adminPath": "/admin/community/calendar",
-      "hash": "35df5598d2e7f03e",
+      "hash": "a44eaf4d169d73a6",
       "coachVisible": true,
       "title": "Calendar",
       "where": "Academy → Calendar",
-      "summary": "See community events and calls in a month, week or list view, open one for details, and watch recordings of past calls.",
+      "summary": "See community events and calls on a calendar or list, open one for details, join the link, or watch a recording.",
       "tabs": [
         {
           "label": "Upcoming",
@@ -650,18 +651,19 @@
         }
       ],
       "controls": [
-        "**Today** button at the top left, jumps back to today",
-        "**Previous month** / **Next month** arrows (or **Previous week** / **Next week** in week view) beside the month title",
-        "Time line under the title (for example \"5:00pm London time\"), click it to pick a different time zone from the **Time zones** list",
-        "**Subscribe** button at the top right, to add the calendar to your own calendar app",
-        "**Calendar layout** drop-down with **Week** and **Month**, only in calendar view",
-        "**Calendar view** and **List view** switch icons",
-        "Click any event to open its card with time, link or \"In person\", description and a **Watch recording** button once the call has ended",
-        "**Upcoming** and **Previous calls** switch in list view",
-        "**Watch recording** button on past calls that have a recording",
-        "**Previous** and **Next** page buttons at the bottom of a long list"
+        "**Today** button at top left to jump back to today",
+        "**Previous month** / **Next month** arrows (or week) beside the month title",
+        "Time zone link under the title (for example \"5:00pm London time\") to pick another time zone",
+        "Subscribe button at top right to add the calendar to your own calendar app",
+        "**Calendar layout** drop-down with **Week** and **Month** (calendar view only)",
+        "**Calendar view** and **List view** switch buttons",
+        "Click any event to open a card with its date and time, link or \"In person\", and description",
+        "**Watch recording** button on past events that have a recording",
+        "**Upcoming** and **Previous calls** tabs in list view",
+        "**Previous** and **Next** page buttons at the bottom of a long list",
+        "**Live** badge on events happening now, and **Cancelled** badge on cancelled sessions"
       ],
-      "notes": "On small screens the page only shows the list view. Adding, editing and cancelling events and adding recording links is for admins only, so never offer **Add event**, **Edit**, **Cancel session** or **Recording link** to coaches. Events only show if they are tagged for the coach's access level.}"
+      "notes": "On phones and small screens only the list view shows. The **Add event** button, the **Event options** menu (**Edit**, **Cancel session**) and the recording and cancellation-reason boxes are admin-only, so never offer them to coaches. Some events only show for certain access tiers."
     },
     {
       "path": "/coach/community/members",
@@ -869,11 +871,11 @@
     {
       "path": "/coach/pipeline",
       "adminPath": "/admin/pipeline",
-      "hash": "9dc80d452f82af83",
+      "hash": "a44430dc187d7541",
       "coachVisible": true,
       "title": "Pipeline",
-      "where": "Win Clients (sidebar) → Pipeline, or Prospects in the sidebar",
-      "summary": "See everyone you are talking to and where they are up to, add prospects, import a list, and send them your assessment link.",
+      "where": "Win Clients → Pipeline",
+      "summary": "See everyone you are talking to and where they are up to, then add, import, sort and follow up prospects.",
       "tabs": [
         {
           "label": "Pipeline view",
@@ -885,22 +887,20 @@
         }
       ],
       "controls": [
-        "**Add prospect** button top right; opens a form with **Prospect name**, **Email (optional)**, **Business name (optional)** and a tick box **Copy my assessment link to clipboard after creating**",
-        "**Create prospect** and **Cancel** buttons in the add form (**Close** top right of the form)",
-        "**Search** icon in the toolbar; type a name, business, title, email or phone",
-        "**Filter** menu: Status, Tags, Exclude tags, Assessment, Next call",
-        "**Sort** menu: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
-        "**Group** menu (list view only): Group by, Group order",
-        "**Cards** menu (pipeline view): Show on cards ticks and **Customize pipeline**",
-        "**Columns** menu (list view): tick and drag to show, hide and reorder columns",
-        "**Import** button: pop-up with **Choose CSV**, **Download template**, column matching, then **Import**",
-        "**Export** button: **Shown columns** or **All columns** as a CSV file",
-        "Pipeline view and List view switch buttons next to Add prospect",
-        "Saved view tabs above the list (list view only), with **+ View** to save the current setup as a new view",
-        "Click a prospect to open their page; in list view you can change status and next action by clicking them and edit contact details",
-        "Delete or move prospects to the pool from the pipeline cards and list rows"
+        "**Add prospect** button top right, opens a box with **Prospect name**, **Email (optional)**, **Business name (optional)**, a tick box **Copy my assessment link to clipboard after creating**, and **Create prospect** / **Cancel**",
+        "**Search** icon in the toolbar, opens a search field",
+        "**Filter** in the toolbar: Status, Tags, Exclude tags, Assessment, Next call",
+        "**Sort** in the toolbar: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
+        "**Group** in the toolbar, List view only: group by a field, with Group order",
+        "**Cards** (Pipeline view) or **Columns** (List view) in the toolbar to choose what shows",
+        "**Customize pipeline** inside the Cards menu, opens a side panel to add, rename, reorder, show or hide columns and sections",
+        "**Import** in the toolbar: **Choose CSV**, **Download template**, match columns, then **Import**",
+        "**Export** in the toolbar: **Shown columns** or **All columns**",
+        "**Pipeline view** and **List view** switch buttons next to Add prospect",
+        "Saved views row above the list (List view only) with **+ View** to save your current filters, sort and columns",
+        "Click a prospect to open their page; in List view, click a status to change it, or **Add next action** to set a follow-up and date"
       ],
-      "notes": "The page heading on screen is Win Clients. The Group menu and saved view tabs only show in list view, and Cards only in pipeline view. The Book a call pop-up needs a calendar switched on in Calls → Booking pages first.}"
+      "notes": "Export is greyed out when there are no prospects. Saved views, Group and Columns only appear in List view; the Cards menu only appears in Pipeline view. Prospects can be deleted or moved to the pool from the cards and list, and deleting asks you to confirm."
     },
     {
       "path": "/coach/pipeline/[id]",
@@ -1034,11 +1034,11 @@
     {
       "path": "/coach/search",
       "adminPath": "/admin/search",
-      "hash": "eaad3b225eca7270",
+      "hash": "059003f1d87a6a71",
       "coachVisible": true,
       "title": "Search",
-      "where": "Open Search from the search box at the top of the app (not in the sidebar), or press the search shortcut from any coach page",
-      "summary": "Search the Academy lessons, videos, resources, community posts and members, or reopen things you looked at recently.",
+      "where": "Open Search from the search box or search icon in the app (page /coach/search). It is not one of the sidebar items.",
+      "summary": "Search lessons, videos, community posts and people, or jump back to things you opened recently.",
       "tabs": [
         {
           "label": "Classroom",
@@ -1056,23 +1056,24 @@
       "controls": [
         "**Search lessons, videos, posts and people** box at the top",
         "**Clear search** (X) button in the box once you type",
-        "**Ask Ava** button in the box, which sends your search words to Ava",
-        "**Recently opened** list shown when the box is empty (lessons, resources, prospects, clients)",
-        "**Classroom**, **Community** and **Members** tabs with a result count on each, shown after a search",
+        "**Ask Ava** button in the box, which sends your search to Ava",
+        "**Recently opened** list when the box is empty, showing lessons, resources, prospects and clients",
+        "**Classroom**, **Community** and **Members** tabs, each with a result count",
+        "Result cards: lessons with matches highlighted, resources, community posts, member cards",
         "**Previous**, page numbers and **Next** at the bottom when there are many results",
         "**Ask Ava instead** button when nothing is found",
-        "Buttons like **3 in Community** to jump to a tab that has results when the current tab has none"
+        "Buttons like **3 in Community** that jump to another tab with matches"
       ],
-      "notes": "Search starts once you type at least two letters and press Enter. The tabs only show after a search, and the Ask Ava buttons only appear if Ava is switched on for you. Pressing Esc takes you back to the page you came from."
+      "notes": "Results and tabs only appear after typing at least two characters; before that the page shows Recently opened. The Ask Ava buttons only show when Ava is switched on for the coach. Pressing Esc takes you back to the page you came from.}"
     },
     {
       "path": "/coach/settings",
       "adminPath": "/admin/settings",
-      "hash": "6645b8f52a38fd1c",
+      "hash": "9a14d46adb90f8c2",
       "coachVisible": true,
       "title": "Settings",
-      "where": "Click your profile or account menu → Settings (the page is at /coach/settings)",
-      "summary": "Update your profile, connect your accounts, manage billing and see your ladder.",
+      "where": "Click your profile or account menu, then Settings (page at /coach/settings). It is not one of the main sidebar items.",
+      "summary": "Edit your profile, connect your accounts, set how Ava alerts you, manage billing and see your ladder.",
       "tabs": [
         {
           "label": "Profile",
@@ -1088,21 +1089,21 @@
         }
       ],
       "controls": [
-        "**Avatar** picture at top of Profile: click it, then **Upload avatar** or **Remove avatar** (JPEG, PNG or WebP, max 2MB)",
-        "**First name**, **Last name**, **Business name**, **Location** and time zone in the top card, with a map pin you can change or clear",
-        "**LinkedIn** field with **Import** button in the Community box",
-        "**Bio** field in the Community box (shown in the community roster and members map)",
-        "**Edit your page** button in the Directory page box (opens your public directory page in a new tab)",
-        "**Notes** field in Reply style (how Ava drafts replies for you)",
+        "**Avatar** picture at the top of the profile card: choose **Upload avatar** or **Remove avatar** (JPEG, PNG or WebP, max 2MB)",
+        "Name, business, location and time zone fields in the top profile card, with a map pin you can change or clear",
+        "**LinkedIn** field with an **Import** button in the Community box",
+        "**Bio** field in the Community box (shown in the community roster, sidebar cards and members map)",
+        "**Edit your page** button in the Directory page box (only shows if you have a directory page)",
+        "**Notes** field in Reply style, for how Ava drafts your replies",
         "**Change email** and **Change password** buttons in the Account box",
-        "**Get the app on your phone** card (right side) showing a QR code or the steps to add the app to your home screen",
-        "**Integrations** box (right side) with **Connect** buttons for Google, Outlook, Zoom, LinkedIn, WhatsApp, Instagram and Facebook, plus **Refresh**; click **Connected** to **Disconnect**",
-        "**Ava reply alerts** box (right side): choose **Off**, **Copilot** or **Autopilot**, then pick where Ava tells you: **This phone or computer** (**Turn on here**), **WhatsApp from BCA**, **Email to yourself**",
-        "**Ava's nudges**: pause for **1 week**, **2 weeks** or **1 month**, or **Turn back on**",
-        "Billing tab: **Manage billing**, **View plans**, **Update payment method**, **Change plan** options, and **Invoice** download for each payment",
-        "Billing tab: **Change** or **Add details** to set who invoices are made out to"
+        "**Get the app on your phone** button, top of the right column (shows a QR code on a computer, steps on a phone)",
+        "**Integrations** box with a **Refresh** button and **Connect** buttons for Google, Outlook, Zoom, LinkedIn, WhatsApp, Instagram and Facebook",
+        "**Ava reply alerts** box: **Off**, **Copilot**, **Autopilot**, then **This phone or computer** with **Turn on here**, **WhatsApp from BCA**, **Email to yourself**",
+        "**Ava's nudges** in the alerts box: pause for 1 week, 2 weeks or 1 month, then **Turn back on**",
+        "**Billing** tab: **Manage billing**, **Update payment method**, **Change plan**, and **Invoice** download for each payment",
+        "**Change** or **Add details** on the Billing tab to set who invoices are made out to"
       ],
-      "notes": "Profile changes save on their own a moment after you stop typing, and you will see Saving… then Saved at the top. The Directory page box only appears if you have a directory page. Autopilot shows Coming soon and cannot be chosen yet, and the voice card is admin-only so never offer it.}"
+      "notes": "Profile fields save by themselves a moment after you stop typing; a Saved note shows at the top. Autopilot is not available yet and shows Coming soon. The voice card is admin-only, so never offer it.}"
     },
     {
       "path": "/coach/simulator",
@@ -1242,11 +1243,11 @@
     {
       "path": "/coach/toolkit/links",
       "adminPath": "/admin/toolkit/links",
-      "hash": "78ae5c654848de9c",
+      "hash": "07b0d6ff044fa18b",
       "coachVisible": true,
-      "title": "Links",
+      "title": "Toolkit: Links",
       "where": "Get Calls → Toolkit → Links",
-      "summary": "Copy or send your BOSS Score, booking, report, profile and custom links, either to anyone or to one person from your prospects.",
+      "summary": "Copy or send your public links (scorecards, booking pages, reports, profiles and your own links) and make tagged links that show where people came from.",
       "tabs": [
         {
           "label": "Links",
@@ -1274,17 +1275,17 @@
         }
       ],
       "controls": [
-        "**Public URL** field at the top right, with **Save**: sets the web address (theprofitcoach.com/your-name) used in your links",
-        "**Your pages** card: **Edit page** opens a page in a new tab to change its words, and a copy button copies its link (Constraint Call page, BOSS Score page)",
-        "**Scorecards** section: **Boss Score** and **Boss Score Pro**, each with copy and share buttons",
-        "**Book a call** section: your public booking calendars with copy, share, **Call page** and **Booking page** edit buttons, plus **Manage in Calls**",
-        "**Reports** section: **Boss Score report** and **Boss Score Pro dashboard**, each with a share button (one per person)",
-        "**Profiles** section: **Add** your LinkedIn, website or other social links, then copy or share them",
-        "**Your links** section: **Add** any other link with **Title**, **URL** and **Description (optional)**, then **Edit** or **Delete** it",
-        "**Share** pop-up: switch between **Anyone** and **One person**, search prospects, edit the **Message**, pick WhatsApp, LinkedIn, Email or SMS, then **Send**, **Copy** or **Copy link**",
-        "**Tag a link, see where people come from** box: pick a **Link**, choose **Where you'll use it**, optionally **Name it (optional)**, then **Copy link**"
+        "**Public URL** field at the top right (theprofitcoach.com/ plus your name), with a **Save** button",
+        "**Your pages** card with **Edit page** and a copy-link button for the Constraint Call page (if on) and the BOSS Score page",
+        "**Scorecards** section: Boss Score and Boss Score Pro, each with copy and share buttons",
+        "**Book a call** section: your public calendars with **Booking page** and **Call page** edit buttons, copy and share, plus a **Manage in Calls** link",
+        "**Reports** section: Boss Score report and Boss Score Pro dashboard, share only (one per person)",
+        "**Profiles** section: **Add** your LinkedIn, website or other socials, then **Save**",
+        "**Your links** section: **Add** a link with **Title**, **URL** and **Description**; **Edit** and **Delete** appear on hover",
+        "Share pop-up with **Anyone** / **One person** switch, **Search prospects**, **Message**, channel buttons (WhatsApp, LinkedIn, Email, SMS), **Copy link** and **Send**",
+        "**Tag a link, see where people come from** box: choose a **Link**, pick **Where you'll use it**, optionally **Name it (optional)**, then **Copy link**"
       ],
-      "notes": "Set your public URL first, or the copy and share buttons stay off and the Your pages and tag boxes stay hidden. Report links only work for someone who has finished that report, and Send opens a conversation with the message ready in Get Calls → Conversations. The Call page buttons show only when call pages are live."
+      "notes": "Set your public URL first, otherwise copy and share buttons are off and Your pages and the tag box stay hidden. Sending to one person opens a conversation with the message ready. The Constraint Call page parts only show when call pages are switched on."
     }
   ]
 }

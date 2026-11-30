@@ -16,7 +16,7 @@ import { DateTime } from "luxon";
 
 import { supabaseClient } from "@/lib/supabaseClient";
 import {
-  communityAccessHint,
+  communityErrorText,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
 import type { CommunityCalendarOccurrence } from "@/lib/communityCalendarTypes";
@@ -242,11 +242,7 @@ export function CommunityCalendarEventModal({
       onRecordingSaved?.();
     } catch (e) {
       const msg = supabaseErrorMessage(e);
-      const hint = communityAccessHint(msg);
-      setRecordingError(
-        [msg, hint ?? ""].filter(Boolean).join("\n\n") ||
-          "Could not save recording link."
-      );
+      setRecordingError(communityErrorText(msg, "Could not save recording link."));
     } finally {
       setRecordingSaving(false);
     }
@@ -271,11 +267,7 @@ export function CommunityCalendarEventModal({
         onRecordingSaved?.();
       } catch (e) {
         const msg = supabaseErrorMessage(e);
-        const hint = communityAccessHint(msg);
-        setNoRecordingError(
-          [msg, hint ?? ""].filter(Boolean).join("\n\n") ||
-            "Could not save the note."
-        );
+        setNoRecordingError(communityErrorText(msg, "Could not save the note."));
       } finally {
         setNoRecordingSaving(false);
       }
@@ -295,11 +287,7 @@ export function CommunityCalendarEventModal({
       onCancellationReasonSaved?.();
     } catch (e) {
       const msg = supabaseErrorMessage(e);
-      const hint = communityAccessHint(msg);
-      setCancellationReasonError(
-        [msg, hint ?? ""].filter(Boolean).join("\n\n") ||
-          "Could not save cancellation reason."
-      );
+      setCancellationReasonError(communityErrorText(msg, "Could not save cancellation reason."));
     } finally {
       setCancellationReasonSaving(false);
     }

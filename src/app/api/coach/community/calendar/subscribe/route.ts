@@ -103,7 +103,7 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Calendar subscribe is not available yet. Apply the latest database migration.",
+            "Calendar subscribe isn't available right now. Message Support and we'll sort it.",
         },
         { status: 503 }
       );

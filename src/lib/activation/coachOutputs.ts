@@ -304,7 +304,7 @@ export const COACH_OUTPUT_GROUPS: OutputGroup[] = [
         inLaunchChain: false,
         templates: [],
         skills: [],
-        pages: [{ label: "Calls → Booking pages", href: "/admin/calls" }],
+        pages: [{ label: "Calls → Calendar settings", href: "/admin/calls" }],
       },
       {
         id: "boss-link",

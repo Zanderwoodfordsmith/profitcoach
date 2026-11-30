@@ -74,7 +74,7 @@ export async function createProviderConnectLink(
   }
 ): Promise<{ url: string }> {
   if (!isUnipileConfigured()) {
-    throw new Error("Unipile is not configured (UNIPILE_DSN / UNIPILE_API_KEY).");
+    throw new Error("Connected accounts aren't working right now. Message Support and we'll sort it.");
   }
   if (!isConnectableProvider(provider)) {
     throw new Error(`Unsupported provider: ${provider}`);

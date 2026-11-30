@@ -84,7 +84,7 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Members map is not available until database migrations are applied.",
+            "The members map isn't available right now. Message Support and we'll sort it.",
         },
         { status: 503 }
       );
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Members map database permission is missing. Apply the latest Supabase migrations (grant execute on community_members_map to service_role).",
+            "The members map isn't available right now. Message Support and we'll sort it.",
         },
         { status: 500 }
       );

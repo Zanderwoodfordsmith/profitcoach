@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 
   if (!isZoomOAuthConfigured()) {
     return NextResponse.json(
-      { error: "Zoom OAuth is not configured on this environment yet." },
+      { error: "Zoom can't be connected right now. Message Support." },
       { status: 500 }
     );
   }
@@ -53,7 +53,7 @@ export async function GET(request: Request) {
   }
   if (!target.isSelf) {
     return NextResponse.json(
-      { error: "Sign in as this coach to connect Zoom." },
+      { error: "You're viewing as this coach. Log in as them to connect their own Zoom." },
       { status: 403 }
     );
   }

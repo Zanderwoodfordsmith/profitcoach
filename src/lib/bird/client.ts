@@ -61,7 +61,7 @@ async function birdFetch(
   if (!accessKey) {
     return {
       status: 0,
-      json: { error: "BIRD_ACCESS_KEY is not configured." },
+      json: { error: "Text messages can't be sent right now. Message Support and we'll sort it." },
     };
   }
   const res = await fetch(`${apiUrl}${path}`, {

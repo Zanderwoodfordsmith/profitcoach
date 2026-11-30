@@ -19,7 +19,7 @@ const MESSAGE_MAX = 8_000;
  */
 export async function POST(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set." }, { status: 500 });
+    return NextResponse.json({ error: "Ava isn't available right now. Please try again in a few minutes." }, { status: 500 });
   }
   const auth = await resolveAgentActor(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });

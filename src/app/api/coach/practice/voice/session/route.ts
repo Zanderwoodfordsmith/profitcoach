@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: check.error ?? "Unauthorized" }, { status: 401 });
   }
   if (!liveVoiceConfigured()) {
-    return NextResponse.json({ error: "Live voice is not configured.", live: false }, { status: 503 });
+    return NextResponse.json({ error: "Live voice isn't available right now. Message Support and we'll sort it.", live: false }, { status: 503 });
   }
 
   const signedUrlResponse = await fetch(

@@ -469,7 +469,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         {
           error:
-            "ai_context is not available yet. Run the latest database migration.",
+            "This can't be saved right now. Message Support and we'll sort it.",
         },
         { status: 503 }
       );
@@ -778,22 +778,22 @@ export async function PATCH(request: Request) {
       if (coachUpdateError.code === "42703") {
         if (includesReplyCopilot) {
           msg =
-            "Reply copilot notes column is missing. Deploy the latest database migration.";
+            "Some settings can't be saved right now. Message Support and we'll sort it.";
         } else if (includesBookingProvider) {
           msg =
-            "Booking calendar provider column is missing. Deploy the latest database migration.";
+            "Some settings can't be saved right now. Message Support and we'll sort it.";
         } else if (includesWebhook && includesCalendarEmbed) {
           msg =
-            "Coach settings columns are missing. Deploy the latest database migrations.";
+            "Some settings can't be saved right now. Message Support and we'll sort it.";
         } else if (includesWebhook) {
           msg =
-            "Lead webhook column is missing. Deploy the latest database migration.";
+            "Some settings can't be saved right now. Message Support and we'll sort it.";
         } else if (includesCalendarEmbed) {
           msg =
-            "Calendar embed column is missing. Deploy the latest database migration.";
+            "Some settings can't be saved right now. Message Support and we'll sort it.";
         } else {
           msg =
-            "Coach settings require a database migration. Ask your team to deploy latest migrations.";
+            "Some settings can't be saved right now. Message Support and we'll sort it.";
         }
       } else if (coachUpdateError.code === "23514" && includesWebhook) {
         msg = "Lead webhook URL must be a valid http(s) URL.";
@@ -874,7 +874,7 @@ export async function PATCH(request: Request) {
   if (result.error) {
     const message =
       result.error.code === "42703"
-        ? "Some profile fields are not available yet. Run database migrations, or try saving only name and business."
+        ? "Some profile fields can't be saved right now. Try saving just your name and business, or message Support."
         : (result.error as { message?: string }).message ?? "Could not update profile";
     return NextResponse.json({ error: message }, { status: 500 });
   }

@@ -18,7 +18,7 @@ import { chromium, type Page } from "playwright";
 import { createClient } from "@supabase/supabase-js";
 
 const BASE = (process.argv[2] ?? "https://www.theprofitcoach.com").replace(/\/$/, "");
-const DEMO_EMAIL = "zander+paymenttest3@businesscoachacademy.com";
+const DEMO_EMAIL = "zander+demo@businesscoachacademy.com";
 const FRESH_BUDGET_MS = 500;
 const CLICK_BUDGET_MS = 100;
 

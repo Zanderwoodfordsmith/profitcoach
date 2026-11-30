@@ -101,7 +101,7 @@ export async function GET(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Directory is not available until database migrations are applied.",
+              "The directory isn't available right now. Message Support and we'll sort it.",
           },
           { status: 503 }
         );

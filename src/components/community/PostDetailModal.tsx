@@ -75,7 +75,7 @@ import {
 import { capitalizeFirstUnicodeLetter } from "@/lib/communityPostCapitalize";
 import { postBodyNeedsTruncation } from "@/lib/communityPostBodyTruncation";
 import {
-  communityAccessHint,
+  communityErrorText,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
@@ -213,8 +213,7 @@ async function insertCommunityCommentRow(args: {
 
   if (error) {
     const msg = supabaseErrorMessage(error);
-    const hint = communityAccessHint(msg);
-    return { error: hint ? `${msg}\n\n${hint}` : msg };
+    return { error: communityErrorText(msg, "Comment could not be saved.") };
   }
   if (!data) {
     return { error: "Comment could not be saved." };
@@ -1377,8 +1376,7 @@ export function PostDetailModal({
     setMenuOpen(false);
     if (error) {
       const msg = supabaseErrorMessage(error);
-      const hint = communityAccessHint(msg);
-      setActionError(hint ? `${msg}\n\n${hint}` : msg);
+      setActionError(communityErrorText(msg, "That didn\'t work. Please try again."));
       return;
     }
     await onPostsChanged();
@@ -1455,8 +1453,7 @@ export function PostDetailModal({
         .eq("id", post.id);
       if (error) {
         const msg = supabaseErrorMessage(error);
-        const hint = communityAccessHint(msg);
-        setActionError(hint ? `${msg}\n\n${hint}` : msg);
+        setActionError(communityErrorText(msg, "That didn\'t work. Please try again."));
         return;
       }
       setEditing(false);
@@ -1802,8 +1799,7 @@ export function PostDetailModal({
       setCommentActionBusyId(null);
       if (error) {
         const msg = supabaseErrorMessage(error);
-        const hint = communityAccessHint(msg);
-        setActionError(hint ? `${msg}\n\n${hint}` : msg);
+        setActionError(communityErrorText(msg, "That didn\'t work. Please try again."));
         return;
       }
       setCommentMenuOpenId(null);
@@ -1839,8 +1835,7 @@ export function PostDetailModal({
       setCommentActionBusyId(null);
       if (error) {
         const msg = supabaseErrorMessage(error);
-        const hint = communityAccessHint(msg);
-        setActionError(hint ? `${msg}\n\n${hint}` : msg);
+        setActionError(communityErrorText(msg, "That didn\'t work. Please try again."));
         return;
       }
       setCommentMenuOpenId(null);

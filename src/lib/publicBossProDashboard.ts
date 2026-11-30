@@ -95,7 +95,7 @@ export async function loadPublicBossProDashboard(params: {
     if (primary.error.code === "42703" || primary.error.code === "PGRST204") {
       return {
         ok: false,
-        error: "Dashboard sharing is not available yet. Apply the latest database migration.",
+        error: "Dashboard sharing isn't available right now. Message Support and we'll sort it.",
         status: 503,
       };
     }

@@ -78,7 +78,7 @@ export async function tryInsertContactStripping(
     error: {
       code: "exhausted",
       message:
-        "Exhausted retries stripping unknown contacts columns. Apply pending Supabase migrations.",
+        "This contact can't be saved right now. Message Support and we'll sort it.",
     },
   };
 }
@@ -118,7 +118,7 @@ export async function tryUpdateContactStripping(
     error: {
       code: "exhausted",
       message:
-        "Exhausted retries stripping unknown contacts columns. Apply pending Supabase migrations.",
+        "This contact can't be saved right now. Message Support and we'll sort it.",
     },
   };
 }

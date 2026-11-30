@@ -65,7 +65,7 @@ import {
   mergeCommunityCalendarOccurrenceState,
 } from "@/lib/communityCalendarData";
 import {
-  communityAccessHint,
+  communityErrorText,
   isSupabaseAbortError,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
@@ -460,11 +460,7 @@ export function CommunityCalendar({
         return;
       }
       const msg = supabaseErrorMessage(e);
-      const hint = communityAccessHint(msg);
-      setLoadError(
-        [msg, hint ?? ""].filter(Boolean).join("\n\n") ||
-          "Could not load calendar."
-      );
+      setLoadError(communityErrorText(msg, "Could not load calendar."));
       setRows([]);
       setExceptions([]);
     } finally {
@@ -888,11 +884,7 @@ export function CommunityCalendar({
         setRefreshNonce((n) => n + 1);
       } catch (e) {
         const msg = supabaseErrorMessage(e);
-        const hint = communityAccessHint(msg);
-        setLoadError(
-          [msg, hint ?? ""].filter(Boolean).join("\n\n") ||
-            "Could not cancel session."
-        );
+        setLoadError(communityErrorText(msg, "Could not cancel session."));
       } finally {
         setCancelSaving(false);
       }

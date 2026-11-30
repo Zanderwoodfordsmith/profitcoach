@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   const voiceId = await resolvePracticeVoiceId();
   if (!config || !voiceId) {
     return NextResponse.json(
-      { error: "Voice playback is not configured yet." },
+      { error: "Voice playback isn't available right now. Message Support and we'll sort it." },
       { status: 503 }
     );
   }

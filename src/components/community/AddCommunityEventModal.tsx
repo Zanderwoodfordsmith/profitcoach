@@ -8,7 +8,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { uploadCommunityPostImage } from "@/lib/communityPostImage";
 import { uploadCommunityPostMediaFile } from "@/lib/communityPostMedia";
 import {
-  communityAccessHint,
+  communityErrorText,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
 import type {
@@ -381,8 +381,7 @@ export function AddCommunityEventModal({
 
     if (saveErr) {
       const msg = supabaseErrorMessage(saveErr);
-      const hint = communityAccessHint(msg);
-      setError(hint ? `${msg}\n\n${hint}` : msg);
+      setError(communityErrorText(msg, "Could not save the event. Please try again."));
       setSaving(false);
       return;
     }

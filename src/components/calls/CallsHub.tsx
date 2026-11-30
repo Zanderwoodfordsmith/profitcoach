@@ -48,6 +48,8 @@ const CALENDAR_DROPDOWN =
 
 type HubTab = "calendar" | "list" | "settings";
 
+const CALLS_VIEW_KEY = "calls:last-view";
+
 function parseCallsHubTab(raw: string | null): HubTab {
   if (raw === "settings" || raw === "calendars") return "settings";
   if (raw === "list") return "list";
@@ -163,9 +165,31 @@ export function CallsHub({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
+  // Open on whichever view (Calendar or List) the coach was last on.
+  const restoredView = useRef(false);
   useEffect(() => {
-    if (tab === "calendar" || tab === "list") lastWorkTab.current = tab;
+    if (tab === "calendar" || tab === "list") {
+      lastWorkTab.current = tab;
+      if (!restoredView.current) return;
+      try {
+        localStorage.setItem(CALLS_VIEW_KEY, tab);
+      } catch {
+        /* ignore */
+      }
+    }
   }, [tab]);
+
+  useEffect(() => {
+    if (restoredView.current) return;
+    restoredView.current = true;
+    if (searchParams.get("tab")) return;
+    try {
+      if (localStorage.getItem(CALLS_VIEW_KEY) === "list") setTab("list");
+    } catch {
+      /* storage blocked: stay on Calendar */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!menu) return;
@@ -466,7 +490,6 @@ export function CallsHub({
             </p>
           ) : null}
           <CallsCalendarSettings
-            showPages
             appOrigin={appOrigin}
             callsBasePath={callsBasePath}
             selectedCalendarSlug={selectedCalendarSlug}

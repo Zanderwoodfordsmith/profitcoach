@@ -32,7 +32,7 @@ import {
 import { profileInitialsFromName } from "@/lib/communityProfile";
 import { isMissingFeedCounterColumnError } from "@/lib/communitySupabaseErrors";
 import {
-  communityAccessHint,
+  communityErrorText,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -205,8 +205,7 @@ export function LessonQaPanel({
     } catch (err) {
       const msg = supabaseErrorMessage(err);
       setError(
-        `${msg}${communityAccessHint(msg) ?? ""}` ||
-          `Failed to load ${lessonCommunityTabLabel(lessonId)}.`
+        communityErrorText(msg, `Couldn't load ${lessonCommunityTabLabel(lessonId)}. Refresh to try again.`)
       );
       setPosts([]);
     } finally {

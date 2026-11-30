@@ -6,6 +6,8 @@ export type ZoomWebhookEnvelope = {
   payload?: {
     plainToken?: string;
     account_id?: string;
+    /** Set on app_deauthorized: the Zoom user who removed the app. */
+    user_id?: string;
     object?: ZoomRecordingObject;
   };
   download_token?: string;

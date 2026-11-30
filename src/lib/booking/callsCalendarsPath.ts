@@ -1,4 +1,4 @@
-/** Booking calendar + reminder editor lives on Calls → Booking pages. */
+/** Booking calendar + reminder editor lives on Calls → Calendar settings. */
 export function callsCalendarsHref(admin: boolean): string {
   return admin ? "/admin/calls?tab=settings" : "/coach/calls?tab=settings";
 }

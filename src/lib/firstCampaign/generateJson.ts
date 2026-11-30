@@ -14,7 +14,7 @@ export async function generateCampaignJson<T>(opts: {
 }): Promise<{ data: T | null; raw: string; error?: string }> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
-    return { data: null, raw: "", error: "ANTHROPIC_API_KEY is not configured." };
+    return { data: null, raw: "", error: "Ava isn't available right now. Please try again in a few minutes." };
   }
 
   const anthropic = new Anthropic({ apiKey });

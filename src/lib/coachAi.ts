@@ -83,7 +83,7 @@ export async function getAssistantReply(
   const apiKey =
     process.env.ANTHROPIC_COACH_API_KEY?.trim() || process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
-    return { content: "", error: "Coaching AI is not configured." };
+    return { content: "", error: "Ava isn't available right now. Please try again in a few minutes." };
   }
 
   const anthropicMessages = messages.map((m) => ({

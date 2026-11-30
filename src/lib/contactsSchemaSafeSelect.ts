@@ -20,7 +20,7 @@ export function isMissingColumnError(error: SupabaseLikeError): boolean {
 }
 
 export const CONTACTS_SESSION_NOTES_MIGRATION_HINT =
-  "Apply Supabase migrations for contacts workshop session fields (session_answers, pillar_session_notes, playbook_session_notes), then retry.";
+  "Session notes aren't available right now. Message Support and we'll sort it.";
 
 /**
  * PostgREST / Supabase default max rows per request is 1000. Page through

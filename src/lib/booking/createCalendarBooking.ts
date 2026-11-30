@@ -210,42 +210,46 @@ export async function createCalendarBooking(
   const phone = guest.phone?.trim() || null;
   const guestName = `${firstName} ${lastName}`.trim() || "Guest";
 
+  // Zoom falls back to Google Meet for this booking when the coach's Zoom
+  // isn't connected (or Zoom fails), so the person booking is never stopped.
+  let locationMode = calendar.location_mode;
   let meetingJoinUrl: string | null = null;
   let meetingPhone: string | null =
-    calendar.location_mode === "phone" ? calendar.location_phone : null;
+    locationMode === "phone" ? calendar.location_phone : null;
   let meetingInstructions: string | null =
-    calendar.location_mode === "custom" ? calendar.location_custom : null;
+    locationMode === "custom" ? calendar.location_custom : null;
   let googleEventId: string | null = null;
   let googleCalendarId: string | null = null;
   let zoomMeetingId: string | null = null;
 
-  if (calendar.location_mode === "zoom") {
+  if (locationMode === "zoom") {
     const zoom = await createZoomBookingMeeting({
       coachId: coach.id,
       topic: `${calendar.name} with ${guestName}`,
       startsAt: chosen.startsAt,
       endsAt: chosen.endsAt,
     });
-    if (!zoom) {
-      return {
-        ok: false,
-        status: 400,
-        error:
-          "This calendar uses Zoom. Connect Zoom in Calls → Booking pages, then try again.",
-      };
+    if (zoom) {
+      meetingJoinUrl = zoom.joinUrl;
+      zoomMeetingId = zoom.meetingId;
+    } else {
+      console.error(
+        "booking: Zoom meeting not created, using Google Meet:",
+        coach.id,
+        calendar.slug
+      );
+      locationMode = "google_meet";
     }
-    meetingJoinUrl = zoom.joinUrl;
-    zoomMeetingId = zoom.meetingId;
   }
 
   const descriptionParts = [
-    calendar.location_mode === "zoom" && meetingJoinUrl
+    locationMode === "zoom" && meetingJoinUrl
       ? `Join: ${meetingJoinUrl}`
       : null,
-    calendar.location_mode === "custom" && calendar.location_custom
+    locationMode === "custom" && calendar.location_custom
       ? `Join: ${calendar.location_custom.trim()}`
       : null,
-    calendar.location_mode === "phone" && calendar.location_phone
+    locationMode === "phone" && calendar.location_phone
       ? `Call: ${calendar.location_phone}`
       : null,
     `${calendar.name} with ${coach.displayName}.`,
@@ -293,13 +297,13 @@ export async function createCalendarBooking(
     timezone: coachSettings.timezone,
     locationMode: orientation
       ? ("custom" as const)
-      : calendar.location_mode === "zoom"
+      : locationMode === "zoom"
         ? ("custom" as const)
-        : calendar.location_mode,
+        : locationMode,
     locationPhone: calendar.location_phone,
     locationCustom: orientation
       ? PROGRAMME_ORIENTATION_JOIN_URL
-      : calendar.location_mode === "zoom"
+      : locationMode === "zoom"
         ? meetingJoinUrl
         : calendar.location_custom,
   };
@@ -322,7 +326,7 @@ export async function createCalendarBooking(
     if (
       googleEvent.hangoutLink &&
       !orientation &&
-      calendar.location_mode !== "zoom"
+      locationMode !== "zoom"
     ) {
       meetingJoinUrl = googleEvent.hangoutLink;
     }
@@ -331,7 +335,7 @@ export async function createCalendarBooking(
   if (orientation) {
     meetingJoinUrl = PROGRAMME_ORIENTATION_JOIN_URL;
   } else if (
-    calendar.location_mode === "custom" &&
+    locationMode === "custom" &&
     calendar.location_custom &&
     /^https?:\/\//i.test(calendar.location_custom.trim())
   ) {
@@ -356,7 +360,7 @@ export async function createCalendarBooking(
       google_event_id: googleEventId,
       google_calendar_id: googleCalendarId,
       zoom_meeting_id: zoomMeetingId,
-      meeting_location_type: orientation ? "custom" : calendar.location_mode,
+      meeting_location_type: orientation ? "custom" : locationMode,
       meeting_join_url: meetingJoinUrl,
       meeting_phone: meetingPhone,
       meeting_instructions: meetingInstructions,
@@ -396,15 +400,15 @@ export async function createCalendarBooking(
   let whereLabel = "Details by email";
   if (orientation && meetingJoinUrl) {
     whereLabel = meetingJoinUrl;
-  } else if (calendar.location_mode === "google_meet") {
+  } else if (locationMode === "google_meet") {
     whereLabel = meetingJoinUrl ? "Google Meet" : "Google Meet (invite by email)";
-  } else if (calendar.location_mode === "zoom") {
+  } else if (locationMode === "zoom") {
     whereLabel = meetingJoinUrl ? "Zoom" : "Zoom (invite by email)";
-  } else if (calendar.location_mode === "phone" && meetingPhone) {
+  } else if (locationMode === "phone" && meetingPhone) {
     whereLabel = `Phone · ${meetingPhone}`;
-  } else if (calendar.location_mode === "custom" && meetingJoinUrl) {
+  } else if (locationMode === "custom" && meetingJoinUrl) {
     whereLabel = "Zoom";
-  } else if (calendar.location_mode === "custom" && meetingInstructions) {
+  } else if (locationMode === "custom" && meetingInstructions) {
     whereLabel = meetingInstructions;
   }
 

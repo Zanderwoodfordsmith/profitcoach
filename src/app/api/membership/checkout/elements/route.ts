@@ -15,7 +15,7 @@ import {
 export async function POST(request: Request) {
   if (!process.env.STRIPE_SECRET_KEY) {
     return NextResponse.json(
-      { error: "Stripe is not configured." },
+      { error: "Payment isn't available right now. Please try again shortly, or message us." },
       { status: 503 }
     );
   }
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const offer = MEMBERSHIP_OFFERS[record.offer];
   if (!offer.priceId) {
     return NextResponse.json(
-      { error: "Stripe price is not configured for this membership." },
+      { error: "Payment isn't available right now. Please try again shortly, or message us." },
       { status: 503 }
     );
   }

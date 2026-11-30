@@ -12,7 +12,7 @@ import { resolveProgrammeJoinPriceId } from "@/config/programmeJoin";
 export async function GET(request: Request) {
   if (!process.env.STRIPE_SECRET_KEY) {
     return NextResponse.json(
-      { error: "Stripe is not configured." },
+      { error: "Payment isn't available right now. Please try again shortly, or message us." },
       { status: 503 }
     );
   }

@@ -79,7 +79,7 @@ export async function POST(request: Request) {
 
   if (error?.code === "42P01") {
     return NextResponse.json(
-      { error: "Custom links are not available yet. Apply the latest database migration." },
+      { error: "Custom links aren't available right now. Message Support and we'll sort it." },
       { status: 503 }
     );
   }

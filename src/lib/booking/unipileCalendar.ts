@@ -438,7 +438,23 @@ export async function loadUnipileBusyForRange(input: {
     return { intervals: [], connected: true, calendar_error: null };
   }
 
-  const calendarList = await listUnipileCalendars(ctx.account.unipile_account_id);
+  const lookbackStart = new Date(windowStart - 24 * 60 * 60 * 1000).toISOString();
+  // Ask for the calendar list and every calendar's events at once, not one after another.
+  const [calendarList, ...eventLists] = await Promise.all([
+    listUnipileCalendars(ctx.account.unipile_account_id),
+    ...ctx.busyCalendarIds.map((calendarId) =>
+      listUnipileCalendarEvents({
+        accountId: ctx.account.unipile_account_id,
+        calendarId,
+        start: lookbackStart,
+        end: input.timeMax,
+        expandRecurring: true,
+      })
+    ),
+  ]);
+  const eventsById = new Map(
+    ctx.busyCalendarIds.map((id, i) => [id, eventLists[i]] as const)
+  );
   const calendars = calendarList.ok ? calendarList.data ?? [] : [];
   const byId = new Map(calendars.map((cal) => [cal.id, cal]));
   const busyIds = calendarList.ok
@@ -462,18 +478,12 @@ export async function loadUnipileBusyForRange(input: {
     };
   }
 
-  const lookbackStart = new Date(windowStart - 24 * 60 * 60 * 1000).toISOString();
   const out: BusyInterval[] = [];
   let eventError: string | null = null;
 
   for (const calendarId of busyIds) {
-    const listed = await listUnipileCalendarEvents({
-      accountId: ctx.account.unipile_account_id,
-      calendarId,
-      start: lookbackStart,
-      end: input.timeMax,
-      expandRecurring: true,
-    });
+    const listed = eventsById.get(calendarId);
+    if (!listed) continue;
     if (!listed.ok) {
       console.error(
         "unipile calendar events failed:",

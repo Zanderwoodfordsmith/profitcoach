@@ -280,7 +280,7 @@ export function CallSimHome() {
           </div>
           {blocked || startError || (data && !data.configured) || loadError ? (
             <p className="mt-5 text-center text-sm text-[var(--sim-amber)]" role="status">
-              {blocked ?? startError ?? loadError ?? "Voice isn't set up on this server yet."}
+              {blocked ?? startError ?? loadError ?? "Call practice isn't available right now. Message Support and we'll sort it."}
             </p>
           ) : null}
         </div>

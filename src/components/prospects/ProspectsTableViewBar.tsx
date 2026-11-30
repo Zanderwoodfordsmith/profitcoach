@@ -170,6 +170,7 @@ function SortableViewTab({
           <button
             type="button"
             onClick={() => onSwitchView(view.id)}
+            data-tour={view.smart ? "pool-smart-list" : undefined}
             className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-sm font-medium transition-colors ${
               canRename || canDelete || canDuplicate || onEditRules ? "pr-6" : ""
             }`}

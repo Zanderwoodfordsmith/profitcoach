@@ -163,7 +163,7 @@ export async function createUnipileSalesNavImportJob(opts: {
   provider: "unipile";
 }> {
   if (!isUnipileConfigured()) {
-    throw new Error("Unipile is not configured (UNIPILE_DSN / UNIPILE_API_KEY).");
+    throw new Error("Connected accounts aren't working right now. Message Support and we'll sort it.");
   }
 
   const salesNavUrl = opts.salesNavUrl.trim();

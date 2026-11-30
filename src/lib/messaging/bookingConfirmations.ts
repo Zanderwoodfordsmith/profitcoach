@@ -294,7 +294,7 @@ async function sendBookingEmail(args: {
       bodyHtml: args.html,
       fromAddress: args.input.coachName,
       toAddress: toEmail,
-      error: "Unipile is not configured.",
+      error: "Connected accounts aren't working right now. Message Support and we'll sort it.",
       status: "failed",
       meta: { ...args.meta, via: "unipile" },
     });

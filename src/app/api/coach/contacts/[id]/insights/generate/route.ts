@@ -142,7 +142,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "Apply Supabase migrations for contacts.session_insights, then retry.",
+            "Session insights aren't available right now. Message Support and we'll sort it.",
         },
         { status: 500 }
       );

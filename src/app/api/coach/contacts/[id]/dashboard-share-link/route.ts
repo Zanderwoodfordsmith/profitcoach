@@ -123,7 +123,7 @@ export async function GET(
       return NextResponse.json(
         {
           error:
-            "Dashboard sharing is not available yet. Apply the latest database migration.",
+            "Dashboard sharing isn't available right now. Message Support and we'll sort it.",
         },
         { status: 503 }
       );

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { attachZoomRecordingToBooking } from "@/lib/booking/zoomBookingRecording";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   buildZoomUrlValidationResponse,
   parseZoomBookingRecordingPayload,
@@ -69,6 +70,22 @@ export async function POST(request: Request) {
     if (skew > 5 * 60) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
+  }
+
+  // A coach removed our app inside Zoom: delete their Zoom keys.
+  if (body.event === "app_deauthorized") {
+    const zoomUserId = body.payload?.user_id?.trim();
+    if (zoomUserId) {
+      const { error } = await supabaseAdmin
+        .from("coach_zoom_connections")
+        .delete()
+        .eq("zoom_user_id", zoomUserId);
+      if (error) {
+        console.error("zoom app_deauthorized delete:", error.message);
+        return NextResponse.json({ ok: false }, { status: 500 });
+      }
+    }
+    return NextResponse.json({ ok: true, event: body.event });
   }
 
   if (!RECORDING_EVENTS.has(body.event ?? "")) {

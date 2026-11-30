@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Voice transcription isn't configured yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_WORKERS_AI_TOKEN.",
+          "Voice typing isn't available right now. Please type instead.",
       },
       { status: 503 }
     );

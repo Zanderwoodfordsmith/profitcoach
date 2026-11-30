@@ -201,7 +201,7 @@ type Props = {
   selectedCalendarSlug?: string | null;
   /** Right-column content above weekly hours (e.g. integrations). */
   sidebarTop?: ReactNode;
-  /** The coach's own Calls → Booking pages: show "Your pages" (Constraint Call, BOSS Score) on top. */
+  /** The coach's own Calls → Calendar settings: show "Your pages" (Constraint Call, BOSS Score) on top. Not used there now. */
   showPages?: boolean;
   /** Right-column content below weekly hours (e.g. calendar provider). */
   sidebarBottom?: ReactNode;
@@ -232,6 +232,7 @@ export function CallsCalendarSettings({
   const [timezone, setTimezone] = useState("Europe/London");
   const [rules, setRules] = useState<AvailabilityRuleRow[]>([]);
   const [calendars, setCalendars] = useState<CoachCalendarRow[]>([]);
+  const [zoomConnected, setZoomConnected] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
@@ -262,6 +263,7 @@ export function CallsCalendarSettings({
       timezone?: string;
       rules?: AvailabilityRuleRow[];
       calendars?: CoachCalendarRow[];
+      zoom_connected?: boolean;
     };
     if (!res.ok) {
       setError(body.error ?? "Could not load calendars.");
@@ -269,6 +271,7 @@ export function CallsCalendarSettings({
       return;
     }
     setSlug(body.slug ?? null);
+    setZoomConnected(body.zoom_connected === true);
     setTimezone(body.timezone ?? "Europe/London");
     setRules(
       body.rules && body.rules.length > 0
@@ -488,6 +491,7 @@ export function CallsCalendarSettings({
         {editing ? (
           <CallsCalendarEditor
             calendar={editing}
+            zoomConnected={zoomConnected}
             onChange={(next) =>
               setCalendars((prev) =>
                 prev.map((c) => (c.id === next.id ? next : c))

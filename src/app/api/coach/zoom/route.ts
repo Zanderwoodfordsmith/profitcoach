@@ -65,7 +65,7 @@ export async function DELETE(request: Request) {
   }
   if (!canAccessCoachResource(auth, target.coach.id)) {
     return NextResponse.json(
-      { error: "Sign in as this coach to disconnect Zoom." },
+      { error: "You're viewing as this coach. Log in as them to disconnect their Zoom." },
       { status: 403 }
     );
   }

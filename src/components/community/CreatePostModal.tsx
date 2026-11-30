@@ -14,7 +14,7 @@ import {
   type CommunityPostMediaItem,
 } from "@/lib/communityPostMedia";
 import {
-  communityAccessHint,
+  communityErrorText,
   supabaseErrorMessage,
 } from "@/lib/supabaseErrorMessage";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
@@ -440,8 +440,7 @@ export function CreatePostModal({
 
       if (insErr) {
         const msg = supabaseErrorMessage(insErr);
-        const hint = communityAccessHint(msg);
-        setError(hint ? `${msg}\n\n${hint}` : msg);
+        setError(communityErrorText(msg, "Could not post. Please try again."));
         return;
       }
 

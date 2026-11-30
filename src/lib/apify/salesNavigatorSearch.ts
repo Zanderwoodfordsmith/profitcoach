@@ -294,7 +294,7 @@ function requireApifyToken(): string {
   const token = process.env.APIFY_TOKEN?.trim();
   if (!token) {
     throw new SalesNavScrapeError(
-      "Server is not configured with APIFY_TOKEN.",
+      "Lead search isn't available right now. Message Support and we'll sort it.",
       "not_configured"
     );
   }

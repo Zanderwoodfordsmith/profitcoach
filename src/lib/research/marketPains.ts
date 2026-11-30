@@ -393,7 +393,7 @@ type SearchHit = { url: string; title: string; description: string; date: string
 
 async function search(queries: string[], costs: Costs, log: string[]): Promise<{ hits: SearchHit[]; questions: string[] }> {
   const token = process.env.APIFY_TOKEN?.trim();
-  if (!token) throw new Error("APIFY_TOKEN is not set.");
+  if (!token) throw new Error("Market research isn't available right now. Message Support and we'll sort it.");
   const client = new ApifyClient({ token });
   const run = await client.actor(SEARCH_ACTOR).call(
     {

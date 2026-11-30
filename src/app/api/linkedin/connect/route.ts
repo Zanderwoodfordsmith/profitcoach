@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
   if (!clientId || !redirectUri || !stateSecret) {
     return NextResponse.json(
-      { error: "LinkedIn OAuth is not configured." },
+      { error: "LinkedIn can't be connected right now. Message Support and we'll sort it." },
       { status: 500 }
     );
   }
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         error:
-          "LinkedIn OAuth still has placeholder credentials in .env.local. Set LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET from the LinkedIn Developer Portal, then restart the dev server.",
+          "LinkedIn can't be connected right now. Message Support and we'll sort it.",
       },
       { status: 500 }
     );

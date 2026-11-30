@@ -260,5 +260,5 @@ export async function ensurePrimaryCoachRow(): Promise<{ id: string } | null> {
 }
 
 export function primaryCoachSetupErrorMessage(): string {
-  return `Primary coach is not set up. Ensure slug "${PRIMARY_COACH_SLUG_FALLBACK}" exists (auth user ${PRIMARY_COACH_EMAIL} with a coaches row), or run migration 20260722120000_profit_coach_snapshot_coach.sql.`;
+  return "This page isn't available right now. Please try again later.";
 }

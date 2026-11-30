@@ -104,7 +104,7 @@ function scribeText(result: { text?: string; words?: ScribeWord[] }): string {
 /** Transcribe an uploaded file with ElevenLabs Scribe, reading it straight from storage. */
 export async function transcribeStoredFile(path: string): Promise<string> {
   const key = process.env.ELEVENLABS_API_KEY;
-  if (!key) throw new Error("ElevenLabs isn't set up (ELEVENLABS_API_KEY).");
+  if (!key) throw new Error("Voice transcription isn't available right now. Message Support and we'll sort it.");
   const { data: signed, error } = await supabaseAdmin.storage.from(SOURCES_BUCKET).createSignedUrl(path, 60 * 60);
   if (error || !signed?.signedUrl) throw new Error("Couldn't read the uploaded file.");
 

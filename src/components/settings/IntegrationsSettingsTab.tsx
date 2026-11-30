@@ -16,7 +16,7 @@ import {
   Info,
   Loader2,
   RefreshCw,
-  Unplug,
+  X,
 } from "lucide-react";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { ProfileSectionCard } from "@/components/settings/ProfileFormLayout";
@@ -245,6 +245,7 @@ type IntegrationRowProps = {
   subtitle?: string | null;
   info?: ReactNode;
   status: ReactNode;
+  actions?: ReactNode;
   last?: boolean;
 };
 
@@ -253,11 +254,12 @@ function IntegrationRow({
   subtitle,
   info,
   status,
+  actions,
   last = false,
 }: IntegrationRowProps) {
   return (
     <div
-      className={`relative grid grid-cols-[minmax(0,1fr)_8.25rem] items-center gap-x-2 py-2 ${
+      className={`relative grid grid-cols-[minmax(0,1fr)_8.25rem_2.5rem] items-center gap-x-1 py-2 ${
         last ? "" : "border-b border-slate-50"
       }`}
     >
@@ -277,117 +279,58 @@ function IntegrationRow({
         ) : null}
       </div>
       <div>{status}</div>
+      <div>{actions}</div>
     </div>
   );
 }
 
-function ConnectedStatusButton({
-  open,
-  onOpenChange,
+/** Reconnect (sign in again, same account) and Disconnect, always in view beside a connected pill. */
+function ConnectedActions({
+  onReconnect,
   onDisconnect,
   busy,
   label,
-  className,
-  statusText = "Connected",
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onReconnect: () => void;
   onDisconnect: () => void;
   busy: boolean;
   label: string;
-  className: string;
-  statusText?: string;
 }) {
-  const menuId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(
-    null
-  );
-
-  useEffect(() => {
-    if (!open) {
-      setMenuPos(null);
-      return;
-    }
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (rect) {
-      setMenuPos({
-        top: rect.bottom + 4,
-        right: window.innerWidth - rect.right,
-      });
-    }
-    function onDoc(e: MouseEvent) {
-      const t = e.target as Node;
-      if (rootRef.current?.contains(t) || menuRef.current?.contains(t)) return;
-      onOpenChange(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onOpenChange(false);
-    }
-    function onReposition() {
-      const next = buttonRef.current?.getBoundingClientRect();
-      if (next) {
-        setMenuPos({
-          top: next.bottom + 4,
-          right: window.innerWidth - next.right,
-        });
-      }
-    }
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onReposition);
-    window.addEventListener("scroll", onReposition, true);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onReposition);
-      window.removeEventListener("scroll", onReposition, true);
-    };
-  }, [open, onOpenChange]);
-
+  const iconButton =
+    "inline-flex h-7 w-5 items-center justify-center rounded-md text-slate-400 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40";
+  // Shows at once on hover (the browser's own title tip waits about a second).
+  const hoverLabel =
+    "pointer-events-none absolute right-full top-1/2 z-10 mr-1 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white group-hover:block group-focus-within:block";
   return (
-    <div ref={rootRef} className="w-full">
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={`${label} ${statusText.toLowerCase()}. Open to disconnect`}
-        disabled={busy}
-        onClick={() => onOpenChange(!open)}
-        className={`${className} hover:bg-emerald-100 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30`}
-      >
-        {statusText}
-      </button>
-      {open && menuPos
-        ? createPortal(
-            <div
-              ref={menuRef}
-              id={menuId}
-              role="menu"
-              style={{ top: menuPos.top, right: menuPos.right }}
-              className="fixed z-50 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-[0_4px_16px_rgba(15,23,42,0.08)]"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                disabled={busy}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-rose-700 hover:bg-rose-50 disabled:opacity-40"
-                onClick={() => {
-                  onOpenChange(false);
-                  onDisconnect();
-                }}
-              >
-                <Unplug className="h-3.5 w-3.5 text-rose-400" aria-hidden />
-                Disconnect
-              </button>
-            </div>,
-            document.body
-          )
-        : null}
+    <div className="flex items-center">
+      <span className="group relative inline-flex">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onReconnect}
+          aria-label={`Reconnect ${label}`}
+          className={`${iconButton} hover:bg-slate-100 hover:text-slate-700`}
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        <span role="tooltip" className={hoverLabel}>
+          Reconnect
+        </span>
+      </span>
+      <span className="group relative inline-flex">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onDisconnect}
+          aria-label={`Disconnect ${label}`}
+          className={`${iconButton} hover:bg-rose-50 hover:text-rose-600`}
+        >
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        <span role="tooltip" className={hoverLabel}>
+          Disconnect
+        </span>
+      </span>
     </div>
   );
 }
@@ -400,7 +343,6 @@ export function IntegrationsSettingsTab() {
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [menuAccountId, setMenuAccountId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [justConnected, setJustConnected] =
     useState<UnipileConnectProvider | null>(null);
@@ -502,7 +444,7 @@ export function IntegrationsSettingsTab() {
     window.history.replaceState({}, "", next);
   }, [getHeaders, load]);
 
-  async function connect(provider: UnipileConnectProvider) {
+  async function connect(provider: UnipileConnectProvider, reconnect = false) {
     setBusy(provider);
     setError(null);
     setMessage(null);
@@ -511,7 +453,8 @@ export function IntegrationsSettingsTab() {
       const res = await fetch("/api/coach/integrations/accounts", {
         method: "POST",
         headers,
-        body: JSON.stringify({ provider }),
+        // reconnect: sign in again to the same account (keeps its history).
+        body: JSON.stringify({ provider, reconnect }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not start connect.");
@@ -549,7 +492,6 @@ export function IntegrationsSettingsTab() {
     if (!ok) return;
     setBusy("zoom");
     setError(null);
-    setMenuAccountId(null);
     try {
       const headers = await getHeaders();
       const res = await fetch("/api/coach/zoom", {
@@ -588,7 +530,6 @@ export function IntegrationsSettingsTab() {
 
     setBusy(accountId);
     setError(null);
-    setMenuAccountId(null);
     try {
       const headers = await getHeaders();
       const res = await fetch("/api/coach/integrations/accounts", {
@@ -670,7 +611,8 @@ export function IntegrationsSettingsTab() {
     >
       {!configured ? (
         <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Unipile is not configured on this environment yet.
+          Connecting accounts isn&apos;t working right now. Message Support
+          and we&apos;ll sort it.
         </p>
       ) : null}
 
@@ -732,19 +674,9 @@ export function IntegrationsSettingsTab() {
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
                           </span>
                         ) : zoomConnected ? (
-                          <ConnectedStatusButton
-                            open={menuAccountId === "zoom"}
-                            onOpenChange={(open) =>
-                              setMenuAccountId(open ? "zoom" : null)
-                            }
-                            busy={busy === "zoom"}
-                            label="Zoom"
-                            className={connectedClass}
-                            statusText={
-                              zoomJustConnected ? "Connected now" : "Connected"
-                            }
-                            onDisconnect={() => void disconnectZoom()}
-                          />
+                          <span className={connectedClass}>
+                            {zoomJustConnected ? "Connected now" : "Connected"}
+                          </span>
                         ) : (
                           <button
                             type="button"
@@ -758,6 +690,16 @@ export function IntegrationsSettingsTab() {
                             Connect
                           </button>
                         )
+                      }
+                      actions={
+                        zoomConnected && busy !== "zoom" ? (
+                          <ConnectedActions
+                            busy={Boolean(busy)}
+                            label="Zoom"
+                            onReconnect={() => void connectZoom()}
+                            onDisconnect={() => void disconnectZoom()}
+                          />
+                        ) : null
                       }
                     />
                   );
@@ -794,19 +736,7 @@ export function IntegrationsSettingsTab() {
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
                         </span>
                       ) : primary && (health === "ok" || justNow) ? (
-                        <ConnectedStatusButton
-                          open={menuAccountId === primary.id}
-                          onOpenChange={(open) =>
-                            setMenuAccountId(open ? primary.id : null)
-                          }
-                          busy={busy === primary.id}
-                          label={rowTitle(provider)}
-                          className={connectedClass}
-                          statusText={connectedLabel}
-                          onDisconnect={() =>
-                            void disconnect(primary.id, provider)
-                          }
-                        />
+                        <span className={connectedClass}>{connectedLabel}</span>
                       ) : justNow ? (
                         <span className={connectedClass} aria-live="polite">
                           Connected now
@@ -826,6 +756,20 @@ export function IntegrationsSettingsTab() {
                           Connect
                         </button>
                       )
+                    }
+                    actions={
+                      primary &&
+                      busy !== primary.id &&
+                      (health === "ok" || justNow) ? (
+                        <ConnectedActions
+                          busy={Boolean(busy)}
+                          label={rowTitle(provider)}
+                          onReconnect={() => void connect(provider, true)}
+                          onDisconnect={() =>
+                            void disconnect(primary.id, provider)
+                          }
+                        />
+                      ) : null
                     }
                   />
                 );

@@ -93,7 +93,7 @@ export async function queueSupportReplyEmailNotify(
   ticketId: string
 ): Promise<{ ok: true; sendAfter: string } | { ok: false; error: string }> {
   if (!isUnipileConfigured()) {
-    return { ok: false, error: "Unipile is not configured." };
+    return { ok: false, error: "Connected accounts aren't working right now. Message Support and we'll sort it." };
   }
   const mailbox = await getSupportMailboxAccount();
   if (!mailbox) {
@@ -509,7 +509,7 @@ export async function notifyCoachOfSupportReply(input: {
   request?: Request;
 }): Promise<{ ok: boolean; error?: string }> {
   if (!isUnipileConfigured()) {
-    return { ok: false, error: "Unipile is not configured." };
+    return { ok: false, error: "Connected accounts aren't working right now. Message Support and we'll sort it." };
   }
 
   const mailbox = await getSupportMailboxAccount();

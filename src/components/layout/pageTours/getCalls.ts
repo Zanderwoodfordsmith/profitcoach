@@ -77,6 +77,13 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
       body: "Each tab is one list. The first tab holds everyone. Tap + List to start a new one, say for one town or trade.",
     },
     {
+      selector: '[data-tour="pool-smart-list"]',
+      title: "Smart lists fill themselves",
+      body: "A list with this mark keeps itself up to date from its rules. Connections, Connected owners, VIP and Introducers are ready for you. Tag someone VIP or Introducer and they show up in that list. Open one and tap Edit rules to change who goes in.",
+      fallback: '[aria-label="Saved prospect views"]',
+      fallbackBody: "Tap + List and pick a smart list, like Connected owners or VIP. It keeps itself up to date from its rules, so you never add people by hand.",
+    },
+    {
       selector: '[data-tour="pool-add-people"]',
       title: "Add people",
       body: "Bring in owners from a Sales Navigator search, Google Maps or a file. They land in a list, ready for a campaign.",
@@ -200,8 +207,8 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
     },
     {
       selector: '[data-tour="calls-settings"]',
-      title: "Set up your booking pages",
-      body: "Booking pages holds the pages owners use to pick a time. Open one to change its words. Connect your Google or Outlook calendar here too, so they can only book when you're free.",
+      title: "Calendar settings",
+      body: "Set your calendars, the hours you take calls and your reminders here. Each calendar has a booking page owners use to pick a time. Connect your Google or Outlook calendar too, so they can only book when you're free.",
     },
   ],
   "get-calls/Content": [
