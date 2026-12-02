@@ -36,7 +36,17 @@ async function okWhatsAppAccountId(profileId: string): Promise<string | null> {
       String(r.status || "").toUpperCase() === "OK" &&
       Boolean(String(r.unipile_account_id || "").trim())
   );
-  return row ? String(row.unipile_account_id).trim() : null;
+  if (row) return String(row.unipile_account_id).trim();
+  // An admin's WhatsApp is often linked in Support instead (same phone).
+  const { data: line } = await supabaseAdmin
+    .from("support_whatsapp_lines")
+    .select("unipile_account_id, status")
+    .eq("admin_id", profileId)
+    .maybeSingle();
+  return String(line?.status || "").toUpperCase() === "OK" &&
+    String(line?.unipile_account_id || "").trim()
+    ? String(line!.unipile_account_id).trim()
+    : null;
 }
 
 /** The group's chat id on this account (chat ids differ per account). */

@@ -5,7 +5,11 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { bookingLinkForCoachLead } from "@/lib/booking/leadLink";
 import { buildMessageBody } from "@/lib/unipile/campaigns";
-import { sendCampaignLinkedInMessage } from "@/lib/unipile/campaignLinkedInSend";
+import {
+  CHAT_STOP_MESSAGES,
+  chatStopReasonBeforeSend,
+  sendCampaignLinkedInMessage,
+} from "@/lib/unipile/campaignLinkedInSend";
 import { advanceLeadAfterStep } from "@/lib/unipile/worker";
 import {
   checkOutreachSendSafety,
@@ -789,6 +793,27 @@ export async function processRemindFallbacks(): Promise<{
         campaign: campaign as Record<string, unknown>,
         lead: lead as Record<string, unknown>,
       });
+
+      // The coach didn't send this step themselves, so check the chat first,
+      // the same way the robot does before its own sends.
+      const stopReason = await chatStopReasonBeforeSend({
+        chatId: (lead.unipile_chat_id as string | null) ?? null,
+        providerId,
+        accountId,
+        coachId: job.coach_id as string,
+        leadJoinedAt: (lead.created_at as string | null) ?? null,
+      });
+      if (stopReason) {
+        await supabaseAdmin
+          .from("linkedin_campaign_leads")
+          .update({
+            status: stopReason === "lead_wrote" ? "replied" : "skipped",
+            next_action_at: null,
+          })
+          .eq("id", lead.id);
+        await cancelOpenSendJobs(String(lead.id), CHAT_STOP_MESSAGES[stopReason]);
+        continue;
+      }
 
       const sent = await sendCampaignLinkedInMessage({
         coachId: job.coach_id as string,

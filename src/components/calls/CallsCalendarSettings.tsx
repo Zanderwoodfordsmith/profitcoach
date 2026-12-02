@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CallsCalendarEditor } from "@/components/calls/CallsCalendarEditor";
+import { DaysOffEditor } from "@/components/booking/DaysOffEditor";
 import { WeeklyHoursEditor } from "@/components/booking/WeeklyHoursEditor";
 import type { AvailabilityRuleRow } from "@/lib/booking/computeBookingSlots";
 import type { CoachCalendarRow } from "@/lib/booking/coachCalendars";
@@ -231,6 +232,8 @@ export function CallsCalendarSettings({
   const [slug, setSlug] = useState<string | null>(null);
   const [timezone, setTimezone] = useState("Europe/London");
   const [rules, setRules] = useState<AvailabilityRuleRow[]>([]);
+  const [daysOff, setDaysOff] = useState<string[]>([]);
+  const [savingDaysOff, setSavingDaysOff] = useState(false);
   const [calendars, setCalendars] = useState<CoachCalendarRow[]>([]);
   const [zoomConnected, setZoomConnected] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -262,6 +265,7 @@ export function CallsCalendarSettings({
       slug?: string;
       timezone?: string;
       rules?: AvailabilityRuleRow[];
+      days_off?: string[];
       calendars?: CoachCalendarRow[];
       zoom_connected?: boolean;
     };
@@ -278,6 +282,7 @@ export function CallsCalendarSettings({
         ? body.rules
         : DEFAULT_WEEKDAY_AVAILABILITY.map((r) => ({ ...r }))
     );
+    setDaysOff(body.days_off ?? []);
     const all = body.calendars ?? [];
     const filter = calendarSlugFilter?.map((s) => s.trim().toLowerCase()) ?? null;
     setCalendars(
@@ -318,6 +323,34 @@ export function CallsCalendarSettings({
       return;
     }
     void load();
+  }
+
+  async function saveDaysOff(next: string[]) {
+    const before = daysOff;
+    setDaysOff(next);
+    setSavingDaysOff(true);
+    setError(null);
+    const headers = await authHeaders();
+    if (!headers) {
+      setSavingDaysOff(false);
+      setDaysOff(before);
+      setError("Not signed in.");
+      return;
+    }
+    const res = await fetch("/api/coach/calendars", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        days_off: next,
+        ...(forSlug?.trim() ? { forSlug: forSlug.trim() } : {}),
+      }),
+    });
+    setSavingDaysOff(false);
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      setDaysOff(before);
+      setError(body.error ?? "Save failed.");
+    }
   }
 
   async function patchCalendar(id: string, patch: Partial<CoachCalendarRow>) {
@@ -710,6 +743,14 @@ export function CallsCalendarSettings({
                 onSave={() => void saveShared()}
                 saving={saving}
                 multiple
+              />
+            ) : null}
+            {!hideHours ? (
+              <DaysOffEditor
+                hint="No one can book a call on these days, on any calendar."
+                daysOff={daysOff}
+                saving={savingDaysOff}
+                onChange={(next) => void saveDaysOff(next)}
               />
             ) : null}
             {sidebarBottom}

@@ -2,6 +2,7 @@
  * DB-backed account send plan: load settings, ensure today's plan, sprinkle jobs.
  */
 
+import { parseDaysOff } from "@/lib/booking/daysOff";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { ymdInTimeZone } from "@/lib/booking/bookingTime";
 import {
@@ -40,6 +41,7 @@ export type AccountSendSettings = {
   max_action_delay_seconds: number;
   timezone: string;
   send_rules: unknown;
+  days_off?: unknown;
   warmup_started_at: string | null;
   warmup_enabled: boolean;
   invite_paused_until: string | null;
@@ -51,7 +53,7 @@ export type AccountSendSettings = {
 };
 
 const ACCOUNT_SELECT =
-  "id, coach_id, unipile_account_id, status, provider, weekly_invite_target, daily_message_target, daily_react_target, min_action_delay_seconds, max_action_delay_seconds, timezone, send_rules, warmup_started_at, warmup_enabled, invite_paused_until, rate_limited_until, daily_send_plan, ssi_score, pending_invites_total, pending_invites_counted_at";
+  "id, coach_id, unipile_account_id, status, provider, weekly_invite_target, daily_message_target, daily_react_target, min_action_delay_seconds, max_action_delay_seconds, timezone, send_rules, days_off, warmup_started_at, warmup_enabled, invite_paused_until, rate_limited_until, daily_send_plan, ssi_score, pending_invites_total, pending_invites_counted_at";
 
 export async function loadAccountSendSettings(
   accountId: string
@@ -251,6 +253,7 @@ export async function ensureDailySendPlan(
     dailyMessageTarget: withWarmup.daily_message_target,
     dailyReactTarget: withWarmup.daily_react_target,
     sendRules: withWarmup.send_rules,
+    daysOff: parseDaysOff(withWarmup.days_off),
     now,
   });
 
@@ -438,6 +441,7 @@ export async function updateAccountSendSettings(
     "max_action_delay_seconds",
     "timezone",
     "send_rules",
+    "days_off",
     "warmup_enabled",
   ] as const;
   const update: Record<string, unknown> = {};
@@ -490,6 +494,9 @@ export async function updateAccountSendSettings(
   if ("send_rules" in update) {
     update.send_rules = parseCampaignSendRules(update.send_rules);
   }
+  if ("days_off" in update) {
+    update.days_off = parseDaysOff(update.days_off);
+  }
   if (typeof update.timezone === "string") {
     update.timezone = update.timezone.trim() || "Europe/London";
   }
@@ -541,6 +548,7 @@ export async function accountSendSafetySnapshot(coachId: string) {
       max_action_delay_seconds: account.max_action_delay_seconds,
       timezone: timeZone,
       send_rules: parseCampaignSendRules(account.send_rules),
+      days_off: parseDaysOff(account.days_off),
       warmup_started_at: account.warmup_started_at,
       warmup_enabled: warmupEnabled,
       invite_paused_until: account.invite_paused_until,

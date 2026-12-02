@@ -4,6 +4,7 @@
  * and remind fallbacks.
  */
 
+import { parseDaysOff } from "@/lib/booking/daysOff";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import type { DailySendPlan } from "@/lib/unipile/accountSendSafety";
 import {
@@ -266,11 +267,13 @@ export async function checkOutreachSendSafety(input: {
   const sendRules = parseCampaignSendRules(
     sendAccount?.send_rules ?? input.campaign.send_rules
   );
-  const sendAt = nextCampaignSendAt({ timezone, rules: sendRules, now });
+  const daysOff = sendAccount ? parseDaysOff(sendAccount.days_off) : null;
+  const sendAt = nextCampaignSendAt({ timezone, rules: sendRules, now, daysOff });
   const nextWindowStart = nextCampaignSendAt({
     timezone,
     rules: sendRules,
     now,
+    daysOff,
     afterCurrentWindow: true,
   });
 

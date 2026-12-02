@@ -69,6 +69,13 @@ export function usePoolTableViews({
   const applyingViewRef = useRef(0);
   /** The tab last clicked, so a slower earlier reply can't take over. */
   const wantedViewIdRef = useRef<string | null>(null);
+  /**
+   * The tab whose settings are on screen. A tab only ever saves the settings
+   * loaded for it: if the screen and the active tab disagree (a tab switch
+   * the server didn't confirm), nothing saves (1 Dec: a failed switch saved
+   * VIP's rules into All, and Connected owners' into VIP).
+   */
+  const screenViewIdRef = useRef<string | null>(null);
   const onApplySettingsRef = useRef(onApplySettings);
   onApplySettingsRef.current = onApplySettings;
 
@@ -90,6 +97,7 @@ export function usePoolTableViews({
       const headers = await getAuthHeaders();
       if (!headers) throw new Error("Missing access token.");
       const payload = await mutate(headers);
+      if (!Array.isArray(payload?.views)) throw new Error("Unable to load views.");
       applyPayload(payload);
       return payload;
     },
@@ -118,6 +126,7 @@ export function usePoolTableViews({
             autosave: true,
             viewOrder: [],
           });
+          screenViewIdRef.current = allView.id;
           onApplySettingsRef.current(defaults);
           return;
         }
@@ -127,7 +136,10 @@ export function usePoolTableViews({
         const active =
           payload.views.find((view) => view.id === payload.activeViewId) ??
           payload.views[0];
-        if (active) onApplySettingsRef.current(active.settings);
+        if (active) {
+          screenViewIdRef.current = active.id;
+          onApplySettingsRef.current(active.settings);
+        }
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Unable to load views.");
@@ -142,6 +154,7 @@ export function usePoolTableViews({
           autosave: true,
           viewOrder: [],
         });
+        screenViewIdRef.current = allView.id;
         onApplySettingsRef.current(defaults);
       } finally {
         if (!cancelled) {
@@ -168,6 +181,7 @@ export function usePoolTableViews({
   const updateActiveViewSettings = useCallback(
     async (settings: PoolTableViewSettings) => {
       if (!activeView?.canEdit) return;
+      if (screenViewIdRef.current !== activeView.id) return;
       await runMutation((headers) =>
         updatePoolTableViewRemote(headers, activeView.id, { settings })
       );
@@ -196,6 +210,10 @@ export function usePoolTableViews({
       }
       wantedViewIdRef.current = viewId;
       applyingViewRef.current += 1;
+      // Switch here straight away, so the active tab matches the screen even
+      // if the server never confirms it.
+      setStorage((prev) => (prev ? { ...prev, activeViewId: viewId } : prev));
+      screenViewIdRef.current = viewId;
       onApplySettingsRef.current(view.settings);
       try {
         await runMutation((headers) =>
@@ -236,17 +254,19 @@ export function usePoolTableViews({
       const trimmed = name.trim();
       if (!trimmed) return;
       wantedViewIdRef.current = null;
+      screenViewIdRef.current = null;
       applyingViewRef.current += 1;
       onApplySettingsRef.current(currentSettings);
       try {
         setError(null);
-        await runMutation((headers) =>
+        const created = await runMutation((headers) =>
           createPoolTableViewRemote(headers, {
             name: trimmed,
             settings: currentSettings,
             makeActive: true,
           })
         );
+        screenViewIdRef.current = created.activeViewId;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to save view.");
       } finally {
@@ -264,17 +284,19 @@ export function usePoolTableViews({
       const trimmed = name.trim();
       if (!trimmed) return;
       wantedViewIdRef.current = null;
+      screenViewIdRef.current = null;
       applyingViewRef.current += 1;
       onApplySettingsRef.current(settings);
       try {
         setError(null);
-        await runMutation((headers) =>
+        const created = await runMutation((headers) =>
           createPoolTableViewRemote(headers, {
             name: trimmed,
             settings,
             makeActive: true,
           })
         );
+        screenViewIdRef.current = created.activeViewId;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to save list.");
       } finally {
@@ -297,17 +319,19 @@ export function usePoolTableViews({
         (storage?.views ?? []).map((row) => row.name)
       );
       wantedViewIdRef.current = null;
+      screenViewIdRef.current = null;
       applyingViewRef.current += 1;
       onApplySettingsRef.current(settings);
       try {
         setError(null);
-        await runMutation((headers) =>
+        const created = await runMutation((headers) =>
           createPoolTableViewRemote(headers, {
             name,
             settings,
             makeActive: true,
           })
         );
+        screenViewIdRef.current = created.activeViewId;
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Unable to duplicate view."
@@ -358,6 +382,7 @@ export function usePoolTableViews({
   const revertChanges = useCallback(() => {
     if (!activeView) return;
     applyingViewRef.current += 1;
+    screenViewIdRef.current = activeView.id;
     onApplySettingsRef.current(activeView.settings);
     queueMicrotask(() => {
       applyingViewRef.current -= 1;
@@ -421,6 +446,7 @@ export function usePoolTableViews({
             payload.views[0];
           if (next) {
             applyingViewRef.current += 1;
+            screenViewIdRef.current = next.id;
             onApplySettingsRef.current(next.settings);
             queueMicrotask(() => {
               applyingViewRef.current -= 1;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleHelp, X } from "lucide-react";
+import { DaysOffEditor } from "@/components/booking/DaysOffEditor";
 import { WeeklyHoursEditor } from "@/components/booking/WeeklyHoursEditor";
 import { CampaignLimitSlider } from "@/components/campaigns/CampaignLimitSlider";
 import { CampaignOnOffToggle } from "@/components/campaigns/CampaignOnOffToggle";
@@ -16,6 +17,7 @@ import {
   WEEKLY_INVITE_MIN,
 } from "@/lib/unipile/accountSendSafety";
 import { parseCampaignSendRules } from "@/lib/unipile/campaignSendWindow";
+import { DEFAULT_DAYS_OFF } from "@/lib/booking/daysOff";
 
 const DAYS_PER_WEEK = 7;
 const WEEKLY_MESSAGE_MIN = DAYS_PER_WEEK;
@@ -39,6 +41,7 @@ type Snapshot = {
     max_action_delay_seconds: number;
     timezone: string;
     send_rules: AvailabilityRuleRow[];
+    days_off: string[];
     warmup_started_at: string | null;
     warmup_enabled: boolean;
     invite_paused_until: string | null;
@@ -504,7 +507,7 @@ export function AccountSendingModal({
                   </div>
                 </section>
 
-                <section>
+                <section className="space-y-4">
                   <WeeklyHoursEditor
                     title="Hours"
                     hint="Shared by every campaign on this LinkedIn account."
@@ -521,6 +524,19 @@ export function AccountSendingModal({
                         send_rules: rules,
                       })
                     }
+                  />
+                  <DaysOffEditor
+                    hint="No messages, invites or likes go out on these days."
+                    daysOff={account.days_off ?? []}
+                    saving={busy}
+                    onChange={(days_off) => {
+                      setSnap((s) =>
+                        s?.account
+                          ? { ...s, account: { ...s.account, days_off } }
+                          : s
+                      );
+                      void save({ days_off });
+                    }}
                   />
                 </section>
               </div>
@@ -544,6 +560,7 @@ function demoSnap(): Snapshot {
       max_action_delay_seconds: 480,
       timezone: "Europe/London",
       send_rules: parseCampaignSendRules(undefined),
+      days_off: [...DEFAULT_DAYS_OFF],
       warmup_started_at: "2026-09-10T00:00:00Z",
       warmup_enabled: true,
       invite_paused_until: null,

@@ -28,6 +28,7 @@ import {
   ListOrdered,
   Loader2,
   Newspaper,
+  Plus,
   Quote,
   Redo2,
   Strikethrough,
@@ -549,8 +550,11 @@ function Cover({ url, busy, onPick, onRemove }: { url: string | null; busy: bool
 }
 
 /** The issue's title, edited in place. It grows to fit. */
-function TitleInput({ value, onChange, onEnter }: { value: string; onChange: (value: string) => void; onEnter: () => void }) {
+function TitleInput({ value, onChange, onEnter, pick = false }: { value: string; onChange: (value: string) => void; onEnter: () => void; pick?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (pick) ref.current?.select();
+  }, [pick]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -675,14 +679,17 @@ function DraftView({
   getHeaders,
   onSaved,
   bar,
+  pickTitle = false,
 }: {
   draft: NewsletterDraftItem;
   status: Status;
   /** The same issue imported from LinkedIn, once it's out. */
   match: NewsletterIssueItem | null;
   getHeaders: Headers;
-  onSaved?: () => void;
+  onSaved?: () => void | Promise<void>;
   bar: Bar;
+  /** Just made with "New issue": the title is picked, ready to type over. */
+  pickTitle?: boolean;
 }) {
   // Read once: the editors own the text from here on.
   const [issueDoc] = useState(() => blocksToDoc(draft.blocks, { withTitle: true }));
@@ -881,6 +888,7 @@ function DraftView({
             queueIssue({ title: value });
           }}
           onEnter={() => issueEditor?.chain().focus("start").run()}
+          pick={pickTitle}
         />
         <div className="nl-editor mt-8">
           <EditorContent editor={issueEditor} />
@@ -1104,9 +1112,36 @@ export function NewsletterIssuesTab({
   onOpenIssue: (id: string | null) => void;
   /** Where the newsletter's name and call to action are set. Hidden when null. */
   blueprintHref: string | null;
-  /** A draft was edited: fetch the list again so it shows the new text. */
-  onDraftSaved?: () => void;
+  /** A draft was edited: fetch the list again so it shows the new text. Also turns on "New issue". */
+  onDraftSaved?: () => void | Promise<void>;
 }) {
+  // "New issue": a blank draft saved with the others, opened with its title picked so they can type over it.
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(false);
+  const [newIssueId, setNewIssueId] = useState<string | null>(null);
+  async function newIssue() {
+    setCreating(true);
+    setCreateError(false);
+    try {
+      const headers = await getHeaders();
+      if (!headers) throw new Error();
+      const key = `content:nl-${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`;
+      const res = await fetch("/api/coach/practice/build", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ section: key, blocks: [{ type: "paragraph", text: "Subject: New issue" }] }),
+      });
+      if (!res.ok) throw new Error();
+      await onDraftSaved?.();
+      setNewIssueId(`draft:${key}`);
+      onOpenIssue(`draft:${key}`);
+    } catch {
+      setCreateError(true);
+    } finally {
+      setCreating(false);
+    }
+  }
+
   const { drafts, scheduled, published } = useMemo(() => {
     const issues = history?.issues ?? [];
     const claimed = new Set<string>();
@@ -1243,6 +1278,15 @@ export function NewsletterIssuesTab({
               <ArrowUpRight className="h-3 w-3" />
             </Link>
           ) : null}
+          {onDraftSaved ? (
+            <>
+              <button type="button" onClick={() => void newIssue()} disabled={creating} className={buttonClass("second", "small", "mt-3 w-full")}>
+                {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+                New issue
+              </button>
+              {createError ? <p className="mt-1.5 text-xs text-red-600">Couldn&apos;t start a new issue. Try again.</p> : null}
+            </>
+          ) : null}
         </div>
         <nav className="px-2 py-4">
           <ListGroup status="draft" label="Drafts" items={queue} selected={selectedId} onPick={onOpenIssue} onReorder={(ids) => void reorder(ids)} />
@@ -1272,6 +1316,7 @@ export function NewsletterIssuesTab({
               getHeaders={getHeaders}
               onSaved={onDraftSaved}
               bar={bar}
+              pickTitle={selected.id === newIssueId}
             />
           ) : (
             <IssueView key={selected.id} issue={selected.issue} getHeaders={getHeaders} bar={bar} />

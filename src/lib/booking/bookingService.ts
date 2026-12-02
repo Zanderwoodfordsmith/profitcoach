@@ -1,3 +1,4 @@
+import { parseDaysOff } from "@/lib/booking/daysOff";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   DEFAULT_BOOKING_SETTINGS,
@@ -172,6 +173,7 @@ export function mapSettingsRow(
       typeof row.location_custom === "string" && row.location_custom.trim()
         ? row.location_custom.trim()
         : null,
+    days_off: parseDaysOff(row.days_off),
   };
 }
 
@@ -213,7 +215,7 @@ export async function loadBookingSettingsForCoach(
   const { data: settingsRow } = await supabaseAdmin
     .from("coach_booking_settings")
     .select(
-      "timezone, meeting_duration_minutes, buffer_minutes, min_notice_hours, booking_window_days, is_enabled, title, location_mode, location_phone, location_custom"
+      "timezone, meeting_duration_minutes, buffer_minutes, min_notice_hours, booking_window_days, is_enabled, title, location_mode, location_phone, location_custom, days_off"
     )
     .eq("coach_id", coachId)
     .maybeSingle();
@@ -304,6 +306,7 @@ export async function upsertBookingSettings(
   if (patch.location_custom !== undefined) {
     next.location_custom = patch.location_custom;
   }
+  if (patch.days_off !== undefined) next.days_off = parseDaysOff(patch.days_off);
 
   const enabling = next.is_enabled && !current.settings.is_enabled;
 
@@ -320,6 +323,7 @@ export async function upsertBookingSettings(
       location_mode: next.location_mode,
       location_phone: next.location_phone,
       location_custom: next.location_custom,
+      days_off: parseDaysOff(next.days_off),
     },
     { onConflict: "coach_id" }
   );

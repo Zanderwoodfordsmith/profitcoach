@@ -12,7 +12,11 @@ import {
 } from "@/lib/unipile/client";
 import { buildMessageBody } from "@/lib/unipile/campaigns";
 import { consumeNonOutboundSteps, processExpiredInviteTimeouts } from "@/lib/unipile/sequenceAdvance";
-import { leadHasWrittenInChat, sendCampaignLinkedInMessage } from "@/lib/unipile/campaignLinkedInSend";
+import {
+  CHAT_STOP_MESSAGES,
+  chatStopReasonBeforeSend,
+  sendCampaignLinkedInMessage,
+} from "@/lib/unipile/campaignLinkedInSend";
 import {
   campaignStepCreatesJob,
   inviteNoConnectFrom,
@@ -1211,24 +1215,26 @@ export async function processOutreachJobsTick(options?: {
             .eq("id", lead.id);
         }
       } else if (step.step_type === "message") {
-        // Already talking (e.g. replied before this campaign was imported):
-        // a sequence message would read as a cold, repeated message. Stop here.
-        if (
-          await leadHasWrittenInChat({
-            chatId: (lead.unipile_chat_id as string | null) ?? null,
-            providerId,
-            accountId,
-          })
-        ) {
+        // Already talking (the person replied, even before this campaign was
+        // imported, or the coach has written to them by hand): a sequence
+        // message would read as a cold, repeated message. Stop here.
+        const stopReason = await chatStopReasonBeforeSend({
+          chatId: (lead.unipile_chat_id as string | null) ?? null,
+          providerId,
+          accountId,
+          coachId: job.coach_id,
+          leadJoinedAt: (lead.created_at as string | null) ?? null,
+        });
+        if (stopReason) {
           await supabaseAdmin
             .from("linkedin_campaign_leads")
-            .update({ status: "replied", next_action_at: null })
+            .update({
+              status: stopReason === "lead_wrote" ? "replied" : "skipped",
+              next_action_at: null,
+            })
             .eq("id", lead.id);
           const { cancelOpenSendJobs } = await import("@/lib/unipile/remindQueue");
-          await cancelOpenSendJobs(
-            lead.id as string,
-            "Not sent: this person has already written to the coach on LinkedIn."
-          );
+          await cancelOpenSendJobs(lead.id as string, CHAT_STOP_MESSAGES[stopReason]);
           return;
         }
         const { text, variant } = await renderedStepBody();

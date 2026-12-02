@@ -92,6 +92,7 @@ export async function loadCalendarSlotDays(input: {
     existing: [...existing, ...googleBusy],
     now,
     ignorePublicLimits: input.ignorePublicLimits,
+    daysOff: coachSettings.days_off,
   });
 
   const daysMap = new Map<

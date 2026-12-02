@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T10:53:36.660Z",
+  "generatedAt": "2026-12-02T17:02:46.408Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -518,18 +518,18 @@
     {
       "path": "/coach/calls",
       "adminPath": "/admin/calls",
-      "hash": "879012d2d328d866",
+      "hash": "686e2b8a91d96068",
       "coachVisible": true,
       "title": "Calls",
       "where": "Get Calls → Calls",
-      "summary": "See every booked sales call on a calendar or in a list, add a call for a prospect, mark how each call went, and set up your booking calendars.",
+      "summary": "See every booked sales call in a calendar or a list, add a call for a prospect, mark how each call went, and set up your booking calendars.",
       "tabs": [
         {
-          "label": "Calendar",
+          "label": "Calendar view",
           "path": "/coach/calls"
         },
         {
-          "label": "List",
+          "label": "List view",
           "path": "/coach/calls?tab=list"
         },
         {
@@ -538,20 +538,19 @@
         }
       ],
       "controls": [
-        "**Calendar view** and **List view** icon buttons at the top left switch between the week calendar and the table",
+        "**Calendar view** and **List view** buttons (icons) at the top left switch between the week calendar and a table",
+        "**Today**, previous and next arrows, and **Day** / **Week** / **Month** buttons move around the calendar",
         "**Search** icon opens a **Search calls…** box",
-        "**Filter** icon: in Calendar view it has Calendars and Type; in List view it has Timing (All, Upcoming, Past) and Call status",
-        "**Sort** icon (List view only): Sort by Call time, Date added, Prospect or Call status, plus Order",
-        "**Calendar settings** button opens your booking calendars and connections",
-        "**Add a call** button: pick a prospect in the **Search prospects…** box, choose a calendar and time, then press **Confirm**",
-        "**Today**, previous and next arrows, and **Day** / **Week** / **Month** buttons above the calendar",
-        "Calendar key showing Confirmed, Completed, No-show, Cancelled and Imported colours",
-        "Click a call on the calendar to open a box with the time, status, **Join meeting**, **Watch recording**, the transcript, status buttons and **Open contact**",
-        "List columns: Prospect, Contact info, Date added, Call time, Calendar, Call status (a drop-down to change it)",
-        "**Connect calendar** button in the **Connect your calendar** banner (Google or Outlook)",
-        "In Calendar settings: **Calendar provider** drop-down (Profit Coach calendars or CRM calendar) and the **Calls** back link"
+        "**Filter** icon: in Calendar view it has **Calendars** (tick the ones to show) and **Type**; in List view it has **Timing** (All, Upcoming, Past) and **Call status**",
+        "**Sort** icon (List view only): **Sort by** (Call time, Date added, Prospect, Call status) and **Order**",
+        "**Add a call** button: pick a prospect in the **Search prospects…** box, choose a calendar, pick a time, then press **Confirm**",
+        "**Calendar settings** button opens your calendars, with a **Calls** back link at the top",
+        "Click a call to open its details: **Join meeting**, **Watch recording**, a transcript, status buttons (Confirmed, Completed, No-show, Cancelled), and **Open contact** (or **Close**)",
+        "In List view each row has a status drop-down, and columns Prospect, Contact info, Date added, Call time, Calendar, Call status",
+        "**Connect calendar** box above the calendar links your Google or Outlook events (can be dismissed)",
+        "**Calendar provider** drop-down in Calendar settings: **Profit Coach calendars** or **CRM calendar** (CRM shows extra fields and **Save CRM details**)"
       ],
-      "notes": "The page heading reads Get Calls. Connecting Google or Outlook is optional: bookings work without it, but it shows your events and adds meeting links. Clicking a list row opens the contact only if the coach has client hub access. Zoom must be connected before it can be chosen for a calendar.}"
+      "notes": "Booking works without a connected calendar; connecting Google or Outlook adds your events, busy times and meeting links. Clicking a list row opens the contact only if you have client hub access. Calls from a CRM calendar only let you mark Completed or No-show, and the Coach column and coach filter are admin-only."
     },
     {
       "path": "/coach/clients",
@@ -844,29 +843,29 @@
     {
       "path": "/coach/newsletters",
       "adminPath": "/admin/newsletters",
-      "hash": "2bbcc705d1e923aa",
+      "hash": "1274075a3f0ea5b6",
       "coachVisible": true,
       "title": "Newsletter",
       "where": "Get Calls → Newsletter",
-      "summary": "Write and edit your newsletter issues, see drafts, scheduled and published issues, and copy an issue out to LinkedIn.",
+      "summary": "Write, edit and organise your newsletter issues, and see the ones already published on LinkedIn.",
       "tabs": [],
       "controls": [
-        "**Drafts**, **Scheduled** and **Published** groups in the left list (click a group name to fold it; drag the grip on a draft to reorder drafts)",
-        "**Name and call to action** link at the top of the left list (opens your Blueprint)",
-        "**Import from LinkedIn** button in the **Bring in your past issues** box (shows if past issues were never imported)",
+        "**Issues** list on the left, grouped as **Drafts**, **Scheduled** and **Published** (each group folds; drag the grip beside a draft to reorder)",
+        "**New issue** button at the top of the list",
+        "**Name and call to action** link, goes to My Blueprint content",
+        "**Import from LinkedIn** button under **Bring in your past issues**",
         "**Previous issue** and **Next issue** arrows in the top bar",
-        "**Issues** back button in the top bar (on a phone)",
-        "**Add a cover photo** box above the title (with **Change cover** and **Remove** once a cover is set)",
-        "**Title** field and the issue text box (**Write your issue…**)",
-        "Formatting bar: **Text style** (Normal text, Heading, Subheading), **Bold**, **Italic**, **Strikethrough**, **Link**, **Bullet list**, **Numbered list**, **Quote**, **Add a picture**, **Alt text & link**, **Undo**, **Redo**",
-        "**Copy** button in the formatting bar (copies the issue with its pictures)",
-        "Status button (**Draft**, **Scheduled on LinkedIn…**, **Published**) with a date and time box and **Set**",
-        "**Open on LinkedIn** arrow (on issues already out)",
-        "**Post about this issue** box below the issue (the feed post)",
-        "**Cover photo** pop-up: **Templates** and **Upload your own** tabs, **Design**, **Background**, **Words**, **Leave my photo off**, **Use this cover**",
-        "**Copy text** and **Open on LinkedIn** buttons on published issues (these are read only)"
+        "**Add a cover photo** box above the title, with **Change cover** and **Remove** once one is set",
+        "**Title** field and the **Write your issue…** writing box",
+        "Formatting bar: **Text style** (Normal text, Heading, Subheading), Bold, Italic, Strikethrough, Link, Bullet list, Numbered list, Quote, **Add a picture**, Undo, Redo",
+        "**Alt text & link** button, appears when a picture is selected",
+        "**Copy** button copies the issue with its pictures",
+        "**Status** menu: Draft, Scheduled on LinkedIn…, Published",
+        "**Post about this issue** section below the issue, when a feed post exists",
+        "**Open on LinkedIn** and **Copy text** on published issues (read only)",
+        "**Cover photo** pop-up with **Templates**, **Upload your own**, **Use this cover**"
       ],
-      "notes": "Drafts save by themselves as you type; a small note shows Saving…, Saved or Didn't save. Published issues imported from LinkedIn are read only. The **Ava makes it** tab and **Let Ava do it** button in the cover pop-up are admin-only, so never offer them to coaches."
+      "notes": "Drafts save automatically (you see Saving…, Saved). Import from LinkedIn only shows if LinkedIn is connected and nothing has been imported yet. The **Ava makes it** and **Let Ava do it** cover options in the Cover photo pop-up are admin-only, so never offer them. Published issues imported from LinkedIn can't be edited."
     },
     {
       "path": "/coach/pipeline",

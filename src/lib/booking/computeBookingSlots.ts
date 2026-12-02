@@ -1,3 +1,4 @@
+import { DEFAULT_DAYS_OFF, isDayOff } from "@/lib/booking/daysOff";
 import {
   addDaysYmd,
   minutesToTime,
@@ -24,6 +25,8 @@ export type BookingSettingsRow = {
   location_mode: MeetingLocationMode;
   location_phone: string | null;
   location_custom: string | null;
+  /** Dates with no bookable times ("MM-DD" yearly or "YYYY-MM-DD"). */
+  days_off?: string[];
 };
 
 export type AvailabilityRuleRow = {
@@ -124,6 +127,8 @@ export function computeBookingSlots(input: {
   /** Prospect/viewer timezone — only used to bound "today"; slots are absolute. */
   now?: Date;
   ignorePublicLimits?: boolean;
+  /** Coach-wide days off; no slots on these dates. */
+  daysOff?: string[] | null;
 }): SlotOffer[] {
   const now = input.now ?? new Date();
   const coachTz = input.settings.timezone;
@@ -168,6 +173,10 @@ export function computeBookingSlots(input: {
   let openDaysFound = 0;
 
   while (cursorYmd <= scanEndYmd && openDaysFound < openDaysTarget) {
+    if (isDayOff(cursorYmd, input.daysOff)) {
+      cursorYmd = addDaysYmd(cursorYmd, 1);
+      continue;
+    }
     const [y, m, d] = cursorYmd.split("-").map(Number);
     // Noon UTC probe to read weekday in coach TZ for this calendar date
     const probe = zonedLocalToUtc({
@@ -248,4 +257,5 @@ export const DEFAULT_BOOKING_SETTINGS: Omit<
   location_mode: "google_meet",
   location_phone: null,
   location_custom: null,
+  days_off: [...DEFAULT_DAYS_OFF],
 };

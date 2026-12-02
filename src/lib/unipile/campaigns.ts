@@ -749,6 +749,25 @@ export async function replaceCampaignSteps(
     }
   }
 
+  // Changed or new steps drop the send jobs of the steps they replace
+  // (cascade). Queue them again on a live campaign, or it stays On and
+  // sends nothing (SUP-0729).
+  const { data: campaign } = await supabaseAdmin
+    .from("linkedin_campaigns")
+    .select("coach_id, status")
+    .eq("id", campaignId)
+    .maybeSingle();
+  if (campaign?.status === "running" && campaign.coach_id) {
+    try {
+      await enqueuePendingJobsForCampaign(
+        campaign.coach_id as string,
+        campaignId
+      );
+    } catch (err) {
+      console.error("enqueue after step save:", campaignId, err);
+    }
+  }
+
   return data ?? [];
 }
 

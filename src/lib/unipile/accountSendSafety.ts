@@ -3,6 +3,7 @@
  * Weekly budget → weekday mix → daily jitter → sprinkle across the window.
  */
 
+import { isDayOff } from "@/lib/booking/daysOff";
 import {
   addDaysYmd,
   parseTimeToMinutes,
@@ -345,9 +346,12 @@ export function buildDailySendPlan(input: {
   dailyMessageTarget: number;
   dailyReactTarget: number;
   sendRules: unknown;
+  /** Dates with no sending; today's quotas are 0 on one. */
+  daysOff?: string[] | null;
   now?: Date;
 }): DailySendPlan {
   const rules = parseCampaignSendRules(input.sendRules);
+  const dayOff = isDayOff(input.ymd, input.daysOff);
   const effective = effectiveWeeklyCap({
     weeklyTarget: input.weeklyTarget,
     ssiScore: input.ssiScore,
@@ -374,14 +378,14 @@ export function buildDailySendPlan(input: {
     ymd: input.ymd,
     weekCap,
     weekRemaining,
-    inviteQuota: quota,
-    messageQuota: randomiseDailyQuota(
+    inviteQuota: dayOff ? 0 : quota,
+    messageQuota: dayOff ? 0 : randomiseDailyQuota(
       input.dailyMessageTarget,
       input.accountId,
       input.ymd,
       "message"
     ),
-    reactQuota: randomiseDailyQuota(
+    reactQuota: dayOff ? 0 : randomiseDailyQuota(
       input.dailyReactTarget,
       input.accountId,
       input.ymd,

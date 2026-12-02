@@ -99,7 +99,7 @@ function NewsletterPageBody({ coachId, onAdmin }: { coachId: string | null; onAd
         openIssueId={searchParams.get("issue")}
         onOpenIssue={openIssue}
         blueprintHref={onAdmin ? null : "/coach/blueprint/content"}
-        onDraftSaved={() => void history.reload()}
+        onDraftSaved={() => history.reload()}
       />
     </div>
   );

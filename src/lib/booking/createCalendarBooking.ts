@@ -190,6 +190,7 @@ export async function createCalendarBooking(
       rules,
       existing: [...existing, ...googleBusy],
       ignorePublicLimits: input.ignorePublicLimits,
+      daysOff: coachSettings.days_off,
     });
     const match = slots.find(
       (s) => s.startsAt === new Date(startsAt).toISOString()

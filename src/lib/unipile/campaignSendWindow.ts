@@ -6,6 +6,7 @@ import {
   zonedLocalToUtc,
 } from "@/lib/booking/bookingTime";
 import type { AvailabilityRuleRow } from "@/lib/booking/computeBookingSlots";
+import { isDayOff } from "@/lib/booking/daysOff";
 
 export const DAILY_INVITE_LIMIT_MAX = 250;
 export const DAILY_INVITE_LIMIT_WARN = 200;
@@ -91,6 +92,8 @@ export function nextCampaignSendAt(input: {
   timezone?: string | null;
   rules: unknown;
   afterCurrentWindow?: boolean;
+  /** Dates with no sending ("MM-DD" yearly or "YYYY-MM-DD"). */
+  daysOff?: string[] | null;
 }): Date {
   const now = input.now ?? new Date();
   const timeZone = input.timezone?.trim() || "Europe/London";
@@ -103,10 +106,11 @@ export function nextCampaignSendAt(input: {
   const nowMinutes = startParts.hour * 60 + startParts.minute;
   const ymd0 = `${startParts.year}-${String(startParts.month).padStart(2, "0")}-${String(startParts.day).padStart(2, "0")}`;
 
-  for (let offset = 0; offset < 8; offset += 1) {
-    const [year, month, day] = addDaysYmd(ymd0, offset)
-      .split("-")
-      .map(Number);
+  // Long enough to step over a run of days off (e.g. a two-week holiday).
+  for (let offset = 0; offset < 70; offset += 1) {
+    const ymd = addDaysYmd(ymd0, offset);
+    if (isDayOff(ymd, input.daysOff)) continue;
+    const [year, month, day] = ymd.split("-").map(Number);
     const probe = localDateParts(year, month, day, timeZone);
     const rule = rules.find((r) => r.weekday === probe.weekday);
     if (!rule) continue;

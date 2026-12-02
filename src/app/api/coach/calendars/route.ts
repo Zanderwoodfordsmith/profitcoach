@@ -44,13 +44,14 @@ export async function GET(request: Request) {
 
   const calendars = await ensureDefaultCoachCalendars(target.coach.id);
   const timezone = await loadCoachTimezone(target.coach.id);
-  const { rules } = await loadBookingSettingsForCoach(target.coach.id);
+  const { settings, rules } = await loadBookingSettingsForCoach(target.coach.id);
   const zoom = await loadZoomConnectionStatus(target.coach.id);
 
   return NextResponse.json({
     slug: target.coach.slug,
     timezone,
     rules,
+    days_off: settings.days_off,
     calendars,
     is_self: target.isSelf,
     zoom_connected: zoom.connected,
@@ -110,6 +111,7 @@ export async function POST(request: Request) {
 type PatchBody = {
   timezone?: string;
   rules?: AvailabilityRuleRow[];
+  days_off?: string[];
   forSlug?: string;
 };
 
@@ -152,6 +154,7 @@ export async function PATCH(request: Request) {
   const patch: Parameters<typeof upsertBookingSettings>[1] = {};
   if (body.timezone !== undefined) patch.timezone = body.timezone;
   if (body.rules !== undefined) patch.rules = body.rules;
+  if (body.days_off !== undefined) patch.days_off = body.days_off;
 
   if (Object.keys(patch).length > 0) {
     await upsertBookingSettings(target.coach.id, patch);
@@ -159,12 +162,13 @@ export async function PATCH(request: Request) {
 
   const calendars = await listCoachCalendars(target.coach.id);
   const timezone = await loadCoachTimezone(target.coach.id);
-  const { rules } = await loadBookingSettingsForCoach(target.coach.id);
+  const { settings, rules } = await loadBookingSettingsForCoach(target.coach.id);
 
   return NextResponse.json({
     slug: target.coach.slug,
     timezone,
     rules,
+    days_off: settings.days_off,
     calendars,
     is_self: target.isSelf,
   });
