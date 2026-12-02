@@ -20,7 +20,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 - **One resource page** `/coach/academy/resources/[page]`: Academy → Resources → open any resource page. Read one resource page from the library, and copy, download or open its sheets, slides, files, videos and reading links.
 - **Resources list** `/coach/academy/resources/list`: Academy → Resources → ← The Resource Library link goes back; this list is the original link list reached from the Resource Library. Browse or search the Academy's resource links, grouped by area, and open any of them in a new tab.
 - **Ava** `/coach/ava`: Not in the sidebar or section tabs. A coach opens it at the Ava page (/coach/ava). The coach opens the Ava page to chat with Ava, the assistant that helps with questions about the app.
-- **My Blueprint** `/coach/blueprint`: My Blueprint in the sidebar. See your practice plan as a list of pages, check where each one stands, and open any page to work on it.
+- **My Blueprint** `/coach/blueprint`: My Blueprint in the sidebar. See your Blueprint overview: the pages that make up your practice plan, where each one stands, and what is waiting on you.
 - **One Blueprint page** `/coach/blueprint/[slug]`: My Blueprint → pick a page from the contents list. Read and fill in one page of your practice plan on its own, such as About you, instead of the whole document.
 - **Blueprint** `/coach/blueprint/blueprint`: My Blueprint, then the whole Blueprint document. Read your whole Practice Blueprint as one document, see what BCA still needs from you, and jump to any chapter or page.
 - **BOSS Score** `/coach/boss-pro`: Keep Clients → BOSS Score. Pick a client or prospect, score them together on the BOSS grid, and read the charts and insights that result.

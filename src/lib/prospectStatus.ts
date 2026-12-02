@@ -157,6 +157,11 @@ function liftInboundLeadsToInterested(
 ): ProspectStatusValue {
   if (canonical !== "leads") return canonical;
   if (input.last_completed_at) return "interested";
+  // A GoHighLevel contact is often an old CRM import, not someone who asked.
+  // It shows as Interested only once a call is booked (or a scorecard is done, above).
+  if (input.prospect_source?.trim().toLowerCase() === "ghl") {
+    return input.next_call?.start_time ? "interested" : canonical;
+  }
   if (isInboundProspectSource(input.prospect_source, input.prospect_funnel)) {
     return "interested";
   }

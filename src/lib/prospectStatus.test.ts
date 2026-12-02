@@ -30,6 +30,21 @@ describe("resolveProspectStatus inbound lift", () => {
     );
   });
 
+  it("leaves GoHighLevel imports at Pool until a call is booked", () => {
+    assert.equal(
+      resolveProspectStatus({ prospect_status: "leads", prospect_source: "ghl" }).value,
+      "leads"
+    );
+    assert.equal(
+      resolveProspectStatus({
+        prospect_status: "leads",
+        prospect_source: "ghl",
+        next_call: { start_time: "2026-12-10T10:00:00Z" },
+      } as Parameters<typeof resolveProspectStatus>[0]).value,
+      "interested"
+    );
+  });
+
   it("leaves campaign pool people at Pool", () => {
     assert.equal(
       resolveProspectStatus({

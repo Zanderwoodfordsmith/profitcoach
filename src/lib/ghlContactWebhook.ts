@@ -56,6 +56,19 @@ function normalizeEmail(value: unknown): string | null {
   return trimmed ? trimmed.toLowerCase() : null;
 }
 
+/**
+ * A GoHighLevel account set to the US puts +1 in front of UK numbers typed with
+ * their leading 0 (07483 135425 becomes +107483135425). No US number starts
+ * +10, so undo it: +100… was an international 00 number, +10… a UK one.
+ */
+export function fixGhlUsPrefixedPhone(value: string | null): string | null {
+  if (!value) return value;
+  const compact = value.replace(/[\s()-]/g, "");
+  if (/^\+100\d{6,}$/.test(compact)) return `+${compact.slice(4)}`;
+  if (/^\+10\d{6,}$/.test(compact)) return `+44${compact.slice(3)}`;
+  return value;
+}
+
 function isUuid(value: string): boolean {
   return UUID_RE.test(value);
 }
@@ -121,7 +134,7 @@ export function parseGhlContactWebhookPayload(
     firstName: asTrimmedString(body.first_name),
     lastName: asTrimmedString(body.last_name),
     fullName: asTrimmedString(body.full_name),
-    phone: asTrimmedString(body.phone),
+    phone: fixGhlUsPrefixedPhone(asTrimmedString(body.phone)),
     businessName:
       asTrimmedString(body.business_name) ?? asTrimmedString(body.company_name),
   };

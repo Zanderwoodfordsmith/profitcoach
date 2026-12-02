@@ -54,7 +54,7 @@ export async function GET(request: Request) {
     supabaseAdmin.from("profiles").select("phone").eq("id", id).maybeSingle(),
     supabaseAdmin.from("coach_linkedin_profiles").select("optimizer_rewritten_at").eq("coach_id", id).maybeSingle(),
     supabaseAdmin.from("coach_getting_live").select("ticks").eq("coach_id", id).maybeSingle(),
-    supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("coach_id", id),
+    supabaseAdmin.from("coach_lead_lists").select("kind, item_count").eq("coach_id", id),
     supabaseAdmin.from("linkedin_campaigns").select("id", { count: "exact", head: true }).eq("coach_id", id).eq("status", "running"),
   ]);
 
@@ -67,6 +67,12 @@ export async function GET(request: Request) {
   const alerts =
     settings.reply_mode !== "off" &&
     ((settings.notify_push && agents.length > 0) || (settings.notify_whatsapp && hasPhone && wa?.status === "OK"));
+  // The Pool holds each person once; other lists repeat them. Without a Pool, add up the lists (never the Blacklist).
+  const lists = prospects.data ?? [];
+  const pool = lists.find((row) => row.kind === "pool");
+  const prospectCount = pool
+    ? Number(pool.item_count ?? 0)
+    : lists.filter((row) => row.kind !== "blacklist").reduce((sum, row) => sum + Number(row.item_count ?? 0), 0);
   const ticks = (live.data?.ticks ?? {}) as Record<string, { at?: string } | undefined>;
 
   const facts: ChecklistFacts = {
@@ -76,7 +82,7 @@ export async function GET(request: Request) {
     alerts,
     linkedin_draft_at: (draft.data?.optimizer_rewritten_at as string | null) ?? null,
     linkedin_updated_at: ticks.linkedin_updated?.at ?? null,
-    prospects: prospects.count ?? 0,
+    prospects: prospectCount,
     prospects_reviewed_at: ticks.prospects_reviewed?.at ?? null,
     campaign_live: (running.count ?? 0) > 0,
   };
