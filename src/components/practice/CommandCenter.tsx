@@ -33,7 +33,7 @@ export function CommandCenter() {
   if (!knowledge || !payload || !progress) return null;
   const model = commandCenter(knowledge);
   const captureTotal = BLUEPRINT_SECTIONS.filter(
-    (r) => r.section.source === "from_you" || r.section.source === "imported"
+    (r) => r.group.yours && (r.section.source === "from_you" || r.section.source === "imported")
   ).length;
   const captured = captureTotal - progress.needed.length;
   const recent = Object.entries(knowledge.built_sections)

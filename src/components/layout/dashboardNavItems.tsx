@@ -316,6 +316,11 @@ export type ToolsHubTabItem = {
    * tabs; direct /coach URLs redirect away.
    */
   adminPreview?: boolean;
+  /**
+   * Admins only, including while they Use as a coach, so they can check a
+   * coach's view. Real coaches never see it (Today, job 329, until "release Today").
+   */
+  adminOnly?: boolean;
 };
 
 export type CoachClientsTabItem = {
@@ -400,6 +405,12 @@ export function isWinClientsPath(pathname: string | null): boolean {
  */
 export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[] {
   return [
+    {
+      href: `${prefix}/today`,
+      label: "Today",
+      description: "What to do today, fitted to the time you have",
+      adminOnly: true,
+    },
     {
       href: `${prefix}/contacts`,
       label: "Contacts",
@@ -678,8 +689,7 @@ export function isToolkitHubPath(pathname: string | null): boolean {
     pathMatches(pathname, "/admin/landing-analytics") ||
     pathMatches(pathname, "/admin/funnel-analyzer") ||
     pathMatches(pathname, "/admin/sales-nav-imports") ||
-    pathMatches(pathname, "/admin/referrals") ||
-    pathMatches(pathname, "/admin/today")
+    pathMatches(pathname, "/admin/referrals")
   );
 }
 

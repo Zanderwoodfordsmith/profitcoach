@@ -122,7 +122,7 @@ export function coachPages(): PageLink[] {
   );
   const hubLinks = (items: ToolsHubTabItem[], group: string): PageLink[] =>
     items
-      .filter((item) => !item.iconOnly && !item.adminPreview)
+      .filter((item) => !item.iconOnly && !item.adminPreview && !item.adminOnly)
       .map((item) => ({
         path: item.href,
         label: item.label,

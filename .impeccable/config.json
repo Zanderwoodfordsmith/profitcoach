@@ -352,6 +352,24 @@
         ],
         "createdAt": "2026-11-28T13:29:15.329Z",
         "reason": "Claude: icon buttons are grey on a clear background; the coloured fill only shows on hover, when the text turns rose/slate-700"
+      },
+      {
+        "rule": "layout-transition",
+        "value": "*",
+        "files": [
+          "src/components/profitSystem/NineStepSnake.tsx"
+        ],
+        "createdAt": "2026-12-03T04:40:34.519Z",
+        "reason": "Claude: grow-in-place card Zander asked for (3 Dec); the card is absolutely positioned so the width transition only reflows its own contents, and scaleX would stretch the text"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/today/TodayVersionSwitch.tsx"
+        ],
+        "createdAt": "2026-12-03T05:00:05.856Z",
+        "reason": "Claude: the grey text is the unselected option, which has no background; the selected option is white on sky-600 (memory: active toggle = bright blue)"
       }
     ]
   }

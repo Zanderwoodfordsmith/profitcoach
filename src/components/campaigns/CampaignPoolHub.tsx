@@ -71,6 +71,10 @@ import {
 } from "@/components/prospects/ProspectsTableViewBar";
 import { ProspectLeadSubtitle } from "@/components/prospects/ProspectLeadSubtitle";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
+import {
+  OtherCoachesIcon,
+  useOtherCoachContacts,
+} from "@/components/prospects/OtherCoachesIcon";
 import { PremiumMark } from "@/components/prospects/PremiumMark";
 import { ProspectTagChip } from "@/components/prospects/ProspectTagChip";
 import { ProspectTagsPopover } from "@/components/prospects/ProspectTagsPopover";
@@ -1303,6 +1307,10 @@ export function CampaignPoolHub({
     const start = (page - 1) * pageSize;
     return displayPeople.slice(start, start + pageSize);
   }, [displayPeople, page, pageSize, paginatedGroupedItems]);
+  const otherCoachFor = useOtherCoachContacts(
+    useMemo(() => pagedPeople.map((p) => p.linkedin_url), [pagedPeople]),
+    impersonatingCoachId
+  );
 
   useEffect(() => {
     const ids = pagedPeople
@@ -1768,19 +1776,22 @@ export function CampaignPoolHub({
     try {
       const headers = await getAuthHeaders();
       if (!headers) throw new Error("Sign in required.");
-      const res = await fetch(
-        `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            action: "move_to_blacklist",
-            item_ids: ids,
-          }),
-        }
-      );
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error || "Could not blacklist.");
+      // The server takes 250 at a time, like Remove (3 Dec).
+      for (let i = 0; i < ids.length; i += 250) {
+        const res = await fetch(
+          `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              action: "move_to_blacklist",
+              item_ids: ids.slice(i, i + 250),
+            }),
+          }
+        );
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(body.error || "Could not blacklist.");
+      }
       setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
       await reloadPeople();
     } catch (err) {
@@ -1860,16 +1871,19 @@ export function CampaignPoolHub({
     try {
       const headers = await getAuthHeaders();
       if (!headers) throw new Error("Sign in required.");
-      const res = await fetch(
-        `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
-        {
-          method: "DELETE",
-          headers,
-          body: JSON.stringify({ item_ids: selectedIds }),
-        }
-      );
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error || "Could not delete.");
+      // The server takes 250 at a time (3 Dec: a 745 selection only lost 250).
+      for (let i = 0; i < selectedIds.length; i += 250) {
+        const res = await fetch(
+          `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
+          {
+            method: "DELETE",
+            headers,
+            body: JSON.stringify({ item_ids: selectedIds.slice(i, i + 250) }),
+          }
+        );
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(body.error || "Could not delete.");
+      }
       setSelectedIds([]);
       await reloadPeople();
       await loadImportLists();
@@ -1893,16 +1907,19 @@ export function CampaignPoolHub({
       if (!headers) throw new Error("Sign in required.");
 
       if (onNamedList && listToRemoveFrom === activeViewId) {
-        const res = await fetch(
-          `/api/coach/lead-lists/${encodeURIComponent(listToRemoveFrom)}/items`,
-          {
-            method: "DELETE",
-            headers,
-            body: JSON.stringify({ item_ids: selectedIds }),
-          }
-        );
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        if (!res.ok) throw new Error(body.error || "Could not remove from list.");
+        // The server takes 250 at a time (3 Dec: a 745 selection only lost 250).
+        for (let i = 0; i < selectedIds.length; i += 250) {
+          const res = await fetch(
+            `/api/coach/lead-lists/${encodeURIComponent(listToRemoveFrom)}/items`,
+            {
+              method: "DELETE",
+              headers,
+              body: JSON.stringify({ item_ids: selectedIds.slice(i, i + 250) }),
+            }
+          );
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          if (!res.ok) throw new Error(body.error || "Could not remove from list.");
+        }
         const count = selectedIds.length;
         setSelectedIds([]);
         setListMenuOpen(null);
@@ -1914,24 +1931,27 @@ export function CampaignPoolHub({
         return;
       }
 
-      const res = await fetch(
-        `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
-        {
-          method: "POST",
-          headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "remove_from_list",
-            item_ids: selectedIds,
-            target_list_id: listToRemoveFrom,
-          }),
-        }
-      );
-      const body = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        removed?: number;
-      };
-      if (!res.ok) throw new Error(body.error || "Could not remove from list.");
-      const removed = body.removed ?? 0;
+      let removed = 0;
+      for (let i = 0; i < selectedIds.length; i += 250) {
+        const res = await fetch(
+          `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
+          {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "remove_from_list",
+              item_ids: selectedIds.slice(i, i + 250),
+              target_list_id: listToRemoveFrom,
+            }),
+          }
+        );
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          removed?: number;
+        };
+        if (!res.ok) throw new Error(body.error || "Could not remove from list.");
+        removed += body.removed ?? 0;
+      }
       const targetName =
         importLists.find((list) => list.id === listToRemoveFrom)?.name ||
         "list";
@@ -2504,6 +2524,7 @@ export function CampaignPoolHub({
                   </button>
                 )}
               </LeadHoverCard>
+              <OtherCoachesIcon contact={otherCoachFor(row.linkedin_url)} />
               {!columnVisibility.linkedin ? (
                 row.linkedin_url ? (
                   <a
@@ -3148,7 +3169,7 @@ export function CampaignPoolHub({
                     </div>
                     <div className="relative" data-pool-list-menu="">
                       <TableToolbarButton
-                        label="From list"
+                        label="Remove"
                         title="Remove from list"
                         disabled={
                           actionBusy ||

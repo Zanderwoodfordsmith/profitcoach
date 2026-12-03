@@ -17,6 +17,7 @@ import {
 import { blueprintFileName, blueprintMarkdown } from "@/lib/practiceKnowledge/exportMarkdown";
 import { sectionWorkflow, workflowQueue } from "@/lib/practiceKnowledge/sectionWorkflow";
 
+import { CampaignsOverview } from "../CampaignsOverview";
 import { LeadListsPage } from "../LeadListsPage";
 import { DecisionRecordView } from "../DecisionRecord";
 import { usePractice } from "../PracticeProvider";
@@ -161,6 +162,33 @@ function PartLinks({ page }: { page: BlueprintLink }) {
   );
 }
 
+/**
+ * Campaigns (job 331, 3 Dec): coaches see the four campaigns and a link to
+ * Campaigns, where they run. BCA still checks Ava's drafts of the messages
+ * here until that moves to Campaigns too.
+ */
+function CampaignsPage({ page }: { page: BlueprintLink }) {
+  const { viewer } = usePractice();
+  return (
+    <div className="space-y-5">
+      <CampaignsOverview />
+      {viewer === "bca" ? (
+        <>
+          <h3 className="bp-no-print border-b border-[var(--bp-rule)] pb-3 pt-10 text-lg font-semibold text-[var(--bp-navy)]">
+            Ava&apos;s drafts of the messages <span className="text-sm font-normal text-[var(--bp-muted)]">(only BCA sees these)</span>
+          </h3>
+          {page.sections
+            .filter((section) => section.face !== "stored")
+            .map((section) => (
+              <SectionView key={section.id} sectionRef={sectionRefFor(page, section)} />
+            ))}
+        </>
+      ) : null}
+      <ClassroomLinks page={page} />
+    </div>
+  );
+}
+
 export function PageView({ page, showTitle = true }: { page: BlueprintLink; showTitle?: boolean }) {
   return (
     <div id={`p-${page.slug}`} className="scroll-mt-20">
@@ -176,6 +204,8 @@ export function PageView({ page, showTitle = true }: { page: BlueprintLink; show
         <DecisionRecordView />
       ) : page.slug === "lists" ? (
         <LeadListsPage />
+      ) : page.slug === "campaigns" ? (
+        <CampaignsPage page={page} />
       ) : (
         <div className="space-y-5">
           <PartLinks page={page} />

@@ -83,6 +83,7 @@ const nextConfig: NextConfig = {
       "./public/tutorials/**/*",
       "./public/membership/**/*",
       "./public/beyondlean/**/*",
+      "./public/summit/**/*",
       "./public/academy/**/*",
       "./public/resources/**/*",
       "./public/site-v4/**/*",
@@ -181,12 +182,6 @@ const nextConfig: NextConfig = {
       {
         source: "/coach/practice/:path*",
         destination: "/coach/blueprint/:path*",
-        permanent: false,
-      },
-      {
-        // Today is hidden from coaches while it's redesigned; admins have it under Tools and links.
-        source: "/coach/today",
-        destination: "/coach/conversations",
         permanent: false,
       },
       {

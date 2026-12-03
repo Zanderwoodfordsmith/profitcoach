@@ -64,6 +64,10 @@ import { ScorecardGlanceModal } from "@/components/scorecard/ScorecardGlanceModa
 import {
   formatProspectPersonName,
 } from "@/lib/prospectDisplayFormat";
+import {
+  OtherCoachesIcon,
+  useOtherCoachContacts,
+} from "@/components/prospects/OtherCoachesIcon";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
 import { resolveProspectSourceLabel } from "@/lib/prospectSourceKind";
 import { PROSPECT_LIST_STATUS_OPTIONS } from "@/lib/prospectStatus";
@@ -828,6 +832,14 @@ export function ProspectsTable({
     const start = (page - 1) * pageSize;
     return displayProspects.slice(start, start + pageSize);
   }, [displayProspects, page, pageSize, paginatedGroupedItems]);
+
+  const otherCoachFor = useOtherCoachContacts(
+    useMemo(
+      () => paginatedProspects.map((p) => p.linkedin_url),
+      [paginatedProspects]
+    ),
+    impersonatingCoachId
+  );
 
   const pageNumbers = useMemo(
     () => paginationItems(page, totalPages),
@@ -2643,9 +2655,14 @@ export function ProspectsTable({
                         }
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="min-w-0 truncate text-sm font-medium">
-                          {formatProspectPersonName(p.full_name) ||
-                            p.full_name}
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="min-w-0 truncate text-sm font-medium">
+                            {formatProspectPersonName(p.full_name) ||
+                              p.full_name}
+                          </span>
+                          <OtherCoachesIcon
+                            contact={otherCoachFor(p.linkedin_url)}
+                          />
                         </div>
                         {p.job_title || p.business_name ? (
                           <ProspectLeadSubtitle

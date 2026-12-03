@@ -37,6 +37,14 @@ type Props = {
  */
 export function useShowAdminPreviewTabs(onAdminPath: boolean): boolean {
   const { impersonatingCoachId } = useImpersonation();
+  const isAdminUser = useIsAdminUser(onAdminPath);
+  if (!isAdminUser) return false;
+  if (onAdminPath) return true;
+  return !impersonatingCoachId;
+}
+
+/** The signed-in person is an admin, whoever they are viewing as. */
+function useIsAdminUser(onAdminPath: boolean): boolean {
   const [isAdminUser, setIsAdminUser] = useState(onAdminPath);
 
   useEffect(() => {
@@ -60,9 +68,7 @@ export function useShowAdminPreviewTabs(onAdminPath: boolean): boolean {
     };
   }, [onAdminPath]);
 
-  if (!isAdminUser) return false;
-  if (onAdminPath) return true;
-  return !impersonatingCoachId;
+  return isAdminUser;
 }
 
 function previewTabLabel(label: ReactNode, adminPreview: boolean): ReactNode {
@@ -120,6 +126,7 @@ function GetClientsTabsNav({
   showAdminPreview: boolean;
   markPending: (href: string) => void;
 }) {
+  const isAdminUser = useIsAdminUser(pathname.startsWith("/admin"));
   const prefix = pathname.startsWith("/admin") ? "/admin" : "/coach";
   const win = isWinClientsPath(pathname);
   const tabItems = win ? winClientsTabItems(prefix) : getCallsTabItems(prefix);
@@ -129,6 +136,7 @@ function GetClientsTabsNav({
   const simulatorHref = `${prefix}/call-practice`;
   const items = tabItems.filter((item: ToolsHubTabItem) => {
     if (item.adminPreview && !showAdminPreview) return false;
+    if (item.adminOnly && !isAdminUser) return false;
     return true;
   });
   const contentHref = `${prefix}/content`;
@@ -138,7 +146,7 @@ function GetClientsTabsNav({
       ariaLabel={win ? "Win Clients tools" : "Get Calls tools"}
       items={items.map((item) => {
         const iconOnly = Boolean(item.iconOnly);
-        const preview = Boolean(item.adminPreview && showAdminPreview);
+        const preview = Boolean((item.adminPreview && showAdminPreview) || item.adminOnly);
         const label = iconOnly ? (
           <span
             className="inline-flex items-center gap-1"

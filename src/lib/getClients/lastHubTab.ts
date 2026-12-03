@@ -8,6 +8,7 @@ import { isClientRecordPath } from "@/lib/campaigns/hubView";
 export type HubPrefix = "/coach" | "/admin";
 
 export type GetClientsLastTabKey =
+  | "today"
   | "contacts"
   | "campaigns"
   | "lead-magnets"
@@ -23,6 +24,7 @@ export type GetClientsLastTabKey =
   | "scoreboard";
 
 export const GET_CLIENTS_LAST_TAB_KEYS: readonly GetClientsLastTabKey[] = [
+  "today",
   "contacts",
   "campaigns",
   "lead-magnets",
@@ -44,6 +46,7 @@ export const GET_CLIENTS_LAST_TAB_STORAGE_PREFIX = "pc-get-clients-last-tab";
 
 /** Keep in sync with the Get Calls and Win Clients tab hrefs (`getClientsTabItems`). */
 const TAB_HREF: Record<GetClientsLastTabKey, (prefix: HubPrefix) => string> = {
+  today: (prefix) => `${prefix}/today`,
   contacts: (prefix) => `${prefix}/contacts`,
   campaigns: (prefix) => `${prefix}/campaigns`,
   "lead-magnets": (prefix) => `${prefix}/lead-magnets`,

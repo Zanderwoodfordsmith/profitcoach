@@ -800,17 +800,18 @@ function formatMemberFor(joinedIso: string): { label: string; totalDays: number 
 
 export default function AdminPage() {
   const router = useRouter();
-  // The Launch view (?view=launch, 21 Nov): Launches' By page grid, beside the saved table views.
-  const [launchView, setLaunchView] = useState(false);
+  // The Launch view, beside the saved table views (21 Nov). Since 3 Dec it's what Coaches
+  // opens on; ?view=all opens the table (old ?view=launch links still work).
+  const [launchView, setLaunchView] = useState(true);
   useEffect(() => {
-    setLaunchView(new URLSearchParams(window.location.search).get("view") === "launch");
+    setLaunchView(new URLSearchParams(window.location.search).get("view") !== "all");
   }, []);
   const showLaunch = useCallback(
     (on: boolean) => {
       setLaunchView(on);
       const url = new URL(window.location.href);
-      if (on) url.searchParams.set("view", "launch");
-      else url.searchParams.delete("view");
+      if (on) url.searchParams.delete("view");
+      else url.searchParams.set("view", "all");
       router.replace(`${url.pathname}${url.search}`, { scroll: false });
     },
     [router]

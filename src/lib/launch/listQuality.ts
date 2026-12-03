@@ -159,7 +159,7 @@ export function listBrief(row: PracticeKnowledgeRow): string {
   const market = row.payload.market as Record<string, unknown>;
   return [
     `What their business does: ${either(market.list_sectors) || "?"}`,
-    `How big: ${either(market.list_size) || "owner-led, 1 to 50 staff"}`,
+    `How big: ${either(market.list_size) || "owner-led, 1 to 200 staff"}`,
     `Where: ${either(market.list_where) || "United Kingdom"}`,
     either(market.list_leave_out) ? `Leave out: ${either(market.list_leave_out)}` : "",
     either(market.buyer_roles) ? `Who we talk to: ${either(market.buyer_roles)}` : "",
@@ -173,8 +173,23 @@ export const FIT_RULES = `Label each person "good", "ok" or "bad":
 - "good": they own or run the business (owner, founder, co-founder, managing director, CEO, managing partner, or a title the list box names), and it's clearly a real firm in the coach's market.
 - "ok": probably right, but you can't be sure from what's here: the title is vague, or the company could be in the market but its name and headline don't say.
 - "bad": not a fit. They don't own or run it, or the business is a shop, café, wholesaler, distributor, agency, consultant, coach, recruiter, student or side project (unless the list box asks for that), or it's outside the coach's market, or the list box says to leave it out.
+The coach's market is the broad kind of business, not their exact niche (Zander, 3 Dec). If the list box says manufacturers, any firm that makes things fits, whatever it makes (clothing, furniture, food, chemicals, machinery). A firm is only outside the market when it's a different kind of business altogether, such as a shop, a service firm or a software house.
 Judge from the company name, their role, their headline and the company's LinkedIn industry. Location and staff size are already filtered; ignore them unless clearly wrong. Someone who also has another job still fits if they own or run a business in the market. In a small UK firm a "Director" is usually an owner, so that title alone is never a reason for "bad".
 A line whose role is "Business listing" is a business from Google Maps with no person found yet: judge only the business (good when it's clearly in the market, ok when unsure, bad when it isn't), never the role.`;
+
+/**
+ * Who fits among people the coach is already connected to on LinkedIn (3 Dec,
+ * Bruce Alexander): any owner-led firm they could coach, whatever it does.
+ * The coach's niche is for cold searches; a warm contact outside it is still
+ * a good client, and a VIP to look for.
+ */
+export const WARM_FIT_RULES = `These people are already connected to the coach on LinkedIn, so they know them. Ignore the coach's niche: any kind of business counts. The question is only whether they could be a coaching client.
+Label each person "good", "ok" or "bad":
+- "good": they own or run a real business (owner, founder, co-founder, managing director, CEO, group CEO, managing partner, chair of their own firm, or a "Director" of a small firm), in any sector: manufacturing, property, tech, hospitality, retail, and service firms with staff such as agencies, consultancies, recruiters and search firms, law firms and accountants.
+- "ok": probably right, but you can't be sure from what's here: the title is vague, they're a non-executive director (always "ok", never "bad", for that alone), or it's unclear whether it's a real firm or a big corporate.
+- "bad": they don't own or run a business (an employee, a manager in a big company, a "Managing Director, International" of a large brand), or they're retired or a student, or they work in the coach's own trade (business coach, business adviser, mentor, CEO peer group such as Vistage or Business Doctors), or it's a one-person consultancy or side project, an investor or fund, a charity, public body or trade body.
+Judge from the company name, their role, their headline and the company's LinkedIn industry. Someone who also has another job still fits if they own or run a business.
+Also say whether each "good" person is the coach's ideal client: "ideal": true only when their firm is clearly in the coach's niche above (what their business does, and not something it says to leave out). Everyone else "ideal": false.`;
 
 /** One line per person for Ava: number, name, role at company (LinkedIn industry), headline. */
 export function personLines(people: Pick<ListPerson, "name" | "role" | "company" | "headline" | "industry">[]): string {
@@ -183,31 +198,32 @@ export function personLines(people: Pick<ListPerson, "name" | "role" | "company"
     .join("\n");
 }
 
-type Verdicts = { people?: { n?: number; fit?: unknown; why?: string }[]; note?: string };
+type Verdicts = { people?: { n?: number; fit?: unknown; why?: string; ideal?: unknown }[]; note?: string };
 
 /** Ava's Good, OK or Bad for each person, in order. Null where she gave no answer. */
 export async function judgePeople(
   brief: string,
   people: Pick<ListPerson, "name" | "role" | "company" | "headline" | "industry">[],
-  opts: { context?: string; withNote?: boolean } = {}
-): Promise<{ verdicts: ({ fit: FitLabel; why: string } | null)[]; note: string }> {
+  opts: { context?: string; withNote?: boolean; warm?: boolean } = {}
+): Promise<{ verdicts: ({ fit: FitLabel; why: string; ideal: boolean } | null)[]; note: string }> {
   if (!people.length) return { verdicts: [], note: "" };
-  const system = `You check people from a LinkedIn Sales Navigator search for a Profit Coach (a business coach for owner-led firms): who should get the coach's messages.
+  const example = opts.warm ? `{"n": 1, "fit": "good", "why": "under 8 words", "ideal": true}` : `{"n": 1, "fit": "good", "why": "under 8 words"}`;
+  const system = `You check people ${opts.warm ? "the coach is already connected to on LinkedIn" : "from a LinkedIn Sales Navigator search"} for a Profit Coach (a business coach for owner-led firms): who should get the coach's messages.
 
-Who goes on this coach's list:
+${opts.warm ? "This coach's niche (only for \"ideal\", never for good, ok or bad)" : "Who goes on this coach's list"}:
 ${brief}
 
-${FIT_RULES}
+${opts.warm ? WARM_FIT_RULES : FIT_RULES}
 ${
   opts.withNote
     ? `
 Then a note: one short sentence in everyday words on what the bad ones have in common, or "Clean list." when almost all fit. No dashes.
 
 Reply with JSON only:
-{"people": [{"n": 1, "fit": "good", "why": "under 8 words"}], "note": "..."}`
+{"people": [${example}], "note": "..."}`
     : `
 Reply with JSON only:
-{"people": [{"n": 1, "fit": "good", "why": "under 8 words"}]}`
+{"people": [${example}]}`
 }`;
   const user = `${opts.context ? `${opts.context}\n\n` : ""}People:
 ${personLines(people)}
@@ -222,7 +238,7 @@ JSON only.`;
   const verdicts = people.map((_, i) => {
     const v = byNumber.get(i + 1);
     const fit = asFitLabel(v?.fit);
-    return fit ? { fit, why: noDashes(text(v?.why, 80)) } : null;
+    return fit ? { fit, why: noDashes(text(v?.why, 80)), ideal: fit === "good" && v?.ideal === true } : null;
   });
   return { verdicts, note: noDashes(text(data?.note, 240)) };
 }

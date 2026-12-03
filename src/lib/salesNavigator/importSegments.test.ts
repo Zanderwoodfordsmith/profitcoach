@@ -4,7 +4,9 @@ import {
   SALES_NAV_BASE_SEARCH_1ST_URL,
   SALES_NAV_BASE_SEARCH_URL,
 } from "@/lib/salesNavigator/salesNavLinks";
+import { parseSegmentPlan } from "@/lib/salesNavigator/importJob";
 import {
+  emptySegmentPlanRow,
   planSalesNavImportSegments,
   shouldProbeSalesNavExtractCap,
   subSplitOverExtractCap,
@@ -48,6 +50,25 @@ describe("withCatchUpSegment", () => {
     assert.equal(plan.length, children.length + 1);
     assert.equal(rest.id, `${band.id}|rest`);
     assert.equal(rest.salesNavUrl, band.salesNavUrl);
+    assert.equal(rest.catchUp, true);
+    assert.equal(shouldProbeSalesNavExtractCap(rest), false);
+  });
+});
+
+describe("parseSegmentPlan", () => {
+  it("keeps the rest step's catch-up mark when the plan is read back", () => {
+    const [band] = planSalesNavImportSegments({
+      salesNavUrl: SALES_NAV_BASE_SEARCH_URL,
+      targetLeadCount: 2500,
+    });
+    const children = subSplitOverExtractCap(band);
+    assert.ok(children);
+    const saved = JSON.parse(
+      JSON.stringify(withCatchUpSegment(band, children).map(emptySegmentPlanRow))
+    );
+    const plan = parseSegmentPlan(saved);
+    assert.ok(plan);
+    const rest = plan[plan.length - 1];
     assert.equal(rest.catchUp, true);
     assert.equal(shouldProbeSalesNavExtractCap(rest), false);
   });

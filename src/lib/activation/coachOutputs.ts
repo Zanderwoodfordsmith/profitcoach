@@ -112,7 +112,7 @@ export const COACH_OUTPUT_GROUPS: OutputGroup[] = [
       {
         id: "lists",
         name: "Ideal client lists (Sales Navigator)",
-        what: "2 to 6 lists, one per trade or market, each 300+ and together 1,000 to 2,500 or more. UK, 1 to 50 staff, owners and MDs. Ava tests up to 12 lists, checks 30 people a list, drops weak ones and shows her best 6. Never the coach's own company. Some coaches add extra lists for their ideal avatar. Feeds Connect.",
+        what: "2 to 6 lists, one per trade or market, each 300+ and together 1,000 to 2,500 or more. UK, 1 to 200 staff (up to 500 for coaches whose clients are bigger), owners and MDs. Ava tests up to 12 lists, checks 30 people a list, drops weak ones and shows her best 6. Never the coach's own company. Some coaches add extra lists for their ideal avatar. Feeds Connect.",
         custom: "Custom",
         coachChecks: true,
         status: "live",

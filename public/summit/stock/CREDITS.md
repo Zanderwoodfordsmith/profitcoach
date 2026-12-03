@@ -1,0 +1,3 @@
+- documents-review.jpg: https://unsplash.com/photos/two-colleagues-discussing-documents-at-an-office-desk-kZUWdWDbV98
+- owner-laptop.jpg: copied from public/beyondlean
+- every other file here: AI-generated (kie.ai nano-banana-pro), 3 Dec 2026

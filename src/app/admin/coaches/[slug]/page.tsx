@@ -413,7 +413,7 @@ export default function AdminCoachDetailPage({
       ? { href: "/admin?view=launch", label: "Launch" }
       : from === "getting-live"
         ? { href: "/admin?view=launch", label: "Launch" }
-        : { href: "/admin", label: "All coaches" };
+        : { href: "/admin?view=all", label: "All coaches" };
 
   // Shared by Overview V1 and V2 (21 Nov, until Zander picks one).
   const renderAccessForm = (narrow: boolean) =>

@@ -60,7 +60,7 @@ export const LIST_SCOPE = "lead-list";
 
 /** People on a coach's list: aim for 1,000 to 2,500, and 200 at least (20 Nov: messages still go out in a thin market). */
 export const LIST_TARGET = { floor: 200, aim: 1_000, most: 2_500 };
-/** Ava plans and tests up to 12 lists, then shows her best 6 (Zander, 30 Nov: 20 was too many). Sizes stay together, 1 to 50 (21 Nov). */
+/** Ava plans and tests up to 12 lists, then shows her best 6 (Zander, 30 Nov: 20 was too many). Sizes stay together, 1 to 200 (3 Dec). */
 const MAX_LISTS = 12;
 
 /** The writing rules ban dashes as punctuation; the model still slips them in. */
@@ -148,7 +148,7 @@ How to write each box:
 - "What they say and think" and "Objections": the owner's own words, first person, as they would say them out loud. Turn notes written about the owner into what the owner would say.
 - "Less of" and "More of": plain words, from the owner's side.
 - "Why you": second person ("You have..."), the coach's real proof only.
-- "Who goes on your list": sectors as owners name their own business (words that work in a LinkedIn company search), size as "£1m to £10m, 11 to 50 staff", where as a country or region, job titles only beyond owner, founder, CEO and MD. "Leave out" is kinds of business only (franchises, big chains, competitors), never attitudes or how ready they are: those belong in the other boxes.
+- "Who goes on your list": sectors as owners name their own business (words that work in a LinkedIn company search), size as "£1m to £20m, 1 to 200 staff", where as a country or region, job titles only beyond owner, founder, CEO and MD. "Leave out" is kinds of business only (franchises, big chains, competitors), never attitudes or how ready they are: those belong in the other boxes.
 - Never invent a fact, number, price, client or result. Where a box has "BCA's standard" and no source gives the coach's own answer (price, guarantee, how they deliver), draft it from BCA's standard in the coach's words and set "from" to "BCA's standard, for the coach to change". Otherwise, if no source answers a box, leave it out and put it in "missing" with a one-line question for the coach.
 - A guarantee never promises income or results the coach doesn't control.
 - Never claim a result the coach's own answers or LinkedIn don't back up.
@@ -250,7 +250,7 @@ What a good plan looks like:
 - 2 to ${MAX_LISTS} separate lists, never more than ${MAX_LISTS}: cover every sector in the list box before splitting any further. Split by sub-sector, so each list is clean and the coach can see what's in it. Example (Paul Hamnett, gyms): "Gyms", "Padel, tennis and squash clubs", "Boutique fitness studios".
 - Every list is tested (counted, and ${QUALITY_SAMPLE} people checked), then only the best 6 are shown first, so give each list a real chance of being one of them. Split a sector only where its firms name themselves differently and would take a different message. Example (drinks): "Spirits" (vodka, whisky, whiskey, gin, rum, distillery), "Wine" (wine, wines, vineyard, winery), "Beer and cider" (brewery, brewing, ales, cider). Never make tiny lists just to cover every niche.
 - One way in per list, most of the time: company-name words OR an industry (Zander's rule, 21 Nov). Both together often shrinks the list too much, and LinkedIn's industry labels are often wrong. The exception (Zander, 30 Nov): a niche whose company words other trades share too (racing, performance, classic) can take an industry group plus company-name words, which is often the cleanest list. Example (motorsport): Motor Vehicle Manufacturing, Motor Vehicle Parts Manufacturing, Retail Motor Vehicles, Vehicle Repair and Maintenance, Wholesale Motor Vehicles and Parts, with motorsport, racing, performance, classic, restoration, tuning, motorcycles: 702 people and 23 of 30 fitting, against 9 of 30 for the words alone. The connection note's business type and location keep a mixed list personal. An industry on its own is a good list when it only holds the coach's market (for example Distilleries, Breweries, Wineries; exact names from the industry list below). Rarely, an industry list can take a few company-name words to narrow it. When a word also names shops, cafés or salons (coffee, tea, bakery, beauty), leave those out with exclude words (shop, café, cafe, salon) instead of adding an industry. Never use broad industries (Manufacturing, Retail, Wholesale) on their own.
-- Staff size: use 1 to 50 (both "1-10" and "11-50" in the same list) for almost every list, about 95% of the time. 11 to 50 is the ideal client, but many industries have few firms at 11 to 50 on LinkedIn, and many owners never link their staff, so a 30-person firm often shows as 1 to 10. We find each firm's real size when the list comes in, and the coach can filter to 11 to 50 later. Never split a list by size or because it is big, and never make separate 1 to 10 lists. Add "51-200" only when the list box asks for bigger firms.
+- Staff size: use 1 to 200 ("1-10", "11-50" and "51-200" in the same list) for almost every list (Zander, 3 Dec). Many owners never link their staff, so a 30-person firm often shows as 1 to 10, and owner-led firms run well past 50 staff. We find each firm's real size when the list comes in, and the coach can filter later. Never split a list by size or because it is big, and never make separate 1 to 10 lists. Add "201-500" when the coach's clients are bigger firms: the list box asks for them, or the coach's own results come from firms of 200 staff or more.
 - Aim for ${LIST_TARGET.aim.toLocaleString("en-GB")} to ${LIST_TARGET.most.toLocaleString("en-GB")} people in total. ${LIST_TARGET.floor} is the least, so messages can still go out in a thin market. A big list (5,000 people or more) is fine: the import gets past LinkedIn's 2,500 a search on its own, so never split a list for size.
 - Team sizes allowed: "1-10", "11-50", "51-200", "201-500".
 - Company-name words first (how owners name their own business). Keywords only when owners don't name their business that way. Never both in one list. At most 8 words a list, quotes round phrases, no loose words many firms use (solutions, services, group, systems), and no words other trades share (care, clean, health, fresh, farm, kitchen, water, natural): they pull in care homes, cleaners, clinics and builders.
@@ -264,7 +264,7 @@ ${rules()}
 
 Reply with JSON only:
 {"thinking": "3 to 5 short sentences for BCA in everyday words: who you're going after and why, how the lists add up to the target, and what you're leaving out",
- "lists": [{"label": "under 6 words", "why": "one sentence, under 20 words", "industries": [], "companyIncludes": [], "keywords": null, "companyExcludesExtra": [], "titleIncludesExtra": [], "teamSizes": ["1-10", "11-50"]}]}
+ "lists": [{"label": "under 6 words", "why": "one sentence, under 20 words", "industries": [], "companyIncludes": [], "keywords": null, "companyExcludesExtra": [], "titleIncludesExtra": [], "teamSizes": ["1-10", "11-50", "51-200"]}]}
 
 LinkedIn's industry list (use these names exactly):
 ${SALES_NAV_INDUSTRIES.map((i) => i.title).join("; ")}`;

@@ -30,7 +30,10 @@ import {
   coachAccountLabel,
   rememberCoachAccountLabel,
 } from "@/lib/admin/coachDirectoryClient";
-import { fetchProfileRole } from "@/lib/getClients/cachedProfileRole";
+import {
+  fetchCachedProfileRole,
+  fetchProfileRole,
+} from "@/lib/getClients/cachedProfileRole";
 import { getSessionUser } from "@/lib/supabaseAccessToken";
 import { campaignsHubViewForPath } from "@/lib/campaigns/hubView";
 
@@ -60,9 +63,16 @@ export default function CoachLayout({
     void (async () => {
       const user = await getSessionUser();
       if (cancelled || !user) return;
-      const body = (await fetchProfileRole(user.id)) as { role?: string };
+      // Only a lookup that answers "not an admin" ends "Use as". A failed or
+      // slow lookup used to read as not-admin and dropped the admin back to themselves.
+      let role: string | undefined;
+      try {
+        role = (await fetchCachedProfileRole(user.id)).role;
+      } catch {
+        return;
+      }
       if (cancelled) return;
-      if (body.role !== "admin") {
+      if (role && role !== "admin") {
         clearImpersonation();
       }
     })();

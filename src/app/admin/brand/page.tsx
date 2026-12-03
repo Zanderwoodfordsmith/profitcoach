@@ -14,6 +14,7 @@ import { CoreBrainTab } from "@/components/admin/brand/CoreBrainTab";
 import { DesignBoard } from "@/components/designBoard/DesignBoard";
 import { StickyPageHeader } from "@/components/layout/StickyPageHeader";
 import { NineStepRoadmap } from "@/components/profitSystem/NineStepRoadmap";
+import { NineStepSnake } from "@/components/profitSystem/NineStepSnake";
 import { OwnerLevelsDiagram } from "@/components/profitSystem/OwnerLevelsDiagram";
 import { ProfitPillarsHexagons } from "@/components/profitSystem/ProfitPillarsHexagons";
 import { ProgramPyramid } from "@/components/profitSystem/ProgramPyramid";
@@ -395,6 +396,12 @@ function FrameworksTab({
           hint="The journey through the nine accelerators — the programme promise. Use after the pillars have landed: this is 'here's exactly what we'll do, in order'."
         >
           <div className="flex flex-col gap-10">
+            <FrameworkVersion
+              title="Snake roadmap"
+              useCase="The classic picture: one path winding through all nine steps, Vision to Value, ending in an arrow. Hover a step and its card grows to explain it; hover a pillar for its three steps. On screens it uses interactive; slides and print use it plain."
+            >
+              <NineStepSnake interactive />
+            </FrameworkVersion>
             <FrameworkVersion
               title="Roadmap cards"
               useCase="The step-by-step sell: today's business → ideal business, with the transformation named on every card. Numbers read top-left to bottom-right."

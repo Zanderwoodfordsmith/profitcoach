@@ -1,5 +1,9 @@
+/** Ava adds it to a LinkedIn connection who owns a firm right in the coach's niche (3 Dec). The coach picks VIPs from them. */
+export const IDEAL_CLIENT_TAG = "Ideal Client";
+
 export const DEFAULT_PROSPECT_TAGS = [
   "VIP",
+  IDEAL_CLIENT_TAG,
   "Introducer",
   "Not now",
   "Wrong fit",
@@ -20,6 +24,13 @@ const DEFAULT_TONES: Record<(typeof DEFAULT_PROSPECT_TAGS)[number], ProspectTagT
     check: "border-amber-600 bg-amber-500 text-white",
     hover: "hover:bg-amber-100",
     remove: "text-amber-800 hover:bg-amber-100",
+  },
+  [IDEAL_CLIENT_TAG]: {
+    chip: "bg-emerald-50 text-emerald-950 ring-emerald-200",
+    swatch: "bg-emerald-500",
+    check: "border-emerald-600 bg-emerald-500 text-white",
+    hover: "hover:bg-emerald-100",
+    remove: "text-emerald-800 hover:bg-emerald-100",
   },
   Introducer: {
     chip: "bg-violet-50 text-violet-950 ring-violet-200",

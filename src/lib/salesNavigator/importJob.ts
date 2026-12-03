@@ -95,7 +95,7 @@ function asStatus(v: unknown): SalesNavImportJobStatus {
   return "succeeded";
 }
 
-function parseSegmentPlan(value: unknown): SalesNavImportSegmentPlan[] | null {
+export function parseSegmentPlan(value: unknown): SalesNavImportSegmentPlan[] | null {
   if (!Array.isArray(value)) return null;
   const out: SalesNavImportSegmentPlan[] = [];
   for (const row of value) {
@@ -142,6 +142,12 @@ function parseSegmentPlan(value: unknown): SalesNavImportSegmentPlan[] | null {
         r.searchTotalCount >= 0
           ? Math.floor(r.searchTotalCount)
           : null,
+      // Dropping these split the "rest" step again on every tick: an endless
+      // "rest · rest · rest" loop over the same people (Paul O'Rourke-Walker, 3 Dec).
+      ...(r.catchUp === true ? { catchUp: true } : {}),
+      ...(typeof r.zeroUniquePages === "number" && Number.isFinite(r.zeroUniquePages)
+        ? { zeroUniquePages: r.zeroUniquePages }
+        : {}),
     });
   }
   return out.length > 0 ? out : null;

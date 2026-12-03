@@ -1,13 +1,15 @@
 # Campaign types and volume
 
-## The four kinds (CROP)
+## The four campaigns (agreed 28 Nov)
 
-| Kind | Who it is for | Usual shape |
-|---|---|---|
-| **Connection** (the connector campaign) | New people from a list: 2nd and 3rd degree owners | Connection request with a short note, then four or five follow-ups over two weeks. The main way coaches get calls. |
-| **Reactivation** | People who connected or replied before but went quiet | One to three short messages that restart the conversation |
-| **Ongoing nurture** | Connections who are not ready yet | A message every week or two that gives value (a tool, an insight, the BOSS Scorecard) |
-| **Positive replies** | People who said yes or showed interest | Quick, personal replies that move them to a value session or the scorecard |
+| Campaign | Who it is for | Usual shape | What the coach does |
+|---|---|---|---|
+| **Connect** | New owners from the coach's lists: 2nd and 3rd degree | Connection request with a short note, then four or five follow-ups over two weeks. The main way coaches get calls. | Nothing to send. Answers the replies. |
+| **VIP** | Owners the coach already knows, tagged VIP | A personal message to each one. Never a connection request. | Ava drafts each message; the coach sends it by hand, with a voice note. |
+| **Referral** | People who know the owners the coach wants to meet, tagged Introducer | A personal note, then "who do you know?". Optional: a coach can turn it off for now. | Tags who to ask. |
+| **Interested** | Anyone who says yes, finishes the BOSS Score or misses a call | Reply within the hour with two times, call the same day, reminders, a follow-up after 7 days. | Gets an alert; Ava drafts the reply. |
+
+Plus, once a month: a light re-contact for people who did the BOSS Score but didn't book, no-shows and chats that went quiet (the Reactivation and Ongoing nurture templates). Coaches see the four on **My Blueprint → Campaigns**; the campaigns themselves run in **Get Calls → Campaigns**.
 
 Published templates for each kind live in the Campaign library (admin). `list_campaign_templates` shows the ones available.
 

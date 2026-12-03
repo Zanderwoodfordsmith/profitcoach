@@ -28,6 +28,9 @@ type Signal = {
   profile_url: string | null;
   context: string | null;
   signal_at: string | null;
+  /** Comments only: what they wrote, and the post it's on. */
+  comment_text?: string | null;
+  post_url?: string | null;
 };
 
 const POSTS_TO_SCAN = 5;
@@ -71,6 +74,8 @@ function personFrom(raw: Record<string, unknown>): { id: string | null; name: st
     str(a.id) || str(a.provider_id) || str(a.inviter_id) || str(a.member_id) || str(a.public_identifier) || str(a.inviter_public_identifier);
   const name =
     str(a.name) ||
+    // Comments: the name is a plain string beside author_details.
+    (typeof raw.author === "string" ? str(raw.author) : null) ||
     str(a.inviter_name) ||
     [str(a.first_name), str(a.last_name)].filter(Boolean).join(" ") ||
     null;
@@ -126,6 +131,7 @@ export async function refreshIntentSignals(
       const postId = str(post.social_id) || str(post.id);
       if (!postId) continue;
       const context = postSnippet(post) || null;
+      const postUrl = str(post.share_url) || str(post.url);
       const [comments, reactions] = await Promise.all([
         listUnipilePostComments({ post_id: postId, account_id: accountId, limit: 50 }),
         listUnipilePostReactions({ post_id: postId, account_id: accountId, limit: 50 }),
@@ -133,7 +139,17 @@ export async function refreshIntentSignals(
       for (const c of comments.ok ? comments.data?.items ?? [] : []) {
         const p = personFrom(c);
         if (!p.id || p.id === myId) continue;
-        signals.push({ kind: "post_comment", provider_id: p.id, name: p.name, headline: p.headline, profile_url: p.url, context, signal_at: dateOf(c) });
+        signals.push({
+          kind: "post_comment",
+          provider_id: p.id,
+          name: p.name,
+          headline: p.headline,
+          profile_url: p.url,
+          context,
+          signal_at: dateOf(c),
+          comment_text: str(c.text)?.slice(0, 600) ?? null,
+          post_url: postUrl,
+        });
       }
       for (const r of reactions.ok ? reactions.data?.items ?? [] : []) {
         const p = personFrom(r);
@@ -178,6 +194,8 @@ export async function refreshIntentSignals(
     context: s.context,
     signal_at: s.signal_at,
     opener: openerFor(s),
+    comment_text: s.comment_text ?? null,
+    post_url: s.post_url ?? null,
   }));
   const { data, error } = await supabaseAdmin
     .from("coach_intent_signals")

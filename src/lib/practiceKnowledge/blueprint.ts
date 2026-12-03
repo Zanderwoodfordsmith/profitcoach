@@ -20,8 +20,8 @@ export const SECTION_SOURCES = {
     hint: "Pulled from LinkedIn or sign-up. The coach only checks it.",
   },
   from_you: {
-    label: "From you",
-    hint: "The coach tells us, in the conversation or by typing it in.",
+    label: "Answer boxes",
+    hint: "On About You the coach answers them. On every other page BCA fills them in, and the coach checks.",
   },
   we_build: {
     label: "Written by BCA",
@@ -670,7 +670,7 @@ const GROUPS: BlueprintGroup[] = [
             feeds: "Your prospect list",
             fields: [
               { path: "market.list_sectors", label: "What their business does", kind: "list", required: true, example: "Independent gyms\nPadel, tennis and squash clubs\nClimbing centres", help: "The kinds of business to search for, one per line, in the words owners use about themselves. Each line can become its own list." },
-              { path: "market.list_size", label: "How big", kind: "text", required: true, example: "£1m to £10m, 11 to 50 staff", help: "Turnover and staff. Many owners never link their staff to the company page, so we also search the size band below." },
+              { path: "market.list_size", label: "How big", kind: "text", required: true, example: "£1m to £20m, 1 to 200 staff", help: "Turnover and staff. Many owners never link their staff to the company page, so we also search the size band below." },
               { path: "market.list_where", label: "Where", kind: "text", example: "United Kingdom", help: "Country or region. Left blank, we search the UK." },
               { path: "market.buyer_roles", label: "Job titles", kind: "list", example: "Owner\nFounder\nManaging Director\nCommercial Director", help: "Who says yes to hiring you. Owner, founder, CEO and MD are always searched; add any others." },
               { path: "market.list_leave_out", label: "Leave out", kind: "list", example: "Franchises and big chains\nCouncil-run leisure centres\nAnyone you already compete with", help: "Kinds of business to leave off the list." },
@@ -749,8 +749,10 @@ const GROUPS: BlueprintGroup[] = [
         href: "/coach/blueprint/campaigns",
         open: { href: "/coach/campaigns", label: "Open Campaigns" },
         heading: "Create a repeatable flow of conversations",
-        summary: "What to say to your avatar, from the first message to the booked call. Approve it here, then it runs in Get Calls.",
-        short: "The messages that take owners to a booked call.",
+        // Job 331 (3 Dec): coaches see the four campaigns (FOUR_CAMPAIGNS) and a link to Campaigns.
+        // The sections below stay: Ava's campaign writers use them, and BCA checks the drafts here.
+        summary: "The four campaigns that start conversations with owners, whether each one is on, and what each needs from you. They run in Campaigns.",
+        short: "The four campaigns, and what each needs from you.",
         sections: [
           {
             id: "connection",
@@ -1105,7 +1107,8 @@ const GROUPS: BlueprintGroup[] = [
             tip: "Same skeleton as Imperium's finalised offer. The words should sound like James Baker, John McCarthy or Will Walsh, not like EasyGrow.",
             from: ["The destination", "What you help with", "Your ideal client", "Story and proof", "Guarantee"],
             feeds: "Decision Call, call script, LinkedIn rewrite, three lengths",
-            needs: ["market:pains", "story:bio"],
+            // Not the bio: the offer reads the proof answers directly.
+            needs: ["market:pains"],
             uses: {
               fields: [
                 "practice.more_of",
@@ -1301,10 +1304,11 @@ export function sectionState(ref: SectionRef, row: PracticeKnowledgeRow): Sectio
   return required.every((f) => fieldFilled(row.payload, f)) ? "ready" : "open";
 }
 
-/** Imported and From you sections that still need something from the coach. */
+/** Imported and From you sections that still need something from the coach. About You only: BCA fills in the boxes on every other page. */
 export function stillNeeded(row: PracticeKnowledgeRow): SectionRef[] {
   return BLUEPRINT_SECTIONS.filter(
     (ref) =>
+      ref.group.yours &&
       (ref.section.source === "from_you" || ref.section.source === "imported") &&
       sectionState(ref, row) === "open"
   );

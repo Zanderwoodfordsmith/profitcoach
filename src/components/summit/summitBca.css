@@ -1,0 +1,93 @@
+/* BCA look for the Summit page (the default). Built on the BCA website's own system
+   (~/Coding/bca-website/app/design-tokens.css): light grounds alternating with the navy daylight
+   band, Figtree in a light line over a bold line, white cards with soft shadows, and the
+   blue, sky and teal colour bars on cards. */
+
+.bp-root.bp-bca {
+  --bp-ink: #ffffff;
+  --bp-ink-2: #f6f8fb;
+  --bp-ink-3: #ffffff;
+  --bp-line: #e3e8ef;
+  --bp-text: #0d1f31;
+  --bp-text-soft: #46566b;
+  --bp-text-mute: #5b6b80;
+  --bp-blue: #0c5290;
+  --bp-blue-soft: #0c5290;
+  --bp-paper: #f6f8fb;
+  --bp-paper-ink: #0d1f31;
+  --bp-paper-soft: #46566b;
+  --bp-paper-line: #e3e8ef;
+  --bp-serif: var(--cs-font, "Figtree"), system-ui, sans-serif;
+  --bp-band: linear-gradient(170deg, #1765ab 0%, #0b4d88 38%, #083764 72%, #05264a 100%);
+  --bp-blue-bar: linear-gradient(120deg, #08396a, #1a6fb8);
+  --bp-sky-bar: linear-gradient(120deg, #1f7bc7, #4eaaf0);
+  --bp-teal-bar: linear-gradient(120deg, #0a7fa6, #17abd6);
+  --bp-shadow-2: 0 1px 2px rgba(11, 27, 43, 0.04), 0 12px 28px -18px rgba(11, 27, 43, 0.22);
+  --bp-shadow-3: 0 30px 50px -30px rgba(11, 27, 43, 0.55);
+  background: #f6f8fb;
+}
+
+.bp-bca ::selection {
+  background: #0c5290;
+}
+
+/* The navy band: hero, untangle, BOSS Score panel, close */
+.bp-bca .bp-untangle {
+  --bp-text: #ffffff;
+  --bp-text-soft: rgba(255, 255, 255, 0.84);
+  --bp-text-mute: rgba(255, 255, 255, 0.7);
+  --bp-line: rgba(255, 255, 255, 0.18);
+  --bp-blue-soft: #9fd2ff;
+  color: #fff;
+  background: var(--bp-band);
+}
+
+/* ---------- Type: light line over bold line ---------- */
+
+.bp-bca .bp-display {
+  font-weight: 300;
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  color: var(--bp-text-mute);
+}
+
+.bp-bca .bp-display em,
+.bp-bca .bp-untangle .bp-display em {
+  display: block;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--bp-text);
+}
+
+/* ---------- Untangle on the navy band ---------- */
+
+.bp-bca .bp-untangle .bp-display {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.bp-bca .bp-lane-flow {
+  stroke: #9fd2ff;
+}
+
+.bp-bca .bp-lane-start,
+.bp-bca .bp-you circle {
+  fill: #0b4d88;
+}
+
+.bp-bca .bp-you circle {
+  stroke: #fff;
+}
+
+.bp-bca .bp-gate line {
+  stroke: rgba(159, 210, 255, 0.5);
+}
+
+.bp-bca .bp-gate text,
+.bp-bca .bp-lane-end {
+  fill: #9fd2ff;
+}
+
+.bp-bca .bp-untangle .bp-link {
+  color: #fff !important;
+}

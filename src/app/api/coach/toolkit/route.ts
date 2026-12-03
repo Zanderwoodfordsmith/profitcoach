@@ -3,6 +3,7 @@ import { programmeBrochureFromBlueprint } from "@/lib/practiceKnowledge/brochure
 import { findPracticeKnowledge } from "@/lib/practiceKnowledge/store";
 import { requireShareCoach } from "@/lib/shareLinks/requireShareCoach";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { cutOutUrl } from "@/lib/newsletterCover/storage";
 
 /** Details the Toolkit prints on each coach's graphics: name, business, photo and public slug. */
 export async function GET(request: Request) {
@@ -44,6 +45,8 @@ export async function GET(request: Request) {
     business: profile?.coach_business_name?.trim() || null,
     avatar_url: profile?.avatar_url || null,
     coach_slug: coach?.slug ?? null,
+    /** Photo with the background removed, if one was made (the social templates check it loads). */
+    cutout_url: cutOutUrl(auth.coachId),
     brochure,
   });
 }

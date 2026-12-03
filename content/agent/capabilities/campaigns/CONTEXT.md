@@ -10,7 +10,7 @@ modes: [admin, coach]
 # Campaigns
 
 ## What this is
-Campaigns are sequences of LinkedIn (or email) steps that run on the people added to them. There are four kinds (CROP): **Connection**, **Reactivation**, **Ongoing nurture** and **Positive replies**. See `campaign-types.md`.
+Campaigns are sequences of LinkedIn (or email) steps that run on the people added to them. Every coach runs four: **Connect**, **VIP**, **Referral** and **Interested**, plus a light monthly re-contact. See `campaign-types.md`.
 
 ## Inputs
 - Reads: their campaigns (`list_campaigns`, `get_campaign`), the published templates (`list_campaign_templates`) and the account's sending limits (`get_sending_limits`).

@@ -32,7 +32,7 @@ export async function requireLiveLinkedInUnipileAccount(
 }
 
 /** The coach's live LinkedIn account when it has Sales Navigator, else null. */
-async function ownSalesNavAccount(coachId: string): Promise<string | null> {
+export async function ownSalesNavAccount(coachId: string): Promise<string | null> {
   const account = await getOkLinkedInAccount(coachId).catch(() => null);
   const accountId = account?.unipile_account_id?.trim() || "";
   if (!accountId) return null;

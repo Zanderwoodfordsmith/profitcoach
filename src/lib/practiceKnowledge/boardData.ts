@@ -11,6 +11,7 @@ import { commentHeadsForCoaches } from "@/lib/practiceKnowledge/sectionComments"
 import { mapKnowledgeRow } from "@/lib/practiceKnowledge/store";
 import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 import { resolveCoachJoinedAt } from "@/lib/primaryCoach";
+import { OWNER_TITLES } from "@/lib/pool/smartListRules";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export type BoardCoach = {
@@ -41,7 +42,7 @@ export type BoardCoach = {
 };
 
 export type CampaignKind = "connect" | "vip" | "referral" | "interested" | "nurture";
-export type CampaignFact = { name: string; status: string };
+export type CampaignFact = { id: string; name: string; status: string };
 export type CoachOutputFacts = {
   /** Their LinkedIn campaigns by kind (running, paused or draft), matched by playbook and name. */
   campaigns: Record<CampaignKind, CampaignFact[]>;
@@ -49,6 +50,9 @@ export type CoachOutputFacts = {
   newsletters_published: number;
   posts_30d: number;
   booking_pages: number;
+  /** A Google or Outlook calendar connected (Settings → Integrations), and WhatsApp connected (3 Dec). */
+  calendar_connected: boolean;
+  whatsapp_connected: boolean;
   /** People tagged VIP and Referral in Prospects, and whether referrals are off for now (28 Nov). */
   tagged: { vip: number; referral: number };
   referral_off: boolean;
@@ -60,6 +64,10 @@ export type CoachOutputFacts = {
     lists: { name: string; count: number; source: string }[];
     plan: { status: "open" | "saved"; planned: { label: string; size: number | null; imported: number | null }[] } | null;
     connections: number | null;
+    /** People on their ideal client lists (imports, not brought-in connections) by fit, each person once; launching coaches only (3 Dec). */
+    fit: { good: number; ok: number; bad: number; unchecked: number } | null;
+    /** Their brought-in connections with an owner title (the Connected owners list), by fit; launching coaches only (3 Dec). */
+    owners: { good: number; ok: number; bad: number; unchecked: number } | null;
   };
 };
 
@@ -108,7 +116,7 @@ export async function loadBoardCoaches(
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [campaignRows, issueRows, postRows, calendarRows, listRows, planRows, connectionCounts, taggedRows] = await Promise.all([
     ids.length
-      ? supabaseAdmin.from("linkedin_campaigns").select("coach_id, name, status, source_playbook_id").in("coach_id", ids).in("status", ["running", "paused", "draft"])
+      ? supabaseAdmin.from("linkedin_campaigns").select("id, coach_id, name, status, source_playbook_id").in("coach_id", ids).in("status", ["running", "paused", "draft"])
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     ids.length
       ? supabaseAdmin
@@ -138,7 +146,7 @@ export async function loadBoardCoaches(
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     Promise.all(
       ids.map(async (id) => {
-        const { count } = await supabaseAdmin.from("coach_linkedin_connections").select("coach_id", { count: "exact", head: true }).eq("coach_id", id);
+        const { count } = await supabaseAdmin.from("coach_network_connections").select("coach_id", { count: "exact", head: true }).eq("coach_id", id);
         return [id, count ?? null] as const;
       })
     ),
@@ -171,7 +179,7 @@ export async function loadBoardCoaches(
   const countOfList = new Map<string, number>();
   for (const r of (listRows.data ?? []) as Record<string, unknown>[]) {
     const id = String(r.coach_id);
-    const entry = listsOf.get(id) ?? { pool: 0, lists: [], plan: null, connections: null };
+    const entry = listsOf.get(id) ?? { pool: 0, lists: [], plan: null, connections: null, fit: null, owners: null };
     const count = Number(r.item_count) || 0;
     countOfList.set(String(r.id), count);
     if (r.kind === "pool") entry.pool += count;
@@ -186,7 +194,7 @@ export async function loadBoardCoaches(
     if (!cur || (cur.status !== "open" && r.status === "open")) planOf.set(id, r);
   }
   const listFacts = (coachId: string): CoachOutputFacts["lists"] => {
-    const entry = listsOf.get(coachId) ?? { pool: 0, lists: [], plan: null, connections: null };
+    const entry = listsOf.get(coachId) ?? { pool: 0, lists: [], plan: null, connections: null, fit: null, owners: null };
     const row = planOf.get(coachId);
     const payload = (row?.payload ?? {}) as {
       searches?: { label?: string; on?: boolean; size?: number | null; roughSize?: number | null }[];
@@ -195,6 +203,8 @@ export async function loadBoardCoaches(
     const importedBy = new Map((payload.imported ?? []).map((i) => [String(i.label ?? ""), i.list ? countOfList.get(String(i.list)) ?? 0 : null]));
     return {
       pool: entry.pool,
+      fit: entry.fit,
+      owners: entry.owners,
       lists: [...entry.lists].sort((a, b) => b.count - a.count),
       plan: row
         ? {
@@ -233,6 +243,7 @@ export async function loadBoardCoaches(
     const id = String(r.coach_id);
     const entry = campaignsOf.get(id) ?? { connect: [], vip: [], referral: [], interested: [], nurture: [] };
     entry[campaignKind({ name: (r.name as string | null) ?? null, source_playbook_id: (r.source_playbook_id as string | null) ?? null })].push({
+      id: String(r.id),
       name: String(r.name ?? "Campaign"),
       status: String(r.status),
     });
@@ -255,6 +266,14 @@ export async function loadBoardCoaches(
   ]);
   const okAccounts = ((accounts.data ?? []) as Record<string, unknown>[]).filter((a) => a.provider === "LINKEDIN" && a.status === "OK");
   const connected = new Set(okAccounts.map((a) => String(a.coach_id)));
+  const okOf = (providers: string[]) =>
+    new Set(
+      ((accounts.data ?? []) as Record<string, unknown>[])
+        .filter((a) => providers.includes(String(a.provider)) && a.status === "OK")
+        .map((a) => String(a.coach_id))
+    );
+  const calendarOk = okOf(["GOOGLE", "OUTLOOK"]);
+  const whatsappOk = okOf(["WHATSAPP"]);
   const ssiOf = new Map<string, { score: number; at: string | null }>();
   for (const a of okAccounts) {
     const score = a.ssi_score == null ? NaN : Number(a.ssi_score);
@@ -274,6 +293,47 @@ export async function loadBoardCoaches(
     ])
   );
   const pages = boardPages();
+
+  // Ideal client people by fit (3 Dec): counted on the Pool, which holds each person
+  // once and keeps where they came from, leaving out brought-in connections. Four
+  // counts per coach (reading every row took 90 seconds). Only coaches we're launching.
+  const poolOf = new Map<string, string>();
+  for (const r of (listRows.data ?? []) as Record<string, unknown>[]) {
+    if (r.kind === "pool" && launchList?.has(String(r.coach_id))) poolOf.set(String(r.coach_id), String(r.id));
+  }
+  await Promise.all(
+    [...poolOf].map(async ([id, poolId]) => {
+      const count = async (fit: "good" | "ok" | "bad" | null) => {
+        let q = supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("list_id", poolId).neq("source", "connections");
+        q = fit ? q.eq("fit", fit) : q.is("fit", null);
+        const { count: n } = await q;
+        return n ?? 0;
+      };
+      // Connected owners: brought-in connections whose title holds an owner word, as the smart list matches them.
+      const ownerTitles = OWNER_TITLES.map((t) => `job_title.ilike.%${t}%`).join(",");
+      const owners = async (fit: "good" | "ok" | "bad" | null) => {
+        let q = supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("list_id", poolId).eq("source", "connections").or(ownerTitles);
+        q = fit ? q.eq("fit", fit) : q.is("fit", null);
+        const { count: n } = await q;
+        return n ?? 0;
+      };
+      const [good, ok, bad, unchecked, oGood, oOk, oBad, oUnchecked] = await Promise.all([
+        count("good"),
+        count("ok"),
+        count("bad"),
+        count(null),
+        owners("good"),
+        owners("ok"),
+        owners("bad"),
+        owners(null),
+      ]);
+      const entry = listsOf.get(id);
+      if (entry) {
+        entry.fit = { good, ok, bad, unchecked };
+        entry.owners = { good: oGood, ok: oOk, bad: oBad, unchecked: oUnchecked };
+      }
+    })
+  );
 
   const coaches: BoardCoach[] = [];
   for (const raw of rows ?? []) {
@@ -337,6 +397,8 @@ export async function loadBoardCoaches(
         newsletters_published: issuesOf.get(row.coach_id) ?? 0,
         posts_30d: postsOf.get(row.coach_id) ?? 0,
         booking_pages: calendarsOf.get(row.coach_id) ?? 0,
+        calendar_connected: calendarOk.has(row.coach_id),
+        whatsapp_connected: whatsappOk.has(row.coach_id),
         lists: listFacts(row.coach_id),
         tagged: taggedOf.get(row.coach_id) ?? { vip: 0, referral: 0 },
         referral_off: noteOf.get(row.coach_id)?.referralOff ?? false,

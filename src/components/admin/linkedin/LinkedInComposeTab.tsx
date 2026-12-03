@@ -34,6 +34,9 @@ import {
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
+import { usePathname } from "next/navigation";
+import { useShowAdminPreviewTabs } from "@/components/layout/CoachToolsHubTabs";
+import { TemplateStudio, type StudioAttach } from "@/components/socialTemplates/TemplateStudio";
 
 type MediaPreview = LinkedInMediaItem & { signedUrl?: string | null };
 
@@ -107,6 +110,9 @@ export function LinkedInComposeTab({
   const [panel, setPanel] = useState<MediaPanel>(null);
   const [imageTab, setImageTab] = useState<ImagePanelTab>("upload");
   const [quoteText, setQuoteText] = useState("");
+  const [studioOpen, setStudioOpen] = useState(false);
+  const pathname = usePathname() ?? "";
+  const showStudio = useShowAdminPreviewTabs(pathname.startsWith("/admin"));
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [category, setCategory] = useState("");
@@ -1073,6 +1079,19 @@ export function LinkedInComposeTab({
                 </div>
               ) : (
                 <div className="mt-3 space-y-3">
+                  {showStudio ? (
+                    <button
+                      type="button"
+                      onClick={() => setStudioOpen(true)}
+                      className="flex w-full items-center justify-between rounded-lg border-2 border-sky-600 bg-sky-50 px-3 py-2.5 text-left hover:bg-sky-100"
+                    >
+                      <span>
+                        <span className="block text-sm font-semibold text-slate-900">Open the template library</span>
+                        <span className="block text-caption text-slate-600">60 designs: posts, carousels and stories, with your name and photo</span>
+                      </span>
+                      <ImagePlus className="h-4 w-4 text-sky-700" />
+                    </button>
+                  ) : null}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -1143,6 +1162,18 @@ export function LinkedInComposeTab({
                 </div>
               )}
             </div>
+          ) : null}
+
+          {studioOpen ? (
+            <TemplateStudio
+              open={studioOpen}
+              onClose={() => setStudioOpen(false)}
+              onAttach={async (a: StudioAttach) => {
+                if (a.kind === "document") await uploadDocument(a.files);
+                else await uploadImages(a.files);
+                setPanel(null);
+              }}
+            />
           ) : null}
 
           {panel === "video" ? (

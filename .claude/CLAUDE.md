@@ -37,6 +37,10 @@ storage, migrations in `supabase/migrations`), Stripe billing, Vercel hosting.
   copy). Everyday words a 12-year-old understands. Never name or credit Jack.
 - **Never delete profiles or auth users as cleanup.** Community tables cascade
   from profiles. Keep the name, remove the login (admin "Remove access").
+- **Launches first:** before suggesting build work, check coaches sending
+  and Ava's drafts waiting (Admin → Coaches → Launch, top line). If drafts
+  wait, offer a release block first: one coach at a time, only what the first
+  send needs (Ideal Client, list, Connect campaign, LinkedIn profile).
 - **Building a coach's lists by hand:** update Ava's list plan for that coach
   (`launch_job_activity`, kind `searches`) with the new lists, counts and checks,
   replacing the old plan, so the Prospects bar shows what was built and checked.

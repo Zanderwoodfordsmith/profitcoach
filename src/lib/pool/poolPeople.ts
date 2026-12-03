@@ -5,6 +5,7 @@ import {
   formatProspectPersonName,
 } from "@/lib/prospectDisplayFormat";
 import { SALES_NAV_HEADCOUNT_BANDS } from "@/lib/salesNavigator/headcountBands";
+import { IDEAL_CLIENT_TAG } from "@/lib/prospects/tagAppearance";
 import { fitOption, fitRank, type FitLabel } from "@/lib/pool/fit";
 import {
   POOL_OUTREACH_STATUS_OPTIONS,
@@ -789,9 +790,13 @@ export function comparePoolPeople(
     case "created_at":
       result = time(a.created_at) - time(b.created_at);
       break;
-    case "connected":
+    case "connected": {
+      // Ideal Client first whichever way round (3 Dec): the best people to pick VIPs from, then by connection date.
+      const ideal = (p: PoolPerson) => (p.tags ?? []).some((t) => t.toLowerCase() === IDEAL_CLIENT_TAG.toLowerCase());
+      if (ideal(a) !== ideal(b)) return ideal(a) ? -1 : 1;
       result = time(a.connected_at) - time(b.connected_at);
       break;
+    }
     case "source":
       result = poolSourceLabel(a.source).localeCompare(poolSourceLabel(b.source));
       break;
