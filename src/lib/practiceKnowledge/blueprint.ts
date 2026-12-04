@@ -1102,7 +1102,6 @@ const GROUPS: BlueprintGroup[] = [
             id: "direction",
             title: "The offer",
             source: "we_build",
-            face: "closed",
             about: "The one-page offer: who you help, the promise, the strategy, the guarantee, and what working together is. Price stays in the section above.",
             tip: "Same skeleton as Imperium's finalised offer. The words should sound like James Baker, John McCarthy or Will Walsh, not like EasyGrow.",
             from: ["The destination", "What you help with", "Your ideal client", "Story and proof", "Guarantee"],
