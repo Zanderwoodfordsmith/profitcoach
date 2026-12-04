@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   const late = count ?? 0;
   if (late > 0) {
     await raiseOutreachAlert({
-      title: "Sales Robot may have stopped: sends are hours late",
+      title: "Campaigns may have stopped: sends are hours late",
       details: `${late} send${late === 1 ? " is" : "s are"} more than 3 hours late across running campaigns. The 5-minute send run is either not running or not reaching them. Check /api/cron/linkedin-outreach in Vercel.`,
     });
   }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,16 +9,15 @@ import {
   StickyPageHeader,
 } from "@/components/layout";
 import { AccountEmailPasswordFields } from "@/components/settings/AccountEmailPasswordFields";
+import { AccountPhoneRow } from "@/components/settings/AccountPhoneRow";
+import { LinkedInMark } from "@/components/icons/LinkedInMark";
 import { BillingSettingsTab } from "@/components/settings/BillingSettingsTab";
 import { IntegrationsSettingsTab } from "@/components/settings/IntegrationsSettingsTab";
 import { AvaReplyAlertsCard } from "@/components/settings/AvaReplyAlertsCard";
 import { AddToPhoneCard } from "@/components/settings/AddToPhoneCard";
 import { ProfileAvatarPicker } from "@/components/settings/ProfileAvatarPicker";
 import {
-  ProfileFieldRow,
   ProfileIdentityCard,
-  ProfileMinimalInput,
-  ProfileMinimalTextarea,
   ProfileSectionCard,
 } from "@/components/settings/ProfileFormLayout";
 import { ProfileVoiceCard } from "@/components/settings/ProfileVoiceCard";
@@ -27,18 +25,10 @@ import { MapLocationPickerModal } from "@/components/settings/MapLocationPickerM
 import { MyLadderTab } from "@/components/compass/MyLadderTab";
 import { notifyAcademyTrackedActionsChanged } from "@/lib/academy/trackedActionsEvents";
 import { callsCalendarsHref } from "@/lib/booking/callsCalendarsPath";
-import type { LinkedInProfileSnapshot } from "@/lib/apify/linkedinProfileTypes";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { fetchProfileRole } from "@/lib/getClients/cachedProfileRole";
 import { buttonClass } from "@/components/ui/Button";
-import { cardClass } from "@/components/ui/Card";
-
-type LinkedInImportProfile = {
-  linkedinUrl: string;
-  scrapedAt: string;
-  snapshot: LinkedInProfileSnapshot;
-};
 
 type ProfileData = {
   first_name: string | null;
@@ -54,7 +44,6 @@ type ProfileData = {
   latitude?: number | null;
   longitude?: number | null;
   location_geocoded_source?: string | null;
-  reply_copilot_notes?: string | null;
   coach_slug?: string | null;
   directory_listed?: boolean;
 };
@@ -94,19 +83,15 @@ function profileFieldPayload(f: {
   firstName: string;
   lastName: string;
   businessName: string;
-  linkedinUrl: string;
   communityBio: string;
   location: string;
-  replyCopilotNotes: string;
 }): Record<string, string | null> {
   return {
     first_name: f.firstName.trim() || null,
     last_name: f.lastName.trim() || null,
     coach_business_name: f.businessName.trim() || null,
-    linkedin_url: f.linkedinUrl.trim() || null,
     community_bio: f.communityBio.trim() || null,
     location: f.location.trim() || null,
-    reply_copilot_notes: f.replyCopilotNotes.trim() || null,
   };
 }
 
@@ -124,10 +109,8 @@ export function BossDashboardSettings({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [linkedinUrl, setLinkedinUrl] = useState("");
   const [communityBio, setCommunityBio] = useState("");
   const [location, setLocation] = useState("");
-  const [replyCopilotNotes, setReplyCopilotNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<"success" | "error" | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -136,14 +119,6 @@ export function BossDashboardSettings({
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [removingAvatar, setRemovingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
-
-  const [linkedinImport, setLinkedinImport] =
-    useState<LinkedInImportProfile | null>(null);
-  const [linkedinImportLoading, setLinkedinImportLoading] = useState(false);
-  const [linkedinImporting, setLinkedinImporting] = useState(false);
-  const [linkedinImportError, setLinkedinImportError] = useState<string | null>(
-    null
-  );
 
   const [internalTab, setInternalTab] =
     useState<BossDashboardSettingsTabId>("profile");
@@ -197,16 +172,10 @@ export function BossDashboardSettings({
       headers["x-impersonate-coach-id"] = impersonatingCoachId;
     }
 
-    // Both at once; the page shows as soon as the profile is in and the
-    // LinkedIn import fills its own section when it lands.
-    setLinkedinImportLoading(true);
-    setLinkedinImportError(null);
-    const liPromise = fetch("/api/coach/linkedin/profile", { headers }).catch(() => null);
     const res = await fetch("/api/coach/profile", { headers });
     if (!res.ok) {
       setError("Could not load profile.");
       setLoading(false);
-      setLinkedinImportLoading(false);
       return;
     }
     const data = (await res.json()) as ProfileData;
@@ -214,38 +183,20 @@ export function BossDashboardSettings({
     setFirstName(data.first_name ?? "");
     setLastName(data.last_name ?? "");
     setBusinessName(data.coach_business_name ?? "");
-    setLinkedinUrl(data.linkedin_url ?? "");
     setCommunityBio(data.community_bio ?? data.bio ?? "");
     setLocation(data.location ?? "");
-    setReplyCopilotNotes(data.reply_copilot_notes ?? "");
     savedFieldsRef.current = profileFieldPayload({
       firstName: data.first_name ?? "",
       lastName: data.last_name ?? "",
       businessName: data.coach_business_name ?? "",
-      linkedinUrl: data.linkedin_url ?? "",
       communityBio: data.community_bio ?? data.bio ?? "",
       location: data.location ?? "",
-      replyCopilotNotes: data.reply_copilot_notes ?? "",
     });
 
     setLoading(false);
-    try {
-      const liRes = await liPromise;
-      if (liRes?.ok) {
-        const liBody = (await liRes.json()) as {
-          profile?: LinkedInImportProfile | null;
-        };
-        setLinkedinImport(liBody.profile ?? null);
-      }
-    } catch {
-      // Non-blocking: profile still loads without prior LinkedIn import.
-    } finally {
-      setLinkedinImportLoading(false);
-    }
   }, [router, impersonatingCoachId, variant]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- keep Settings tab in sync with ?tab=
     const tab = searchParams.get("tab");
     if (tab === "workspace") {
       if (variant === "admin") {
@@ -277,6 +228,7 @@ export function BossDashboardSettings({
     }
     const parsed = parseSettingsTab(tab, variant);
     if (parsed) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- keep Settings tab in sync with ?tab=
       setInternalTab(parsed);
     }
   }, [embed, router, variant, searchParams]);
@@ -346,10 +298,8 @@ export function BossDashboardSettings({
       firstName,
       lastName,
       businessName,
-      linkedinUrl,
       communityBio,
       location,
-      replyCopilotNotes,
     });
     const changes: Record<string, string | null> = {};
     for (const [key, value] of Object.entries(current)) {
@@ -364,62 +314,10 @@ export function BossDashboardSettings({
     firstName,
     lastName,
     businessName,
-    linkedinUrl,
     communityBio,
     location,
-    replyCopilotNotes,
     saveProfileFields,
   ]);
-
-  async function handleLinkedInImport() {
-    setLinkedinImportError(null);
-    const {
-      data: { session },
-    } = await supabaseClient.auth.getSession();
-    if (!session?.access_token) return;
-
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${session.access_token}`,
-      "Content-Type": "application/json",
-    };
-    if (impersonatingCoachId) {
-      headers["x-impersonate-coach-id"] = impersonatingCoachId;
-    }
-
-    setLinkedinImporting(true);
-    try {
-      const res = await fetch("/api/coach/linkedin/profile", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          linkedinUrl: linkedinUrl.trim() || undefined,
-        }),
-      });
-      const body = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        profile?: LinkedInImportProfile | null;
-      };
-      if (body.profile) {
-        setLinkedinImport(body.profile);
-        if (body.profile.linkedinUrl) {
-          setLinkedinUrl(body.profile.linkedinUrl);
-        }
-      }
-      if (!res.ok) {
-        setLinkedinImportError(
-          body.error ?? "Could not import LinkedIn profile."
-        );
-        return;
-      }
-      notifyAcademyTrackedActionsChanged();
-      // Avatar may have been set from LinkedIn photo when profile had none
-      await loadProfile();
-    } catch {
-      setLinkedinImportError("Could not import LinkedIn profile.");
-    } finally {
-      setLinkedinImporting(false);
-    }
-  }
 
   async function persistMapPin(lat: number, lng: number) {
     const {
@@ -636,6 +534,42 @@ export function BossDashboardSettings({
           locationGeocodedManual={
             profile.location_geocoded_source === "manual"
           }
+          bio={communityBio}
+          onBioChange={setCommunityBio}
+          footer={
+            <div className="space-y-1">
+              <AccountPhoneRow impersonatingCoachId={impersonatingCoachId} />
+              {profile.linkedin_url ? (
+                <a
+                  href={profile.linkedin_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex min-w-0 max-w-full items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900"
+                  title="From your connected LinkedIn"
+                >
+                  <LinkedInMark className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-[#0A66C2]" />
+                  <span className="truncate">
+                    {profile.linkedin_url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                  </span>
+                </a>
+              ) : variant === "coach" ? (
+                <a
+                  href="#integrations"
+                  className="group flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-700"
+                >
+                  <LinkedInMark className="h-3.5 w-3.5 shrink-0 group-hover:text-[#0A66C2]" />
+                  Connect LinkedIn
+                </a>
+              ) : null}
+            </div>
+          }
+          account={
+            <AccountEmailPasswordFields
+              impersonatingCoachId={impersonatingCoachId}
+              layout="minimal"
+              className="max-w-none"
+            />
+          }
           avatar={
             <ProfileAvatarPicker
               avatarUrl={profile.avatar_url}
@@ -648,7 +582,6 @@ export function BossDashboardSettings({
               onRemoveAvatar={handleRemoveAvatar}
               removing={removingAvatar}
               compact
-              fieldStyle
             />
           }
         />
@@ -660,100 +593,6 @@ export function BossDashboardSettings({
             profileRevision={`${firstName}|${lastName}|${location}|${profile.full_name ?? ""}`}
           />
         ) : null}
-
-        <ProfileSectionCard title="Community">
-          <ProfileFieldRow label="LinkedIn" htmlFor="linkedin_url" alignTop>
-            <div className="flex w-full flex-col gap-1.5">
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <ProfileMinimalInput
-                    id="linkedin_url"
-                    type="url"
-                    value={linkedinUrl}
-                    onChange={(e) => setLinkedinUrl(e.target.value)}
-                    placeholder="https://www.linkedin.com/in/yourprofile/"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleLinkedInImport()}
-                  disabled={linkedinImporting || !linkedinUrl.trim()}
-                  className={buttonClass("second", "small", "shrink-0")}
-                >
-                  {linkedinImporting ? (
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                  ) : null}
-                  Import
-                </button>
-              </div>
-              {linkedinImport?.scrapedAt ? (
-                <span className="text-caption text-slate-500">
-                  Last imported{" "}
-                  {new Date(linkedinImport.scrapedAt).toLocaleString()}
-                </span>
-              ) : linkedinImportLoading ? (
-                <span className="text-caption text-slate-500">Checking…</span>
-              ) : null}
-              {linkedinImportError ? (
-                <p className="text-sm text-red-600">{linkedinImportError}</p>
-              ) : null}
-              {linkedinImport?.snapshot ? (
-                <div className={cardClass("soft", "mt-1 flex gap-3 p-3")}>
-                  {linkedinImport.snapshot.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- remote LinkedIn CDN URL
-                    <img
-                      src={linkedinImport.snapshot.photoUrl}
-                      alt=""
-                      className="h-12 w-12 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="h-12 w-12 shrink-0 rounded-full bg-slate-200" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-900">
-                      {linkedinImport.snapshot.fullName ??
-                        linkedinImport.snapshot.headline ??
-                        "LinkedIn profile"}
-                    </p>
-                    {linkedinImport.snapshot.headline ? (
-                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
-                        {linkedinImport.snapshot.headline}
-                      </p>
-                    ) : null}
-                    {linkedinImport.snapshot.about ? (
-                      <p className="mt-1 line-clamp-2 text-xs text-slate-500">
-                        {linkedinImport.snapshot.about}
-                      </p>
-                    ) : null}
-                    <p className="mt-1 text-xs text-slate-500">
-                      {linkedinImport.snapshot.experiences.length} experience
-                      {linkedinImport.snapshot.experiences.length === 1
-                        ? ""
-                        : "s"}
-                      {linkedinImport.snapshot.featured.length > 0
-                        ? ` · ${linkedinImport.snapshot.featured.length} featured`
-                        : ""}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </ProfileFieldRow>
-          <ProfileFieldRow
-            label="Bio"
-            htmlFor="community_bio"
-            alignTop
-            hint="Shown in the community roster, sidebar cards, and members map."
-            last
-          >
-            <ProfileMinimalTextarea
-              id="community_bio"
-              rows={4}
-              value={communityBio}
-              onChange={(e) => setCommunityBio(e.target.value)}
-            />
-          </ProfileFieldRow>
-        </ProfileSectionCard>
 
         {directorySlug ? (
           <ProfileSectionCard
@@ -783,35 +622,6 @@ export function BossDashboardSettings({
             </p>
           </ProfileSectionCard>
         ) : null}
-
-        <ProfileSectionCard
-          title="Reply style"
-          description="Optional notes for the replies Ava drafts for you: how you sign off, what you never pitch, phrases you like."
-        >
-          <ProfileFieldRow
-            label="Notes"
-            htmlFor="reply_copilot_notes"
-            alignTop
-            hint="Used whenever Ava drafts a reply, including the sparkle in Conversations. Leave blank to use the standard voice."
-            last
-          >
-            <ProfileMinimalTextarea
-              id="reply_copilot_notes"
-              rows={4}
-              value={replyCopilotNotes}
-              onChange={(e) => setReplyCopilotNotes(e.target.value)}
-              placeholder="e.g. Sign off as Dan. Never pitch a call in the first reply."
-            />
-          </ProfileFieldRow>
-        </ProfileSectionCard>
-
-        <ProfileSectionCard title="Account">
-          <AccountEmailPasswordFields
-            impersonatingCoachId={impersonatingCoachId}
-            layout="minimal"
-            className="max-w-none"
-          />
-        </ProfileSectionCard>
 
         {embed ? saveStatus : null}
           </form>

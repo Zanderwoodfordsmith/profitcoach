@@ -15,6 +15,8 @@ export type TemplateField = {
   default: string;
   options?: [string, string][];
   placeholder?: string;
+  /** For a choice: picking an option also fills these fields (field key → option → words). */
+  fills?: Record<string, Record<string, string>>;
 };
 export type FieldValues = Record<string, string>;
 

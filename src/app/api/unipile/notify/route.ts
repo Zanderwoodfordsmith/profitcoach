@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { isAlertsNotifyName, upsertAlertsWhatsAppFromNotify } from "@/lib/ava/alertsWhatsApp";
+import { syncCoachLinkedInUrlFromConnection } from "@/lib/unipile/coachOwnLinkedInUrl";
 import { loadCoachOwnLinkedInSsi } from "@/lib/unipile/linkedinSsi";
 import { upsertOutreachAccountFromNotify } from "@/lib/unipile/outreachAccounts";
 import {
@@ -116,6 +117,12 @@ export async function POST(request: Request) {
     after(() =>
       loadCoachOwnLinkedInSsi(name, { refresh: true }).catch((err) => {
         console.warn("ssi on connect:", err instanceof Error ? err.message : "failed");
+      })
+    );
+    // Their profile link comes from the connection, not a box they type in (4 Dec).
+    after(() =>
+      syncCoachLinkedInUrlFromConnection(name).catch((err) => {
+        console.warn("linkedin url on connect:", err instanceof Error ? err.message : "failed");
       })
     );
     return NextResponse.json({ ok: true });

@@ -459,8 +459,8 @@ export function BlueprintsBoard({
     for (const item of toCheck ?? []) {
       const set = map.get(item.coach_id) ?? new Set<string>();
       const page = checkPage(item.job_key);
-      // The Voice guide is filed under About You but is BCA's work: it shows on Ideal client (28 Nov).
-      set.add(page === "about" ? "market" : page);
+      // The Voice guide is Ava's draft on About You: it has its own Voice column (4 Dec).
+      set.add(page === "about" && item.kind === "draft" ? "voice" : page);
       map.set(item.coach_id, set);
     }
     return map;
@@ -1138,7 +1138,7 @@ function LaunchCell({
 type OutputGroup = "coach" | "build" | "contacts" | "campaigns" | "content";
 type OutputColumn = { group: OutputGroup } & (
   | { key: string; label: string; hint: string; kind: "page" | "lists"; page: string }
-  | { key: string; label: string; hint: string; kind: "linkedin" | "email" | "booking" | "whatsapp" | "newsletters" | "posts" | "connections" | "owners" | "notbuilt" }
+  | { key: string; label: string; hint: string; kind: "linkedin" | "email" | "booking" | "whatsapp" | "newsletters" | "posts" | "connections" | "owners" | "notbuilt" | "voice" | "other" }
   | { key: string; label: string; hint: string; kind: "tagged"; tag: "vip" | "referral" }
   | { key: string; label: string; hint: string; kind: "campaign"; campaign: CampaignKind; page?: string; appCant?: boolean }
 );
@@ -1161,8 +1161,10 @@ const OUTPUT_COLUMNS: OutputColumn[] = [
   { group: "coach", key: "email", label: "Email", hint: "Coach: Google or Outlook connected in Settings → Integrations. One connection brings in both their email and their calendar", kind: "email" },
   { group: "coach", key: "booking", label: "Booking", hint: "Coach: at least one booking page switched on", kind: "booking" },
   { group: "coach", key: "whatsapp", label: "WhatsApp", hint: "Coach: WhatsApp connected in Settings → Integrations", kind: "whatsapp" },
-  { group: "build", key: "market", label: "Ideal client", hint: "Build: ideal client, market and voice", kind: "page", page: "market" },
+  { group: "build", key: "market", label: "Ideal client", hint: "Build: ideal client and market", kind: "page", page: "market" },
+  { group: "build", key: "voice", label: "Voice", hint: "Build: the voice guide (how they sound), filed under About You. Lightning: Ava's draft to check. Tick: released", kind: "voice" },
   { group: "build", key: "profile", label: "Profile", hint: "Build: LinkedIn profile", kind: "page", page: "linkedin" },
+  { group: "build", key: "other", label: "Other", hint: "Ava's work waiting on a page with no column here (Offer, Content and the rest). Click to open it", kind: "other" },
   { group: "contacts", key: "conns", label: "Connections", hint: "Build: how many of their own LinkedIn connections are in Contacts (brought in once, at launch). Click to open their Contacts", kind: "connections" },
   { group: "contacts", key: "owners", label: "Connected owners", hint: "Build: their connections with an owner title (the Connected owners list), Good fit in green, OK in amber, Bad in red, not checked yet in grey. Click to open their Contacts", kind: "owners" },
   { group: "contacts", key: "lists", label: "Prospects", hint: "Build: people on their ideal client lists (imports, not their connections), Good fit in green and OK in amber, each person once. Hover for Bad fits and each list, click to open their Contacts", kind: "lists", page: "lists" },
@@ -1259,11 +1261,13 @@ function NotBuiltMark({ label }: { label: string }) {
 
 /** A hover card in a floating layer, so the scrolling grid can't clip it. */
 function HoverCard({ children, card, className }: { children: React.ReactNode; card: React.ReactNode; className?: string }) {
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const show = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    const width = 320;
-    setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)) });
+    const width = 400;
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8));
+    // Low on the screen, the card opens upwards so it isn't cut off.
+    setPos(r.bottom > window.innerHeight * 0.5 ? { bottom: window.innerHeight - r.top + 6, left } : { top: r.bottom + 6, left });
   };
   return (
     <span
@@ -1278,8 +1282,8 @@ function HoverCard({ children, card, className }: { children: React.ReactNode; c
         ? createPortal(
             <div
               role="tooltip"
-              className="pointer-events-none fixed z-[80] w-80 rounded-lg border border-slate-200 bg-white p-3 text-left text-sm text-slate-700 shadow-[0_12px_32px_-12px_rgba(5,30,54,0.35)]"
-              style={{ top: pos.top, left: pos.left }}
+              className="pointer-events-none fixed z-[80] w-[400px] rounded-lg border border-slate-200 bg-white p-4 text-left text-sm text-slate-700 shadow-[0_12px_32px_-12px_rgba(5,30,54,0.35)]"
+              style={{ top: pos.top, bottom: pos.bottom, left: pos.left }}
             >
               {card}
             </div>,
@@ -1287,6 +1291,197 @@ function HoverCard({ children, card, className }: { children: React.ReactNode; c
           )
         : null}
     </span>
+  );
+}
+
+/** Hover card pieces (4 Dec): a title, small section heads and simple tables. */
+function CardTitle({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <span className="mb-2 block">
+      <span className="block text-sm font-semibold text-slate-900">{title}</span>
+      {sub ? <span className="block text-xs text-slate-500">{sub}</span> : null}
+    </span>
+  );
+}
+
+function CardSection({ children }: { children: React.ReactNode }) {
+  return <span className="mb-1 block text-xs font-semibold text-slate-900">{children}</span>;
+}
+
+/** A small table: the first column is the name, the rest are right-aligned numbers. */
+function CardTable({ head, rows, foot }: { head: string[]; rows: React.ReactNode[][]; foot?: React.ReactNode[] }) {
+  const right = (i: number) => (i === 0 ? "text-left" : "text-right whitespace-nowrap");
+  return (
+    <table className="w-full table-fixed border-collapse text-xs">
+      <colgroup>
+        <col />
+        {head.slice(1).map((h) => (
+          <col key={h} className={head.length > 3 ? "w-16" : "w-20"} />
+        ))}
+      </colgroup>
+      <thead>
+        <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
+          {head.map((h, i) => (
+            <th key={h} className={`py-1 font-medium ${right(i)} ${i > 0 ? "pl-2" : ""}`}>
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, ri) => (
+          <tr key={ri} className="border-b border-slate-100 last:border-0">
+            {r.map((cellValue, i) => (
+              <td key={i} className={`py-1 ${right(i)} ${i > 0 ? "pl-2 tabular-nums text-slate-600" : "truncate text-slate-800"}`}>
+                {cellValue}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+      {foot ? (
+        <tfoot>
+          <tr className="border-t border-slate-300 font-semibold text-slate-900">
+            {foot.map((cellValue, i) => (
+              <td key={i} className={`py-1 ${right(i)} ${i > 0 ? "pl-2 tabular-nums" : ""}`}>
+                {cellValue}
+              </td>
+            ))}
+          </tr>
+        </tfoot>
+      ) : null}
+    </table>
+  );
+}
+
+type FitCounts = { good: number; ok: number; bad: number; unchecked: number };
+
+/** Good / OK / Bad / not checked, each with its dot, a count and its share. */
+function FitTable({ fit }: { fit: FitCounts }) {
+  const total = fit.good + fit.ok + fit.bad + fit.unchecked;
+  const fmt = (n: number) => n.toLocaleString("en-GB");
+  const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : "–");
+  const row = (label: string, dot: string, n: number) => [
+    <span key="l" className="flex items-center gap-1.5">
+      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+      {label}
+    </span>,
+    fmt(n),
+    pct(n),
+  ];
+  return (
+    <CardTable
+      head={["Fit", "People", "Share"]}
+      rows={[
+        row("Good fit", "bg-emerald-500", fit.good),
+        row("OK fit", "bg-amber-400", fit.ok),
+        row("Bad fit", "bg-rose-500", fit.bad),
+        row("Not checked yet", "bg-slate-300", fit.unchecked),
+      ]}
+      foot={["Total", fmt(total), ""]}
+    />
+  );
+}
+
+/** Their own LinkedIn connections, brought in once at launch (not an imported prospect list). */
+const isConnectionsList = (l: { name: string; source: string }) => l.source === "connections" || /1st.degree|all connections/i.test(l.name);
+
+function sourceLabel(source: string) {
+  if (source === "sales_nav" || source === "sales_nav_csv") return "Sales Nav";
+  if (source === "google_maps") return "Google Maps";
+  if (source === "manual") return "Upload";
+  if (source === "mixed") return "Mixed";
+  if (source === "connections") return "Connections";
+  return source || "–";
+}
+
+/** Connected owners for one coach: the fit dots as the mark, the fit table on hover (4 Dec). */
+function OwnersCell({ coach, className }: { coach: BoardCoach; className: string }) {
+  const o = coach.outputs;
+  const ow = o?.lists?.owners ?? null;
+  const total = ow ? ow.good + ow.ok + ow.bad + ow.unchecked : 0;
+  const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+  if (!ow || !total) {
+    return (
+      <span className={className} title={o?.connections_imported_at ? "No connections with an owner title" : "Connections not imported yet"}>
+        <StepMark done={false} />
+      </span>
+    );
+  }
+  const conns = o?.lists?.connections ?? null;
+  const card = (
+    <span className="flex flex-col gap-1.5">
+      <CardTitle
+        title="Connected owners"
+        sub="Their own LinkedIn connections with an owner title (owner, founder, MD and so on). Not imported prospects."
+      />
+      <FitTable fit={ow} />
+      <span className="block text-xs text-slate-500">
+        {conns != null ? `Out of ${conns.toLocaleString("en-GB")} connections brought in. ` : ""}Good and OK fits are the ones to tag VIP.
+      </span>
+    </span>
+  );
+  return (
+    <HoverCard className={className} card={card}>
+      <Link href={asCoach(coach, "/coach/contacts")} aria-label={`Contacts for ${coach.name}`} className="flex h-full w-full items-center justify-center hover:bg-slate-200/70">
+        <span className="flex flex-col items-start gap-0.5 text-xs font-semibold tabular-nums text-slate-700">
+          {(
+            [
+              [ow.good, "bg-emerald-500"],
+              [ow.ok, "bg-amber-400"],
+              [ow.bad, "bg-rose-500"],
+              [ow.unchecked, "bg-slate-300"],
+            ] as const
+          )
+            .filter(([n]) => n > 0)
+            .map(([n, dot]) => (
+              <span key={dot} className="flex items-center gap-1">
+                <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+                {short(n)}
+              </span>
+            ))}
+        </span>
+      </Link>
+    </HoverCard>
+  );
+}
+
+/** Their LinkedIn connections brought into Contacts: the count as the mark, the detail on hover (4 Dec). */
+function ConnectionsCell({ coach, className }: { coach: BoardCoach; className: string }) {
+  const o = coach.outputs;
+  const at = o?.connections_imported_at;
+  if (!at) {
+    return (
+      <span className={className} title="Not imported yet: happens the next time Ava's launch chain runs for them, once LinkedIn is connected">
+        <StepMark done={false} />
+      </span>
+    );
+  }
+  const fmt = (n: number) => n.toLocaleString("en-GB");
+  const n = o?.lists?.connections ?? null;
+  const ow = o?.lists?.owners ?? null;
+  const owners = ow ? ow.good + ow.ok + ow.bad + ow.unchecked : null;
+  const when = new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const connLists = (o?.lists?.lists ?? []).filter(isConnectionsList);
+  const card = (
+    <span className="flex flex-col gap-1.5">
+      <CardTitle title="Connections" sub={`Their own LinkedIn connections, brought into Contacts once on ${when}. Not imported prospects.`} />
+      <CardTable
+        head={["", "People"]}
+        rows={[
+          ["Connections brought in", n != null ? fmt(n) : "–"],
+          ...(owners != null ? [["With an owner title (Connected owners)", fmt(owners)]] : []),
+          ...connLists.map((l) => [`List: ${l.name}`, fmt(l.count)]),
+        ]}
+      />
+    </span>
+  );
+  return (
+    <HoverCard className={className} card={card}>
+      <Link href={asCoach(coach, "/coach/contacts")} aria-label={`Contacts for ${coach.name}`} className="flex h-full w-full items-center justify-center hover:bg-slate-200/70">
+        {n != null ? <span className="text-xs font-semibold tabular-nums text-slate-700">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span> : <ConnectedMark connected what={`Connections imported ${when}`} />}
+      </Link>
+    </HoverCard>
   );
 }
 
@@ -1298,55 +1493,46 @@ function ListsCell({ coach, waiting, href, className }: { coach: BoardCoach; wai
   const fmt = (n: number) => n.toLocaleString("en-GB");
   const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
   const plan = facts?.plan ?? null;
+  const imported = (facts?.lists ?? []).filter((l) => !isConnectionsList(l));
   const card = (
-    <span className="flex flex-col gap-2">
+    <span className="flex flex-col gap-4">
       {fit ? (
         <span className="block">
-          <span className="font-semibold text-slate-900">{fmt(fit.good + fit.ok)} on ideal client lists who fit</span>
-          <span className="block text-xs text-slate-600">
-            {fmt(fit.good)} Good · {fmt(fit.ok)} OK · {fmt(fit.bad)} Bad{fit.unchecked ? ` · ${fmt(fit.unchecked)} not checked` : ""}
-          </span>
-          <span className="block text-xs text-slate-500">Target: 1,000 to 2,500 Good or OK. {fmt(pool)} people in Contacts in all, connections included.</span>
+          <CardTitle title="Prospects" sub="People on the lists BCA imported for them, each person once. Their own connections aren't counted here." />
+          <FitTable fit={fit} />
+          <span className="mt-1.5 block text-xs text-slate-500">Target: 1,000 to 2,500 Good or OK.</span>
         </span>
       ) : (
         <span className="block">
-          <span className="font-semibold text-slate-900">{fmt(pool)} people in Contacts</span>
-          <span className="block text-xs text-slate-500">Target: 1,000 to 2,500, as several lists</span>
+          <CardTitle title="Prospects" sub="Fit not checked for this coach yet (only coaches on the launch list)." />
+          <span className="block text-xs text-slate-600">{fmt(pool)} people in Contacts in all, connections included. Target: 1,000 to 2,500.</span>
         </span>
       )}
       {plan ? (
         <span className="block">
-          <span className="block text-xs font-semibold text-slate-900">
-            Ava&apos;s plan · {plan.status === "open" ? "waiting for your check" : "released"}
-          </span>
-          {plan.planned.slice(0, 8).map((p) => (
-            <span key={p.label} className="flex justify-between gap-3 text-xs">
-              <span className="truncate">{p.label}</span>
-              <span className="shrink-0 tabular-nums text-slate-500">
-                {p.imported != null ? `${fmt(p.imported)} in` : p.size != null ? `about ${fmt(p.size)}, not in yet` : "not in yet"}
-              </span>
-            </span>
-          ))}
-          {plan.planned.length > 8 ? <span className="block text-xs text-slate-500">and {plan.planned.length - 8} more</span> : null}
+          <CardSection>Ava&apos;s list plan · {plan.status === "open" ? "waiting for your check" : "released"}</CardSection>
+          <CardTable
+            head={["List", "Size", "Imported"]}
+            rows={plan.planned.slice(0, 8).map((p) => [
+              p.label,
+              p.size != null ? `~${fmt(p.size)}` : "–",
+              p.imported != null ? fmt(p.imported) : <span className="text-slate-400">Not yet</span>,
+            ])}
+          />
+          {plan.planned.length > 8 ? <span className="mt-1 block text-xs text-slate-500">and {plan.planned.length - 8} more</span> : null}
         </span>
       ) : null}
-      {facts?.lists.length ? (
+      {imported.length ? (
         <span className="block">
-          <span className="block text-xs font-semibold text-slate-900">Their lists</span>
-          {facts.lists.slice(0, 6).map((l) => (
-            <span key={l.name} className="flex justify-between gap-3 text-xs">
-              <span className="truncate">{l.name}</span>
-              <span className="shrink-0 tabular-nums text-slate-500">{fmt(l.count)}</span>
-            </span>
-          ))}
-          {facts.lists.length > 6 ? <span className="block text-xs text-slate-500">and {facts.lists.length - 6} more</span> : null}
+          <CardSection>Imported lists</CardSection>
+          <CardTable
+            head={["List", "From", "People"]}
+            rows={imported.slice(0, 8).map((l) => [l.name, sourceLabel(l.source), fmt(l.count)])}
+          />
+          {imported.length > 8 ? <span className="mt-1 block text-xs text-slate-500">and {imported.length - 8} more</span> : null}
+          <span className="mt-1 block text-xs text-slate-500">One person can be on more than one list, so these add up to more than the total.</span>
         </span>
       ) : null}
-      <span className="block text-xs">
-        <span className="block font-semibold text-slate-900">Connections</span>
-        {facts?.connections != null ? `${fmt(facts.connections)} imported. ` : "Not imported yet. "}
-        Owners who fit and People I know aren&apos;t built yet (job 320).
-      </span>
     </span>
   );
   const fits = fit && fit.good + fit.ok + fit.bad + fit.unchecked > 0 ? fit : null;
@@ -1676,6 +1862,32 @@ function PageLanes({
                 OUTPUT_COLUMNS.map((c, i) => {
                   const cell = `flex min-h-11 items-center justify-center gap-1.5 px-1.5 ${startsGroup(i) ? "border-l border-slate-100" : ""} ${coachBand(c)}`;
                   const o = lane.coach.outputs;
+                  if (c.kind === "voice") {
+                    const v = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has("voice")) || lane.coach.voice === "check" ? "check" : lane.coach.voice;
+                    if (v === "check") {
+                      return (
+                        <Link key={c.key} href={cardHref(lane.coach, "about")} title="Voice guide: Ava's draft to check. Click to check it" aria-label="Voice guide: Ava's draft to check" className={`${cell} hover:bg-slate-200/70`}>
+                          <AvaBolt />
+                        </Link>
+                      );
+                    }
+                    return (
+                      <span key={c.key} className={cell}>
+                        {v === "released" ? <ConnectedMark connected what="Voice guide released" /> : <WaitingMark label="Voice guide not written yet" />}
+                      </span>
+                    );
+                  }
+                  if (c.kind === "other") {
+                    const shown = new Set(["about", "voice", "market", "linkedin", "lists", "campaigns"]);
+                    const elsewhere = [...(checkPagesByCoach?.get(lane.coach.coach_id) ?? [])].filter((slug) => !shown.has(slug));
+                    if (!elsewhere.length) return <span key={c.key} className={cell} />;
+                    const label = `Ava's work waiting on ${elsewhere.map((slug) => blueprintPage(slug)?.title ?? slug).join(", ")}. Click to open it`;
+                    return (
+                      <Link key={c.key} href={cardHref(lane.coach, elsewhere[0])} title={label} aria-label={label} className={`${cell} hover:bg-slate-200/70`}>
+                        <AvaBolt />
+                      </Link>
+                    );
+                  }
                   if (c.kind === "lists") {
                     const card = lane.cards.find((x) => x.page.slug === c.page);
                     const waiting = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has(c.page)) || Boolean(card && forCheck(card));
@@ -1744,66 +1956,8 @@ function PageLanes({
                       </span>
                     );
                   }
-                  if (c.kind === "connections") {
-                    const at = o?.connections_imported_at;
-                    const n = o?.lists?.connections ?? null;
-                    const when = at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null;
-                    return (
-                      <span key={c.key} className={cell}>
-                        {at ? (
-                          <Link
-                            href={asCoach(lane.coach, "/coach/contacts")}
-                            title={`${n != null ? `${n.toLocaleString("en-GB")} of their LinkedIn connections` : "Their LinkedIn connections"} brought into Contacts on ${when}. Click to open their Contacts`}
-                            className="flex h-full w-full items-center justify-center hover:bg-slate-200/70"
-                          >
-                            {n != null ? <span className="text-xs font-semibold tabular-nums text-slate-700">{n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n}</span> : <ConnectedMark connected what={`Connections imported ${when}`} />}
-                          </Link>
-                        ) : (
-                          <span title="Not imported yet: happens the next time Ava's launch chain runs for them, once LinkedIn is connected">
-                            <StepMark done={false} />
-                          </span>
-                        )}
-                      </span>
-                    );
-                  }
-                  if (c.kind === "owners") {
-                    const ow = o?.lists?.owners ?? null;
-                    const total = ow ? ow.good + ow.ok + ow.bad + ow.unchecked : 0;
-                    const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
-                    return (
-                      <span key={c.key} className={cell}>
-                        {ow && total ? (
-                          <Link
-                            href={asCoach(lane.coach, "/coach/contacts")}
-                            title={`${total.toLocaleString("en-GB")} connected owners: ${ow.good} Good, ${ow.ok} OK, ${ow.bad} Bad${ow.unchecked ? `, ${ow.unchecked} not checked` : ""}. Click to open their Contacts`}
-                            className="flex h-full w-full items-center justify-center hover:bg-slate-200/70"
-                          >
-                            <span className="flex flex-col items-start gap-0.5 text-xs font-semibold tabular-nums text-slate-700">
-                              {(
-                                [
-                                  [ow.good, "bg-emerald-500"],
-                                  [ow.ok, "bg-amber-400"],
-                                  [ow.bad, "bg-rose-500"],
-                                  [ow.unchecked, "bg-slate-300"],
-                                ] as const
-                              )
-                                .filter(([n]) => n > 0)
-                                .map(([n, dot]) => (
-                                <span key={dot} className="flex items-center gap-1">
-                                  <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-                                  {short(n)}
-                                </span>
-                              ))}
-                            </span>
-                          </Link>
-                        ) : (
-                          <span title={o?.connections_imported_at ? "No connections with an owner title" : "Connections not imported yet"}>
-                            <StepMark done={false} />
-                          </span>
-                        )}
-                      </span>
-                    );
-                  }
+                  if (c.kind === "connections") return <ConnectionsCell key={c.key} coach={lane.coach} className={cell} />;
+                  if (c.kind === "owners") return <OwnersCell key={c.key} coach={lane.coach} className={cell} />;
                   if (c.kind === "tagged") {
                     return (
                       <Link key={c.key} href={asCoach(lane.coach, "/coach/contacts")} aria-label={`Open their Contacts`} className={`${cell} hover:bg-slate-200/70`}>
@@ -1867,12 +2021,15 @@ function PageLanes({
                 const card = lane.cards.find((c) => c.page.slug === p.slug);
                 const cell = `flex min-h-11 items-center justify-center gap-1.5 px-2 ${band(p.slug)}`;
                 if (!card) return <span key={p.slug} className={cell} />;
-                const waitingHere = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has(p.slug));
+                // By page there's no Voice column: the voice guide still shows on Ideal client, and opens About You.
+                const waits = checkPagesByCoach?.get(lane.coach.coach_id);
+                const voiceOnly = p.slug === "market" && Boolean(waits?.has("voice")) && !waits?.has("market") && !forCheck(card);
+                const waitingHere = Boolean(waits?.has(p.slug)) || voiceOnly;
                 const column = BOARD_COLUMNS.find((c) => c.id === card.column)!;
                 const label = forCheck(card) || waitingHere
                   ? `${p.title}: ${card.tag ? BOARD_TAGS[card.tag].label : "To check"}. Click to check it`
                   : `${p.title}: ${column.label}`;
-                const href = cardHref(lane.coach, card.check_on ?? p.slug);
+                const href = cardHref(lane.coach, voiceOnly ? "about" : (card.check_on ?? p.slug));
                 // One mark a cell (21 Nov): an orange lightning when Ava's work is waiting for BCA's check, else the stage circle.
                 const needsCheck = forCheck(card) || waitingHere;
                 const body = (

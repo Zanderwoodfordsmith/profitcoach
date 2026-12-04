@@ -9,6 +9,8 @@ import {
   commentUnipilePost,
   reactUnipilePost,
   listUnipileUserPosts,
+  listSentInvitations,
+  listUnipileChatMessages,
 } from "@/lib/unipile/client";
 import { buildMessageBody } from "@/lib/unipile/campaigns";
 import { consumeNonOutboundSteps, processExpiredInviteTimeouts } from "@/lib/unipile/sequenceAdvance";
@@ -135,35 +137,156 @@ async function loadJobsById(
   return (data ?? []) as Array<Record<string, unknown>>;
 }
 
+const PUT_BACK_NOTE = "Stopped part-way through sending; put back in line.";
+
 /**
- * A job left "running" means the function stopped mid-send. It never retries
- * and its lead never moves on. Fail it with a plain reason so it shows up;
- * not retried, because the message may already have gone.
+ * Did a send that stopped part-way reach LinkedIn anyway? Invites are checked
+ * against the coach's sent invites, messages against the chat. "unknown" when
+ * we can't tell (or the step is something else): it goes back in line.
+ */
+async function stoppedSendWent(input: {
+  stepType: string;
+  accountId: string;
+  lead: Record<string, unknown> | null;
+  startedAt: string;
+}): Promise<{ went: boolean; invitationId?: string }> {
+  const lead = input.lead;
+  if (!lead || !input.accountId) return { went: false };
+  if (input.stepType === "invite") {
+    const res = await listSentInvitations({ account_id: input.accountId, limit: 100 });
+    if (!res.ok) return { went: false };
+    const providerId = String(lead.linkedin_provider_id ?? "");
+    const publicId = decodeURIComponent(
+      String(lead.linkedin_url ?? "").replace(/\/$/, "").split("/in/")[1] ?? ""
+    ).toLowerCase();
+    const hit = (res.data?.items ?? []).find(
+      (i) =>
+        (providerId && i.invited_user_id === providerId) ||
+        (publicId && (i.invited_user_public_id ?? "").toLowerCase() === publicId)
+    );
+    return hit ? { went: true, invitationId: hit.id } : { went: false };
+  }
+  if (input.stepType === "message" && lead.unipile_chat_id) {
+    const res = await listUnipileChatMessages({
+      chat_id: String(lead.unipile_chat_id),
+      limit: 5,
+      timeoutMs: 12_000,
+    });
+    if (!res.ok) return { went: false };
+    const since = new Date(input.startedAt).getTime() - 60_000;
+    const went = (res.data?.items ?? []).some(
+      (m) => Boolean(m.is_sender) && new Date(String(m.timestamp ?? "")).getTime() >= since
+    );
+    return { went };
+  }
+  return { went: false };
+}
+
+/**
+ * A job left "running" means the function stopped mid-send (a timeout, a slow
+ * database). Put it back in line: the next run sends it in the coach's sending
+ * hours. First check LinkedIn so nobody gets it twice: an invite that went just
+ * marks the lead invited. Only a message that may have gone, or a send that
+ * stops a second time, is failed and raised in Support.
  */
 async function releaseStaleRunningJobs(): Promise<void> {
   const cutoff = new Date(Date.now() - STALE_RUNNING_MS).toISOString();
-  const { data: released } = await supabaseAdmin
+  const { data: stale } = await supabaseAdmin
     .from("linkedin_send_jobs")
-    .update({
-      status: "failed",
-      last_error:
-        "Stopped part-way through sending. Check LinkedIn to see if it went before sending again.",
-    })
+    .select(
+      "id, coach_id, lead_id, last_error, updated_at, linkedin_campaign_steps(step_type), linkedin_campaigns(linkedin_outreach_accounts(unipile_account_id))"
+    )
     .eq("status", "running")
     .lt("updated_at", cutoff)
-    .select("coach_id");
-  if (!released?.length) return;
+    .limit(50);
+  if (!stale?.length) return;
+
   const counts = new Map<string, number>();
-  for (const r of released) {
-    const id = String(r.coach_id);
-    counts.set(id, (counts.get(id) ?? 0) + 1);
+  for (const job of stale as Array<Record<string, unknown>>) {
+    const step = job.linkedin_campaign_steps as { step_type?: string } | null;
+    const campaign = job.linkedin_campaigns as {
+      linkedin_outreach_accounts?: { unipile_account_id?: string } | null;
+    } | null;
+    const stepType = String(step?.step_type ?? "");
+    const fail = async (reason: string) => {
+      const { data } = await supabaseAdmin
+        .from("linkedin_send_jobs")
+        .update({ status: "failed", last_error: reason })
+        .eq("id", job.id)
+        .eq("status", "running")
+        .select("id");
+      if (data?.length) {
+        const id = String(job.coach_id);
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    };
+
+    if (String(job.last_error ?? "").startsWith(PUT_BACK_NOTE)) {
+      await fail("Stopped part-way through sending twice. Check LinkedIn to see if it went before sending again.");
+      continue;
+    }
+
+    const { data: lead } = await supabaseAdmin
+      .from("linkedin_campaign_leads")
+      .select("id, status, linkedin_provider_id, linkedin_url, unipile_chat_id")
+      .eq("id", job.lead_id)
+      .maybeSingle();
+    let check: { went: boolean; invitationId?: string } = { went: false };
+    try {
+      check = await stoppedSendWent({
+        stepType,
+        accountId: String(campaign?.linkedin_outreach_accounts?.unipile_account_id ?? ""),
+        lead: lead as Record<string, unknown> | null,
+        startedAt: String(job.updated_at),
+      });
+    } catch {
+      // Can't tell: it goes back in line like the rest.
+    }
+
+    if (check.went && stepType === "invite") {
+      const { data } = await supabaseAdmin
+        .from("linkedin_send_jobs")
+        .update({ status: "succeeded", last_error: "Stopped part-way, but the invite reached LinkedIn." })
+        .eq("id", job.id)
+        .eq("status", "running")
+        .select("id");
+      if (data?.length) {
+        await supabaseAdmin
+          .from("linkedin_campaign_leads")
+          .update({
+            status: "invited",
+            invited_at: String(job.updated_at),
+            invitation_id: check.invitationId ?? null,
+            next_action_at: null,
+          })
+          .eq("id", job.lead_id)
+          .eq("status", "queued");
+      }
+      continue;
+    }
+    if (check.went) {
+      await fail("Stopped part-way, and a message shows in the chat. Check LinkedIn before sending again.");
+      continue;
+    }
+
+    await supabaseAdmin
+      .from("linkedin_send_jobs")
+      .update({
+        status: "pending",
+        scheduled_for: new Date().toISOString(),
+        last_error: PUT_BACK_NOTE,
+      })
+      .eq("id", job.id)
+      .eq("status", "running");
   }
+
+  if (!counts.size) return;
   const names = await coachNames([...counts.keys()]);
   for (const [coachId, n] of counts) {
     const name = names.get(coachId) ?? "A coach";
     await raiseOutreachAlert({
-      title: `Sales Robot: a send stopped part-way for ${name}`,
-      details: `${n} send${n === 1 ? "" : "s"} for ${name} stopped mid-way and ${n === 1 ? "was" : "were"} marked failed. It may or may not have reached LinkedIn, so it was not sent again. Check their LinkedIn and the campaign's failed leads.`,
+      title: `Campaigns: a send stopped part-way for ${name}`,
+      details: `${n} send${n === 1 ? "" : "s"} for ${name} stopped mid-way and could not safely go back in line (it stopped twice, or a message may already be in the chat), so ${n === 1 ? "it was" : "they were"} marked failed. Check their LinkedIn and the campaign's failed leads.`,
     });
   }
 }
@@ -210,8 +333,8 @@ async function alertStuckCampaigns(
       return `- ${campaignName.get(String(j.campaign_id)) ?? "Campaign"}: waiting ${hours} hours`;
     });
     await raiseOutreachAlert({
-      title: `Sales Robot: ${name}'s sends are stuck`,
-      details: `These campaigns have sends due that the Sales Robot has not picked up:\n${lines.join("\n")}\n\nOther coaches keep sending. Check the campaign and their LinkedIn connection.`,
+      title: `Campaigns: ${name}'s sends are stuck`,
+      details: `These campaigns have sends due that have not been picked up:\n${lines.join("\n")}\n\nOther coaches keep sending. Check the campaign and their LinkedIn connection.`,
     });
   }
 }
@@ -630,7 +753,7 @@ export async function processOutreachJobsTick(options?: {
       fallback = await processRemindFallbacks();
     } catch (err) {
       await raiseOutreachAlert({
-        title: "Sales Robot: reminder fallback sends failed",
+        title: "Campaigns: reminder fallback sends failed",
         details: `Reminders that should auto-send after their wait did not run.\n\nError: ${errText(err)}`,
       });
     }
@@ -638,7 +761,7 @@ export async function processOutreachJobsTick(options?: {
       await processExpiredInviteTimeouts();
     } catch (err) {
       await raiseOutreachAlert({
-        title: "Sales Robot: moving unaccepted invites failed",
+        title: "Campaigns: moving unaccepted invites failed",
         details: `Leads who didn't accept an invite were not moved to their next campaign.\n\nError: ${errText(err)}`,
       });
     }
@@ -768,7 +891,7 @@ export async function processOutreachJobsTick(options?: {
           .eq("id", job.id);
         const names = await coachNames([job.coach_id, sendAccount.coach_id]);
         await raiseOutreachAlert({
-          title: `Sales Robot: ${names.get(job.coach_id) ?? "A coach"}'s campaign uses another coach's account`,
+          title: `Campaigns: ${names.get(job.coach_id) ?? "A coach"}'s campaign uses another coach's account`,
           details: `The campaign "${String(campaign.name ?? "")}" for ${names.get(job.coach_id) ?? "this coach"} is set to send from ${names.get(sendAccount.coach_id) ?? "another coach"}'s account. Nothing was sent. Pick the coach's own account in the campaign settings.`,
         });
         return;
@@ -887,7 +1010,7 @@ export async function processOutreachJobsTick(options?: {
         const names = await coachNames([job.coach_id]);
         const name = names.get(job.coach_id) ?? "A coach";
         await raiseOutreachAlert({
-          title: `Sales Robot: ${name}'s LinkedIn is disconnected`,
+          title: `Campaigns: ${name}'s LinkedIn is disconnected`,
           details: `${name} has a running campaign ("${String(campaign.name ?? "")}") but their LinkedIn account is missing or needs signing in again, so nothing can send. They need to reconnect LinkedIn in Settings.`,
         });
         return;
@@ -1587,7 +1710,7 @@ export async function processOutreachJobsTick(options?: {
             );
             const names = await coachNames([String(job.coach_id)]);
             await raiseOutreachAlert({
-              title: `Sales Robot: ${names.get(String(job.coach_id)) ?? "A coach"}'s connection note is too long`,
+              title: `Campaigns: ${names.get(String(job.coach_id)) ?? "A coach"}'s connection note is too long`,
               details: `LinkedIn refused the connection note in "${paused.name ?? "a campaign"}" as too long, so the campaign is paused and no one was marked failed. Free LinkedIn accounts allow 200 characters (Premium allows 300), counted after names are filled in. Shorten the note, then start the campaign again.`,
             });
           }

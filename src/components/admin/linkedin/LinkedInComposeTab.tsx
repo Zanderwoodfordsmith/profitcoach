@@ -15,10 +15,6 @@ import {
 } from "lucide-react";
 import type { LinkedInMediaItem } from "@/lib/linkedinPublishing";
 import {
-  renderQuoteCardDataUrl,
-  renderQuoteCardPng,
-} from "@/lib/linkedinQuoteCard";
-import {
   localDatetimeInputToIso,
   toLocalDatetimeInputValue,
 } from "@/lib/linkedinScheduleTime";
@@ -34,9 +30,11 @@ import {
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
-import { usePathname } from "next/navigation";
-import { useShowAdminPreviewTabs } from "@/components/layout/CoachToolsHubTabs";
-import { TemplateStudio, type StudioAttach } from "@/components/socialTemplates/TemplateStudio";
+import { TemplateStudio, type PostDesign, type StudioAttach } from "@/components/socialTemplates/TemplateStudio";
+import { PostDesignPreview } from "@/components/socialTemplates/PostDesignPreview";
+import { makeDesignFiles } from "@/components/socialTemplates/designFrames";
+import { TemplatePicker, useSocialCoach } from "@/components/socialTemplates/TemplatePicker";
+import { defaultValues, templateById, type SocialTemplate } from "@/lib/socialTemplates";
 
 type MediaPreview = LinkedInMediaItem & { signedUrl?: string | null };
 
@@ -109,21 +107,22 @@ export function LinkedInComposeTab({
   const [linkPreviewBusy, setLinkPreviewBusy] = useState(false);
   const [panel, setPanel] = useState<MediaPanel>(null);
   const [imageTab, setImageTab] = useState<ImagePanelTab>("upload");
-  const [quoteText, setQuoteText] = useState("");
   const [studioOpen, setStudioOpen] = useState(false);
-  const pathname = usePathname() ?? "";
-  const showStudio = useShowAdminPreviewTabs(pathname.startsWith("/admin"));
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewBusy, setPreviewBusy] = useState(false);
   const [category, setCategory] = useState("");
   const [media, setMedia] = useState<MediaPreview[]>([]);
+  // A template design added from the library: shown live under the post, words editable.
+  // Edited words are made into new files when the post is posted, scheduled or saved.
+  const [design, setDesign] = useState<PostDesign | null>(null);
+  const [designDirty, setDesignDirty] = useState(false);
+  const [pickingId, setPickingId] = useState<string | null>(null);
+  const socialCoachDetails = useSocialCoach();
   const [scheduleMode, setScheduleMode] = useState(false);
   const [scheduledAtLocal, setScheduledAtLocal] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingCopyOfPublished, setEditingCopyOfPublished] = useState(false);
   const [busy, setBusy] = useState<
-    "post" | "schedule" | "draft" | "upload" | "quote" | null
+    "post" | "schedule" | "draft" | "upload" | null
   >(null);
 
   useEffect(() => {
@@ -136,6 +135,8 @@ export function LinkedInComposeTab({
     setPanel(seed.article_url ? "link" : null);
     setCategory(seed.category ?? "");
     setMedia(seed.media ?? []);
+    setDesign(null);
+    setDesignDirty(false);
     setScheduleMode(false);
     // Published LinkedIn posts can't be rewritten in-place — edit as a new draft/copy.
     if (seed.status === "published") {
@@ -156,50 +157,12 @@ export function LinkedInComposeTab({
   const name = displayName(profile);
   const headline = profile.headline?.trim() || null;
   const websiteLabel = profile.websiteLabel || "Visit my website";
-  const postType = inferComposerPostType(media, articleUrl);
   const hasVideo = isVideoMedia(media);
   const hasDocument = isDocumentMedia(media);
   const hasImages = media.length > 0 && !hasVideo && !hasDocument;
   const hasExclusiveMedia = hasVideo || hasDocument;
   const imageSlotsLeft = Math.max(0, 9 - media.length);
 
-  // Live quote template preview while Templates tab is open.
-  useEffect(() => {
-    if (panel !== "image" || imageTab !== "templates") return;
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    const timer = window.setTimeout(() => {
-      setPreviewBusy(true);
-      void (async () => {
-        try {
-          const url = await renderQuoteCardDataUrl({
-            name,
-            handle: profile.quoteHandle || "Profit Coach",
-            quote: quoteText.trim() || "Type your line…",
-            photoUrl: profile.photoUrl,
-          });
-          if (cancelled) {
-            URL.revokeObjectURL(url);
-            return;
-          }
-          objectUrl = url;
-          setPreviewUrl((prev) => {
-            if (prev) URL.revokeObjectURL(prev);
-            return url;
-          });
-        } catch {
-          // ignore preview failures
-        } finally {
-          if (!cancelled) setPreviewBusy(false);
-        }
-      })();
-    }, 280);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [panel, imageTab, quoteText, name, profile.quoteHandle, profile.photoUrl]);
 
   async function uploadBlobAsMedia(blob: Blob, filename: string) {
     const token = await getToken();
@@ -501,52 +464,71 @@ export function LinkedInComposeTab({
     }
   }
 
-  async function handleGenerateQuote() {
-    if (!quoteText.trim()) {
-      onMessage("Type into the template first.", "error");
-      return;
+  async function uploadDesignFiles(files: File[]): Promise<MediaPreview[]> {
+    const out: MediaPreview[] = [];
+    for (const f of files) {
+      const m = await uploadBlobAsMedia(f, f.name);
+      out.push({ ...m, filename: f.name, mime: f.type || m.mime });
     }
-    if (hasExclusiveMedia) {
-      onMessage("Remove the video or document before adding a template image.", "error");
-      return;
+    return out;
+  }
+
+  async function attachDesign(a: StudioAttach) {
+    if (media.length > 0 && !design) {
+      throw new Error("Remove the current image, video or document first.");
     }
-    if (media.length >= 9) {
-      onMessage("Remove an image first (max 9).", "error");
-      return;
-    }
-    setBusy("quote");
+    setBusy("upload");
     try {
-      const blob = await renderQuoteCardPng({
-        name,
-        handle: profile.quoteHandle || "Profit Coach",
-        quote: quoteText,
-        photoUrl: profile.photoUrl,
-      });
-      const uploaded = await uploadBlobAsMedia(blob, `quote-${Date.now()}.png`);
-      setMedia((prev) => [...prev, uploaded]);
-      setQuoteText("");
+      const uploaded = await uploadDesignFiles(a.files);
+      setMedia(uploaded);
+      setDesign(a.design);
+      setDesignDirty(false);
+      setArticleUrl("");
+      setArticleTitle("");
+      setArticleDescription("");
+      setArticleThumbnailUrl(null);
       setPanel(null);
-      onMessage("Template image attached.", "success");
-    } catch (err) {
-      onMessage(
-        err instanceof Error ? err.message : "Could not generate template image.",
-        "error"
-      );
     } finally {
       setBusy(null);
     }
   }
 
-  function payload() {
+  /** A design picked from the Templates grid goes under the post with its example words. */
+  async function pickDesign(t: SocialTemplate) {
+    setPickingId(t.id);
+    try {
+      const values = defaultValues(t);
+      const out = await makeDesignFiles(t, socialCoachDetails, values);
+      await attachDesign({ ...out, design: { templateId: t.id, values, coach: socialCoachDetails } });
+    } catch (err) {
+      onMessage(err instanceof Error ? err.message : "Could not add that design.", "error");
+    } finally {
+      setPickingId(null);
+    }
+  }
+
+  /** The media to send: makes new files first if the design's words changed. */
+  async function readyMedia(): Promise<MediaPreview[]> {
+    if (!design || !designDirty) return media;
+    const t = templateById(design.templateId);
+    if (!t) return media;
+    const out = await makeDesignFiles(t, design.coach, design.values);
+    const uploaded = await uploadDesignFiles(out.files);
+    setMedia(uploaded);
+    setDesignDirty(false);
+    return uploaded;
+  }
+
+  function payload(m: MediaPreview[] = media) {
     return {
       content: content.trim(),
-      post_type: postType,
+      post_type: inferComposerPostType(m, articleUrl),
       category: category.trim() || null,
       article_url: articleUrl.trim() || null,
       article_title: articleTitle.trim() || null,
       article_description: articleDescription.trim() || null,
       article_thumbnail_url: articleThumbnailUrl,
-      media: media.map(({ path, mime, size, altText, filename }) => ({
+      media: m.map(({ path, mime, size, altText, filename }) => ({
         path,
         mime,
         size,
@@ -565,8 +547,9 @@ export function LinkedInComposeTab({
     setLinkDomain(null);
     setPanel(null);
     setImageTab("upload");
-    setQuoteText("");
     setMedia([]);
+    setDesign(null);
+    setDesignDirty(false);
     setScheduledAtLocal("");
     setScheduleMode(false);
     setEditingId(null);
@@ -601,6 +584,7 @@ export function LinkedInComposeTab({
     if (!connected || busy) return;
     setBusy("post");
     try {
+      const m = await readyMedia();
       const token = await getToken();
       const res = await fetch("/api/linkedin/post-now", {
         method: "POST",
@@ -608,7 +592,7 @@ export function LinkedInComposeTab({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(payload()),
+        body: JSON.stringify(payload(m)),
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !body.ok) throw new Error(body.error || "Could not publish.");
@@ -650,9 +634,10 @@ export function LinkedInComposeTab({
     }
     setBusy("schedule");
     try {
+      const m = await readyMedia();
       if (editingId) {
         await updateExisting({
-          ...payload(),
+          ...payload(m),
           status: "scheduled",
           scheduled_for: scheduledIso,
         });
@@ -666,7 +651,7 @@ export function LinkedInComposeTab({
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            ...payload(),
+            ...payload(m),
             status: "scheduled",
             scheduled_for: scheduledIso,
           }),
@@ -688,8 +673,9 @@ export function LinkedInComposeTab({
     if (!connected || busy) return;
     setBusy("draft");
     try {
+      const m = await readyMedia();
       if (editingId) {
-        await updateExisting({ ...payload(), status: "draft" });
+        await updateExisting({ ...payload(m), status: "draft" });
         onMessage("Draft updated.", "success");
       } else {
         const token = await getToken();
@@ -699,7 +685,7 @@ export function LinkedInComposeTab({
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ ...payload(), status: "draft" }),
+          body: JSON.stringify({ ...payload(m), status: "draft" }),
         });
         const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || !body.ok) throw new Error(body.error || "Could not save draft.");
@@ -847,7 +833,22 @@ export function LinkedInComposeTab({
             />
           </div>
 
-          {media.length > 0 ? (
+          {design ? (
+            <PostDesignPreview
+              design={design}
+              disabled={!!busy}
+              onValues={(values) => {
+                setDesign((d) => (d ? { ...d, values } : d));
+                setDesignDirty(true);
+              }}
+              onRemove={() => {
+                setDesign(null);
+                setDesignDirty(false);
+                setMedia([]);
+              }}
+              onChangeDesign={() => setStudioOpen(true)}
+            />
+          ) : media.length > 0 ? (
             <div
               className={`mt-1 grid gap-0.5 bg-slate-100 ${
                 media.length === 1 ? "grid-cols-1" : "grid-cols-2"
@@ -1079,86 +1080,13 @@ export function LinkedInComposeTab({
                 </div>
               ) : (
                 <div className="mt-3 space-y-3">
-                  {showStudio ? (
-                    <button
-                      type="button"
-                      onClick={() => setStudioOpen(true)}
-                      className="flex w-full items-center justify-between rounded-lg border-2 border-sky-600 bg-sky-50 px-3 py-2.5 text-left hover:bg-sky-100"
-                    >
-                      <span>
-                        <span className="block text-sm font-semibold text-slate-900">Open the template library</span>
-                        <span className="block text-caption text-slate-600">60 designs: posts, carousels and stories, with your name and photo</span>
-                      </span>
-                      <ImagePlus className="h-4 w-4 text-sky-700" />
+                  <TemplatePicker coach={socialCoachDetails} busyId={pickingId} onPick={(t) => void pickDesign(t)} />
+                  <p className="text-caption text-slate-500">
+                    Click a design to put it under your post, then click its words to change them.{" "}
+                    <button type="button" onClick={() => setStudioOpen(true)} className="font-medium text-sky-700 hover:underline">
+                      Let Ava write the words
                     </button>
-                  ) : null}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      className="rounded-xl border-2 border-[#0A66C2] bg-white p-2 text-left shadow-sm"
-                    >
-                      <div className="aspect-square overflow-hidden rounded-lg bg-slate-100">
-                        {previewUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={previewUrl}
-                            alt="Quote template preview"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-caption text-slate-400">
-                            {previewBusy ? "Rendering…" : "Quote"}
-                          </div>
-                        )}
-                      </div>
-                      <p className="mt-1.5 text-caption font-medium text-slate-800">
-                        Quote card
-                      </p>
-                      <p className="text-caption text-slate-500">
-                        Photo · name · big line
-                      </p>
-                    </button>
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-white/60 p-2 text-left opacity-60">
-                      <div className="flex aspect-square items-center justify-center rounded-lg bg-slate-100 text-caption font-medium text-slate-400">
-                        Soon
-                      </div>
-                      <p className="mt-1.5 text-caption font-medium text-slate-600">
-                        More templates
-                      </p>
-                      <p className="text-caption text-slate-400">Coming next</p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-kicker font-semibold uppercase text-slate-500">
-                      Type into template
-                    </label>
-                    <textarea
-                      value={quoteText}
-                      onChange={(e) => setQuoteText(e.target.value)}
-                      rows={3}
-                      placeholder="The big line that goes on the image…"
-                      className={fieldClass("textarea", "normal", "mt-1.5")}
-                    />
-                    <p className="mt-1 text-caption text-slate-500">
-                      Uses your photo, name, and “
-                      {profile.quoteHandle || "Profit Coach"}” from Settings.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={busy === "quote" || !quoteText.trim()}
-                    onClick={() => void handleGenerateQuote()}
-                    className={buttonClass("main", "small")}
-                  >
-                    {busy === "quote" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="h-3.5 w-3.5" />
-                    )}
-                    Generate &amp; attach
-                  </button>
+                  </p>
                 </div>
               )}
             </div>
@@ -1168,11 +1096,8 @@ export function LinkedInComposeTab({
             <TemplateStudio
               open={studioOpen}
               onClose={() => setStudioOpen(false)}
-              onAttach={async (a: StudioAttach) => {
-                if (a.kind === "document") await uploadDocument(a.files);
-                else await uploadImages(a.files);
-                setPanel(null);
-              }}
+              start={design ? { templateId: design.templateId, values: design.values } : null}
+              onAttach={attachDesign}
             />
           ) : null}
 

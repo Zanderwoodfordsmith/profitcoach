@@ -72,8 +72,8 @@ export function ProfileAvatarPicker({
   const initials = profileInitials(firstName, lastName, fullName ?? null);
   const busy = uploading || removing;
 
-  const avatarSizeClass = compact ? "h-[4.5rem] w-[4.5rem]" : "h-24 w-24";
-  const initialsSizeClass = compact ? "text-base" : "text-xl";
+  const avatarSizeClass = compact ? "h-20 w-20" : "h-24 w-24";
+  const initialsSizeClass = compact ? "text-lg" : "text-xl";
   const shapeClass = fieldStyle
     ? "rounded-lg border border-slate-200 shadow-sm hover:border-sky-400"
     : "rounded-full ring-2 ring-slate-200 hover:ring-sky-400";

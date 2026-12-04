@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T16:09:18.208Z",
+  "generatedAt": "2026-12-04T05:02:10.596Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "bc39cb0e7a6ddf02",
+      "hash": "edf80b88368a34ab",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one outreach campaign: turn it on or off, see how it is doing, manage the people in it and write its steps.",
+      "summary": "Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it, and write its steps.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,20 +49,20 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top, back to the campaign list",
-        "On/Off switch next to the campaign name, turns the campaign on or off",
+        "**← Campaigns** link at the top, goes back to the campaign list",
+        "On/Off switch next to the campaign name (turn campaign on or off)",
         "Pencil button (**Edit campaign name**) beside the name",
-        "**Save template** button, saves the steps and settings as your own template",
-        "**Duplicate** button, pick Steps, People, or Steps and people to copy, and the copy starts switched off",
-        "**Settings** button, opens campaign settings (includes archive and delete)",
-        "Overview tab: **By status** card with **View all** and **Add prospects**, a **Conversion** card and a **Daily activity** chart",
-        "Empty campaign: **Set up steps** or **Review steps**, plus **Add people** options: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
-        "Prospects tab: table of people in the campaign, with pause, resume, move, delete and open-conversation actions",
-        "Steps tab: build the message sequence, add, copy, reorder or delete steps, and **Choose a template** (pop-up with **Your templates** and **BCA templates**)",
-        "**Join a BCA group test** box (Show/Hide, **Join this test**, **Leave test**)",
-        "**Before you launch** check bar (shows what to fix or what may cost replies, Show/Hide)"
+        "**Save template** button: saves the steps and sending settings (not the people) as your own template, in a pop-up with **Template name** and **Save template**",
+        "**Duplicate** button: pop-up to copy **Steps**, **People** or **Steps and people**; the copy starts switched off",
+        "**Settings** button: opens the campaign settings, where you can also archive or delete it",
+        "Overview: **By status** card with **View all** and **Add prospects**, a **Conversion** card and a **Daily activity** chart",
+        "Overview, when the campaign has nobody: **Set up steps** or **Review steps**, and **Add people** choices (**Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**)",
+        "Prospects tab: table of the people in the campaign, with options to add, pause, resume, move or delete them, mark interest, and see replies",
+        "Steps tab: build the message sequence, add, copy, reorder or delete steps, and pick a template with a **Choose a template** pop-up",
+        "**Before you launch** check bar (red \"Fix … before this can go live\" or amber \"likely to cost you replies\") with **Show**/**Hide**",
+        "**Join a BCA group test** box with **Show**/**Hide**, **Test** list and **Join this test**; once joined, **Leave test**"
       ],
-      "notes": "The campaign can only be switched on once the matching account (LinkedIn, email or WhatsApp) is connected. The group test box is not shown for email campaigns or archived campaigns. Campaigns made from a lead magnet open on the Lead Magnets page instead."
+      "notes": "The campaign can only be switched on once the matching account is connected (LinkedIn, email or WhatsApp). The launch check and group test boxes are hidden for archived campaigns, and the group test box is also hidden for email campaigns. Campaigns made from a lead magnet open on the Lead Magnets page instead.}"
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -732,11 +732,11 @@
     {
       "path": "/coach/content",
       "adminPath": "/admin/content",
-      "hash": "4704ca221c065d86",
+      "hash": "ca947cae6b36d5ee",
       "coachVisible": true,
       "title": "Content",
       "where": "Get Calls → Content",
-      "summary": "Write, schedule and publish your LinkedIn posts, and see how they are doing.",
+      "summary": "Write, design, schedule and publish your LinkedIn posts, and see how they are doing.",
       "tabs": [
         {
           "label": "Compose",
@@ -764,48 +764,47 @@
         }
       ],
       "controls": [
-        "**Connect LinkedIn** button on the card shown before LinkedIn is linked",
+        "**Connect LinkedIn** button on the lock card shown before LinkedIn is connected",
         "**What do you want to talk about?** post box in Compose",
         "**Image**, **Video**, **Document** and **Link** buttons under the post box",
-        "**Upload** and **Templates** tabs in the Image box, with **Choose from computer** and **Generate & attach**",
+        "**Upload** and **Templates** switch inside the Image box, with **Choose from computer** to pick a file",
+        "**Let Ava write the words** link under the Templates grid, which opens the Templates pop-up with **Write the words**, **Add to post** and **Download PNG**",
+        "**Change design** and **Click any words on the slide to change them** under a design added to the post",
         "**Category…** field next to the buttons",
-        "**Save draft** button (becomes **Update draft** when editing)",
-        "**Schedule** button, then a **Publish at** date box and **Confirm**",
-        "**Post** button to publish now",
-        "**Refresh** button beside the tabs",
-        "**Import from LinkedIn** button in Insights",
-        "**Headline**, **Website button label**, **Website URL** and **Quote card subtitle** fields in Settings",
-        "**Save composer settings** button in Settings",
+        "**Save draft**, **Schedule** (then **Confirm**, with the **Publish at** date and time) and **Post** buttons",
+        "**Refresh** button at the top right of the tabs",
+        "**Import from LinkedIn** button in Insights, which shows posting stats and **Best posts, last 90 days**",
+        "Settings fields: **Headline**, **Website button label**, **Website URL**, **Quote card subtitle**, with **Save composer settings**",
         "**Reconnect** and **Run due posts** buttons in Settings"
       ],
-      "notes": "LinkedIn must be connected first. Until then, only a blurred Compose tab shows under the connect card. The \"Open the template library\" button in the Image Templates tab is for admins only, so never offer it to coaches. The Queue and Library tabs show counts for scheduled posts and drafts. A Newsletter link in the address redirects to the separate Newsletter page."
+      "notes": "LinkedIn must be connected first. Until then every tab shows only a blurred Compose under the connect card. The Queue tab shows a count of scheduled posts and the Library tab shows a count of drafts. Newsletter has its own tab in Get Calls."
     },
     {
       "path": "/coach/conversations",
       "adminPath": "/admin/conversations",
-      "hash": "a336f9fa65ebfa2a",
+      "hash": "6f81af8fde509962",
       "coachVisible": true,
       "title": "Conversations",
       "where": "Get Calls → Conversations",
-      "summary": "Read and answer every reply from LinkedIn, WhatsApp and email in one inbox, and start new conversations.",
+      "summary": "Read and answer every LinkedIn, WhatsApp and email reply in one inbox, and start new conversations.",
       "tabs": [],
       "controls": [
-        "**Start a conversation** (plus button) opens a search box with **Search people**",
-        "**Add a new person** in that box: fill in Name, Email, Phone, LinkedIn URL, then **Create & message**",
-        "**Ava:** suggestion bar above the message box with **Use draft** and **Dismiss**",
-        "**Suggest a reply** round Ava button in the message box",
-        "**Snippets** button: ready-made replies in folders, search with **Search Snippet/Folder**, then **Insert**",
-        "Message box tools: **Add image**, **Attach file**, **Voice note** (record with mic or upload audio), **Send video message**, **Emoji**; you can also drop files onto the chat",
-        "**Send** with a clock button for **Send now** or **Send later** (pick Date and Time, then **Schedule**), plus **Discard**",
-        "**Insert BOSS Scorecard link** buttons add your scorecard link to the message",
-        "**This person's reply** tag: Interested, Neutral or Not interested, or **Clear**",
-        "**Add to a campaign** (plus) and remove buttons for a person's LinkedIn campaigns",
-        "**Same person as another thread** joins their email, LinkedIn or other chats into one conversation",
+        "**Start a conversation** (+ button) opens a pop-up with **Search people**, and an **Add a new person** button that asks for Name, Email, Phone and LinkedIn URL, then **Create & message**",
+        "**Snippets** button in the message box: browse folders, search with **Search Snippet/Folder**, then **Insert**",
+        "**Suggest a reply** (Ava button) in the message box drafts a reply for you",
+        "**Reply style** button next to Ava's button: write notes on how Ava writes your replies, then **Save**",
+        "**Use draft** and **Dismiss** on Ava's suggestion bar above the message box",
+        "**Send** with a clock arrow for **Send now** or **Send later** (pick a Date and Time, then **Schedule**), plus **Discard**",
+        "Message box tools: **Add image**, **Attach file**, **Voice note** (**Record with mic** or **Upload audio file**), **Send video message**, **Emoji**; you can also drop files onto the chat",
+        "**Insert BOSS Scorecard link** buttons (generic and personalised) in the message box",
+        "**This person's reply** drop-down with the choices that mark how they responded, plus **Clear**",
+        "Person details: click to edit **Email**, **Phone**, **Title**, **Business**, **Website**, **LinkedIn**; **Business name** field; call, email and LinkedIn buttons; tags",
+        "**Add to a campaign** (+) and remove buttons in the campaigns panel, with a **Past** list",
+        "**Same person as another thread** joins a person's email and LinkedIn threads into one",
         "**Possible duplicates** with **Merge into this**",
-        "Person details: edit business name, tags, email, phone, title, website and LinkedIn; **Call**, **Email** and **LinkedIn profile** icons",
-        "**Delete** prospect pop-up with Cancel and Delete"
+        "**Delete prospect?** confirm pop-up with **Cancel** and **Delete**"
       ],
-      "notes": "The inbox only fills once LinkedIn, WhatsApp or email accounts are connected. Ava's drafts show only when she has a suggestion; if Ava is replying for you, cancel the scheduled message to stop her. Exact inbox list and filters are not visible in this code."
+      "notes": "Needs LinkedIn, WhatsApp or email connected for messages to arrive. Ava's draft bar and the BOSS Scorecard link buttons only show when there is something to show. Some of the buttons above appear only when a conversation is open.}"
     },
     {
       "path": "/coach/income",
@@ -932,11 +931,11 @@
     {
       "path": "/coach/pipeline/[id]",
       "adminPath": "/admin/pipeline/[id]",
-      "hash": "9f130dae89bc96e6",
+      "hash": "4accb062d0bcb89e",
       "coachVisible": true,
       "title": "One prospect",
-      "where": "Win Clients → Pipeline, then click a person's name (or open someone from Get Calls → Contacts, Campaigns or Conversations)",
-      "summary": "See one prospect's details, messages and history in one place, message them, add private notes and book a call.",
+      "where": "Win Clients → Pipeline, then click a person's name (the Win Clients tabs stay at the top). You can also arrive from a Campaigns, Conversations or Contacts list.",
+      "summary": "See one prospect's messages, details, activity, calls and private notes, and reply to them from one page.",
       "tabs": [
         {
           "label": "Activity",
@@ -952,22 +951,22 @@
         }
       ],
       "controls": [
-        "**Prospects** (or **Pool**, **Campaigns**, **Conversations**) back link on the left details side, depending on where you came from",
-        "**Business name** field under the person's name, click to edit",
-        "**Call**, **Email** and **LinkedIn profile** icon buttons under the name",
-        "Tags box under the icons for adding or changing tags",
-        "**Add to a campaign** (+) button, with a small **Remove from** (x) on each active campaign",
-        "**Possible duplicates** box with **Merge into this** buttons",
-        "**Same person as another thread** link, then **Merge**",
-        "Message box with **Discard**, **Send** and a clock button for **Send now** or **Send later**",
-        "Message box tools: add image, **Attach file**, voice note, video and emoji",
-        "**Suggest a reply** button, and the **Use draft** / **Dismiss** bar when Ava has a draft",
-        "**Refresh** button on the right side",
-        "**Book a call** button in the Calls tab",
-        "**Add note** button in the Notes tab (private note, ⌘↵ saves)",
-        "**Delete** confirmation with **Cancel** and **Delete**"
+        "**Prospects**, **Campaigns**, **Conversations** or **Pool** back link above the details, depending on where you came from",
+        "**Business name** field under the person's name (click to edit)",
+        "Phone, email and LinkedIn icon buttons (**Call**, **Email**, **LinkedIn profile**) under the name, greyed out until that detail is added",
+        "Tags box in the details to add or change tags",
+        "Fields for **Email**, **Phone**, **Title**, **Business**, **Website** and **LinkedIn** (click a value to edit it)",
+        "**Possible duplicates** box with **Merge into this** when the same person appears twice",
+        "**Same person as another thread** link to join their email, LinkedIn or WhatsApp threads into one",
+        "Campaign chips with a **+** button (**Add to a campaign**) and an x to remove them",
+        "**Activity** tab: a timeline of leads, campaigns, BOSS Score results and bookings",
+        "**Calls** tab: **Book a call** button, with Upcoming and Past calls and **Join meeting** links",
+        "**Notes** tab: **Add a private note…** box and **Add note** button (internal only, ⌘↵ also saves)",
+        "Refresh button at the top right of the Activity, Calls and Notes tabs",
+        "Message box tools: **Snippets**, **Suggest a reply** (Ava), **Reply style**, image, file, voice note, video, emoji, **Discard**, **Send** and **Send later**",
+        "BOSS Scorecard link buttons in the message box (**Insert BOSS Scorecard link**)"
       ],
-      "notes": "The page header says Win Clients, but the Win Clients tabs are not what this page is about; the list of conversations is hidden here. The BOSS Scorecard link buttons only appear if the coach has scorecard links set up, and Call, Email and LinkedIn buttons are greyed out until that detail is added. The admin view uses /admin paths and coach switching, which coaches never see."
+      "notes": "The page shows a Loading message until the person's record opens. Ava's draft bar (**Use draft**, **Dismiss**) and the Snippets, Suggest a reply and Reply style tools appear only when the conversation supports them. Admin-only handling of this page (switching to a coach's view) is never shown to coaches."
     },
     {
       "path": "/coach/playbooks",
@@ -1115,11 +1114,11 @@
     {
       "path": "/coach/settings",
       "adminPath": "/admin/settings",
-      "hash": "a67d7be0160d9f38",
+      "hash": "e75ee9d99985781a",
       "coachVisible": true,
       "title": "Settings",
-      "where": "Click your profile or account menu, then Settings (it is not in the main sidebar list)",
-      "summary": "Update your profile, connect your accounts, set how Ava alerts you, manage billing and see your ladder.",
+      "where": "Click your profile or account area, then Settings (page at /coach/settings)",
+      "summary": "Update your profile, connect your accounts, set Ava's alerts, manage billing and see your ladder.",
       "tabs": [
         {
           "label": "Profile",
@@ -1135,21 +1134,21 @@
         }
       ],
       "controls": [
-        "**Avatar options** photo button at the top of the profile box: **Upload avatar** or **Remove avatar** (JPEG, PNG or WebP, max 2MB)",
-        "First name, last name, business name, location and time zone fields in the top profile box, with a map pin you can change or clear",
-        "**LinkedIn** field with an **Import** button in the Community box",
-        "**Bio** field in the Community box (shown in the community roster and members map)",
-        "**Edit your page** button in the Directory page box (opens your directory page)",
-        "**Notes** field in the Reply style box (how Ava drafts your replies)",
-        "**Change email** and **Change password** buttons in the Account box",
-        "**Get the app on your phone** card (right side) that shows a QR code or the steps to add the app to your home screen",
-        "**Integrations** box (right side) with **Connect**, reconnect and disconnect for Google, Outlook, Zoom, LinkedIn, WhatsApp, Instagram and Facebook, plus **Refresh**",
-        "**Ava reply alerts** box: **Off**, **Copilot**, **Autopilot** choices; alert options **This phone or computer** (**Turn on here**), **WhatsApp from BCA**, **Email to yourself**",
-        "**Ava's nudges** pause buttons: **1 week**, **2 weeks**, **1 month**",
-        "Billing tab: **Manage billing**, **Update payment method**, **Change plan**, and **Invoice** downloads under Payments and invoices",
-        "Billing tab: **Change** or **Add details** to set who invoices are made out to"
+        "**Edit** button on your name card (opens First name, Last name, Business name, City/region/country, bio and Timezone; click **Done** when finished)",
+        "Round photo with menu **Upload avatar** / **Remove avatar** (JPEG, PNG or WebP, max 2MB)",
+        "**Change map pin** and **Remove map pin** links (inside Edit)",
+        "Mobile number line with pencil (**Add your mobile**), plus **Connect LinkedIn** link",
+        "**Account** section: Email and Password, each with a pencil to change them (pop-ups with **Update email** and **Update password**)",
+        "**Directory page** card with **Edit your page** button (shows only if you have a directory page)",
+        "**Get the app on your phone** card (shows a QR code on a computer or steps on a phone)",
+        "**Integrations** card with **Refresh**; Connect buttons for Google, Outlook, Zoom, LinkedIn, WhatsApp, Instagram, Facebook",
+        "Reconnect and Disconnect icons beside each connected account",
+        "**Ava reply alerts** card: **Off** / **Copilot** / **Autopilot** choices",
+        "Alert options: **This phone or computer** (**Turn on here** / **Send test**), **WhatsApp from BCA**, **Email to yourself**",
+        "**Ava's nudges**: pause for **1 week**, **2 weeks** or **1 month**, then **Turn back on**",
+        "Billing tab: **Manage billing**, **View plans**, **Update payment method**, **Change plan**, **Invoice** downloads, **Change** or **Add details** for who invoices are made out to"
       ],
-      "notes": "Profile fields save by themselves a moment after you stop typing, and a Saved note shows at the top. Autopilot is greyed out with Coming soon until BCA switches it on for you. The Get the app card is hidden once the app is already installed, and WhatsApp alerts need your mobile number added. Voice settings are admin-only, so never offer them.}"
+      "notes": "Profile fields save by themselves a moment after you stop typing; a Saved note shows at the top. Ava reply alerts need a mobile number for WhatsApp alerts, and Autopilot shows Coming soon. The voice card is admin-only, so never offer it."
     },
     {
       "path": "/coach/simulator",
@@ -1251,11 +1250,11 @@
     {
       "path": "/coach/toolkit",
       "adminPath": "/admin/toolkit",
-      "hash": "fbce4fb17a4bc086",
+      "hash": "f13ff37100b26263",
       "coachVisible": true,
       "title": "Toolkit",
-      "where": "Get Calls → Toolkit",
-      "summary": "Get your 90-day brochure, plus ready-made posts, banners and print files with your name, photo and QR code, to download or print.",
+      "where": "Get Calls → Toolkit (then pick the Brochure tab, or any other Toolkit tab)",
+      "summary": "Get your 90-day brochure, post templates, banners and print files with your name, photo and QR code, ready to download or print.",
       "tabs": [
         {
           "label": "Links",
@@ -1283,18 +1282,20 @@
         }
       ],
       "controls": [
-        "**Documents you send** section on the Brochure tab, with a preview of the 90-day programme",
-        "**Show the fee** tick box, off by default so the price stays off",
-        "**Print or save PDF** button for the brochure (3 pages, A4)",
-        "Buttons in the brochure box that link to the Blueprint when it is not ready, so you can write Your Story and Your Offer",
-        "**PDF** button on print items (opens the print view)",
-        "**PNG** button on each card to download the picture",
-        "**SVG** button on each card, for a designer",
-        "**Event name** box on the event banner card, set to Profit Workshop at first",
-        "**Links** link in the yellow note, to set your public link for your own QR code",
-        "Cards in Brand graphics: BOSS Compass, BOSS Wheel and the 50 playbooks, in groups"
+        "**Show the fee** tick box under the brochure preview (price is off until you tick it)",
+        "**Print or save PDF** button under the brochure preview",
+        "Blueprint link buttons in the **90-day programme** box when the brochure is not ready yet",
+        "**Open the templates** button on Social media posts, opens the **Templates** pop-up",
+        "In Templates: design family buttons, a design list, a live preview and **Slide** arrows",
+        "In Templates: **Ava writes it** box with **Write the words** button",
+        "In Templates: word fields, **Your name and link** section and **Reset the words**",
+        "In Templates: **Download PNG** (or **Download PDF** for carousels)",
+        "**PDF**, **PNG** and **SVG** buttons on each graphic card (print cards show PDF first)",
+        "**Event name** field on the event banner card",
+        "**Links** link in the yellow note, to set your public link",
+        "Brand graphics tab: BOSS Compass, BOSS Wheel and the 50 playbooks as graphics, with **PNG** and **SVG** buttons"
       ],
-      "notes": "The brochure only appears once Your Story and Your Offer are written in My Blueprint. Until you set your public link in Links, the QR codes show placeholders. If your details fail to load, a message asks you to refresh."
+      "notes": "The brochure only shows once Your Story and Your Offer are written in My Blueprint; until then the buttons point to the missing parts. QR codes need a public link set in the Links tab, otherwise placeholders show. The page heading reads Get Calls, and in the Templates pop-up there is no Add to post button because it is download only here."
     },
     {
       "path": "/coach/toolkit/links",

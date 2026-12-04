@@ -2,6 +2,7 @@ import "server-only";
 
 import { launchViewStep, loadLaunchList, type GettingLiveStep, type LaunchListCoach } from "@/lib/gettingLive";
 import { openForCoaches } from "@/lib/launch/jobActivity";
+import { normalizeOptimizerDraft } from "@/lib/linkedinProfileOptimizer/draft";
 import { pageScope } from "@/lib/launch/avaWork";
 import type { BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
 import { boardCard, boardPages, type BoardCard } from "@/lib/practiceKnowledge/blueprintBoard";
@@ -39,6 +40,8 @@ export type BoardCoach = {
   launch_order: number | null;
   /** What's live of the agreed outputs (the Outputs columns on the Launch view, 28 Nov). */
   outputs: CoachOutputFacts;
+  /** The Voice guide (BCA's, filed under About You): Ava's draft waiting, released, or not written (4 Dec). */
+  voice: "check" | "released" | "none";
 };
 
 export type CampaignKind = "connect" | "vip" | "referral" | "interested" | "nurture";
@@ -250,7 +253,7 @@ export async function loadBoardCoaches(
     campaignsOf.set(id, entry);
   }
 
-  const [profiles, slugs, heads, open, launchList, accounts] = await Promise.all([
+  const [profiles, slugs, heads, open, launchList, accounts, liProfiles] = await Promise.all([
     ids.length
       ? supabaseAdmin.from("profiles").select("id, full_name, first_name, last_name, avatar_url, access_removed_at, created_at, disco_community_joined_on").in("id", ids)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
@@ -263,7 +266,17 @@ export async function loadBoardCoaches(
     ids.length
       ? supabaseAdmin.from("linkedin_outreach_accounts").select("coach_id, provider, status, ssi_score, ssi_fetched_at").in("coach_id", ids)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    // The LinkedIn profile lives in the LinkedIn editor, not in Blueprint sections: a release goes there (4 Dec).
+    ids.length
+      ? supabaseAdmin.from("coach_linkedin_profiles").select("coach_id, optimizer_draft").in("coach_id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
   ]);
+  const profileOf = new Map<string, "copied" | "written">();
+  for (const r of (liProfiles.data ?? []) as { coach_id: string; optimizer_draft: unknown }[]) {
+    const d = normalizeOptimizerDraft(r.optimizer_draft);
+    if (!d.headline && !d.about) continue;
+    profileOf.set(r.coach_id, d.copiedAt ? "copied" : "written");
+  }
   const okAccounts = ((accounts.data ?? []) as Record<string, unknown>[]).filter((a) => a.provider === "LINKEDIN" && a.status === "OK");
   const connected = new Set(okAccounts.map((a) => String(a.coach_id)));
   const okOf = (providers: string[]) =>
@@ -364,17 +377,23 @@ export async function loadBoardCoaches(
       if (slug && thread.unread) unread[slug] = (unread[slug] ?? 0) + thread.unread;
     }
 
-    // Ava's items on About You are the Voice guide: BCA's work, filed there but hidden. They count on
-    // Ideal client, so About You shows only the coach's part; check_on opens About You, where the draft is (28 Nov).
+    // Ava's items on About You are the Voice guide: BCA's work, filed there but hidden. Since 4 Dec it has
+    // its own Voice column, so About You shows only the coach's part and Ideal client only its own work.
     const opened = open[row.coach_id] ?? {};
     const aboutOpen = opened[pageScope("about")] ?? 0;
-    const openOn = (slug: string) =>
-      slug === "about" ? 0 : (opened[pageScope(slug)] ?? 0) + (slug === "market" ? aboutOpen : 0);
+    const openOn = (slug: string) => (slug === "about" ? 0 : (opened[pageScope(slug)] ?? 0));
     const cards: BoardCoach["cards"] = {};
     for (const page of pages) {
       cards[page.slug] = { ...boardCard(page, row, openOn(page.slug)), unread: unread[page.slug] ?? 0 };
     }
-    if (cards.market && aboutOpen && !opened[pageScope("market")]) cards.market.check_on = "about";
+    // A profile in the LinkedIn editor counts, unless Ava has a newer draft waiting.
+    const profile = profileOf.get(row.coach_id);
+    if (cards.linkedin && profile && cards.linkedin.tag !== "ava_done" && cards.linkedin.column !== "done") {
+      cards.linkedin =
+        profile === "copied"
+          ? { ...cards.linkedin, column: "done", tag: null, note: "Copied to their LinkedIn" }
+          : { ...cards.linkedin, column: "coach_review", tag: null, note: "Written: waiting for them to copy it to LinkedIn" };
+    }
     coaches.push({
       coach_id: row.coach_id,
       name: person.full_name?.trim() || [person.first_name, person.last_name].filter(Boolean).join(" ").trim() || "Coach",
@@ -404,6 +423,7 @@ export async function loadBoardCoaches(
         referral_off: noteOf.get(row.coach_id)?.referralOff ?? false,
         connections_imported_at: noteOf.get(row.coach_id)?.connectionsImportedAt ?? null,
       },
+      voice: aboutOpen ? "check" : row.built_sections["voice:sound"] ? "released" : "none",
     });
   }
 

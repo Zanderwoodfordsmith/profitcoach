@@ -1029,7 +1029,7 @@ export function LinkedInCampaignEditor() {
       return {
         here: held.length,
         wait: {
-          names: held.slice(0, 4).map(leadName),
+          names: held.slice(0, 6).map(leadName),
           nextLabel: formatUpcomingWhen(nextTimes[0] ?? null),
         },
       };
@@ -1043,7 +1043,7 @@ export function LinkedInCampaignEditor() {
     };
     for (const lead of leads) {
       const slice = inviteFunnelSliceForLead(lead, pos);
-      if (names[slice].length < 4) names[slice].push(leadName(lead));
+      if (names[slice].length < 6) names[slice].push(leadName(lead));
     }
     return { here: 0, invite: { ...funnel, names } };
   }
@@ -1392,7 +1392,7 @@ export function LinkedInCampaignEditor() {
           campaigns={otherCampaigns}
           queuePeople={{
             count: stagingLeads.length,
-            names: stagingLeads.slice(0, 4).map(leadName),
+            names: stagingLeads.slice(0, 6).map(leadName),
           }}
           onChooseTemplate={() => setTemplatePickerOpen(true)}
           mergeFields={mergeFieldPickerForPlaybook(campaign.source_playbook_id)}

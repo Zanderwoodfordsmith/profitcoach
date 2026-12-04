@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   } catch (err) {
     if (cron) {
       await raiseOutreachAlert({
-        title: "Sales Robot stopped: the send run failed",
+        title: "Campaigns stopped: the send run failed",
         details: `The 5-minute send run crashed, so no coach's campaigns are sending until it's fixed.\n\nError: ${err instanceof Error ? err.message : String(err)}`,
       });
     }

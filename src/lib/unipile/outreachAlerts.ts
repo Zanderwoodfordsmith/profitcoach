@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { DEFAULT_SUPPORT_ASSIGNEE_ID } from "@/lib/support/assignees";
 
 /**
- * Tell BCA about a Sales Robot problem in the Support inbox.
+ * Tell BCA about a campaign sending problem in the Support inbox.
  *
  * One open ticket per problem: while a ticket with the same title is not
  * resolved, nothing new is opened (the cron runs every 5 minutes). Resolve the
@@ -27,7 +27,7 @@ export async function raiseOutreachAlert(input: {
       type: "bug",
       title,
       details: input.details.slice(0, 8000),
-      submitter_name: "Sales Robot",
+      submitter_name: "Campaigns",
       page_path: "/coach/campaigns",
       source: "admin_created",
       assigned_to: DEFAULT_SUPPORT_ASSIGNEE_ID,

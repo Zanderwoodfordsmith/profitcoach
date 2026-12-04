@@ -3,10 +3,10 @@
 /**
  * Template studio (job 337): pick one of the social designs, change the words, see it live,
  * then attach it to a LinkedIn post (image, or a PDF for carousels) or download it.
- * Used from Content → Compose → Image → Templates.
+ * Used from Content → Compose → Image → Templates, and Toolkit → Social media posts (download only).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, ImagePlus, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, ImagePlus, Loader2, Sparkles } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { buttonClass } from "@/components/ui/Button";
 import { fieldClass } from "@/components/ui/Field";
@@ -21,62 +21,39 @@ import {
   socialCoach,
   type Family,
   type FieldValues,
-  type Slide,
   type SocialCoach,
-  type SocialTemplate,
 } from "@/lib/socialTemplates";
 import { TEMPLATE_CSS } from "@/lib/socialTemplates/designs.js";
-import { frameToPng, pngsToPdf, saveFile } from "@/lib/socialTemplates/exportImage";
+import { saveFile } from "@/lib/socialTemplates/exportImage";
+import { Frame, Scaled, makeDesignFiles } from "./designFrames";
 
-export type StudioAttach = { kind: "images" | "document"; files: File[] };
+/** The live design travels with the files, so Compose can show and edit it under the post. */
+export type PostDesign = { templateId: string; values: FieldValues; coach: SocialCoach };
+export type StudioAttach = { kind: "images" | "document"; files: File[]; design: PostDesign };
 
 type Props = {
   open: boolean;
   onClose: () => void;
+  /** Open on this design with these words (Compose's "Change design"). */
+  start?: { templateId: string; values: FieldValues } | null;
   /** Leave out to offer download only. */
   onAttach?: (a: StudioAttach) => Promise<void>;
 };
 
 type CoachInput = { name: string; role: string; link: string; avatar: string | null; cut: string | null };
 
-/** One design at its true size. Scale it with a parent, never the frame itself. */
-function Frame({ t, slide, coach, values, frameRef }: { t: SocialTemplate; slide: Slide; coach: SocialCoach; values: FieldValues; frameRef?: (el: HTMLDivElement | null) => void }) {
-  return (
-    <div ref={frameRef} style={{ position: "relative", width: t.w, height: t.h, overflow: "hidden", background: "#fff" }}>
-      {slide.render ? (
-        slide.render(coach, values)
-      ) : (
-        <div className="stpl" style={{ position: "absolute", inset: 0 }} dangerouslySetInnerHTML={{ __html: slide.html ? slide.html(coach, values) : "" }} />
-      )}
-    </div>
-  );
-}
-
-function Scaled({ t, width, children }: { t: SocialTemplate; width: number; children: React.ReactNode }) {
-  const k = width / t.w;
-  return (
-    <div style={{ width, height: t.h * k, overflow: "hidden", position: "relative" }}>
-      <div style={{ transform: `scale(${k})`, transformOrigin: "0 0", width: t.w, height: t.h, pointerEvents: "none" }}>{children}</div>
-    </div>
-  );
-}
-
-async function imagesReady(el: HTMLElement) {
-  const imgs = Array.from(el.querySelectorAll("img"));
-  await Promise.all(imgs.map((img) => (img.complete ? Promise.resolve() : new Promise<void>((r) => { img.onload = () => r(); img.onerror = () => r(); }))));
-}
-
-export function TemplateStudio({ open, onClose, onAttach }: Props) {
+export function TemplateStudio({ open, onClose, onAttach, start }: Props) {
   const { impersonatingCoachId } = useImpersonation();
-  const [family, setFamily] = useState<Family>("Classic");
-  const [id, setId] = useState<string>(SOCIAL_TEMPLATES[0].id);
-  const [valuesById, setValuesById] = useState<Record<string, FieldValues>>({});
+  const startT = start ? SOCIAL_TEMPLATES.find((x) => x.id === start.templateId) : undefined;
+  const [family, setFamily] = useState<Family>(startT?.family ?? "Classic");
+  const [id, setId] = useState<string>(startT?.id ?? SOCIAL_TEMPLATES[0].id);
+  const [valuesById, setValuesById] = useState<Record<string, FieldValues>>(startT && start ? { [startT.id]: start.values } : {});
   const [slideIx, setSlideIx] = useState(0);
   const [coachIn, setCoachIn] = useState<CoachInput>({ name: "", role: "Profit Coach", link: "", avatar: null, cut: null });
   const [busy, setBusy] = useState<null | "attach" | "download">(null);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const exportRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [brief, setBrief] = useState("");
+  const [writing, setWriting] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -119,22 +96,27 @@ export function TemplateStudio({ open, onClose, onAttach }: Props) {
 
   const setValue = (key: string, value: string) => setValuesById((all) => ({ ...all, [t.id]: { ...values, [key]: value } }));
 
-  async function makeFiles(): Promise<{ kind: "images" | "document"; files: File[] }> {
-    setExporting(true);
+  async function writeWithAva() {
+    if (!brief.trim() || writing) return;
+    setWriting(true);
+    setError(null);
     try {
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const nodes = exportRefs.current.slice(0, slides.length).filter(Boolean) as HTMLDivElement[];
-      for (const n of nodes) await imagesReady(n);
-      const pngs: Blob[] = [];
-      for (const n of nodes) pngs.push(await frameToPng(n, t.w, t.h));
-      const base = `${t.code || "post"}-${t.id}`.toLowerCase();
-      if (pngs.length > 1) {
-        const pdf = await pngsToPdf(pngs, t.w, t.h);
-        return { kind: "document", files: [new File([pdf], `${base}.pdf`, { type: "application/pdf" })] };
-      }
-      return { kind: "images", files: [new File([pngs[0]], `${base}.png`, { type: "image/png" })] };
+      const headers = await getCoachAuthHeaders(impersonatingCoachId);
+      if (!headers) throw new Error("Please sign in again.");
+      const res = await fetch("/api/coach/social-templates/fill", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ brief, title: t.name, fields: t.fields }),
+      });
+      const b = (await res.json().catch(() => ({}))) as { values?: FieldValues; error?: string };
+      if (!res.ok || !b.values) throw new Error(b.error || "Ava couldn't write the words just now.");
+      const filled = b.values;
+      setValuesById((all) => ({ ...all, [t.id]: { ...(all[t.id] ?? defaultValues(t)), ...filled } }));
+      setSlideIx(0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ava couldn't write the words just now.");
     } finally {
-      setExporting(false);
+      setWriting(false);
     }
   }
 
@@ -142,10 +124,10 @@ export function TemplateStudio({ open, onClose, onAttach }: Props) {
     setBusy(kind);
     setError(null);
     try {
-      const out = await makeFiles();
+      const out = await makeDesignFiles(t, coach, values);
       if (kind === "download") saveFile(out.files[0], out.files[0].name);
       else if (onAttach) {
-        await onAttach(out);
+        await onAttach({ ...out, design: { templateId: t.id, values, coach } });
         onClose();
       }
     } catch (e) {
@@ -234,6 +216,22 @@ export function TemplateStudio({ open, onClose, onAttach }: Props) {
 
         {/* Words */}
         <div className="flex max-h-[62vh] flex-col gap-3 overflow-y-auto pr-1">
+          {t.fields.length ? (
+            <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-2">
+              <span className="text-kicker font-semibold uppercase text-sky-700">Ava writes it</span>
+              <textarea
+                value={brief}
+                rows={3}
+                placeholder="Say what the post is about, or paste your post"
+                onChange={(e) => setBrief(e.target.value)}
+                className={fieldClass("textarea", "normal", "mt-1 bg-white")}
+              />
+              <button type="button" onClick={() => void writeWithAva()} disabled={!brief.trim() || writing} className={buttonClass("main", "small", "mt-2")}>
+                {writing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {writing ? "Writing…" : "Write the words"}
+              </button>
+            </div>
+          ) : null}
           {t.fields.map((f) => (
             <label key={f.key} className="block">
               <span className="text-kicker font-semibold uppercase text-slate-500">{f.label}</span>
@@ -285,14 +283,6 @@ export function TemplateStudio({ open, onClose, onAttach }: Props) {
         ) : null}
       </div>
 
-      {/* Full-size copies, only while making the files */}
-      {exporting ? (
-        <div aria-hidden="true" style={{ position: "fixed", left: -30000, top: 0, pointerEvents: "none" }}>
-          {slides.map((s, i) => (
-            <Frame key={s.id} t={t} slide={s} coach={coach} values={values} frameRef={(el) => { exportRefs.current[i] = el; }} />
-          ))}
-        </div>
-      ) : null}
     </Modal>
   );
 }

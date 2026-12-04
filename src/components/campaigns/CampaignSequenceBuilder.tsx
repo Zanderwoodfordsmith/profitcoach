@@ -461,6 +461,8 @@ function StepDiscloseButton({
   );
 }
 
+const PEOPLE_CARD_NAMES = 6;
+
 const INVITE_FUNNEL_SEGMENTS: Array<{
   slice: InviteFunnelSlice;
   phrase: string;
@@ -483,12 +485,82 @@ const INVITE_FUNNEL_SEGMENTS: Array<{
   },
 ];
 
-function funnelNameLine(count: number, names: string[]): string | null {
-  if (count <= 0 || names.length === 0) return null;
-  const shown = names.slice(0, 4);
-  const extra = count - shown.length;
-  if (extra > 0) return `${shown.join(", ")} +${extra} more`;
-  return shown.join(", ");
+function nameInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  if (words.length === 0) return "?";
+  return words
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+}
+
+/**
+ * The white hover card for a people count: who is there, one name per line,
+ * and how to see everyone (the count itself opens the full list).
+ * `showClass` must be a literal group-hover class so Tailwind keeps it.
+ */
+function PeopleHoverCard({
+  title,
+  subtitle,
+  count,
+  names,
+  showClass,
+  positionClass = "left-1/2 -translate-x-1/2",
+  style,
+}: {
+  title: string;
+  subtitle?: string | null;
+  count: number;
+  names: string[];
+  showClass: string;
+  positionClass?: string;
+  style?: React.CSSProperties;
+}) {
+  const shown = count > 0 ? names.slice(0, PEOPLE_CARD_NAMES) : [];
+  const more = count - shown.length;
+  return (
+    <span
+      role="tooltip"
+      style={style}
+      className={`pointer-events-none absolute bottom-full z-40 mb-2 hidden w-72 overflow-hidden rounded-lg border border-slate-200 bg-white text-left font-normal shadow-lg ${positionClass} ${showClass}`}
+    >
+      <span
+        aria-hidden
+        className="block h-1 w-full bg-gradient-to-r from-sky-800 via-sky-500 to-sky-300"
+      />
+      <span className="block px-4 pb-3 pt-3">
+        <span className="block text-sm font-semibold leading-snug text-slate-800">
+          {title}
+        </span>
+        {subtitle ? (
+          <span className="mt-0.5 block text-caption text-slate-500">
+            {subtitle}
+          </span>
+        ) : null}
+        {shown.length > 0 ? (
+          <span className="mt-2.5 block space-y-1.5">
+            {shown.map((name, i) => (
+              <span key={`${name}-${i}`} className="flex min-w-0 items-center gap-2.5">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-caption font-semibold text-slate-600">
+                  {nameInitials(name)}
+                </span>
+                <span className="min-w-0 truncate text-sm font-medium text-slate-700">
+                  {name}
+                </span>
+              </span>
+            ))}
+          </span>
+        ) : null}
+        {count > 0 ? (
+          <span className="mt-3 block border-t border-slate-100 pt-2.5 text-caption font-semibold text-[#0c5290]">
+            {more > 0 ? `+${more.toLocaleString("en-GB")} more · ` : ""}
+            {count === 1 ? "Click to open" : `Click to see all ${count.toLocaleString("en-GB")}`}
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
 }
 
 function InviteFunnelBar({
@@ -501,17 +573,26 @@ function InviteFunnelBar({
   onOpenSlice: (slice: InviteFunnelSlice, title: string) => void;
 }) {
   if (invite.total <= 0) return null;
+  // Tooltips sit on the whole bar, not on their segment, so a thin segment at
+  // either end can't push its tooltip off the card (under the sidebar, SUP-0734).
+  // Each one slides along the bar in step with its segment's middle.
+  const shownTotal = INVITE_FUNNEL_SEGMENTS.reduce(
+    (sum, s) => sum + Math.max(0, invite[s.slice]),
+    0,
+  );
+  let before = 0;
   return (
     <div
-      className={`flex h-2 w-full ${roundBottom ? "rounded-b-2xl" : ""}`}
+      className={`relative flex h-2 w-full ${roundBottom ? "rounded-b-2xl" : ""}`}
       role="img"
       aria-label={`${invite.connected} connected, ${invite.waiting} waiting, ${invite.remaining} not sent yet`}
     >
       {INVITE_FUNNEL_SEGMENTS.map((segment) => {
         const count = invite[segment.slice];
         if (count <= 0) return null;
-        const names = funnelNameLine(count, invite.names[segment.slice]);
         const title = `${count} ${segment.phrase}`;
+        const middle = ((before + count / 2) / shownTotal) * 100;
+        before += count;
         return (
           <button
             key={segment.slice}
@@ -519,21 +600,18 @@ function InviteFunnelBar({
             style={{ flex: count }}
             aria-label={title}
             onClick={() => onOpenSlice(segment.slice, title)}
-            className={`group/seg relative min-w-[8px] ${segment.className} ${
+            className={`group/seg min-w-[8px] ${segment.className} ${
               roundBottom ? "first:rounded-bl-2xl last:rounded-br-2xl" : ""
             } focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c5290]/50`}
           >
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-max max-w-[16rem] -translate-x-1/2 rounded-md bg-slate-900 px-2 py-1.5 text-left text-caption font-medium leading-snug text-white shadow-sm group-hover/seg:block"
-            >
-              <span className="block">{title}</span>
-              {names ? (
-                <span className="mt-0.5 block font-normal text-white/80">
-                  {names}
-                </span>
-              ) : null}
-            </span>
+            <PeopleHoverCard
+              title={`${count.toLocaleString("en-GB")} ${segment.phrase}`}
+              count={count}
+              names={invite.names[segment.slice]}
+              showClass="group-hover/seg:block group-focus-visible/seg:block"
+              positionClass=""
+              style={{ left: `${middle}%`, transform: `translateX(-${middle}%)` }}
+            />
           </button>
         );
       })}
@@ -960,7 +1038,6 @@ function QueueRow({
   onOpenLeads: () => void;
 }) {
   const empty = count <= 0;
-  const nameLine = funnelNameLine(count, names);
   return (
     <div className="flex items-center gap-2 px-2">
       <span className="h-px min-w-4 flex-1 bg-slate-200" aria-hidden />
@@ -977,25 +1054,20 @@ function QueueRow({
               ? "Nobody is waiting to receive a connection request"
               : `${count} waiting to receive a connection request. Open the queue.`
           }
-          className="group/queue relative inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-caption font-semibold tabular-nums text-slate-600 hover:text-slate-800"
+          className="group/queue relative inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-slate-700 hover:bg-slate-100 hover:text-slate-900"
         >
-          <User className="h-3.5 w-3.5" aria-hidden />
-          {count}
-          <span
-            role="tooltip"
-            className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-max max-w-[16rem] -translate-x-1/2 rounded-md bg-slate-900 px-2 py-1.5 text-left text-caption font-medium leading-snug text-white shadow-sm group-hover/queue:block"
-          >
-            <span className="block">
-              {empty
+          <User className="h-4 w-4" aria-hidden />
+          {count.toLocaleString("en-GB")}
+          <PeopleHoverCard
+            title={
+              empty
                 ? "Add prospects and they wait here until a connection request goes out"
-                : `${count} waiting for a connection request`}
-            </span>
-            {nameLine ? (
-              <span className="mt-0.5 block font-normal text-white/80">
-                {nameLine}
-              </span>
-            ) : null}
-          </span>
+                : `${count.toLocaleString("en-GB")} waiting for a connection request`
+            }
+            count={count}
+            names={names}
+            showClass="group-hover/queue:block group-focus-visible/queue:block"
+          />
         </button>
       </div>
       <span className="h-px min-w-4 flex-[0.8] bg-slate-200" aria-hidden />
@@ -1014,7 +1086,6 @@ function InviteWaitingChip({
   onOpen: () => void;
 }) {
   const empty = count <= 0;
-  const nameLine = funnelNameLine(count, names);
   return (
     <button
       type="button"
@@ -1024,25 +1095,21 @@ function InviteWaitingChip({
           ? "No connection requests waiting for a response"
           : `${count} connection request${count === 1 ? "" : "s"} waiting for a response`
       }
-      className="group/invwait relative inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-caption font-semibold tabular-nums text-amber-800 hover:text-amber-950"
+      className="group/invwait relative inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-amber-800 hover:bg-amber-50 hover:text-amber-950"
     >
-      <UserPlus className="h-3.5 w-3.5" aria-hidden />
-      {count}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-max max-w-[16rem] -translate-x-1/2 rounded-md bg-slate-900 px-2 py-1.5 text-left text-caption font-medium leading-snug text-white shadow-sm group-hover/invwait:block"
-      >
-        <span className="block">
-          {empty
+      <UserPlus className="h-4 w-4" aria-hidden />
+      {count.toLocaleString("en-GB")}
+      <PeopleHoverCard
+        title={
+          empty
             ? "No pending connection requests"
-            : `${count} waiting for them to accept`}
-        </span>
-        {nameLine ? (
-          <span className="mt-0.5 block font-normal text-white/80">
-            {nameLine}
-          </span>
-        ) : null}
-      </span>
+            : `${count.toLocaleString("en-GB")} waiting for them to accept`
+        }
+        count={count}
+        names={names}
+        showClass="group-hover/invwait:block group-focus-visible/invwait:block"
+        positionClass="right-0"
+      />
     </button>
   );
 }
@@ -1059,7 +1126,6 @@ function WaitPeopleChip({
   onOpenLeads: () => void;
 }) {
   const empty = count <= 0;
-  const nameLine = funnelNameLine(count, names);
   return (
     <button
       type="button"
@@ -1071,28 +1137,21 @@ function WaitPeopleChip({
               nextLabel ? `, next ${nextLabel}` : ""
             }`
       }
-      className="group/waitn relative inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-caption font-semibold tabular-nums text-slate-600 hover:text-slate-800"
+      className="group/waitn relative inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-sm font-semibold tabular-nums text-slate-700 hover:bg-slate-100 hover:text-slate-900"
     >
-      <User className="h-3.5 w-3.5" aria-hidden />
-      {count}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-max max-w-[16rem] -translate-x-1/2 rounded-md bg-slate-900 px-2 py-1.5 text-left text-caption font-medium leading-snug text-white shadow-sm group-hover/waitn:block"
-      >
-        <span className="block">
-          {empty ? "Nobody waiting yet" : `${count} waiting for the next send`}
-        </span>
-        {!empty && nextLabel ? (
-          <span className="mt-0.5 block font-normal text-white/80">
-            Next {nextLabel}
-          </span>
-        ) : null}
-        {nameLine ? (
-          <span className="mt-0.5 block font-normal text-white/80">
-            {nameLine}
-          </span>
-        ) : null}
-      </span>
+      <User className="h-4 w-4" aria-hidden />
+      {count.toLocaleString("en-GB")}
+      <PeopleHoverCard
+        title={
+          empty
+            ? "Nobody waiting yet"
+            : `${count.toLocaleString("en-GB")} waiting for the next send`
+        }
+        subtitle={!empty && nextLabel ? `Next ${nextLabel}` : null}
+        count={count}
+        names={names}
+        showClass="group-hover/waitn:block group-focus-visible/waitn:block"
+      />
     </button>
   );
 }

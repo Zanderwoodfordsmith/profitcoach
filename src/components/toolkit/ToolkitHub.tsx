@@ -20,6 +20,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
 import { ProgrammeBrochureCard } from "./ProgrammeBrochure";
+import { TemplateStudio } from "@/components/socialTemplates/TemplateStudio";
 import { TOOLKIT_VIEWS, type ToolkitGraphicsView } from "./ToolkitTabs";
 
 type ToolkitDetails = {
@@ -73,6 +74,7 @@ export function ToolkitHub({ view }: { view: ToolkitGraphicsView }) {
   const [coach, setCoach] = useState<PrintCoach>(PLACEHOLDER_COACH as PrintCoach);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [eventName, setEventName] = useState("Profit Workshop");
+  const [studioOpen, setStudioOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,6 +134,21 @@ export function ToolkitHub({ view }: { view: ToolkitGraphicsView }) {
 
       {view === "brochure" ? (
         <ProgrammeBrochureCard pack={details?.brochure ?? null} pathname={pathname} />
+      ) : null}
+
+      {view === "social" ? (
+        <section className="flex max-w-3xl flex-wrap items-center gap-4 rounded-lg border border-sky-200 bg-sky-50/60 p-4">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-slate-900">Post templates</p>
+            <p className="text-sm text-slate-600">
+              Over 70 designs with your name and photo: single posts, carousels and stories. Change the words, or let Ava write them, then download.
+            </p>
+          </div>
+          <button type="button" onClick={() => setStudioOpen(true)} className={buttonClass("main", "normal")}>
+            Open the templates
+          </button>
+          <TemplateStudio open={studioOpen} onClose={() => setStudioOpen(false)} />
+        </section>
       ) : null}
 
       {personalGroup ? (

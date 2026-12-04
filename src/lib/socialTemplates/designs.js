@@ -342,8 +342,8 @@ LEVELS.forEach((L, i) => add(`car-levels-${i + 2}`, "Carousel: 5 Levels (Classic
   <div class="abs" style="left:66px;top:190px;filter:drop-shadow(0 18px 30px ${tint(LV[L.n], 0.45)})">${hex(230, LV[L.n], L.n)}</div>
   <div class="abs" style="left:80px;top:470px;font-size:30px;font-weight:700;color:${LV[L.n]}">Level ${L.n} of 5</div>
   <div class="abs h b" style="left:76px;top:516px;font-size:132px">${L.name}</div>
-  <div class="abs" style="left:80px;top:690px;width:900px;font-size:44px;line-height:1.35;color:${C.slate6}">${L.line}</div>
-  <div class="abs" style="left:80px;right:80px;top:900px;background:${tint(LV[L.n], 0.09)};border-radius:8px;padding:34px 38px"><div style="font-size:28px;font-weight:800;margin-bottom:14px">You're here if</div>${L.here.map((t) => `<div class="row" style="gap:16px;font-size:34px;padding:8px 0">${ic("check", 32, LV[L.n], 3)}${t}</div>`).join("")}</div>
+  <div class="abs" style="left:80px;top:690px;width:900px;font-size:44px;line-height:1.35;color:${C.slate6}">${X(v[`l${L.n}line`] ?? L.line)}</div>
+  <div class="abs" style="left:80px;right:80px;top:900px;background:${tint(LV[L.n], 0.09)};border-radius:8px;padding:34px 38px"><div style="font-size:28px;font-weight:800;margin-bottom:14px">You're here if</div>${(v[`l${L.n}here`] != null ? LN(v[`l${L.n}here`]) : L.here.map(esc)).slice(0, 3).map((t) => `<div class="row" style="gap:16px;font-size:34px;padding:8px 0">${ic("check", 32, LV[L.n], 3)}${t}</div>`).join("")}</div>
   <div class="abs row" style="left:80px;right:80px;bottom:60px;justify-content:space-between">${by(c, { size: 54, sub: false })}${logo(false, 28)}</div>
 </div>`));
 add("car-levels-7", "Carousel: 5 Levels (Classic)", "7 Call to action", 1080, 1350, (c, v) => `<div class="f band" style="${grid}">
@@ -613,7 +613,7 @@ add("native-search", "Native", "Search bar", 1080, 1080, (c, v) => `<div class="
   <div class="abs" style="left:80px;top:80px">${logo(false, 30)}</div>
   <div class="abs" style="left:90px;right:90px;top:330px;border-radius:40px;box-shadow:0 4px 20px rgba(13,31,49,.14);background:#fff">
     <div class="row" style="gap:22px;padding:28px 36px;font-size:36px"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="${C.slate}" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>${X(v.query)}<span style="width:3px;height:42px;background:${C.ink};margin-left:-14px"></span></div>
-    <div style="border-top:1px solid ${C.line};padding:10px 0 18px">${LN(v.suggestions).slice(0, 5).map((t) => `<div class="row" style="gap:22px;padding:16px 36px;font-size:30px;color:${C.slate6}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${C.slate}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>${t.startsWith(X(v.query)) ? X(v.query) + "<b style='color:" + C.ink + "'>" + t.slice(X(v.query).length) + "</b>" : t}</span></div>`).join("")}</div>
+    <div style="border-top:1px solid ${C.line};padding:10px 0 18px">${LN(v.suggestions).slice(0, 5).map((t) => `<div class="row" style="gap:22px;padding:16px 36px;font-size:30px;color:${C.slate6}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${C.slate}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>${t}</span></div>`).join("")}</div>
   </div>
   <div class="abs h" style="left:90px;right:90px;top:150px;font-size:54px"><span class="lite" style="color:${C.slate}">${X(v.kicker)}</span></div>
   <div class="abs h b" style="left:90px;right:90px;bottom:170px;font-size:50px">${X(v.answer)}</div>
@@ -656,7 +656,7 @@ PILLARS.forEach(([name, key, line, idx], i) => add(`car-pillars-${i + 2}`, "Caro
   <div class="abs" style="left:0;right:0;top:0;height:420px;background:${key === "vision" ? "linear-gradient(120deg,#08396a,#1a6fb8)" : key === "velocity" ? `linear-gradient(120deg,${C.velocity},${C.sky})` : "linear-gradient(120deg,#0a7fa6,#17abd6)"}"></div>
   <div class="abs row" style="left:80px;right:80px;top:80px;justify-content:space-between;color:#fff"><span style="font-size:28px;font-weight:700">Pillar ${i + 1} of 3</span><span style="font-size:24px;opacity:.8">${i + 2} / 6</span></div>
   <div class="abs h b" style="left:76px;top:160px;font-size:140px;color:#fff">${name}</div>
-  <div class="abs" style="left:80px;top:330px;font-size:38px;color:rgba(255,255,255,.88)">${line}</div>
+  <div class="abs" style="left:80px;top:330px;font-size:38px;color:rgba(255,255,255,.88)">${v[`p${i + 1}line`] != null ? X(v[`p${i + 1}line`]) : line}</div>
   <div class="abs col" style="left:80px;right:80px;top:470px;gap:30px">${idx.map((a) => `<div style="background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(13,31,49,.06)"><div class="row" style="justify-content:space-between;background:${tint(C[key], 0.1)};padding:12px 26px;font-size:22px;font-weight:800;color:${C[key]}">Step ${a + 1}${ic("arrow", 22, C[key])}</div><div style="padding:30px 26px"><div class="b" style="font-size:44px">${AREAS[a][0]}</div><div class="row" style="gap:12px;font-size:29px;color:${C.slate6};margin-top:8px">${SHIFTS[a][0]} ${ic("arrow", 24, C.slate)} <b style="color:${C.ink}">${SHIFTS[a][1]}</b></div></div></div>`).join("")}</div>
   <div class="abs row" style="left:80px;right:80px;bottom:56px;justify-content:space-between">${by(c, { size: 54, sub: false })}${logo(false, 28)}</div>
 </div>`));
@@ -769,6 +769,17 @@ add("classic-step", "Classic", "Step card", 1080, 1080, (c, v) => {
   <div class="abs row" style="left:80px;bottom:150px;gap:10px">${AREAS.map((_, i) => `<span style="width:${i === n - 1 ? 60 : 30}px;height:10px;border-radius:5px;background:${i === n - 1 ? C[key] : C.mist}"></span>`).join("")}</div>
   <div class="abs" style="left:80px;bottom:60px">${by(c, { size: 56 })}</div>
 </div>`;
+});
+// 5 Levels carousel: each level slide's words can change; the level names stay (brand canon).
+LEVELS.forEach((L) => {
+  FIELD_OVERRIDES[`car-levels-${L.n + 1}`] = [
+    { key: `l${L.n}line`, label: `Level ${L.n} (${L.name}), line`, kind: "text", default: L.line },
+    { key: `l${L.n}here`, label: `Level ${L.n}, you're here if (one per line)`, kind: "lines", default: L.here.join("\n") },
+  ];
+});
+// 3 Pillars carousel: the line under each pillar can change; names and steps stay (brand canon).
+PILLARS.forEach(([name, , line], i) => {
+  FIELD_OVERRIDES[`car-pillars-${i + 2}`] = [{ key: `p${i + 1}line`, label: `${name}, line`, kind: "text", default: line }];
 });
 FIELD_OVERRIDES["classic-step"] = [
   { key: "step", label: "Step", kind: "select", default: "4", options: AREAS.map(([n], i) => [String(i + 1), `${i + 1} ${n}`]) },
@@ -2160,6 +2171,28 @@ export const FIELD_SPEC = {
 }
 ]
 };
+// Lines that started blank (and fell back to a standard line) now start with that line, so
+// they can be typed on the slide. Picking another level, pillar or step brings its own line.
+function fillFrom(id, selKey, lineKey, map) {
+  const list = FIELD_OVERRIDES[id] ?? FIELD_SPEC[id];
+  const sel = list?.find((f) => f.key === selKey);
+  const line = list?.find((f) => f.key === lineKey);
+  if (!sel || !line) return;
+  sel.fills = { ...(sel.fills || {}), [lineKey]: map };
+  line.default = map[sel.default] ?? "";
+  delete line.placeholder;
+}
+fillFrom("classic-level", "level", "line", Object.fromEntries(LEVELS.map((L) => [String(L.n), L.line])));
+fillFrom("classic-pillar", "pillar", "line", Object.fromEntries(Object.entries(PILLAR_INFO).map(([k, P]) => [k, P.line])));
+fillFrom("classic-step", "step", "line", Object.fromEntries(AREAS.map((_, i) => [String(i + 1), AREA_EXPLAINERS[i + 1]])));
+for (const [id, key, link] of [["classic-event-square", "eventLink", "theprofitcoach.com/workshop"], ["classic-event-wide", "eventLink", "theprofitcoach.com/workshop"], ["classic-replay", "replayLink", "theprofitcoach.com/replay"]]) {
+  const f = FIELD_SPEC[id]?.find((x) => x.key === key);
+  if (f) {
+    f.default = link;
+    delete f.placeholder;
+  }
+}
+
 /** @type {any[]} */
 const DESIGNS = T;
 export { DESIGNS, FIELD_OVERRIDES };

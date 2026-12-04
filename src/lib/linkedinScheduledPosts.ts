@@ -182,9 +182,9 @@ export async function publishStoredLinkedInPost(opts: {
     );
     if (!uploaded.ok) return uploaded;
     documentUrn = uploaded.documentUrn;
+    // LinkedIn shows this as the carousel's title, so drop the file extension.
     documentTitle =
-      doc.filename ||
-      doc.path.split("/").pop() ||
+      (doc.filename || doc.path.split("/").pop() || "").replace(/\.(pdf|docx?|pptx?)$/i, "").trim() ||
       "Document";
   } else if (opts.postType === "image" || opts.postType === "multi_image") {
     for (const item of opts.media) {

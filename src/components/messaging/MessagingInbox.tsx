@@ -135,6 +135,7 @@ import { ReplySnippetPicker } from "@/components/messaging/ReplySnippetPicker";
 import { ReplyDispositionBar } from "@/components/messaging/ReplyDispositionBar";
 import { AvaDraftBar } from "@/components/messaging/AvaDraftBar";
 import { ReplyCopilotButton } from "@/components/messaging/ReplyCopilotButton";
+import { ReplyStyleButton } from "@/components/messaging/ReplyStyleButton";
 import { ScorecardInsertButtons } from "@/components/messaging/ScorecardInsertButtons";
 import {
   ScheduledMessageCard,
@@ -6422,11 +6423,14 @@ export function MessagingInbox({
                         } ${composerExpanded ? "min-h-0 flex-1" : ""}`}
                       />
                       {replyChannel !== "comment" ? (
-                        <ReplyCopilotButton
-                          loading={copilotLoading}
-                          disabled={scheduleSending}
-                          onClick={() => void suggestReply()}
-                        />
+                        <>
+                          <ReplyStyleButton getHeaders={authHeaders} />
+                          <ReplyCopilotButton
+                            loading={copilotLoading}
+                            disabled={scheduleSending}
+                            onClick={() => void suggestReply()}
+                          />
+                        </>
                       ) : null}
                     </div>
 

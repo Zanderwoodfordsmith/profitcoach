@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Pencil } from "lucide-react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { OutlinedTextField } from "@/components/settings/OutlinedFormField";
-import { ProfileFieldRow } from "@/components/settings/ProfileFormLayout";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 
@@ -166,9 +165,12 @@ export function AccountEmailPasswordFields({
     setShowPassword(false);
   }
 
+  const pencilClass =
+    "shrink-0 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700";
+
   const emailRow = (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <p className="min-w-0 break-all text-sm text-slate-800">{email ?? "—"}</p>
+    <div className="flex min-w-0 items-center gap-1.5">
+      <p className="min-w-0 truncate text-sm text-slate-600">{email ?? "—"}</p>
       <button
         type="button"
         onClick={() => {
@@ -176,15 +178,17 @@ export function AccountEmailPasswordFields({
           setNewEmail(email ?? "");
           setEmailOpen(true);
         }}
-        className={outlineButtonClass(false)}
+        className={pencilClass}
+        aria-label="Change email"
+        title="Change email"
       >
-        Change email
+        <Pencil className="h-3.5 w-3.5" aria-hidden />
       </button>
     </div>
   );
 
   const passwordRow = (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex min-w-0 items-center gap-1.5">
       <p className="text-sm text-slate-600">••••••••</p>
       <button
         type="button"
@@ -193,9 +197,11 @@ export function AccountEmailPasswordFields({
           setShowPassword(false);
           setPwdOpen(true);
         }}
-        className={outlineButtonClass(false)}
+        className={pencilClass}
+        aria-label="Change password"
+        title="Change password"
       >
-        Change password
+        <Pencil className="h-3.5 w-3.5" aria-hidden />
       </button>
     </div>
   );
@@ -219,13 +225,19 @@ export function AccountEmailPasswordFields({
   }
 
   return (
-    <div className={`${layout === "minimal" ? "space-y-0" : "max-w-md space-y-6"} ${className}`}>
+    <div
+      className={`${
+        layout === "minimal"
+          ? "grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5"
+          : "max-w-md space-y-6"
+      } ${className}`}
+    >
       {layout === "minimal" ? (
         <>
-          <ProfileFieldRow label="Email">{emailRow}</ProfileFieldRow>
-          <ProfileFieldRow label="Password" last>
-            {passwordRow}
-          </ProfileFieldRow>
+          <span className="text-xs font-medium text-slate-500">Email</span>
+          {emailRow}
+          <span className="text-xs font-medium text-slate-500">Password</span>
+          {passwordRow}
         </>
       ) : (
         <>

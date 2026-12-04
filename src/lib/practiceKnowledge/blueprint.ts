@@ -670,7 +670,7 @@ const GROUPS: BlueprintGroup[] = [
             feeds: "Your prospect list",
             fields: [
               { path: "market.list_sectors", label: "What their business does", kind: "list", required: true, example: "Independent gyms\nPadel, tennis and squash clubs\nClimbing centres", help: "The kinds of business to search for, one per line, in the words owners use about themselves. Each line can become its own list." },
-              { path: "market.list_size", label: "How big", kind: "text", required: true, example: "£1m to £20m, 1 to 200 staff", help: "Turnover and staff. Many owners never link their staff to the company page, so we also search the size band below." },
+              { path: "market.list_size", label: "How big", kind: "text", required: true, example: "Best: 11 to 50 staff, £2m to £20m turnover. Good: 51 to 200 staff. OK: 1 to 10 staff, or £1m to £2m", help: "Turnover and staff. Many owners never link their staff to the company page, so we also search the size band below." },
               { path: "market.list_where", label: "Where", kind: "text", example: "United Kingdom", help: "Country or region. Left blank, we search the UK." },
               { path: "market.buyer_roles", label: "Job titles", kind: "list", example: "Owner\nFounder\nManaging Director\nCommercial Director", help: "Who says yes to hiring you. Owner, founder, CEO and MD are always searched; add any others." },
               { path: "market.list_leave_out", label: "Leave out", kind: "list", example: "Franchises and big chains\nCouncil-run leisure centres\nAnyone you already compete with", help: "Kinds of business to leave off the list." },

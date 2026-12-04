@@ -198,6 +198,10 @@ export function ProfileIdentityCard({
   onChangeMapPin,
   onClearMapPin,
   locationGeocodedManual,
+  bio,
+  onBioChange,
+  footer,
+  account,
 }: {
   avatar: React.ReactNode;
   firstName: string;
@@ -215,6 +219,13 @@ export function ProfileIdentityCard({
   onChangeMapPin?: () => void;
   onClearMapPin?: () => void;
   locationGeocodedManual?: boolean;
+  /** Community bio, shown under the name. */
+  bio: string;
+  onBioChange: (value: string) => void;
+  /** Shown under the name block, e.g. LinkedIn. */
+  footer?: React.ReactNode;
+  /** Its own section at the bottom of the box: email, mobile, password. */
+  account?: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -226,7 +237,7 @@ export function ProfileIdentityCard({
 
   return (
     <ProfileSectionCard>
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-5 py-1">
         {avatar}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
@@ -249,7 +260,7 @@ export function ProfileIdentityCard({
               </div>
             ) : (
               <div className="min-w-0">
-                <h2 className="truncate text-base font-semibold text-slate-900">
+                <h2 className="truncate text-xl font-semibold text-slate-900">
                   {displayName}
                 </h2>
                 {business ? (
@@ -267,11 +278,13 @@ export function ProfileIdentityCard({
                   impersonatingCoachId={impersonatingCoachId}
                   editing={false}
                 />
-                {!business && !loc ? (
-                  <p className="text-sm text-slate-400">
-                    Tap edit to add your details
+                {bio.trim() ? (
+                  <p className="mt-2 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                    {bio.trim()}
                   </p>
-                ) : null}
+                ) : (
+                  <p className="mt-2 text-sm text-slate-400">No bio yet.</p>
+                )}
               </div>
             )}
             <button
@@ -299,6 +312,13 @@ export function ProfileIdentityCard({
                 onChange={(e) => onLocationChange(e.target.value)}
                 placeholder="City, region, country"
                 autoComplete="address-level2"
+              />
+              <ProfileMinimalTextarea
+                id="community_bio"
+                rows={4}
+                value={bio}
+                onChange={(e) => onBioChange(e.target.value)}
+                placeholder="A short bio. Shown in the community and on the members map."
               />
               {onChangeMapPin ? (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption">
@@ -339,8 +359,15 @@ export function ProfileIdentityCard({
               </div>
             </div>
           ) : null}
+          {footer ? <div className="mt-3">{footer}</div> : null}
         </div>
       </div>
+      {account ? (
+        <div className="-mx-5 mt-4 border-t border-slate-100 px-5 pt-3">
+          <h3 className="mb-2 text-sm font-semibold text-slate-900">Account</h3>
+          {account}
+        </div>
+      ) : null}
     </ProfileSectionCard>
   );
 }

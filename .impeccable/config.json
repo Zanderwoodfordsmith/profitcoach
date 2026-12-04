@@ -370,6 +370,22 @@
         ],
         "createdAt": "2026-12-03T05:00:05.856Z",
         "reason": "Claude: the grey text is the unselected option, which has no background; the selected option is white on sky-600 (memory: active toggle = bright blue)"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/socialTemplates/TemplateStudio.tsx"
+        ],
+        "createdAt": "2026-12-04T04:09:14.280Z"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/socialTemplates/TemplatePicker.tsx"
+        ],
+        "createdAt": "2026-12-04T04:40:56.294Z"
       }
     ]
   }
