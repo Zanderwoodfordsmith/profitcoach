@@ -2470,60 +2470,59 @@ export function CampaignPoolHub({
           />
         </td>
         <td className="overflow-hidden py-2.5 pl-1 pr-3">
-          <div className="flex min-w-0 items-center gap-3">
+          {/* The whole cell (photo, name, title, business) opens the card, not just the name. */}
+          <LeadHoverCard
+            className="flex min-w-0 items-center gap-3"
+            load={loadLeadCard}
+            person={{
+              name: displayName,
+              linkedinUrl: row.linkedin_url,
+              website: row.website,
+              role: row.job_title,
+              company: row.company,
+              location: row.location,
+              industry: row.industry,
+              teamSize: row.team_size,
+              fit: row.fit
+                ? { label: fitOption(row.fit).short, tone: fitOption(row.fit).tone, why: row.fit_why }
+                : null,
+            }}
+          >
             <ProspectTableAvatar name={displayName} />
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <LeadHoverCard
-                className="flex min-w-0"
-                load={loadLeadCard}
-                person={{
-                  name: displayName,
-                  linkedinUrl: row.linkedin_url,
-                  website: row.website,
-                  role: row.job_title,
-                  company: row.company,
-                  location: row.location,
-                  industry: row.industry,
-                  teamSize: row.team_size,
-                  fit: row.fit
-                    ? { label: fitOption(row.fit).short, tone: fitOption(row.fit).tone, why: row.fit_why }
-                    : null,
-                }}
-              >
-                {row.contact_id ? (
-                  <Link
-                    href={poolPersonHref(row.contact_id, isAdmin)}
-                    prefetch
-                    className="min-w-0 truncate text-left text-sm font-medium text-[#0c5290] hover:underline"
-                    title={`Open ${displayName}`}
-                    onPointerDown={() => {
-                      const contactId = row.contact_id;
-                      if (contactId) prefetchProspectOpen(contactId, impersonatingCoachId);
-                    }}
-                  >
-                    {displayName}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    className={`min-w-0 truncate text-left text-sm font-medium ${
-                      canOpen
-                        ? "text-[#0c5290] hover:underline"
-                        : "cursor-default text-slate-900"
-                    }`}
-                    title={
-                      canOpen
-                        ? `Open ${displayName}`
-                        : "Add LinkedIn, email, or phone to open"
-                    }
-                    disabled={actionBusy || !canOpen}
-                    onClick={() => openPoolPerson(row)}
-                  >
-                    {displayName}
-                  </button>
-                )}
-              </LeadHoverCard>
+              {row.contact_id ? (
+                <Link
+                  href={poolPersonHref(row.contact_id, isAdmin)}
+                  prefetch
+                  className="min-w-0 truncate text-left text-sm font-medium text-[#0c5290] hover:underline"
+                  title={`Open ${displayName}`}
+                  onPointerDown={() => {
+                    const contactId = row.contact_id;
+                    if (contactId) prefetchProspectOpen(contactId, impersonatingCoachId);
+                  }}
+                >
+                  {displayName}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className={`min-w-0 truncate text-left text-sm font-medium ${
+                    canOpen
+                      ? "text-[#0c5290] hover:underline"
+                      : "cursor-default text-slate-900"
+                  }`}
+                  title={
+                    canOpen
+                      ? `Open ${displayName}`
+                      : "Add LinkedIn, email, or phone to open"
+                  }
+                  disabled={actionBusy || !canOpen}
+                  onClick={() => openPoolPerson(row)}
+                >
+                  {displayName}
+                </button>
+              )}
               <OtherCoachesIcon contact={otherCoachFor(row.linkedin_url)} />
               {!columnVisibility.linkedin ? (
                 row.linkedin_url ? (
@@ -2603,7 +2602,7 @@ export function CampaignPoolHub({
                 companyWebsite={website}
               />
             </div>
-          </div>
+          </LeadHoverCard>
         </td>
         {shownColumnOptions.map((option) => (
           <td key={option.key} className="overflow-hidden px-3 py-2.5 text-sm text-slate-700">

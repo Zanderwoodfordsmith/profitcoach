@@ -35,15 +35,15 @@ export const CAMPAIGN_HANDOFFS: CampaignHandoff[] = [
   {
     id: "connection",
     section: "campaigns:messaging",
-    name: "Blueprint · Connection campaign",
+    name: "Connection campaign",
     // "connector" and "campaign a" match sections written before the split.
     headings: ["sequence", "connector", "campaign a"],
     invite: "note",
     // 5 minutes (catch them while they are still on LinkedIn), then 1 day, 2 days, 4 days, 2 weeks.
     waits: [5 / 60, 24, 48, 96, 336],
   },
-  { id: "messaging", section: "campaigns:conversation", name: "Blueprint · Messaging campaign", headings: ["sequence"], invite: "none", waits: [72, 96, 120] },
-  { id: "reactivation", section: "campaigns:reactivation", name: "Blueprint · Reactivation", headings: ["sequence"], invite: "none", waits: [120, 336] },
+  { id: "messaging", section: "campaigns:conversation", name: "Messaging campaign", headings: ["sequence"], invite: "none", waits: [72, 96, 120] },
+  { id: "reactivation", section: "campaigns:reactivation", name: "Reactivation campaign", headings: ["sequence"], invite: "none", waits: [120, 336] },
 ];
 
 export function handoffForSection(key: string): CampaignHandoff | null {

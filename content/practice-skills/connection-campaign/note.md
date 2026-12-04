@@ -46,6 +46,58 @@ The note needs to be a 10 out of 10.
 9. **Their language.** Simple words they would use.
 10. **Interest ask:** "Is this of interest?"
 
+## Part by part
+
+Check each part on its own before you check the whole note (4 Dec 2026, Zander). Two rules run through every part: **never judge them** (nothing that hints their prices, team or habits are wrong), and **never leave them thinking "I can't do that"**.
+
+Worked example (Paul O'Rourke-Walker, UK manufacturers; Zander: "so much better"):
+> Hi {first_name}, I see you run {their_business}.
+>
+> Are you looking to grow your sales?
+>
+> I ask because as GM at TGW Global I used a simple system to grow revenue from $4.5M to $8M in 24 months by fixing our price lists and winning bigger accounts.
+>
+> Is this of interest?
+
+The drafts it replaced, and why they failed: "…starting with prices that hadn't moved in years" reads as "put your prices up", which owners fear, and hints their prices are stale (a judgement). "…It started with one thing most owners haven't touched in years" is a teaser: fine as the hook of a social post, wrong in a connection note, because it holds back the answer and still hints they've neglected something.
+
+### The callout
+- [ ] "Hi {first_name}, I see you run {their_business}." and nothing more.
+
+### The hook
+- [ ] One question, on its own line, about the one thing they want most.
+- [ ] Plain words they'd say at the kitchen table: "grow your sales", "grow your profit". No jargon, no two hooks.
+- [ ] Points at an outcome coaching gives.
+- [ ] Growth by default. A pain hook ("struggling to…") is for the B test.
+
+### "I ask because"
+- [ ] Starts "I ask because", so the proof justifies the question.
+- [ ] Has "a simple system": the curiosity comes from here and from the result, never from holding something back.
+- [ ] Reads in one breath: role and company, result, timeframe, "by", then stop.
+
+### The title
+- [ ] Add the coach's role only if there is room and it adds weight ("as GM at TGW Global").
+- [ ] Use the short form: MD, GM, CEO, COO (for an ops director), FD, VP. Two or three letters cost almost nothing.
+- [ ] If only a long title fits ("Director of Business Development EMEA"), leave the role out. The result matters more.
+- [ ] Use the title the record gives for that company. Never promote it (GM stays GM, not MD).
+
+### The result
+- [ ] Before and after with a timeframe: "grow revenue from $4.5M to $8M in 24 months". Use "→" in place of "from … to …" when you need the room.
+- [ ] Say "grow revenue" or "grow profit", not "take net profit" or "increase turnover by".
+- [ ] Exact, odd figures; their scale; a short timeframe; only from the record.
+- [ ] The result is the part to test second: a different real result can be the B note.
+
+### The by part
+- [ ] Always "by", never "starting with" or a teaser. The "by" part is what makes the result believable.
+- [ ] It answers the "how?" the hook raises, with what they already believe they need: "winning bigger accounts".
+- [ ] They can picture doing it, and think "we could do that".
+- [ ] A move they may doubt (pricing, cutting staff) can stay, but soften the word and pair it with one they believe: "fixing our price lists and winning bigger accounts", not "raising prices".
+- [ ] "Our", not "my": a team doing sensible work, not a guru's trick.
+- [ ] True and from the record, so the coach can talk about it on a call. Take the words from how they described it, and keep only the parts an owner wants.
+
+### The ask
+- [ ] "Is this of interest?" on its own line. Nothing after it.
+
 ## The A/B test (every connection campaign)
 
 Every connection campaign gets a B note, so each campaign teaches us something. B is the same note with **one** part changed; everything else stays word for word, so we know what made the difference. Pick the part like this:
@@ -62,6 +114,7 @@ From his reviews of 38 coach notes. These are the corrections he made most, most
 2. **Exact, odd figures read as true.** £1.17M, not "+£1M". £10.2M, not £10M.
 3. **Write the hook the way they'd say it.** Would they say it to their partner at the kitchen table, or to their 10-year-old? Aim between the two. Is it what they lie awake thinking? "Convert your know-how into sales" and "supercharge your sales people" fail that test.
 4. **The mechanism is the thing they think they need.** Not "by integrating methods" or "by getting more from the team". Concrete: "by filling more rooms", "by getting off the tools", "by winning more profitable jobs".
+   Make it believable and always say "by": see "The by part" under Part by part.
 5. **One hook, one proof.** Two hooks or a stack of results confuses. Keep the other proofs for tests.
 6. **Shorter timeframes are more believable.** Pick a win in months over one across 7 years, even if the 7-year one is bigger.
 7. **Proof at their scale.** A $400bn bank portfolio or a global firm's numbers feel unrelated to an owner. Pick the result closest to their size and world.

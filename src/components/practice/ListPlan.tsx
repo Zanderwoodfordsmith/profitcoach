@@ -319,7 +319,7 @@ export function ListPlan({
               >
                 Fit
               </th>
-              <th className="hidden px-2.5 py-2.5 font-medium @5xl:table-cell">Source</th>
+              <th className="px-2.5 py-2.5 font-medium">Sales Nav</th>
               <th className={`${statusCol} px-2.5 py-2.5 font-medium`}>Status</th>
               <th className="w-8 px-2 py-2.5" aria-label="More" />
             </tr>
@@ -385,15 +385,16 @@ export function ListPlan({
                     <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
                       <Fit quality={quality} />
                     </td>
-                    <td className="hidden whitespace-nowrap px-2.5 py-2.5 @5xl:table-cell">
+                    <td className="whitespace-nowrap px-2.5 py-2.5">
                       <a
                         href={groupUrl(group)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-sky-700 hover:underline"
                         title="Open this search in LinkedIn Sales Navigator"
+                        aria-label={`Open ${group.label} in Sales Navigator`}
                       >
-                        Sales Nav <ExternalLink className="size-3.5" aria-hidden />
+                        <span className="hidden @5xl:inline">Open</span> <ExternalLink className="size-3.5" aria-hidden />
                       </a>
                     </td>
                     <td className={`${statusCol} whitespace-nowrap px-2.5 py-2.5`}>
