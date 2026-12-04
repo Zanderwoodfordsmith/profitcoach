@@ -48,7 +48,7 @@ type Rate = { numerator: number; denominator: number };
 
 const STACK = {
   invite: "#0c5290",
-  message: "#42a1ee",
+  message: "#a5d5f8",
   engagement: "#1ca0c2",
 } as const;
 

@@ -91,6 +91,22 @@ export async function findOrCreateConversationForContact(
     return { conversation: enriched, created: false };
   }
 
+  // A LinkedIn chat the webhook saved before this contact existed has no
+  // contact id. Claim it rather than starting an empty second thread.
+  const orphan = await findUnlinkedLinkedInChat(coachId, contactId);
+  if (orphan?.id) {
+    await supabaseAdmin
+      .from("messaging_conversations")
+      .update({ contact_id: contactId, hidden_at: null })
+      .eq("id", orphan.id);
+    const claimed = { ...orphan, contact_id: contactId, hidden_at: null };
+    if (opts?.enrich === false) {
+      return { conversation: claimed, created: false };
+    }
+    const [enriched] = await enrichMessagingConversationPeople([claimed]);
+    return { conversation: enriched, created: false };
+  }
+
   const mailingAccountId = await firstAccountIdForChannel(coachId, "email");
   const insert = {
     coach_id: coachId,
@@ -125,6 +141,51 @@ export async function findOrCreateConversationForContact(
   }
   const [enriched] = await enrichMessagingConversationPeople([created]);
   return { conversation: enriched, created: true };
+}
+
+/** This contact's campaign chat, or a chat with their LinkedIn id, that has no contact yet. */
+async function findUnlinkedLinkedInChat(coachId: string, contactId: string) {
+  const [{ data: leads }, { data: contactRow }] = await Promise.all([
+    supabaseAdmin
+      .from("linkedin_campaign_leads")
+      .select("unipile_chat_id, linkedin_provider_id")
+      .eq("coach_id", coachId)
+      .eq("contact_id", contactId),
+    supabaseAdmin
+      .from("contacts")
+      .select("linkedin_provider_id")
+      .eq("id", contactId)
+      .maybeSingle(),
+  ]);
+  const chatIds = [
+    ...new Set(
+      (leads ?? [])
+        .map((l) => l.unipile_chat_id as string | null)
+        .filter((v): v is string => Boolean(v))
+    ),
+  ];
+  const providerIds = [
+    ...new Set(
+      [
+        contactRow?.linkedin_provider_id as string | null | undefined,
+        ...(leads ?? []).map((l) => l.linkedin_provider_id as string | null),
+      ].filter((v): v is string => Boolean(v))
+    ),
+  ];
+  const filters = [
+    ...chatIds.map((id) => `unipile_chat_id.eq.${id}`),
+    ...providerIds.map((id) => `prospect_linkedin_provider_id.eq.${id}`),
+  ];
+  if (!filters.length) return null;
+  const { data } = await supabaseAdmin
+    .from("messaging_conversations")
+    .select(CONVERSATION_SELECT)
+    .eq("coach_id", coachId)
+    .is("contact_id", null)
+    .or(filters.join(","))
+    .order("last_message_at", { ascending: false })
+    .limit(1);
+  return data?.[0] ?? null;
 }
 
 function inferDefaultChannel(contact: ContactRow): string | null {

@@ -4,6 +4,7 @@ import {
   poolRowMatchesPostcodeFilter,
   poolRowMatchesCityFilter,
   poolRowMatchesIndustryFilter,
+  type PersistedPoolGrouping,
   type PoolPerson,
   type PoolSortField,
   type PoolSortOrder,
@@ -452,6 +453,8 @@ export const SMART_LIST_TEMPLATES: Array<{
   rules: () => PoolSmartRules;
   /** Default sort for the list; missing = the usual import order. */
   sort?: { sortField: PoolSortField; sortOrder: PoolSortOrder };
+  /** Default grouping for the list; missing = not grouped. */
+  grouping?: () => PersistedPoolGrouping;
 }> = [
   {
     key: "connections",
@@ -480,6 +483,8 @@ export const SMART_LIST_TEMPLATES: Array<{
     name: "VIP",
     hint: "Everyone you tag VIP. For your personal messages",
     rules: () => ({ match: "all", items: [textRule("tag", "VIP", "has")] }),
+    // Connected first (4 Dec): who you can message now, and who still needs an invite.
+    grouping: () => ({ field: "connected", thenBy: [], order: "asc", manualOrder: {} }),
   },
   {
     key: "referral",
@@ -488,6 +493,11 @@ export const SMART_LIST_TEMPLATES: Array<{
     rules: () => ({ match: "all", items: [textRule("tag", "Introducer", "has")] }),
   },
 ];
+
+/** A ready-made list's own default grouping, if it has one. */
+export function smartTemplateGrouping(key: string | null | undefined): PersistedPoolGrouping | null {
+  return SMART_LIST_TEMPLATES.find((t) => t.key === key)?.grouping?.() ?? null;
+}
 
 /** A ready-made list's own default sort, if it has one. */
 export function smartTemplateSort(

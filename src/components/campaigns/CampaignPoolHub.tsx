@@ -126,6 +126,7 @@ import {
   comparePoolPeople,
   DEFAULT_POOL_COLUMN_ORDER,
   DEFAULT_POOL_COLUMN_VISIBILITY,
+  defaultPoolGrouping,
   flattenPoolGroups,
   groupPoolRowsNested,
   POOL_COLUMN_LAYOUT_VERSION,
@@ -162,6 +163,7 @@ import {
 import {
   createEmptySmartRules,
   SMART_LIST_TEMPLATES,
+  smartTemplateGrouping,
   smartTemplateSort,
   poolRowMatchesSmartRules,
   type PoolSmartRules,
@@ -2297,6 +2299,7 @@ export function CampaignPoolHub({
     await tableViews.addViewWithSettings(trimmed, {
       ...createDefaultPoolTableViewSettings(),
       ...smartTemplateSort(template),
+      grouping: smartTemplateGrouping(template) ?? defaultPoolGrouping(),
       columnVisibility,
       columnOrder,
       smartRules: rules ?? createEmptySmartRules(),
@@ -4348,6 +4351,7 @@ export function CampaignPoolHub({
           void reloadPeople();
           void loadImportLists();
         }}
+        onNotice={setNotice}
         onImportStarted={(info) => {
           setImportOpen(false);
           setImportLists((prev) => {

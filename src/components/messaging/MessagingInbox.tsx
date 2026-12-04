@@ -1,7 +1,8 @@
 "use client";
 
 import { buttonClass } from "@/components/ui/Button";
-import { useCallback, useEffect, useMemo, useRef, useState, Fragment, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -1368,6 +1369,15 @@ export function MessagingInbox({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [whatsAppBlockBusy, setWhatsAppBlockBusy] = useState(false);
   const filterMenuRef = useRef<HTMLDivElement>(null);
+  // The Filters panel is portalled to <body> so the narrow, overflow-hidden
+  // inbox column can't clip it or leave it under the left menu (SUP-0745).
+  const filterPanelRef = useRef<HTMLDivElement>(null);
+  const [filterPanelPos, setFilterPanelPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -1700,7 +1710,8 @@ export function MessagingInbox({
       if (
         filterOpen &&
         filterMenuRef.current &&
-        !filterMenuRef.current.contains(target)
+        !filterMenuRef.current.contains(target) &&
+        !filterPanelRef.current?.contains(target)
       ) {
         setFilterOpen(false);
       }
@@ -4557,6 +4568,49 @@ export function MessagingInbox({
     setEmailFromAccountId(mailingAccounts[0]?.unipile_account_id || "");
   }, [replyChannel, mailingAccounts, emailFromAccountId]);
 
+  useLayoutEffect(() => {
+    if (!filterOpen) {
+      setFilterPanelPos(null);
+      return;
+    }
+    const margin = 8;
+    function updatePosition() {
+      const trigger = filterMenuRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      // Keep the panel inside the inbox column's left edge, never over the menu.
+      const columnLeft =
+        trigger.closest("aside")?.getBoundingClientRect().left ?? margin;
+      const width = Math.min(256, window.innerWidth - margin * 2);
+      let left = rect.right - width;
+      left = Math.max(left, columnLeft + margin);
+      left = Math.min(left, window.innerWidth - width - margin);
+      left = Math.max(margin, left);
+      const top = rect.bottom + 4;
+      const maxHeight = Math.max(
+        160,
+        Math.min(window.innerHeight * 0.8, 640, window.innerHeight - top - margin)
+      );
+      setFilterPanelPos((cur) =>
+        cur &&
+        cur.top === top &&
+        cur.left === left &&
+        cur.width === width &&
+        cur.maxHeight === maxHeight
+          ? cur
+          : { top, left, width, maxHeight }
+      );
+    }
+    updatePosition();
+    const scrollOpts = { capture: true } as const;
+    window.addEventListener("scroll", updatePosition, scrollOpts);
+    window.addEventListener("resize", updatePosition);
+    return () => {
+      window.removeEventListener("scroll", updatePosition, scrollOpts);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [filterOpen]);
+
   const lastSyncedLabel = useMemo(
     () => formatInboxSyncedAt(lastSyncedAt),
     [lastSyncedAt, syncNowTick]
@@ -4665,11 +4719,18 @@ export function MessagingInbox({
                     <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-sky-600" />
                   ) : null}
                 </button>
-                {filterOpen ? (
+                {filterOpen && filterPanelPos ? createPortal(
                   <div
+                    ref={filterPanelRef}
                     role="dialog"
                     aria-label="Inbox filters"
-                    className="absolute right-0 z-20 mt-1 max-h-[min(80vh,40rem)] w-64 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white shadow-lg shadow-slate-900/10"
+                    style={{
+                      top: filterPanelPos.top,
+                      left: filterPanelPos.left,
+                      width: filterPanelPos.width,
+                      maxHeight: filterPanelPos.maxHeight,
+                    }}
+                    className="fixed z-[80] overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white shadow-lg shadow-slate-900/10"
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
                       <p className="text-ui font-semibold text-slate-900">
@@ -4901,7 +4962,8 @@ export function MessagingInbox({
                         </div>
                       </div>
                     ) : null}
-                  </div>
+                  </div>,
+                  document.body
                 ) : null}
               </div>
               <div className="relative" ref={sortMenuRef}>

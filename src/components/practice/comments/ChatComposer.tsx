@@ -28,6 +28,23 @@ function whenLabel(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+function readDraft(key: string): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function forgetDraft(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* blocked storage */
+  }
+}
+
 /**
  * The Blueprint chat's message box (5 Nov): Messages' shared toolbar
  * (images, files, voice notes, video, emoji) for everyone; for BCA also
@@ -61,7 +78,10 @@ export function ChatComposer({
   // Email and Send later belong to page chats.
   const bca = !onPost && comments?.side === "bca";
   const ready = Boolean(onPost || comments?.side);
-  const [draft, setDraft] = useState("");
+  // The unsent message stays put (SUP-0744): leaving the page or closing the
+  // panel keeps it in this browser until it's sent or cleared.
+  const draftStore = `chat-draft:${coachId}:${other}:${chatKey}`;
+  const [draft, setDraft] = useState(() => readDraft(draftStore));
   const [files, setFiles] = useState<PendingComposerFile[]>([]);
   const [voiceNote, setVoiceNote] = useState<PendingVoiceNote | null>(null);
   const [video, setVideo] = useState<PendingVideoNote | null>(null);
@@ -82,8 +102,20 @@ export function ChatComposer({
   });
 
   useEffect(() => {
-    boxRef.current?.focus();
+    const box = boxRef.current;
+    box?.focus();
+    // A kept draft opens with the cursor at its end.
+    box?.setSelectionRange(box.value.length, box.value.length);
   }, [boxRef]);
+
+  useEffect(() => {
+    try {
+      if (draft.trim()) window.localStorage.setItem(draftStore, draft);
+      else forgetDraft(draftStore);
+    } catch {
+      /* storage full or blocked: the box still works */
+    }
+  }, [draftStore, draft]);
 
   // BCA's waiting messages for this chat. Loading them also posts any now due.
   const loadScheduled = useCallback(async () => {
@@ -169,6 +201,8 @@ export function ChatComposer({
         if (result.error) throw new Error(result.error);
         setNote(result.note);
       }
+      // Sending a new chat swaps this box for the chat's own, so clear the store here too.
+      forgetDraft(draftStore);
       setDraft("");
       clearAttachments();
       boxRef.current?.focus();
@@ -209,6 +243,7 @@ export function ChatComposer({
       if (!data) throw new Error("Not signed in.");
       setScheduled((prev) => [...prev, data.scheduled].sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for)));
       setScheduleOpen(false);
+      forgetDraft(draftStore);
       setDraft("");
       clearAttachments();
       setNote(null);

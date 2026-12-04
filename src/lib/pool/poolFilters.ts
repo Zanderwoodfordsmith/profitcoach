@@ -5,6 +5,7 @@ import {
 } from "@/lib/pool/outreachStatus";
 import {
   poolRowMatchesCityFilter,
+  poolRowMatchesConnectedFilter,
   poolRowMatchesContactFilter,
   poolRowMatchesDateAddedFilter,
   poolRowMatchesHeadcountFilter,
@@ -12,6 +13,7 @@ import {
   poolRowMatchesLinkedInFilter,
   poolRowMatchesPostcodeFilter,
   poolRowPassesExcludedTags,
+  type PoolConnectedFilter,
   type PoolContactFilter,
   type PoolDateAddedFilter,
   type PoolLinkedInFilter,
@@ -44,6 +46,7 @@ export type PoolFilters = {
   sourceFilter: string[];
   contactFilter: PoolContactFilter;
   linkedinFilter: PoolLinkedInFilter;
+  connectedFilter: PoolConnectedFilter;
   dateAddedFilter: PoolDateAddedFilter;
   cityFilter: string;
   postcodeFilter: string;
@@ -61,6 +64,7 @@ export function createEmptyPoolFilters(): PoolFilters {
     sourceFilter: [],
     contactFilter: "all",
     linkedinFilter: "all",
+    connectedFilter: "all",
     dateAddedFilter: "all",
     cityFilter: "",
     postcodeFilter: "",
@@ -152,6 +156,7 @@ export function normalizePoolFilters(raw: unknown): PoolFilters {
     sourceFilter: listOrLegacy(source.sourceFilter),
     contactFilter: oneOf(source.contactFilter, ["all", "email", "phone", "both", "none"], "all"),
     linkedinFilter: oneOf(source.linkedinFilter, ["all", "has", "none"], "all"),
+    connectedFilter: oneOf(source.connectedFilter, ["all", "connected", "not_connected"], "all"),
     dateAddedFilter: oneOf(
       source.dateAddedFilter,
       ["all", "today", "7d", "30d", "older_than_30d"],
@@ -175,6 +180,7 @@ export function countActivePoolFilters(filters: PoolFilters): number {
     (filters.sourceFilter.length ? 1 : 0) +
     (filters.contactFilter !== "all" ? 1 : 0) +
     (filters.linkedinFilter !== "all" ? 1 : 0) +
+    (filters.connectedFilter !== "all" ? 1 : 0) +
     (filters.dateAddedFilter !== "all" ? 1 : 0) +
     (filters.cityFilter.trim() ? 1 : 0) +
     (filters.postcodeFilter.trim() ? 1 : 0) +
@@ -221,6 +227,7 @@ export function poolRowMatchesFilters(
   }
   if (!poolRowMatchesContactFilter(row, filters.contactFilter)) return false;
   if (!poolRowMatchesLinkedInFilter(row, filters.linkedinFilter)) return false;
+  if (!poolRowMatchesConnectedFilter(row, filters.connectedFilter)) return false;
   if (!poolRowMatchesDateAddedFilter(row, filters.dateAddedFilter, now)) return false;
   if (!poolRowMatchesCityFilter(row, filters.cityFilter)) return false;
   if (!poolRowMatchesPostcodeFilter(row, filters.postcodeFilter)) return false;

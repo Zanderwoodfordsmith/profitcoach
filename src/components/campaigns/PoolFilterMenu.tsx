@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import {
+  POOL_CONNECTED_FILTER_OPTIONS,
   POOL_CONTACT_FILTER_OPTIONS,
   POOL_DATE_ADDED_FILTER_OPTIONS,
   POOL_HEADCOUNT_FILTER_OPTIONS,
@@ -30,6 +31,7 @@ type CampaignChoice = {
 export type PoolFilterSection =
   | "status"
   | "fit"
+  | "connected"
   | "tags"
   | "hide_tags"
   | "size"
@@ -63,7 +65,7 @@ type ListField =
   | "headcountFilter"
   | "campaignFilter"
   | "sourceFilter";
-type OneField = "contactFilter" | "linkedinFilter" | "dateAddedFilter";
+type OneField = "contactFilter" | "linkedinFilter" | "connectedFilter" | "dateAddedFilter";
 
 type Shared = {
   filters: PoolFilters;
@@ -86,6 +88,7 @@ type Props = Shared & {
 const ANY_LABEL: Record<OneField, string> = {
   contactFilter: "Any",
   linkedinFilter: "Any",
+  connectedFilter: "Any",
   dateAddedFilter: "Any time",
 };
 
@@ -129,6 +132,7 @@ function sectionsFor(props: Shared): SectionInfo[] {
     options.map((o) => ({ key: o.key, label: o.key === "all" ? ANY_LABEL[field] : o.label }));
   const contact = radio(POOL_CONTACT_FILTER_OPTIONS, "contactFilter");
   const linkedin = radio(POOL_LINKEDIN_FILTER_OPTIONS, "linkedinFilter");
+  const connected = radio(POOL_CONNECTED_FILTER_OPTIONS, "connectedFilter");
   const date = radio(POOL_DATE_ADDED_FILTER_OPTIONS, "dateAddedFilter");
   const oneSummary = (value: string, options: Option[]) =>
     value === "all" ? null : (options.find((o) => o.key === value)?.label ?? null);
@@ -154,6 +158,15 @@ function sectionsFor(props: Shared): SectionInfo[] {
       options: fit,
       summary: summarise(labelsFor(f.fitFilter, fit).map((label) => label.replace(/ fit$/, ""))),
       clear: { fitFilter: empty.fitFilter },
+    },
+    {
+      key: "connected",
+      label: "Connected",
+      kind: "radio",
+      field: "connectedFilter",
+      options: connected,
+      summary: oneSummary(f.connectedFilter, connected),
+      clear: { connectedFilter: empty.connectedFilter },
     },
     {
       key: "tags",

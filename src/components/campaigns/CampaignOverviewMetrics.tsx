@@ -127,13 +127,6 @@ const DIAL_GRADIENTS = [
   BOSS_PILLAR_DIAL_GRADIENTS.velocity.stops,
 ] as const;
 
-/** Compact rings stay in brand blue so a 100% fill does not read as navy vs sky halves. */
-const COMPACT_DIAL_STOPS: readonly DialGradientStop[] = [
-  { offset: "0%", color: "#0c5290" },
-  { offset: "50%", color: "#2b8fd6" },
-  { offset: "100%", color: "#5eb4f4" },
-];
-
 function CampaignStrokeDial({
   label,
   numerator,
@@ -242,11 +235,17 @@ export function CampaignMetricDial(props: CampaignDialMetric) {
   );
 }
 
+/** Ring = all invites in light sky; the accepted share in solid navy on top. */
 const CONNECT_LEGEND = {
-  invites: "#2b8fd6",
+  invites: "#a5d5f8",
   accepted: "#0c5290",
   queued: "#cbd5e1",
 } as const;
+
+const CONNECT_ARC_STOPS: readonly DialGradientStop[] = [
+  { offset: "0%", color: CONNECT_LEGEND.accepted },
+  { offset: "100%", color: CONNECT_LEGEND.accepted },
+];
 
 /** Row dial: % in the centre plus Invites / Accepted / Queued. */
 export function CampaignCompactDial({
@@ -267,7 +266,7 @@ export function CampaignCompactDial({
   size?: "default" | "sm";
 }) {
   const viewSize = 120;
-  const stroke = size === "sm" ? 12 : 14;
+  const stroke = size === "sm" ? 18 : 20;
   const cx = viewSize / 2;
   const cy = viewSize / 2;
   const radius = (viewSize - stroke) / 2;
@@ -276,7 +275,7 @@ export function CampaignCompactDial({
       ? Math.min(100, Math.round((numerator / denominator) * 100))
       : 0;
   const waiting = Math.max(0, queued);
-  const stops = COMPACT_DIAL_STOPS;
+  const stops = CONNECT_ARC_STOPS;
   const dialClass = size === "sm" ? "h-9 w-9" : "h-12 w-12";
   const gapClass = size === "sm" ? "gap-2.5" : "gap-3.5";
   const listClass = size === "sm" ? "min-w-[5.25rem] space-y-0.5" : "min-w-[6rem] space-y-1";
@@ -305,7 +304,7 @@ export function CampaignCompactDial({
             cy={cy}
             r={radius}
             fill="none"
-            stroke={BOSS_PRO_RING_TRACK}
+            stroke={!muted && denominator > 0 ? CONNECT_LEGEND.invites : BOSS_PRO_RING_TRACK}
             strokeWidth={stroke}
           />
           {muted ? null : (

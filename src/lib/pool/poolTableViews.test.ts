@@ -268,4 +268,14 @@ describe("pool table views", () => {
     const turnedOff = normalizePoolTableViewSettings({ ...createAllPoolTableViewSettings(), grouping: old.grouping });
     assert.equal(normalizePoolTableViewSettings(turnedOff, { allView: true }).grouping.field, null);
   });
+
+  it("groups VIP by connected (4 Dec), once, keeping a grouping the coach chose", () => {
+    const ungrouped = { grouping: { field: null, thenBy: [], order: "asc", manualOrder: {} }, groupingVersion: 1 };
+    assert.equal(normalizePoolTableViewSettings({ ...ungrouped, smartTemplate: "vip" }).grouping.field, "connected");
+    assert.equal(normalizePoolTableViewSettings({ ...ungrouped, smartTemplate: "referral" }).grouping.field, null);
+    const byFit = { ...ungrouped, smartTemplate: "vip", grouping: { ...ungrouped.grouping, field: "fit" } };
+    assert.equal(normalizePoolTableViewSettings(byFit).grouping.field, "fit");
+    const turnedOff = normalizePoolTableViewSettings({ ...ungrouped, smartTemplate: "vip", groupingVersion: 2 });
+    assert.equal(turnedOff.grouping.field, null);
+  });
 });

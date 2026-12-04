@@ -63,7 +63,20 @@ describe("pool filters", () => {
     assert.equal(poolRowMatchesFilters(person(), f({ statusFilter: ["none"] })), true);
   });
 
-  it("different filters must all match", () => {
+  it("connected means Connected or further on (4 Dec)", () => {
+    const on = f({ connectedFilter: "connected" });
+    const off = f({ connectedFilter: "not_connected" });
+    for (const status of ["connected", "replied", "interested", "booked"] as const) {
+      assert.equal(poolRowMatchesFilters(person({ outreach_status: status }), on), true);
+      assert.equal(poolRowMatchesFilters(person({ outreach_status: status }), off), false);
+    }
+    assert.equal(poolRowMatchesFilters(person({ outreach_status: "invited" }), off), true);
+    assert.equal(poolRowMatchesFilters(person(), off), true);
+    assert.equal(poolRowMatchesFilters(person(), on), false);
+    assert.equal(countActivePoolFilters(on), 1);
+  });
+
+    it("different filters must all match", () => {
     const filters = f({ fitFilter: ["good"], tagFilter: ["VIP"] });
     assert.equal(poolRowMatchesFilters(person({ fit: "good", tags: ["vip"] }), filters), true);
     assert.equal(poolRowMatchesFilters(person({ fit: "good" }), filters), false);

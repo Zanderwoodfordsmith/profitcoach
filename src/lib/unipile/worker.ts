@@ -1740,7 +1740,20 @@ export async function processOutreachJobsTick(options?: {
 
         // Their Open Profile message went out; LinkedIn allows nothing more
         // until they answer. That's the end of the sequence, not a failure.
-        if (isInmailNotAccepted(err)) {
+        // LinkedIn now also words this as "invalid message" (SUP-0747), so
+        // that wording counts only for an Open Profile lead who isn't connected.
+        let openProfileFollowUpBlocked = isInmailNotAccepted(err);
+        if (!openProfileFollowUpBlocked && /invalid message/i.test(message)) {
+          const { data: blockedLead } = await supabaseAdmin
+            .from("linkedin_campaign_leads")
+            .select("metadata, connected_at")
+            .eq("id", job.lead_id)
+            .maybeSingle();
+          const meta = (blockedLead?.metadata ?? {}) as Record<string, unknown>;
+          openProfileFollowUpBlocked =
+            meta.open_profile_sent === true && !blockedLead?.connected_at;
+        }
+        if (openProfileFollowUpBlocked) {
           await supabaseAdmin
             .from("linkedin_send_jobs")
             .update({ status: "cancelled", last_error: message })

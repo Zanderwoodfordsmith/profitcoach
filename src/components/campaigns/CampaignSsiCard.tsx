@@ -70,7 +70,7 @@ function PillarInfoButton({ label, text }: { label: string; text: string }) {
   return (
     <span
       ref={wrapRef}
-      className="relative inline-flex shrink-0"
+      className="inline-flex shrink-0"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
     >
@@ -88,7 +88,7 @@ function PillarInfoButton({ label, text }: { label: string; text: string }) {
         <span
           id={panelId}
           role="tooltip"
-          className="absolute bottom-full right-0 z-30 mb-1.5 w-64 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left shadow-lg"
+          className="absolute bottom-full left-0 z-30 mb-1.5 w-64 max-w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-left shadow-lg"
         >
           <span className="block text-sm font-semibold leading-snug text-slate-900">
             {label}
@@ -171,7 +171,9 @@ function SsiPillarBars({ pillars }: { pillars: SsiPillar[] }) {
         const meta = PILLAR_META[pillar.id];
         const color = meta?.color ?? "#0591CD";
         return (
-          <li key={pillar.id}>
+          // The tip sits on the whole row, not on the ?, so a short label
+          // can't push it off the card's left edge (SUP-0746, as SUP-0734).
+          <li key={pillar.id} className="relative">
             <div className="mb-1.5 flex min-w-0 items-center gap-1.5">
               <p className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">
                 {pillar.score}

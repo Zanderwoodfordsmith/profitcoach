@@ -7,7 +7,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 
 ## Pages
 - **Campaigns** `/coach/(get-calls)/campaigns`: Get Calls → Campaigns. Open the Campaigns tab to work with your LinkedIn campaigns that start conversations.
-- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it, and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
+- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run, edit and watch a single outreach campaign: switch it on or off, write its steps, add people and see results. Tabs: **Overview**, **Prospects**, **Steps**.
 - **Pending connection requests** `/coach/(get-calls)/campaigns/invites`: Get Calls → Campaigns, then the ← Campaigns link's sibling page for pending invites (open Pending connection requests from the Campaigns page). See your waiting LinkedIn connection requests and withdraw the oldest ones, by hand or automatically, so new invites keep going out.
 - **Contacts** `/coach/(get-calls)/contacts`: Get Calls → Contacts. See everyone you know or could reach, in one list.
 - **Lead Magnets** `/coach/(get-calls)/lead-magnets`: Get Calls → Lead Magnets. Open your BOSS Score and other pages people can sign up on.
@@ -38,7 +38,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 - **Membership** `/coach/membership`: Not in the sidebar. Coaches reach it through membership links or prompts, at the page /coach/membership. See your membership level and billing status, compare the Core, Premium and VIP levels, and join or switch a level.
 - **Newsletter** `/coach/newsletters`: Get Calls → Newsletter. Write, edit and schedule your newsletter issues, and read the ones already published on LinkedIn.
 - **Pipeline** `/coach/pipeline`: Win Clients → Pipeline (in the sidebar, Win Clients opens the Pipeline page). See everyone you are talking to and where they are up to, add prospects, and keep track of who to follow up next. Tabs: **Pipeline view**, **List view**.
-- **One prospect** `/coach/pipeline/[id]`: Win Clients → Pipeline, then click a person's name (the Win Clients tabs stay at the top). You can also arrive from a Campaigns, Conversations or Contacts list. See one prospect's messages, details, activity, calls and private notes, and reply to them from one page. Tabs: **Activity**, **Calls**, **Notes**.
+- **One prospect** `/coach/pipeline/[id]`: Win Clients → Pipeline, then click a prospect. You can also open one from Contacts, Campaigns or Conversations. See one prospect's details, activity, calls and notes, and message them from one page. Tabs: **Activity**, **Calls**, **Notes**.
 - **Playbooks** `/coach/playbooks`: Keep Clients → Playbooks. Browse ready-made guides to share with your clients, each with your link added for you. Tabs: **Clients**, **BOSS Score**, **Playbooks** `/coach/playbooks`, **Profit Levers**, **Client Simulator**.
 - **Scoreboard** `/coach/scoreboard`: Win Clients → Scoreboard. Set an income target and see how many leads, calls and clients it takes, then type or drag numbers to see what changes.
 - **Scripts** `/coach/scripts`: Win Clients → Scripts. Browse every script for your talks with owners, from first message to the close, and open one to use it.

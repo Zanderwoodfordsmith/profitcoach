@@ -258,6 +258,8 @@ type Props = {
   fillListId?: string | null;
   audienceLists?: CsvListChoice[];
   onListReady?: (list: { id: string; name: string }) => void;
+  /** Add one person: on success the box closes and this shows the result instead. */
+  onNotice?: (message: string) => void;
   onImportStarted?: (info: {
     jobId: string;
     saveListId: string;
@@ -327,6 +329,7 @@ export function ImportPoolModal({
   pickSubtitle,
   leadingOption,
   onAddedPeople,
+  onNotice,
   currentListId = null,
   currentListName = null,
   fillListId = null,
@@ -880,7 +883,7 @@ export function ImportPoolModal({
     source?: string;
     list_id?: string;
     list_name?: string;
-  }) {
+  }): Promise<{ added: number; skipped: number } | null> {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -925,8 +928,10 @@ export function ImportPoolModal({
         onListReady?.({ id: body.targetListId, name: body.targetListName });
       }
       if (input.text) setPasteText("");
+      return { added, skipped };
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not import.");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -1729,9 +1734,10 @@ export function ImportPoolModal({
                 <button
                   type="button"
                   disabled={busy || !oneReady}
-                  onClick={() => {
+                  onClick={async () => {
+                    const name = oneName.trim();
                     const { first_name, last_name } = splitPersonName(oneName);
-                    void importPeople({
+                    const result = await importPeople({
                       people: [
                         {
                           linkedin_url: oneUrl || null,
@@ -1744,6 +1750,22 @@ export function ImportPoolModal({
                         },
                       ],
                     });
+                    if (!result || (!result.added && !result.skipped)) return;
+                    const message = result.added
+                      ? `Added ${name} to All`
+                      : `${name} is already in All`;
+                    if (onNotice) {
+                      onNotice(message);
+                      close();
+                      return;
+                    }
+                    setOneUrl("");
+                    setOneName("");
+                    setOneTitle("");
+                    setOneCompany("");
+                    setOneEmail("");
+                    setOnePhone("");
+                    setNotice(message);
                   }}
                   className={buttonClass("main", "small", "sm:col-span-2")}
                 >

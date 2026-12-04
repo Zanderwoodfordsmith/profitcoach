@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
+import { rememberProspectsListUrl } from "@/lib/prospects/workspacePath";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { FilterSlidersIcon } from "@/components/icons/FilterSlidersIcon";
 import { LinkedInSolidIcon } from "@/components/icons/LinkedInSolidIcon";
@@ -858,20 +859,19 @@ export function ProspectsTable({
     setPageSize(readStoredPageSize());
   }, []);
 
-  useEffect(() => {
+  function handlePageSizeChange(next: ProspectsPageSize) {
+    setPageSize(next);
+    setPage(1);
+    // Saved here, not in an effect: an effect wrote the default back on
+    // mount, so the size (and with it the kept page) was lost on return.
     try {
       window.localStorage.setItem(
         PROSPECTS_PAGE_SIZE_STORAGE_KEY,
-        String(pageSize)
+        String(next)
       );
     } catch {
       // ignore
     }
-  }, [pageSize]);
-
-  function handlePageSizeChange(next: ProspectsPageSize) {
-    setPageSize(next);
-    setPage(1);
   }
 
   useEffect(() => {
@@ -889,11 +889,36 @@ export function ProspectsTable({
     sortOrder,
   ]);
 
+  // SUP-0748: keep the page in the address (?page=3) so Return from a
+  // record, or the browser's back button, lands on the same page.
+  const [pageRestored, setPageRestored] = useState(false);
   useEffect(() => {
+    const fromUrl = Number(
+      new URLSearchParams(window.location.search).get("page")
+    );
+    if (Number.isInteger(fromUrl) && fromUrl > 1) setPage(fromUrl);
+    setPageRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!pageRestored) return;
+    const url = new URL(window.location.href);
+    if (page > 1) url.searchParams.set("page", String(page));
+    else url.searchParams.delete("page");
+    const href = `${url.pathname}${url.search}`;
+    if (href !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", href + url.hash);
+    }
+    rememberProspectsListUrl(url.pathname, href);
+  }, [page, pageRestored]);
+
+  useEffect(() => {
+    // Wait for the rows, or a restored page is cut back to 1 while loading.
+    if (loading) return;
     if (page > totalPages) {
       setPage(totalPages);
     }
-  }, [page, totalPages]);
+  }, [loading, page, totalPages]);
 
   const prospectIdSet = useMemo(
     () => new Set(prospects.map((p) => p.id)),

@@ -18,7 +18,12 @@ import {
   normalizePoolFilters,
   type PoolFilters,
 } from "@/lib/pool/poolFilters";
-import { normalizeSmartRules, smartTemplateSort, type PoolSmartRules } from "@/lib/pool/smartListRules";
+import {
+  normalizeSmartRules,
+  smartTemplateGrouping,
+  smartTemplateSort,
+  type PoolSmartRules,
+} from "@/lib/pool/smartListRules";
 import { completeColumnOrder } from "@/lib/table/completeColumnOrder";
 import {
   DEFAULT_PROSPECT_TABLE_VIEW_NAME,
@@ -82,8 +87,11 @@ export type PoolTableViewsStorage = {
 /** v1: default sort moved from Name A-Z to Sales Nav order. v2: Connections lists sort newest connection first. */
 export const POOL_SORT_VERSION = 2;
 
-/** 1 (30 Nov): All is grouped by fit, Good first, so a list of mostly Bad people shows. */
-export const POOL_GROUPING_VERSION = 1;
+/**
+ * 1 (30 Nov): All is grouped by fit, Good first, so a list of mostly Bad people shows.
+ * 2 (4 Dec): VIP is grouped by connected, connected first.
+ */
+export const POOL_GROUPING_VERSION = 2;
 
 function allViewGrouping(): PersistedPoolGrouping {
   return { field: "fit", thenBy: [], order: "asc", manualOrder: {} };
@@ -173,12 +181,17 @@ function normalizeColumns(source: Partial<PoolTableViewSettings>): {
  * Views saved before Sales Nav order existed still hold the old Name A-Z
  * default. Move those over; keep any sort someone picked on purpose.
  */
-/** A saved All tab from before grouping by fit, and not grouped by anything, moves to fit once. */
+/**
+ * A saved tab not grouped by anything moves once to its default: All to fit,
+ * a ready-made list with its own grouping (VIP) to that.
+ */
 function normalizeAllGrouping(source: Partial<PoolTableViewSettings>, allView: boolean): PersistedPoolGrouping {
   const grouping = normalizeGrouping(source.grouping);
   const savedVersion =
     typeof source.groupingVersion === "number" && Number.isFinite(source.groupingVersion) ? source.groupingVersion : 0;
   if (allView && savedVersion < 1 && !grouping.field) return allViewGrouping();
+  const templateGrouping = smartTemplateGrouping(source.smartTemplate);
+  if (templateGrouping && savedVersion < 2 && !grouping.field) return templateGrouping;
   return grouping;
 }
 

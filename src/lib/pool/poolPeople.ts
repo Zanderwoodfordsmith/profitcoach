@@ -164,6 +164,8 @@ export type PoolContactFilter =
   | "both"
   | "none";
 export type PoolLinkedInFilter = "all" | "has" | "none";
+/** Connected to the coach on LinkedIn (4 Dec): Connected, Replied, Interested or Booked. */
+export type PoolConnectedFilter = "all" | "connected" | "not_connected";
 /** Fit (job 278): a label, or "none" for people nobody has checked yet. */
 export type PoolFitFilter = "all" | FitLabel | "none";
 export type PoolDateAddedFilter =
@@ -201,6 +203,7 @@ export type PoolSortOrder = "asc" | "desc";
 
 export type PoolGroupField =
   | "fit"
+  | "connected"
   | "status"
   | "source"
   | "company"
@@ -238,6 +241,8 @@ export function poolGroupOrderLabels(
   switch (field) {
     case "fit":
       return { asc: "Good first", desc: "Bad first" };
+    case "connected":
+      return { asc: "Connected first", desc: "Not connected first" };
     case "status":
       return { asc: "Not contacted first", desc: "Booked first" };
     case "headcount":
@@ -265,6 +270,7 @@ export const POOL_GROUP_FIELDS: Array<{
   label: string;
 }> = [
   { key: "fit", label: "Fit" },
+  { key: "connected", label: "Connected" },
   { key: "status", label: "Status" },
   { key: "source", label: "Source" },
   { key: "company", label: "Company" },
@@ -294,6 +300,30 @@ export const POOL_LINKEDIN_FILTER_OPTIONS: Array<{
   { key: "has", label: "Has LinkedIn" },
   { key: "none", label: "No LinkedIn" },
 ];
+
+export const POOL_CONNECTED_FILTER_OPTIONS: Array<{
+  key: PoolConnectedFilter;
+  label: string;
+}> = [
+  { key: "all", label: "All" },
+  { key: "connected", label: "Connected" },
+  { key: "not_connected", label: "Not connected" },
+];
+
+/** Statuses that mean they're connected to the coach: Connected, or further on. */
+export const POOL_CONNECTED_STATUSES = ["connected", "replied", "interested", "booked"] as const;
+
+export function poolRowIsConnected(row: Pick<PoolPerson, "outreach_status">): boolean {
+  return (POOL_CONNECTED_STATUSES as readonly string[]).includes(row.outreach_status ?? "none");
+}
+
+export function poolRowMatchesConnectedFilter(
+  row: Pick<PoolPerson, "outreach_status">,
+  filter: PoolConnectedFilter
+): boolean {
+  if (filter === "all") return true;
+  return poolRowIsConnected(row) === (filter === "connected");
+}
 
 export const POOL_DATE_ADDED_FILTER_OPTIONS: Array<{
   key: PoolDateAddedFilter;
@@ -596,6 +626,11 @@ export function poolGroupIdentity(
       const rank = fitRank(row.fit);
       if (!row.fit) return { key: "fit:none", label: "Not checked", rank };
       return { key: `fit:${row.fit}`, label: fitOption(row.fit).label, rank };
+    }
+    case "connected": {
+      return poolRowIsConnected(row)
+        ? { key: "connected:yes", label: "Connected", rank: 0 }
+        : { key: "connected:no", label: "Not connected", rank: 1 };
     }
     case "status": {
       // Pipeline order: Not contacted first, Booked last.

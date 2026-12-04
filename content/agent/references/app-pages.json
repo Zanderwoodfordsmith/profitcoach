@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T10:39:46.531Z",
+  "generatedAt": "2026-12-04T16:51:06.314Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "edf80b88368a34ab",
+      "hash": "0628ec7b3f78ff2c",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it, and write its steps.",
+      "summary": "Run, edit and watch a single outreach campaign: switch it on or off, write its steps, add people and see results.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,20 +49,20 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top, goes back to the campaign list",
-        "On/Off switch next to the campaign name (turn campaign on or off)",
-        "Pencil button (**Edit campaign name**) beside the name",
-        "**Save template** button: saves the steps and sending settings (not the people) as your own template, in a pop-up with **Template name** and **Save template**",
-        "**Duplicate** button: pop-up to copy **Steps**, **People** or **Steps and people**; the copy starts switched off",
-        "**Settings** button: opens the campaign settings, where you can also archive or delete it",
-        "Overview: **By status** card with **View all** and **Add prospects**, a **Conversion** card and a **Daily activity** chart",
-        "Overview, when the campaign has nobody: **Set up steps** or **Review steps**, and **Add people** choices (**Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**)",
-        "Prospects tab: table of the people in the campaign, with options to add, pause, resume, move or delete them, mark interest, and see replies",
-        "Steps tab: build the message sequence, add, copy, reorder or delete steps, and pick a template with a **Choose a template** pop-up",
-        "**Before you launch** check bar (red \"Fix … before this can go live\" or amber \"likely to cost you replies\") with **Show**/**Hide**",
-        "**Join a BCA group test** box with **Show**/**Hide**, **Test** list and **Join this test**; once joined, **Leave test**"
+        "**← Campaigns** link at the top to go back to the list",
+        "On/Off switch next to the campaign name (turns the campaign on or off)",
+        "**Edit campaign name** pencil next to the name",
+        "**Save template** button: saves the steps and sending settings as your own template",
+        "**Duplicate** button: pop-up to copy Steps, People, or Steps and people (the copy starts switched off)",
+        "**Settings** button: opens campaign settings, including archive and delete",
+        "**Before you launch** style warning bar (e.g. \"Fix 1 thing before this can go live\") with Show/Hide",
+        "**Join a BCA group test** box with Show/Hide, then **Join this test** or **Leave test**",
+        "Overview: **By status** card with **View all** and **Add prospects**, **Conversion** card and **Daily activity** chart",
+        "Overview when empty: **Set up steps** or **Review steps**, and **Add people** options such as **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
+        "Prospects tab: table of people in the campaign, with add, pause, resume, move and delete actions",
+        "Steps tab: build the sequence, add steps, and **Choose a template** pop-up (Your templates and BCA templates, with rename and delete on your own)"
       ],
-      "notes": "The campaign can only be switched on once the matching account is connected (LinkedIn, email or WhatsApp). The launch check and group test boxes are hidden for archived campaigns, and the group test box is also hidden for email campaigns. Campaigns made from a lead magnet open on the Lead Magnets page instead.}"
+      "notes": "The On switch only works once a matching account is connected (LinkedIn, email or WhatsApp) and the campaign is not archived. The group test box is hidden for email campaigns and archived campaigns. Campaigns made from a lead magnet open on the Lead Magnets page instead.}"
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -931,11 +931,11 @@
     {
       "path": "/coach/pipeline/[id]",
       "adminPath": "/admin/pipeline/[id]",
-      "hash": "4accb062d0bcb89e",
+      "hash": "d56e3e2ef0a533ed",
       "coachVisible": true,
       "title": "One prospect",
-      "where": "Win Clients → Pipeline, then click a person's name (the Win Clients tabs stay at the top). You can also arrive from a Campaigns, Conversations or Contacts list.",
-      "summary": "See one prospect's messages, details, activity, calls and private notes, and reply to them from one page.",
+      "where": "Win Clients → Pipeline, then click a prospect. You can also open one from Contacts, Campaigns or Conversations.",
+      "summary": "See one prospect's details, activity, calls and notes, and message them from one page.",
       "tabs": [
         {
           "label": "Activity",
@@ -951,22 +951,22 @@
         }
       ],
       "controls": [
-        "**Prospects**, **Campaigns**, **Conversations** or **Pool** back link above the details, depending on where you came from",
-        "**Business name** field under the person's name (click to edit)",
-        "Phone, email and LinkedIn icon buttons (**Call**, **Email**, **LinkedIn profile**) under the name, greyed out until that detail is added",
-        "Tags box in the details to add or change tags",
-        "Fields for **Email**, **Phone**, **Title**, **Business**, **Website** and **LinkedIn** (click a value to edit it)",
-        "**Possible duplicates** box with **Merge into this** when the same person appears twice",
-        "**Same person as another thread** link to join their email, LinkedIn or WhatsApp threads into one",
-        "Campaign chips with a **+** button (**Add to a campaign**) and an x to remove them",
-        "**Activity** tab: a timeline of leads, campaigns, BOSS Score results and bookings",
-        "**Calls** tab: **Book a call** button, with Upcoming and Past calls and **Join meeting** links",
-        "**Notes** tab: **Add a private note…** box and **Add note** button (internal only, ⌘↵ also saves)",
-        "Refresh button at the top right of the Activity, Calls and Notes tabs",
-        "Message box tools: **Snippets**, **Suggest a reply** (Ava), **Reply style**, image, file, voice note, video, emoji, **Discard**, **Send** and **Send later**",
-        "BOSS Scorecard link buttons in the message box (**Insert BOSS Scorecard link**)"
+        "**Prospects** back link in the details column (it says **Pool**, **Campaigns** or **Conversations** if you came from there)",
+        "**Business name** field under the prospect's name",
+        "**Call**, **Email** and **LinkedIn profile** icon buttons (greyed out if the detail is missing)",
+        "Tags box under the icon buttons",
+        "**Possible duplicates** box with **Merge into this** button",
+        "**Same person as another thread** link, then a **Same person as** search box with **Merge**",
+        "**Add to a campaign** plus button, and an **x** on each campaign to remove them",
+        "**Book a call** button in the Calls tab",
+        "**Add a private note…** box with **Add note** button in the Notes tab",
+        "**Refresh** icon beside the tabs",
+        "Message box with image, attach file, **Voice note**, **Send video message** and **Emoji** icons",
+        "**Snippets** button for ready-made replies, **Suggest a reply** button and **Reply style** button for Ava's drafts",
+        "**Send** with a clock menu (**Send now** or **Send later**), and **Discard**",
+        "**Delete prospect** pop-up with **Delete** (asks you to confirm)"
       ],
-      "notes": "The page shows a Loading message until the person's record opens. Ava's draft bar (**Use draft**, **Dismiss**) and the Snippets, Suggest a reply and Reply style tools appear only when the conversation supports them. Admin-only handling of this page (switching to a coach's view) is never shown to coaches."
+      "notes": "The Win Clients tabs show at the top of the page. Notes are private and never sent to the prospect. Ava's **Use draft** and **Dismiss** bar only appears when she has a suggestion for the conversation. The BOSS Score pop-up and the full-page layout are the same for coaches; admin-only impersonation parts are never shown to coaches."
     },
     {
       "path": "/coach/playbooks",

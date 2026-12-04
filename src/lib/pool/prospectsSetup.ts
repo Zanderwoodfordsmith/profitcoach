@@ -2,6 +2,7 @@ import { addCampaignPeopleToPool, type CampaignPersonForPool } from "@/lib/leadL
 import { createDefaultPoolTableViewSettings } from "@/lib/pool/poolTableViews";
 import { createPoolTableViewForOwner } from "@/lib/pool/poolTableViewsServer";
 import { OWNER_TITLES, SMART_LIST_TEMPLATES } from "@/lib/pool/smartListRules";
+import { defaultPoolGrouping } from "@/lib/pool/poolPeople";
 import { buildSalesNavSearchUrl } from "@/lib/salesNavigator/buildSalesNavSearchUrl";
 import { startSalesNavImport } from "@/lib/salesNavigator/startImport";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -60,7 +61,13 @@ export async function ensureTemplateSmartLists(coachId: string): Promise<string[
     await createPoolTableViewForOwner({
       ownerId: coachId,
       name: t.name,
-      settings: { ...createDefaultPoolTableViewSettings(), ...t.sort, smartRules: t.rules(), smartTemplate: t.key },
+      settings: {
+        ...createDefaultPoolTableViewSettings(),
+        ...t.sort,
+        grouping: t.grouping?.() ?? defaultPoolGrouping(),
+        smartRules: t.rules(),
+        smartTemplate: t.key,
+      },
     });
     made.push(t.name);
   }

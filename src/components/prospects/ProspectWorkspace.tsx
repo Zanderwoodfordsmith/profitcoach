@@ -13,6 +13,7 @@ import { ProspectJourneyPane } from "@/components/prospects/ProspectJourneyPane"
 import type { ProspectRow } from "@/lib/prospectRow";
 import { fetchHubQuery, peekHubQuery } from "@/lib/getClients/hubQueryCache";
 import { useRecordRecentVisit } from "@/lib/search/recentVisits";
+import { prospectsListReturnHref } from "@/lib/prospects/workspacePath";
 import {
   loadProspectContactPayload,
   prospectContactQueryKey,
@@ -55,13 +56,18 @@ export function ProspectWorkspace({ contactId }: Props) {
   const fromPool = searchParams.get("from") === "pool";
   const fromCampaigns = searchParams.get("from") === "campaigns";
   const hubPrefix = isAdmin ? "/admin" : "/coach";
+  // SUP-0748: back to the Pipeline page the coach was on (?page=3), not page 1.
+  const [pipelineHref, setPipelineHref] = useState(`${hubPrefix}/pipeline`);
+  useEffect(() => {
+    setPipelineHref(prospectsListReturnHref(`${hubPrefix}/pipeline`));
+  }, [hubPrefix]);
   const backHref = fromPool
     ? `${hubPrefix}/contacts`
     : fromCampaigns
       ? `${hubPrefix}/campaigns`
       : fromConversations
         ? `${hubPrefix}/conversations`
-        : `${hubPrefix}/prospects`;
+        : pipelineHref;
   const backLabel = fromPool
     ? "Pool"
     : fromCampaigns
