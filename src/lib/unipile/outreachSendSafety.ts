@@ -239,6 +239,8 @@ export async function checkOutreachSendSafety(input: {
   kind: OutreachSendKind;
   sendAccount?: AccountSendSettings | null;
   now?: Date;
+  /** Skip send hours (a scorecard's results email); daily limits still apply. */
+  anyHour?: boolean;
 }): Promise<{
   result: OutreachSendSafetyDecision;
   sendAccount: AccountSendSettings | null;
@@ -268,7 +270,9 @@ export async function checkOutreachSendSafety(input: {
     sendAccount?.send_rules ?? input.campaign.send_rules
   );
   const daysOff = sendAccount ? parseDaysOff(sendAccount.days_off) : null;
-  const sendAt = nextCampaignSendAt({ timezone, rules: sendRules, now, daysOff });
+  const sendAt = input.anyHour
+    ? now
+    : nextCampaignSendAt({ timezone, rules: sendRules, now, daysOff });
   const nextWindowStart = nextCampaignSendAt({
     timezone,
     rules: sendRules,

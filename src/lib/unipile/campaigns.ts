@@ -39,6 +39,7 @@ import {
   DEFAULT_CAMPAIGN_SEND_RULES,
   nextCampaignSendAt,
   parseCampaignSendRules,
+  sendsAtAnyHour,
   staggerInviteActionTimes,
 } from "@/lib/unipile/campaignSendWindow";
 import {
@@ -2071,7 +2072,7 @@ export async function enqueuePendingJobsForCampaign(
 ) {
   const { data: campaign } = await supabaseAdmin
     .from("linkedin_campaigns")
-    .select("timezone, send_rules, daily_invite_limit")
+    .select("timezone, send_rules, daily_invite_limit, source_playbook_id")
     .eq("id", campaignId)
     .eq("coach_id", coachId)
     .maybeSingle();
@@ -2208,11 +2209,11 @@ export async function enqueuePendingJobsForCampaign(
 
     if (openJobKeys.has(`${lead.id}:${step.id}`)) continue;
 
-    const scheduled = nextCampaignSendAt({
-      now: desired,
-      timezone,
-      rules: sendRules,
-    }).toISOString();
+    const scheduled = (
+      sendsAtAnyHour(campaign?.source_playbook_id, step.position)
+        ? desired
+        : nextCampaignSendAt({ now: desired, timezone, rules: sendRules })
+    ).toISOString();
 
     const status = jobStatusForStep(
       step.step_type === "message" ? (step.send_mode as string | null) : "auto",

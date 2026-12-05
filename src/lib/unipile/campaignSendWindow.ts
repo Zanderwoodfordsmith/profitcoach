@@ -23,6 +23,14 @@ export const DEFAULT_CAMPAIGN_SEND_RULES: AvailabilityRuleRow[] = [
   { weekday: 5, start_time: "07:00", end_time: "18:00" },
 ];
 
+/** Sequences whose first email is the person's scorecard results. */
+const RESULTS_PLAYBOOKS = new Set(["scorecard-complete", "scorecard-pro-complete"]);
+
+/** Someone who just finished gets their results straight away, at any hour; the follow-ups keep send hours. */
+export function sendsAtAnyHour(playbookId: unknown, stepPosition: unknown): boolean {
+  return RESULTS_PLAYBOOKS.has(String(playbookId ?? "")) && Number(stepPosition) === 0;
+}
+
 const CLOCK_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 
 export function normalizeClock(value: string): string | null {

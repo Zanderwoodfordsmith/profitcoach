@@ -69,6 +69,7 @@ import {
   type OutreachSendSafetyDecision,
 } from "@/lib/unipile/outreachSendSafety";
 import { normalizeUnipileProvider } from "@/lib/unipile/providers";
+import { sendsAtAnyHour } from "@/lib/unipile/campaignSendWindow";
 import { coachNames, raiseOutreachAlert } from "@/lib/unipile/outreachAlerts";
 
 /** Jobs claimed per cron tick, one per coach, run side by side. */
@@ -379,7 +380,28 @@ async function deferCampaignJobs(input: {
     .eq("status", "pending")
     .lt("scheduled_for", input.deferUntil.toISOString());
   if (stepIds) query = query.in("step_id", stepIds);
+  // A scorecard's results email goes out at any hour: send hours never hold it back.
+  if (/^Outside sending hours/.test(input.reason)) {
+    const resultsStepId = await resultsStepIdFor(input.campaignId);
+    if (resultsStepId) query = query.neq("step_id", resultsStepId);
+  }
   await query;
+}
+
+async function resultsStepIdFor(campaignId: string): Promise<string | null> {
+  const { data: campaign } = await supabaseAdmin
+    .from("linkedin_campaigns")
+    .select("source_playbook_id")
+    .eq("id", campaignId)
+    .maybeSingle();
+  if (!sendsAtAnyHour(campaign?.source_playbook_id, 0)) return null;
+  const { data: step } = await supabaseAdmin
+    .from("linkedin_campaign_steps")
+    .select("id")
+    .eq("campaign_id", campaignId)
+    .eq("position", 0)
+    .maybeSingle();
+  return (step?.id as string | undefined) ?? null;
 }
 
 /**
@@ -916,6 +938,7 @@ export async function processOutreachJobsTick(options?: {
         },
         kind: sendKind,
         sendAccount,
+        anyHour: sendsAtAnyHour(campaign.source_playbook_id, step.position),
       });
       sendAccount = safety.sendAccount;
       if (!safety.result.ok && blocksWholeCampaign(safety.result.reason)) {

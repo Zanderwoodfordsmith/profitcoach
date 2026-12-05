@@ -39,7 +39,9 @@ export function getPublicAppBaseUrl(request?: Request): string {
   if (override) return override.replace(/\/$/, "");
   const base = getAppBaseUrl(request);
   try {
-    if (!isLocalHostname(new URL(base).hostname)) return base;
+    const { hostname } = new URL(base);
+    // A *.vercel.app address is one build, behind Vercel's login: never send it to people.
+    if (!isLocalHostname(hostname) && !hostname.endsWith(".vercel.app")) return base;
   } catch {
     // fall through
   }

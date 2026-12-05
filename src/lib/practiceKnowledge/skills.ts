@@ -130,6 +130,7 @@ Use only these tokens in curly brackets: {first_name}, {company}, {assessment_ur
   },
   "offer:direction": {
     file: "offer.md",
+    parts: ["offer/you-get-benefit-now.md"],
     maxTokens: 5000,
     task: `Write the coach's one-page offer in the finalised-offer shape. Do not include the price.
 Blocks, in this order:
@@ -140,16 +141,19 @@ Blocks, in this order:
 5. heading "Our guarantee", then a paragraph from their terms. If they have none, say so in one line and stop.
 6. heading "If you work with us", then a paragraph (best case: they get the more-of). Then heading "Or you can", then a paragraph (worst case: they can leave under the guarantee, or they still have the plan). No invented cash-back.
 7. heading "Think of this as", then a paragraph: the packaging. What it is, and what it is not.
-8. heading "Why you", then bullets (proof stack from their record only).`,
+8. heading "Why you", then bullets (proof stack from their record only).
+Before you finish, score the lede, the promise and each strategy line on the four sliders (You, Get, Benefit, Now) and move the low ones right, within what their record supports. Do not write the scores out.`,
   },
   "offer:lines": {
     file: "offer.md",
+    parts: ["offer/you-get-benefit-now.md"],
     task: `Write the coach's offer in three lengths, each marked with where to use it, using "Your offer in three lengths" in the method.
 Blocks, in this order:
 1. heading "Short", then a message block (label "Short line") of 6 to 12 words, with a note "Use in: LinkedIn headline, introductions, email signature".
 2. heading "Medium", then a message block (label "Medium") of one or two sentences, with a note "Use in: when someone asks what you do, the first line of a message, the top of your About section".
 3. heading "Long", then a message block (label "Paragraph") of 60 to 100 words: who it is for, the gap you close, how, and the best proof, with a note "Use in: LinkedIn About, the 90-day brochure, the opening of a proposal".
-4. If the coach has a guarantee (not "none"), heading "Your guarantee", then two message blocks (labels "Guarantee, short" and "Guarantee, medium") written from their terms. If they have none, skip this.`,
+4. If the coach has a guarantee (not "none"), heading "Your guarantee", then two message blocks (labels "Guarantee, short" and "Guarantee, medium") written from their terms. If they have none, skip this.
+Before you finish, score each length on the four sliders (You, Get, Benefit, Now) and move the low ones right, within what their record supports. The short line may leave Now to the longer two. Do not write the scores out.`,
   },
   "sales:script": {
     file: "sales.md",
