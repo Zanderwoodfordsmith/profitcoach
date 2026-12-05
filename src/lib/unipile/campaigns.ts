@@ -989,7 +989,7 @@ export async function addCampaignLeads(
 ) {
   const { data: campaign } = await supabaseAdmin
     .from("linkedin_campaigns")
-    .select("id, channel, status, daily_invite_limit, timezone, send_rules")
+    .select("id, channel, status, daily_invite_limit, timezone, send_rules, source_playbook_id")
     .eq("id", campaignId)
     .eq("coach_id", coachId)
     .maybeSingle();
@@ -1495,7 +1495,8 @@ export async function addCampaignLeads(
     inserts.push(row.insert);
   }
 
-  if (inserts.length) {
+  // A results sequence sends straight away: no pacing into send hours.
+  if (inserts.length && !sendsAtAnyHour(campaign.source_playbook_id, 0)) {
     const { count: queuedBefore, error: queuedCountError } = await supabaseAdmin
       .from("linkedin_campaign_leads")
       .select("id", { count: "exact", head: true })

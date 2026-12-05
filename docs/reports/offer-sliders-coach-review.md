@@ -28,8 +28,9 @@ Short line "I help Yorkshire trade MDs keep more of what they earn": 4 / 4 / 4 /
 ### Mark Cadbury: lead with the proof
 Medium: 3 / 3 / 2 / 1.
 > I work with owners of established businesses who are stuck between the business they have and the one they want. We close that gap by getting clear on where the money is, building a team that takes work off your plate, and setting a plan the whole business can follow.
+(This is his "Your offer in three lengths" section on the Blueprint Offer page: Short, Medium and Long versions.)
 - **Good:** "a team that takes work off your plate" is a real Get.
-- **The moves:** You: it switches from "owners... they" to "your" mid-sentence, and uses "we". Make it "I" and "you" all the way. Benefit: "the business they want" is vague. His short line already says it better: turnover into profit. Proof: Paul Anderson (£350,000 to £2 million in under 18 months) is his best line and it's buried at the end of the long version.
+- **The moves:** You: it switches from "owners... they" to "your" mid-sentence, and uses "we". Make it "I" and "you" all the way. Benefit: "the business they want" is vague. His short line already says it better: turnover into profit. Proof: Paul Anderson (£350,000 to £2 million in under 18 months) is his best line, and it only appears near the end of the Long paragraph, after the pains. It isn't in the Short or Medium versions at all.
 - **After (medium):** "I help owners of established firms turn turnover into profit and get a team that takes work off your plate. Paul Anderson went from £350,000 to £2 million in under 18 months." Now: [What does a new client have after the first session?]
 
 ### Eugene James: Benefit one step further, proof that fits
@@ -58,7 +59,7 @@ Lede: 1 / 1 / 2 / 1.
 | Pam (and Zander) | Guiding Yorkshire business owners... to optimise profits and performance. Visit my website to take the 3 mins BOSS... | 2 / 2 / 2 / 4 | Now is good (3 minutes). Use her short line: "Helping Yorkshire trade MDs keep more of what they earn". |
 | Bruce Alexander | Business Coach & Mentor at | 1 / 1 / 1 / 1 | Empty. He's the launch pilot, so this one matters first. |
 | Charles Conroy | Dedicated to Optimising Performance and ROI | 1 / 1 / 1 / 1 | No who, no what. |
-| John McCarthy | unlock £100K+ extra profit in 6 months... DM me "SUMMIT" | 3 / 3 / 5 / 4 | Scores high but crosses our line: an income figure (offer.md says never promise income) and "unlock" (banned word). Your call: can his record back £100K+ in 6 months? His best proof on file is £200k to £1m in three years. |
+| John McCarthy | unlock £100K+ extra profit in 6 months... DM me "SUMMIT" | 3 / 3 / 5 / 4 | Strong Benefit and Now. A number with a timeframe is fine if his record backs it. The check: his best proof on file is £200k to £1m in three years, so does he have a 6-month result near £100K? "Unlock" is on the banned list. |
 
 ## Where else Ava could use it (not done, your call)
 

@@ -17,7 +17,7 @@ Honest limit: coaching still asks the owner to act. Name what they get from it. 
 
 **Benefit: keep asking "what do they want that for?"**
 Owners don't want systems, plans or frameworks. Ask "so they can what?" until you reach something an owner would say out loud at home: more profit from the same jobs, a fortnight off without the phone, managers who sort it without them, the right buyers picking them. Stop there. Tie it to the coach's destination (Money, Time or Team).
-Honest limit: the far right is what they want, in their words. It is never an income figure, a guaranteed result or anything the coach can't control.
+Numbers: a number with a timeframe often moves Benefit furthest ("increase profit by £100k in 12 months"). It's a balance. Use a number when the coach's record backs it: results they or their clients have actually had, close to what you're promising. Give it a timeframe, and say it the way the proof supports it: what a client got ("Paul went from £350,000 to £2 million in under 18 months"), or what the work aims at. If the record has nothing near the number, leave the number out, or write a [square-bracket prompt] asking the coach for the result that would back it.
 
 **Now: bring the first win forward.**
 What can be in their hands today, this week, or by the end of the first call? Their BOSS Score in 3 minutes. The one thing holding the business back, before they hang up. A new price on the next quote after the first session. The first job handed off for good this week.
@@ -103,7 +103,7 @@ Medium or long version, Now moved: "...and you see where the margin leaks before
 
 ## Mistakes
 
-- Pushing a slider past the truth: "£100k more profit in 6 months, guaranteed". Benefit and Now move only as far as the coach's record goes.
+- Pushing a slider past what the record backs: a profit number nobody has got near, or a timeframe shorter than any real result. Benefit and Now move as far as the coach's proof goes.
 - Inventing a gift to score on Now. Use the BOSS Score, the first call or the first session.
 - Faking a right-hand slider with loud words ("massive", "explosive", "10x"). Specific beats loud.
 - Stacking all four moves into one long sentence. The after line is usually shorter than the before.

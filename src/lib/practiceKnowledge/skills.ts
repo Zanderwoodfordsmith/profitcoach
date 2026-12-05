@@ -136,7 +136,7 @@ Use only these tokens in curly brackets: {first_name}, {company}, {assessment_ur
 Blocks, in this order:
 1. lede: the positioning line ("I help ... without ... using ..."), in their words.
 2. heading "Who we help", then a paragraph (who they are) and bullets (five lines of what they typically live with). Pull who from the avatar. Do not invent a new market.
-3. heading "Our promise", then a paragraph: the destination they named (money, time or team), the more-of and less-of lines, and the first result they can point to if they named a clock. Taki's filters: specific, can they point to it, do they want it, do they get it. Never promise income you cannot control.
+3. heading "Our promise", then a paragraph: the destination they named (money, time or team), the more-of and less-of lines, and the first result they can point to if they named a clock. Taki's filters: specific, can they point to it, do they want it, do they get it. A profit number with a timeframe is fine when their record backs it; leave out any number their results don't come near.
 4. heading "Our strategy", then numbered: three to six lines of what they actually help with, each with why it works (the factor of value). Their language, not Profit System area names unless they used those words.
 5. heading "Our guarantee", then a paragraph from their terms. If they have none, say so in one line and stop.
 6. heading "If you work with us", then a paragraph (best case: they get the more-of). Then heading "Or you can", then a paragraph (worst case: they can leave under the guarantee, or they still have the plan). No invented cash-back.
