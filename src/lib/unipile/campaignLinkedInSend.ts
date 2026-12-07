@@ -1,3 +1,4 @@
+import { isAcceptButtonText } from "@/lib/unipile/acceptButtonText";
 import {
   listUnipileChatMessages,
   sendUnipileChatMessage,
@@ -16,7 +17,7 @@ import { messageMediaFrom } from "@/lib/unipile/campaignStepTypes";
 import { matchesCampaignWording } from "@/lib/unipile/campaignWordingMatch";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export type ChatStopReason = "lead_wrote" | "coach_wrote";
+export type ChatStopReason = "lead_wrote" | "lead_wrote_before" | "coach_wrote";
 
 /** Robot messages sent this close to another message are its pair (voice/video + text). */
 const ROBOT_PAIR_MS = 3 * 60_000;
@@ -27,9 +28,9 @@ const NOTE_MAX_CHARS = 300;
 /**
  * Checks the person's one-to-one LinkedIn chat right before a campaign
  * message goes out. Stops the send when:
- * - "lead_wrote": the person has ever written to the coach (also catches
- *   replies from before the lead was imported, which the inbox never saw
- *   arrive), or
+ * - "lead_wrote": the person has written since joining this campaign, or
+ * - "lead_wrote_before": they wrote to the coach only before joining it. Still
+ *   no cold message, but it isn't a reply to the campaign (SUP-0759), or
  * - "coach_wrote": since joining this campaign, the coach has written to them
  *   by hand. A message counts as the robot's when its id is a campaign send,
  *   it sits right next to one, it matches the wording of any of the coach's
@@ -78,9 +79,13 @@ export async function chatStopReasonBeforeSend(input: {
       },
     ];
   });
-  if (real.some((m) => !m.mine)) return "lead_wrote";
-
   const joinedAt = input.leadJoinedAt ? Date.parse(input.leadJoinedAt) : NaN;
+  // Pressing Accept sends a set message in their name: not them writing.
+  const theirs = real.filter((m) => !m.mine && !isAcceptButtonText(m.text));
+  if (theirs.length) {
+    return theirs.some((m) => !(m.at < joinedAt)) ? "lead_wrote" : "lead_wrote_before";
+  }
+
   if (!Number.isFinite(joinedAt)) return null;
   const mineSinceJoining = real.filter(
     (m) => m.mine && m.id && Number.isFinite(m.at) && m.at > joinedAt
@@ -140,7 +145,9 @@ async function coachCampaignWording(coachId: string): Promise<string[]> {
 }
 
 export const CHAT_STOP_MESSAGES: Record<ChatStopReason, string> = {
-  lead_wrote: "Not sent: this person has already written to the coach on LinkedIn.",
+  lead_wrote: "Not sent: this person has replied on LinkedIn.",
+  lead_wrote_before:
+    "Not sent: this person wrote to the coach on LinkedIn before this campaign.",
   coach_wrote:
     "Not sent: the coach has written to this person by hand on LinkedIn, so the campaign stopped for them.",
 };

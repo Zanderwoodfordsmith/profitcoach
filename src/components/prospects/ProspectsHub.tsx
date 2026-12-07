@@ -6,6 +6,8 @@ import { DataTableColumnsMenu } from "@/components/table/DataTableColumnsMenu";
 import { ImportProspectsModal } from "@/components/prospects/ImportProspectsModal";
 import { PipelineCustomizePanel } from "@/components/prospects/PipelineCustomizePanel";
 import { ProspectsPipelineBoard } from "@/components/prospects/ProspectsPipelineBoard";
+import { ReplyDateField } from "@/components/prospects/ReplyDateField";
+import { matchesReplyDate, type ReplyDateFilter } from "@/lib/prospects/replyDateFilter";
 import {
   ProspectsPipelineToolbar,
   type ProspectsToolbarMenu,
@@ -190,6 +192,7 @@ export function ProspectsHub({
   const [callFilter, setCallFilter] = useState<"all" | "has_call" | "no_call">(
     "all"
   );
+  const [replyDateFilter, setReplyDateFilter] = useState<ReplyDateFilter>("all");
   const [sortField, setSortField] = useState<ProspectListSortField>("name");
   const [sortOrder, setSortOrder] = useState<ProspectListSortOrder>("asc");
   const [menu, setMenu] = useState<ProspectsToolbarMenu>(null);
@@ -268,6 +271,7 @@ export function ProspectsHub({
     setCoachFilter(next.coachFilter);
     setAssessedFilter(next.assessedFilter);
     setCallFilter(next.callFilter);
+    setReplyDateFilter(next.replyDateFilter);
     setSortField(next.sortField);
     setSortOrder(next.sortOrder);
     setGrouping(next.grouping);
@@ -284,6 +288,7 @@ export function ProspectsHub({
         coachFilter,
         assessedFilter,
         callFilter,
+        replyDateFilter,
         sortField,
         sortOrder,
         grouping,
@@ -298,6 +303,7 @@ export function ProspectsHub({
       columnVisibility,
       excludeTags,
       grouping,
+      replyDateFilter,
       sortField,
       sortOrder,
       statusFilter,
@@ -393,6 +399,7 @@ export function ProspectsHub({
       if (assessedFilter === "not_assessed" && p.last_assessed_at) return false;
       if (callFilter === "has_call" && !p.next_call?.start_time) return false;
       if (callFilter === "no_call" && p.next_call?.start_time) return false;
+      if (!matchesReplyDate(p.last_reply_at, replyDateFilter)) return false;
       if (!q) return true;
       const hay = [p.full_name, p.business_name, p.job_title, p.email, p.phone]
         .filter(Boolean)
@@ -412,6 +419,7 @@ export function ProspectsHub({
     coachFilter,
     assessedFilter,
     callFilter,
+    replyDateFilter,
     query,
     sortField,
     sortOrder,
@@ -433,7 +441,8 @@ export function ProspectsHub({
     (excludeTags.length ? 1 : 0) +
     (coachFilter ? 1 : 0) +
     (assessedFilter !== "all" ? 1 : 0) +
-    (callFilter !== "all" ? 1 : 0);
+    (callFilter !== "all" ? 1 : 0) +
+    (replyDateFilter !== "all" ? 1 : 0);
   const sortActive = sortField !== "name" || sortOrder !== "asc";
 
   function handleExport(mode: "shown" | "all", _scope: CsvExportScope) {
@@ -479,6 +488,7 @@ export function ProspectsHub({
                     ))}
                   </select>
                 </label>
+                <ReplyDateField value={replyDateFilter} onChange={setReplyDateFilter} />
                 <label className="mt-3 block text-xs font-medium text-slate-600">
                   Tags
                   <select

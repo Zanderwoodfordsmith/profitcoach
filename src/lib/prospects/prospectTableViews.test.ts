@@ -8,6 +8,7 @@ import {
   isProtectedProspectViewName,
   normalizeProspectTableViewSettings,
   orderProspectTableViews,
+  pinSmartListStatus,
   prependMissingIds,
   prospectSmartListIdsInOrder,
   prospectTableViewSettingsEqual,
@@ -205,5 +206,17 @@ describe("prospect table view settings", () => {
       uniqueProspectViewCopyName("Replied", ["All", "Replied", "Replied copy"]),
       "Replied copy 2"
     );
+  });
+});
+
+describe("pinSmartListStatus", () => {
+  it("keeps a built-in tab on its own status and leaves the rest alone", () => {
+    const everyone = { ...createProspectSmartListSettings("all"), tagFilter: "VIP" };
+    const pinned = pinSmartListStatus("Replied", everyone);
+    assert.equal(pinned.statusFilter, "replied");
+    assert.equal(pinned.tagFilter, "VIP");
+    assert.equal(pinSmartListStatus("follow-up", everyone).statusFilter, "follow_up");
+    assert.equal(pinSmartListStatus("All", everyone).statusFilter, "all");
+    assert.equal(pinSmartListStatus("My own tab", everyone).statusFilter, "all");
   });
 });

@@ -12,6 +12,7 @@ import {
   normalizeProspectTableViewSettings,
   nonAllProspectViewOrder,
   orderProspectTableViews,
+  pinSmartListStatus,
   type ProspectTableView,
   type ProspectTableViewSettings,
   type ProspectTableViewSurface,
@@ -42,7 +43,7 @@ function mapViewRow(row: ProspectTableViewRow): ProspectTableView {
   const isAll = isDefaultProspectTableViewName(row.name);
   return createProspectTableView(
     isAll ? DEFAULT_PROSPECT_TABLE_VIEW_NAME : row.name,
-    normalizeProspectTableViewSettings(row.settings),
+    pinSmartListStatus(row.name, normalizeProspectTableViewSettings(row.settings)),
     {
       id: row.id,
       createdBy: row.owner_id,
@@ -417,7 +418,10 @@ export async function updateProspectTableViewForOwner(input: {
       throw new Error("Built-in smart lists cannot be renamed.");
     }
     if (input.settings) {
-      patch.settings = assertSettings(input.settings);
+      patch.settings = pinSmartListStatus(
+        existingRow.name,
+        assertSettings(input.settings)
+      );
     }
   } else {
     if (typeof input.name === "string") {

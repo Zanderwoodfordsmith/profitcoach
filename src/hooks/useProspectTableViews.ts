@@ -18,6 +18,7 @@ import {
   isProtectedProspectViewName,
   nonAllProspectViewOrder,
   orderProspectTableViews,
+  pinSmartListStatus,
   prospectTableViewSettingsEqual,
   PROSPECT_TABLE_VIEWS_MIGRATED_KEY,
   uniqueProspectViewCopyName,
@@ -289,13 +290,22 @@ export function useProspectTableViews({
 
   const canEditActiveView = Boolean(activeView?.canEdit);
 
+  // What this tab would save: a built-in tab keeps its own status.
+  const settingsToSave = useMemo(
+    () =>
+      activeView
+        ? pinSmartListStatus(activeView.name, currentSettings)
+        : currentSettings,
+    [activeView, currentSettings]
+  );
+
   const isDirty = useMemo(() => {
     if (!activeView) return false;
     return !prospectTableViewSettingsEqual(
-      currentSettings,
+      settingsToSave,
       settingsForView(activeView)
     );
-  }, [activeView, currentSettings]);
+  }, [activeView, settingsToSave]);
 
   const updateActiveViewSettings = useCallback(
     async (settings: ProspectTableViewSettings) => {
@@ -316,7 +326,7 @@ export function useProspectTableViews({
       if (!view) return;
       if (isDirty && activeView?.canEdit) {
         try {
-          await updateActiveViewSettings(currentSettings);
+          await updateActiveViewSettings(settingsToSave);
         } catch (err) {
           setError(
             err instanceof Error ? err.message : "Unable to autosave view."
@@ -344,7 +354,7 @@ export function useProspectTableViews({
     },
     [
       activeView?.canEdit,
-      currentSettings,
+      settingsToSave,
       isDirty,
       runMutation,
       storage,
@@ -357,7 +367,7 @@ export function useProspectTableViews({
     if (!hasLoaded || !canEditActiveView || !isDirty) return;
     if (applyingViewRef.current) return;
     const handle = window.setTimeout(() => {
-      void updateActiveViewSettings(currentSettings).catch((err) => {
+      void updateActiveViewSettings(settingsToSave).catch((err) => {
         setError(
           err instanceof Error ? err.message : "Unable to autosave view."
         );
@@ -366,7 +376,7 @@ export function useProspectTableViews({
     return () => window.clearTimeout(handle);
   }, [
     canEditActiveView,
-    currentSettings,
+    settingsToSave,
     hasLoaded,
     isDirty,
     updateActiveViewSettings,
@@ -401,13 +411,13 @@ export function useProspectTableViews({
       setError(null);
       await runMutation((headers) =>
         updateProspectTableViewRemote(headers, surface, activeView.id, {
-          settings: currentSettings,
+          settings: settingsToSave,
         })
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save view.");
     }
-  }, [activeView, currentSettings, runMutation, surface]);
+  }, [activeView, settingsToSave, runMutation, surface]);
 
   const updateAllView = useCallback(async () => {
     if (!allView) {
@@ -502,7 +512,7 @@ export function useProspectTableViews({
     const nextAutosave = !storage.autosave;
     try {
       if (nextAutosave && isDirty && activeView?.canEdit) {
-        await updateActiveViewSettings(currentSettings);
+        await updateActiveViewSettings(settingsToSave);
       }
       await runMutation((headers) =>
         updateProspectTableViewPreferencesRemote(headers, surface, {
@@ -516,7 +526,7 @@ export function useProspectTableViews({
     }
   }, [
     activeView?.canEdit,
-    currentSettings,
+    settingsToSave,
     isDirty,
     runMutation,
     storage,

@@ -113,6 +113,7 @@ export async function enrichProspectRows(
     fallbackPhonesByContact,
     whatsappContactIds,
     outreachContactIds,
+    lastReplyByContact,
   ] = await Promise.all([
     loadLatestScorecardByContactId(supabase, contactIds),
     loadLatestPremiumDiagnosticByContactId(supabase, contactIds),
@@ -123,6 +124,7 @@ export async function enrichProspectRows(
     loadFallbackPhonesByContactId(supabase, contacts),
     loadWhatsAppContactIds(supabase, contactIds),
     loadOpenCampaignContactIds(supabase, contactIds),
+    loadLastReplyByContactId(supabase, contactIds),
   ]);
 
   return contacts.map((contact) => {
@@ -187,6 +189,7 @@ export async function enrichProspectRows(
       boss_score_premium_at,
       boss_score_premium_source,
       last_assessed_at,
+      last_reply_at: lastReplyByContact.get(contact.id) ?? null,
       revenue: summary?.revenue ?? null,
       team_size: summary?.team_size ?? null,
       years_in_business: summary?.years_in_business ?? null,
@@ -255,4 +258,35 @@ async function loadOpenCampaignContactIds(
     }
   }
   return ids;
+}
+
+/** Latest real message from each person (a 👍 reaction isn't a reply). */
+async function loadLastReplyByContactId(
+  supabase: SupabaseClient,
+  contactIds: string[]
+): Promise<Map<string, string>> {
+  const latest = new Map<string, string>();
+  for (const idChunk of chunkArray(contactIds, SUPABASE_IN_FILTER_CHUNK)) {
+    const { data, error } = await supabase
+      .from("messaging_conversations")
+      .select("contact_id, messaging_messages(created_at)")
+      .in("contact_id", idChunk)
+      .eq("has_inbound", true)
+      .eq("messaging_messages.direction", "inbound")
+      .is("messaging_messages.metadata->>kind", null)
+      .order("created_at", { referencedTable: "messaging_messages", ascending: false })
+      .limit(1, { referencedTable: "messaging_messages" });
+    if (error) {
+      console.warn("loadLastReplyByContactId:", error.message);
+      return latest;
+    }
+    for (const row of data ?? []) {
+      const id = row.contact_id as string | null;
+      const at = (row.messaging_messages as Array<{ created_at: string }>)[0]?.created_at;
+      if (!id || !at) continue;
+      const prev = latest.get(id);
+      if (!prev || Date.parse(at) > Date.parse(prev)) latest.set(id, at);
+    }
+  }
+  return latest;
 }

@@ -1,3 +1,4 @@
+import { isAcceptButtonText } from "@/lib/unipile/acceptButtonText";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
@@ -118,12 +119,13 @@ export async function markMissedLeadReplies(
   for (const part of chunks(convIds)) {
     const { data } = await supabaseAdmin
       .from("messaging_messages")
-      .select("conversation_id, metadata, created_at")
+      .select("conversation_id, body_text, metadata, created_at")
       .in("conversation_id", part)
       .eq("direction", "inbound");
     for (const m of data ?? []) {
       const meta = (m.metadata as Record<string, unknown> | null) ?? {};
       if (meta.kind === "reaction_event" || meta.is_event === true) continue;
+      if (isAcceptButtonText(m.body_text as string | null)) continue;
       const at = new Date(String(m.created_at)).getTime();
       const key = String(m.conversation_id);
       if (at > (lastReplyAt.get(key) ?? 0)) lastReplyAt.set(key, at);

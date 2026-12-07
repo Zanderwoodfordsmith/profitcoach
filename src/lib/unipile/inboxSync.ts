@@ -1,3 +1,4 @@
+import { ACCEPT_BUTTON_KIND, isAcceptButtonText } from "@/lib/unipile/acceptButtonText";
 import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 import { findContactByIdentity } from "@/lib/contacts/identity";
 import {
@@ -686,7 +687,7 @@ async function syncMessagingAccount(input: {
     let { data: lead } = await supabaseAdmin
       .from("linkedin_campaign_leads")
       .select(
-        "id, contact_id, campaign_id, first_name, last_name, linkedin_url, linkedin_provider_id"
+        "id, contact_id, campaign_id, first_name, last_name, linkedin_url, linkedin_provider_id, created_at"
       )
       .eq("coach_id", input.coachId)
       .eq("unipile_chat_id", chatId)
@@ -698,7 +699,7 @@ async function syncMessagingAccount(input: {
         const { data: byProvider } = await supabaseAdmin
           .from("linkedin_campaign_leads")
           .select(
-            "id, contact_id, campaign_id, first_name, last_name, linkedin_url, linkedin_provider_id"
+            "id, contact_id, campaign_id, first_name, last_name, linkedin_url, linkedin_provider_id, created_at"
           )
           .eq("coach_id", input.coachId)
           .eq("linkedin_provider_id", providerId)
@@ -1049,6 +1050,9 @@ async function syncMessagingAccount(input: {
     let latestPreview: string | null = null;
     let latestDirection: "inbound" | "outbound" | null = null;
     let inboundSeen = false;
+    // Messages from before they joined the campaign aren't a reply to it (SUP-0759).
+    let leadInboundSeen = false;
+    const leadJoinedAt = lead?.created_at ? Date.parse(String(lead.created_at)) : NaN;
 
     const plainMessages: ChatMessageInput[] = [];
     const reactionPatches: Array<{
@@ -1100,6 +1104,11 @@ async function syncMessagingAccount(input: {
         continue;
       }
 
+      // Pressing Accept on LinkedIn sends a set message: shown, but not a reply.
+      const acceptButton =
+        direction === "inbound" &&
+        input.channel === "linkedin" &&
+        isAcceptButtonText(text);
       plainMessages.push({
         conversationId,
         coachId: input.coachId,
@@ -1110,6 +1119,7 @@ async function syncMessagingAccount(input: {
         createdAt,
         metadata: {
           chat_id: chatId,
+          ...(acceptButton ? { kind: ACCEPT_BUTTON_KIND } : {}),
           ...(flags.reactions.length ? { reactions: flags.reactions } : {}),
         },
       });
@@ -1125,7 +1135,10 @@ async function syncMessagingAccount(input: {
         latestPreview = previewOf(text);
         latestDirection = direction;
       }
-      if (direction === "inbound") inboundSeen = true;
+      if (direction === "inbound" && !acceptButton) {
+        inboundSeen = true;
+        if (!(Date.parse(createdAt) < leadJoinedAt)) leadInboundSeen = true;
+      }
     }
 
     // Parents must exist before reactions attach to them.
@@ -1188,7 +1201,7 @@ async function syncMessagingAccount(input: {
         .eq("id", conversationId);
     }
 
-    if (inboundSeen && lead?.id) {
+    if (leadInboundSeen && lead?.id) {
       // Any reply stops that person's automatic follow-ups (28 Nov rule).
       if (lead.campaign_id) {
         const { data: updated } = await supabaseAdmin
@@ -1218,10 +1231,12 @@ async function syncMessagingAccount(input: {
     }
 
     if (inboundSeen) {
-      await markContactRepliedOnInbound({
-        coachId: input.coachId,
-        contactId: linkedContactId,
-      });
+      if (leadInboundSeen) {
+        await markContactRepliedOnInbound({
+          coachId: input.coachId,
+          contactId: linkedContactId,
+        });
+      }
       if (input.channel === "linkedin") {
         // Ava copilot: classify the reply, draft an answer, alert the coach. Never sends.
         const { triageLatestInboundSafe } = await import("@/lib/ava/replyAlert");

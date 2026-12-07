@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T12:51:50.655Z",
+  "generatedAt": "2026-12-07T13:41:35.896Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -896,38 +896,28 @@
     {
       "path": "/coach/pipeline",
       "adminPath": "/admin/pipeline",
-      "hash": "bba24c4dc82ac274",
+      "hash": "6eb9493c18bccf58",
       "coachVisible": true,
       "title": "Pipeline",
-      "where": "Win Clients → Pipeline (in the sidebar, Win Clients opens the Pipeline page)",
-      "summary": "See everyone you are talking to and where they are up to, add prospects, and keep track of who to follow up next.",
-      "tabs": [
-        {
-          "label": "Pipeline view",
-          "path": null
-        },
-        {
-          "label": "List view",
-          "path": null
-        }
-      ],
+      "where": "Win Clients → Pipeline (also reachable from the Prospects item in the sidebar)",
+      "summary": "See everyone you are talking to and where they are up to, add or import prospects, and open one to follow up.",
+      "tabs": [],
       "controls": [
-        "**Add prospect** button at the top right, opens a box with **Prospect name**, **Email (optional)** and **Business name (optional)**",
-        "**Copy my assessment link to clipboard after creating** checkbox in the Add prospect box, then **Create prospect** or **Cancel**",
-        "**Search** icon in the toolbar, to find a prospect by name, business, title, email or phone",
-        "**Filter** in the toolbar: Status, Tags, Exclude tags, Assessment, Next call",
-        "**Sort** in the toolbar: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
-        "**Group** in the toolbar (List view only): group the list by a field, with Group order",
-        "**Cards** (Pipeline view) to pick what shows on each card, plus **Customize pipeline** to rename, show, hide or add columns and sections",
-        "**Columns** (List view) to show, hide or drag columns into order",
-        "**Import** in the toolbar: **Choose CSV**, **Download template**, match your columns, then **Import**",
-        "**Export** in the toolbar: **Shown columns** or **All columns**, as a CSV file",
-        "Pipeline view and List view switch buttons next to **Add prospect**",
-        "Saved views bar above the list (List view only), with **+ View** to add a view and a menu on each tab to rename, duplicate or delete it",
-        "Click a status badge to change a prospect's status, or choose **Use auto** to let it set itself",
-        "**Add next action** in a list row to set a next step and date; click a prospect to open their page"
+        "**Add prospect** button (top right of the toolbar) opens a box with **Prospect name**, **Email (optional)**, **Business name (optional)** and a tick box **Copy my assessment link to clipboard after creating**, then **Create prospect** or **Cancel**",
+        "**Pipeline view** and **List view** buttons switch between the board and the table",
+        "**Search** icon in the toolbar to find a prospect by name, business, title, email or phone",
+        "**Filter** menu: Status, Date they replied, Tags, Exclude tags, Assessment, Next call",
+        "**Sort** menu: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
+        "**Group** menu (list view only): Group by and Group order",
+        "**Cards** menu (pipeline view): Show on cards ticks and **Customize pipeline**",
+        "**Columns** menu (list view): tick, hide or drag columns into order under Shown and Hidden",
+        "**Import** button opens **Import prospects**: **Choose CSV**, **Download template**, match your columns, then **Import**",
+        "**Export** button: **Shown columns** or **All columns** as a CSV",
+        "**Customize pipeline** panel: rename, show or hide, reorder, add or delete columns and sections (**Add column**, **Add**)",
+        "Saved views bar above the list (list view only): switch views, **+ View** to add one, drag to reorder, and the three-dot menu to Rename, Duplicate or Delete",
+        "Click a prospect to open their page; in the list, click a status badge to change it, or **Add next action** to set a next step"
       ],
-      "notes": "Saved views and the Group menu show only in List view; the Cards menu shows only in Pipeline view. Delete and Move to pool options sit on prospect rows and cards. The Coach picker on Add prospect and Import is for admins only, so never offer it."
+      "notes": "The saved views bar, Group and Columns only show in list view; Cards and Customize pipeline only show in pipeline view. The built-in All view is locked and cannot be renamed or deleted. If there are no prospects the page says to add one or share your assessment link."
     },
     {
       "path": "/coach/pipeline/[id]",

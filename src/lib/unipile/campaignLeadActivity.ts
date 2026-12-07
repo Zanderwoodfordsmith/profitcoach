@@ -20,6 +20,8 @@ export type CampaignActivityLead = {
   title?: string | null;
   status: string;
   interest_outcome?: string | null;
+  interest_logged_at?: string | null;
+  replied_at?: string | null;
   last_error: string | null;
   current_step_position?: number;
   next_action_at?: string | null;

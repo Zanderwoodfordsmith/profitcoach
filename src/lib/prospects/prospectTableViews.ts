@@ -1,5 +1,6 @@
 /** Saved list views for the prospects table (filters, sort, grouping, columns). */
 
+import { normalizeReplyDateFilter, type ReplyDateFilter } from "@/lib/prospects/replyDateFilter";
 import {
   ALL_PROSPECT_COLUMN_KEYS,
   DEFAULT_PROSPECT_COLUMN_ORDER,
@@ -40,6 +41,8 @@ export type ProspectTableViewSettings = {
   coachFilter: string;
   assessedFilter: ProspectAssessedFilter;
   callFilter: ProspectCallFilter;
+  /** When they last replied; see replyDateFilter.ts. */
+  replyDateFilter: ReplyDateFilter;
   sortField: ProspectListSortField;
   sortOrder: ProspectListSortOrder;
   grouping: PersistedProspectGrouping;
@@ -142,6 +145,7 @@ export function createDefaultProspectTableViewSettings(): ProspectTableViewSetti
     coachFilter: "",
     assessedFilter: "all",
     callFilter: "all",
+    replyDateFilter: "all",
     sortField: "name",
     sortOrder: "asc",
     grouping: defaultProspectGrouping(),
@@ -157,6 +161,20 @@ export function createProspectSmartListSettings(
     ...createDefaultProspectTableViewSettings(),
     statusFilter,
   };
+}
+
+/**
+ * Built-in tabs always show their own status. Other filters save as usual, but
+ * a status picked while the tab is open is never kept (SUP-0759: a "Replied"
+ * tab saved as "All" showed everyone, including people who only connected).
+ */
+export function pinSmartListStatus(
+  viewName: string,
+  settings: ProspectTableViewSettings
+): ProspectTableViewSettings {
+  const name = canonicalProspectSmartListName(viewName);
+  const list = DEFAULT_PROSPECT_SMART_LISTS.find((row) => row.name === name);
+  return list ? { ...settings, statusFilter: list.statusFilter } : settings;
 }
 
 export function arrangeProspectTableViews<T extends { name: string }>(
@@ -322,6 +340,7 @@ export function normalizeProspectTableViewSettings(
       typeof source.coachFilter === "string" ? source.coachFilter : "",
     assessedFilter,
     callFilter,
+    replyDateFilter: normalizeReplyDateFilter(source.replyDateFilter),
     sortField: isProspectListSortField(source.sortField)
       ? source.sortField
       : defaults.sortField,

@@ -29,6 +29,8 @@ import {
 } from "@/components/prospects/ProspectTableAvatar";
 import { LinkedInSolidIcon } from "@/components/icons/LinkedInSolidIcon";
 import { LeadCompanySection } from "@/components/leads/LeadHoverCard";
+import { ReplyDateField } from "@/components/prospects/ReplyDateField";
+import { matchesReplyDate, type ReplyDateFilter } from "@/lib/prospects/replyDateFilter";
 import { ReplyDispositionBar } from "@/components/messaging/ReplyDispositionBar";
 import { FilterSlidersIcon } from "@/components/icons/FilterSlidersIcon";
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
@@ -264,6 +266,7 @@ export function CampaignProspectsActivityTable({
 }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ActivityFilterId>("all");
+  const [replyDate, setReplyDate] = useState<ReplyDateFilter>("all");
   const [sortField, setSortField] = useState<SortField>("when");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [groupField, setGroupField] = useState<GroupField>(null);
@@ -315,6 +318,12 @@ export function CampaignProspectsActivityTable({
       if (focusIds && !focusIds.has(lead.id)) return false;
       const leadJobs = jobsByLead.get(lead.id) ?? [];
       if (!matchesActivityFilter(lead, leadJobs, filter)) return false;
+      if (
+        filter === "replied" &&
+        !matchesReplyDate(lead.replied_at ?? lead.interest_logged_at, replyDate)
+      ) {
+        return false;
+      }
       if (!q) return true;
       const hay = [
         campaignLeadName(lead),
@@ -376,11 +385,11 @@ export function CampaignProspectsActivityTable({
     });
 
     return decorated;
-  }, [leads, steps, jobsByLead, filter, query, sortField, sortDir, campaignStatus, focus]);
+  }, [leads, steps, jobsByLead, filter, replyDate, query, sortField, sortDir, campaignStatus, focus]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   // Back to page 1 when the search, filter, sort or grouping changes.
-  const viewKey = `${query}|${filter}|${sortField}|${sortDir}|${groupField}|${focus?.title ?? ""}`;
+  const viewKey = `${query}|${filter}|${replyDate}|${sortField}|${sortDir}|${groupField}|${focus?.title ?? ""}`;
   const [pageViewKey, setPageViewKey] = useState(viewKey);
   if (pageViewKey !== viewKey) {
     setPageViewKey(viewKey);
@@ -535,7 +544,8 @@ export function CampaignProspectsActivityTable({
                         role="menuitem"
                         onClick={() => {
                           setFilter(item.id);
-                          setMenu(null);
+                          // Replied stays open for its date.
+                          if (item.id !== "replied") setMenu(null);
                         }}
                         className={`flex items-center justify-between rounded-md px-2 py-1.5 text-sm ${
                           filter === item.id
@@ -550,6 +560,9 @@ export function CampaignProspectsActivityTable({
                       </button>
                     ))}
                   </div>
+                  {filter === "replied" ? (
+                    <ReplyDateField value={replyDate} onChange={setReplyDate} />
+                  ) : null}
                 </div>
               ) : null}
             </div>

@@ -1,3 +1,4 @@
+import { ACCEPT_BUTTON_KIND, isAcceptButtonText } from "@/lib/unipile/acceptButtonText";
 import { after } from "next/server";
 import { conversationActivityPatch } from "@/lib/messaging/conversationActivity";
 import { unipileEmailBodyText } from "@/lib/messaging/emailBody";
@@ -452,6 +453,11 @@ export async function handleUnipileMessageReceived(
     body.reactions || flags.reactions
   );
 
+  // Pressing Accept on LinkedIn sends a set message in their name. It shows in
+  // the chat but isn't a reply, so it changes no status and Ava leaves it.
+  const acceptButton =
+    !isSender && channel === "linkedin" && isAcceptButtonText(text);
+
   if (messageId) {
     const { error: messageInsertError } = await supabaseAdmin
       .from("messaging_messages")
@@ -467,6 +473,7 @@ export async function handleUnipileMessageReceived(
           metadata: {
             chat_id: chatId,
             webhook: true,
+            ...(acceptButton ? { kind: ACCEPT_BUTTON_KIND } : {}),
             ...(inboundReactions.length ? { reactions: inboundReactions } : {}),
           },
         },
@@ -558,7 +565,7 @@ export async function handleUnipileMessageReceived(
       }
     }
 
-    if (lead?.id) {
+    if (lead?.id && !acceptButton) {
       // Any reply stops that person's automatic follow-ups (28 Nov rule).
       if (lead.campaign_id) {
         const { data: updated } = await supabaseAdmin
@@ -587,17 +594,19 @@ export async function handleUnipileMessageReceived(
       }
     }
 
-    await markContactRepliedOnInbound({
-      coachId,
-      contactId:
-        gate.contact?.id ||
-        (existingConv?.contact_id as string | null) ||
-        (lead?.contact_id as string | null) ||
-        null,
-    });
+    if (!acceptButton) {
+      await markContactRepliedOnInbound({
+        coachId,
+        contactId:
+          gate.contact?.id ||
+          (existingConv?.contact_id as string | null) ||
+          (lead?.contact_id as string | null) ||
+          null,
+      });
+    }
   }
 
-  if (!isSender && channel === "linkedin" && text) {
+  if (!isSender && channel === "linkedin" && text && !acceptButton) {
     scheduleAvaTriage(coachId, conversationId);
   }
 

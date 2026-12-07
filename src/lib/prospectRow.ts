@@ -37,6 +37,8 @@ export type ProspectRow = {
   boss_score_premium_source: BossScorePremiumSource | null;
   /** Most recent of boss_score_at and boss_score_premium_at — for status / filters. */
   last_assessed_at: string | null;
+  /** Last time they wrote to the coach, on any channel. */
+  last_reply_at?: string | null;
   revenue: string | null;
   team_size: string | null;
   years_in_business: string | null;

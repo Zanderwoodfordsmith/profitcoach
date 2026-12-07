@@ -1,3 +1,4 @@
+import { isAcceptButtonText } from "@/lib/unipile/acceptButtonText";
 import { runAutopilot } from "@/lib/ava/autopilot";
 import { sendAlertWhatsApp } from "@/lib/ava/alertsWhatsApp";
 import { getAvaSettings, inQuietHours, type AvaSettings } from "@/lib/ava/settings";
@@ -106,6 +107,9 @@ export async function triageLatestInbound(input: {
     .reverse();
   const latestInbound = [...messages].reverse().find((m) => m.direction === "inbound" && (m.body_text || "").trim());
   if (!latestInbound) return { done: false, reason: "no inbound text" };
+  if (isAcceptButtonText(latestInbound.body_text)) {
+    return { done: false, reason: "only pressed Accept" };
+  }
 
   const last = messages[messages.length - 1];
   if (!input.includeAnswered && last && last.direction === "outbound") {
