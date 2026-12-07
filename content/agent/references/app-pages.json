@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T12:32:53.410Z",
+  "generatedAt": "2026-12-07T12:51:50.655Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -126,11 +126,11 @@
     {
       "path": "/coach/(get-calls)/lead-magnets/[magnetId]",
       "adminPath": "/admin/(get-calls)/lead-magnets/[magnetId]",
-      "hash": "8e3262c3eb6144f9",
+      "hash": "af7981a2167c48b1",
       "coachVisible": true,
       "title": "One lead magnet",
-      "where": "Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score)",
-      "summary": "See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails sent to them.",
+      "where": "Get Calls → Lead Magnets, then click a lead magnet (e.g. the BOSS Score)",
+      "summary": "See who opted in, started and finished a lead magnet, share its public link, and edit the follow-up emails sent to them.",
       "tabs": [
         {
           "label": "Overview",
@@ -146,20 +146,20 @@
         }
       ],
       "controls": [
-        "**Settings** button at the top right: opens **Lead magnet settings**, where **Who emails people after they take one?** is set to **This app** or **My old CRM**, with **Connect your email** and **Rename it** links",
-        "**Share** button: opens a **Share** pop-up with **Your public URL** (save your slug) and the share settings",
-        "**Add a public link** link, shown when no public link exists yet",
-        "**Copy** button next to the public link",
-        "**Edit your page** button, BOSS Score only",
-        "Date range drop-down (Last 7, 14, 30 or 90 days, All time, Custom range) with **From** and **To** dates for a custom range, on Overview and People",
-        "**Views** count, BOSS Score only",
-        "Overview: **By stage** chart with **View all**, plus **Opted in** and **Completed** percentage dials",
-        "People: stage chips (**All**, Opted in, Started, Completed), **Search name or email** box, and a table of Person, Stage, Score, When and Emails",
-        "Stop emails button (mail icon) on a person's row in People, which asks you to confirm",
-        "Sequences: a tab for each follow-up sequence, with a step builder to add, edit, copy, reorder and delete steps",
-        "**Notify me when** panel with **Add alert** and **Bell**, **Email** and **WhatsApp** switches, in the Sequences side panel"
+        "**Settings** button at the top right: opens \"Lead magnet settings\" to choose who emails people after they take one (**This app** or **My old CRM**), with links **Connect your email** and **Rename it**",
+        "**Share** button: opens a pop-up with **Your public URL** (slug field and **Save**) and the share settings",
+        "**Copy** link next to the public address, which also opens the page",
+        "**Add a public link** shown when no public address is set yet",
+        "**Edit your page** button (BOSS Score only, once you have a public URL)",
+        "Date range dropdown (Last 7 days, Last 14 days, Last 30 days, Last 90 days, All time, Custom range) with **From** and **To** dates for a custom range",
+        "**Views** count (BOSS Score only) next to the date range",
+        "Overview: **By stage** chart with **View all**; click a stage to see its people; dials for **Opted in** (BOSS Score only) and **Completed**",
+        "People: stage chips (**All**, Opted in, Started, Completed), **Search name or email** box, table with Person, Stage, Score, When and Emails",
+        "**Remove** button in the Emails column: stops a person's follow-up emails after you confirm",
+        "Sequences: one tab per follow-up sequence, with a step builder to add, edit, copy, move and delete steps",
+        "**Notify me when** box in the Sequences side panel: **Add alert** and Bell, Email and WhatsApp switches per alert"
       ],
-      "notes": "The Sequences tab saves each change automatically. Follow-up emails go from the coach's connected email only if **This app** is chosen in Settings. If the lead magnet is not found, the page shows a link back to Lead Magnets."
+      "notes": "The date range and Views only show on Overview and People. Follow-up emails go from your own email only if it is connected (Settings → Connect your email). Your public URL is the same one used for BOSS Score, Boss Pro and booking links, so changing it changes them all."
     },
     {
       "path": "/coach/academy-experiences/[courseId]",

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { MailX, Search } from "lucide-react";
+import { Search, Trash2, X } from "lucide-react";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
 import { cardClass } from "@/components/ui/Card";
 import { badgeClass, type BadgeTone } from "@/components/ui/Badge";
@@ -36,6 +36,9 @@ type Props = {
   stage: StageFilter;
   onStageChange: (stage: StageFilter) => void;
   prospectHref: (contactId: string) => string | null;
+  /** Set when a number on a sequence was clicked; `people` is then only those people. */
+  focusTitle: string | null;
+  onClearFocus: () => void;
   /** null while the sequences load. */
   emailsFor: ((contactId: string) => PersonEmails | null) | null;
   onStopEmails: (contactId: string) => Promise<void>;
@@ -96,6 +99,8 @@ export function LeadMagnetPeople({
   stage,
   onStageChange,
   prospectHref,
+  focusTitle,
+  onClearFocus,
   emailsFor,
   onStopEmails,
 }: Props) {
@@ -103,7 +108,7 @@ export function LeadMagnetPeople({
   const [stopping, setStopping] = useState<string | null>(null);
 
   async function stopEmails(contactId: string, name: string) {
-    if (!window.confirm(`Stop the follow-up emails to ${name}?`)) return;
+    if (!window.confirm(`Remove ${name} from the follow-up emails? They won't get any more of them.`)) return;
     setStopping(contactId);
     try {
       await onStopEmails(contactId);
@@ -170,6 +175,19 @@ export function LeadMagnetPeople({
               </button>
             );
           })}
+          {focusTitle ? (
+            <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sky-50 py-1 pl-2.5 pr-1 text-caption font-medium text-sky-800 ring-1 ring-sky-200">
+              <span className="truncate">{focusTitle}</span>
+              <button
+                type="button"
+                aria-label={`Clear ${focusTitle} filter`}
+                onClick={onClearFocus}
+                className="rounded-full p-0.5 text-sky-600 hover:bg-sky-100 hover:text-sky-900"
+              >
+                <X className="h-3 w-3" strokeWidth={2} aria-hidden />
+              </button>
+            </span>
+          ) : null}
         </div>
         <label className="relative min-w-[12rem] flex-1 sm:max-w-xs">
           <span className="sr-only">Search people</span>
@@ -193,7 +211,9 @@ export function LeadMagnetPeople({
       ) : visible.length === 0 ? (
         <p className="px-4 py-16 text-center text-sm text-slate-500">
           {people.length === 0
-            ? "No one has opted in during this range."
+            ? focusTitle
+              ? "No one is waiting at this step."
+              : "No one has opted in during this range."
             : "No one matches this filter."}
         </p>
       ) : (
@@ -262,13 +282,13 @@ export function LeadMagnetPeople({
                       {emails?.canStop ? (
                         <button
                           type="button"
-                          title="Stop their emails"
-                          aria-label={`Stop emails to ${name}`}
+                          aria-label={`Remove ${name} from the emails`}
                           disabled={stopping === person.id}
                           onClick={() => void stopEmails(person.id, name)}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
                         >
-                          <MailX className="h-4 w-4" aria-hidden />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          Remove
                         </button>
                       ) : null}
                     </div>

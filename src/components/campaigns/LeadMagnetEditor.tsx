@@ -45,7 +45,7 @@ import {
 import { prospectDetailHref } from "@/lib/prospects/prospectDetailHref";
 import { campaignNewStepSendFields, campaignStepHasCopy, defaultStepConfig, sequenceMessageSendMode, type CampaignStepType } from "@/lib/unipile/campaignStepTypes";
 import { mergeFieldPickerForMagnet } from "@/lib/unipile/mergeFields";
-import { formatUpcomingWhen, isOpenLeadStatus, peopleHeldByWait } from "@/lib/unipile/campaignLeadActivity";
+import { formatUpcomingWhen, isOpenLeadStatus, leadIsHeldByWait, peopleHeldByWait } from "@/lib/unipile/campaignLeadActivity";
 import { duplicateCampaignStep } from "@/lib/unipile/campaignStepDuplicate";
 import { applySavedSteps } from "@/lib/unipile/campaignStepSaved";
 import type { UnipileConnectProvider } from "@/lib/unipile/providers";
@@ -176,6 +176,16 @@ export function LeadMagnetEditor() {
   const [audienceLoading, setAudienceLoading] = useState(true);
   const [audienceError, setAudienceError] = useState<string | null>(null);
   const [peopleStage, setPeopleStage] = useState<MagnetStage | "all">("all");
+  /** A number on a wait was clicked: People shows only who is waiting there. */
+  const [waitFocus, setWaitFocus] = useState<{
+    campaignId: string;
+    position: number;
+    title: string;
+  } | null>(null);
+  // The filter belongs to the People tab; leaving the tab drops it.
+  useEffect(() => {
+    if (tab !== "people") setWaitFocus(null);
+  }, [tab]);
   const [shareOpen, setShareOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [otherCampaigns, setOtherCampaigns] = useState<
@@ -556,6 +566,13 @@ export function LeadMagnetEditor() {
     selectTab("people");
   }
 
+  function openPeopleAtWait(campaignId: string, position: number, title: string) {
+    setWaitFocus({ campaignId, position, title });
+    // All time, so the list matches the number they clicked.
+    setDateRange((range) => ({ ...range, preset: "all" }));
+    openPeople("all");
+  }
+
   async function copyShareLink(url: string) {
     try {
       await navigator.clipboard.writeText(url);
@@ -587,6 +604,24 @@ export function LeadMagnetEditor() {
     ? magnetShareDisplayUrl(sharePath, appOrigin)
     : null;
   const copyUrl = sharePath ? magnetShareCopyUrl(sharePath, appOrigin) : null;
+  const focusSequence = waitFocus
+    ? sequences.find((seq) => seq.campaignId === waitFocus.campaignId)
+    : null;
+  const focusIds =
+    waitFocus && focusSequence
+      ? new Set(
+          focusSequence.leads
+            .filter((lead) =>
+              leadIsHeldByWait({
+                lead,
+                waitPosition: waitFocus.position,
+                steps: focusSequence.steps,
+              })
+            )
+            .map((lead) => lead.contact_id)
+        )
+      : null;
+  const audiencePeople = rangeValid ? (audience?.people ?? []) : [];
   const showPeopleWindow = tab === "overview" || tab === "people";
 
   return (
@@ -730,7 +765,13 @@ export function LeadMagnetEditor() {
 
       {tab === "people" ? (
         <LeadMagnetPeople
-          people={rangeValid ? (audience?.people ?? []) : []}
+          people={
+            focusIds
+              ? audiencePeople.filter((person) => focusIds.has(person.id))
+              : audiencePeople
+          }
+          focusTitle={waitFocus?.title ?? null}
+          onClearFocus={() => setWaitFocus(null)}
           loading={audienceLoading && rangeValid}
           stage={peopleStage}
           onStageChange={setPeopleStage}
@@ -801,7 +842,15 @@ export function LeadMagnetEditor() {
               onReorderSteps={(next) =>
                 reorderSteps(activeSequence.campaignId, next)
               }
-              onOpenLeads={() => openPeople("all")}
+              onOpenLeads={(filter) =>
+                filter.kind === "wait"
+                  ? openPeopleAtWait(
+                      activeSequence.campaignId,
+                      filter.position,
+                      `${activeSequence.def.title}: ${filter.title}`
+                    )
+                  : openPeople("all")
+              }
               campaigns={otherCampaigns.filter(
                 (c) => c.id !== activeSequence.campaignId
               )}
