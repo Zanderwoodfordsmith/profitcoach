@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-07T09:50:25.331Z",
+  "generatedAt": "2026-12-07T11:21:08.778Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
       "path": "/coach",
       "adminPath": "/admin",
-      "hash": "41838c6e64b8ee71",
+      "hash": "2eae6fc202cbffa6",
       "coachVisible": false,
       "title": "Coach home (redirect)",
-      "where": "Not a page a coach opens. Signing in or going to /coach sends the coach straight to Academy (/coach/community).",
-      "summary": "A blank loading page that shows \"Redirecting…\" and then sends the coach to Academy.",
+      "where": "Not a page coaches open directly. Signing in takes a coach to Academy, which is the Community page.",
+      "summary": "This page only shows \"Redirecting…\" and sends the coach straight to the Community page in Academy.",
       "tabs": [],
       "controls": [],
-      "notes": "Coaches only ever see the word \"Redirecting…\" for a moment. If it fails they see \"Unable to load your profile.\" or a message saying the coach record was not found and an admin must set it up. Admins who are not viewing as a coach are sent to the admin community instead. Point coaches to Academy in the sidebar."
+      "notes": "Coaches never see any content here, only a brief \"Redirecting…\" line. If the coach's profile can't be found, an error line appears instead and they should ask an admin or support. Admins not viewing as a coach are sent to the admin Community page."
     },
     {
       "path": "/coach/(get-calls)/campaigns",
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "be66495d36a7b00a",
+      "hash": "d755b49ffdb23334",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it and write its steps.",
+      "summary": "Run one outreach campaign: switch it on or off, see how it is doing, manage its people, and write its steps.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,20 +49,21 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top to go back to the list",
-        "On/Off switch next to the campaign name (turn campaign on or off)",
-        "Pencil button (**Edit campaign name**) to rename it",
-        "**Save template** button, saves the steps and settings as your own template (not the people)",
-        "**Duplicate** button, choose to copy **Steps**, **People** or **Steps and people**; the copy starts switched off",
-        "**Settings** button opens the campaign settings, including archive and delete",
-        "**Overview** tab: **By status** chart with **View all** and **Add prospects**, **Conversion** dials and **Daily activity** chart",
-        "**Prospects** tab: table of the people in the campaign, where you can add, pause, resume, move or delete people",
-        "**Steps** tab: build the sequence, add steps and pick **Choose a template**",
-        "**Set up steps** / **Review steps** and **Add people** options on an empty campaign (Already in the system, Add one person, Sales Navigator, Google Maps, Google Search, Upload CSV)",
-        "**Before you launch** check box showing things to fix (**Must fix**) or likely to cost replies, with Show/Hide",
-        "**Join a BCA group test** box with a **Test** dropdown and **Join this test** button; **Leave test** once joined"
+        "**← Campaigns** link at the top, goes back to the campaign list",
+        "**On/Off** switch next to the name (turns the campaign on or off)",
+        "**Edit campaign name** pencil next to the campaign name",
+        "**Save template** button, saves the steps and sending settings as your own template",
+        "**Duplicate** button, choose to copy Steps, People, or Steps and people (the copy starts switched off)",
+        "**Settings** button, opens the campaign settings, where you can archive, restore or delete it",
+        "**Set up steps** / **Review steps** button on Overview when nobody is added yet",
+        "**Add people** options on Overview: Already in the system, Add one person, Sales Navigator, Google Maps, Google Search, Upload CSV",
+        "**By status** card on Overview with **View all** and **Add prospects**",
+        "**Conversion** and **Daily activity** cards on Overview",
+        "**Join a BCA group test** box (Show/Hide, **Join this test**, **Leave test**), not shown for email campaigns",
+        "**Before you launch** warning box, e.g. \"Fix 2 things before this can go live\" (Show/Hide)",
+        "**Choose a template** pop-up from the Steps tab (Your templates and BCA templates)"
       ],
-      "notes": "The On switch only works once the right account is connected (LinkedIn, email or WhatsApp for that campaign). The group test box is hidden on email campaigns and only appears when tests are available. Campaigns made from a lead magnet open on the Lead Magnets page instead."
+      "notes": "The On switch only works once the right account is connected (LinkedIn, email or WhatsApp, depending on the campaign). Archived campaigns cannot be switched on and show no launch check or group test. A campaign made from a lead magnet opens on the Lead Magnets page instead. Admin-only launch bar is never shown to coaches."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -1114,11 +1115,11 @@
     {
       "path": "/coach/settings",
       "adminPath": "/admin/settings",
-      "hash": "e75ee9d99985781a",
+      "hash": "6041ad5484e5ae71",
       "coachVisible": true,
       "title": "Settings",
-      "where": "Click your profile or account area, then Settings (page at /coach/settings)",
-      "summary": "Update your profile, connect your accounts, set Ava's alerts, manage billing and see your ladder.",
+      "where": "Click your profile or account menu, then Settings (opens at /coach/settings)",
+      "summary": "Update your profile, connect your accounts, set how Ava alerts you, manage billing, and see your ladder.",
       "tabs": [
         {
           "label": "Profile",
@@ -1134,21 +1135,21 @@
         }
       ],
       "controls": [
-        "**Edit** button on your name card (opens First name, Last name, Business name, City/region/country, bio and Timezone; click **Done** when finished)",
-        "Round photo with menu **Upload avatar** / **Remove avatar** (JPEG, PNG or WebP, max 2MB)",
-        "**Change map pin** and **Remove map pin** links (inside Edit)",
-        "Mobile number line with pencil (**Add your mobile**), plus **Connect LinkedIn** link",
-        "**Account** section: Email and Password, each with a pencil to change them (pop-ups with **Update email** and **Update password**)",
-        "**Directory page** card with **Edit your page** button (shows only if you have a directory page)",
-        "**Get the app on your phone** card (shows a QR code on a computer or steps on a phone)",
-        "**Integrations** card with **Refresh**; Connect buttons for Google, Outlook, Zoom, LinkedIn, WhatsApp, Instagram, Facebook",
-        "Reconnect and Disconnect icons beside each connected account",
-        "**Ava reply alerts** card: **Off** / **Copilot** / **Autopilot** choices",
-        "Alert options: **This phone or computer** (**Turn on here** / **Send test**), **WhatsApp from BCA**, **Email to yourself**",
-        "**Ava's nudges**: pause for **1 week**, **2 weeks** or **1 month**, then **Turn back on**",
-        "Billing tab: **Manage billing**, **View plans**, **Update payment method**, **Change plan**, **Invoice** downloads, **Change** or **Add details** for who invoices are made out to"
+        "Profile photo button (Avatar options) with **Upload avatar** and **Remove avatar** (JPEG, PNG or WebP, max 2MB)",
+        "First name, last name, business name, location and bio fields in the profile card, which save by themselves (a Saved note shows at the top)",
+        "Pencil next to **Email** and **Password** to change them",
+        "**Add your mobile** line with pencil, then **Save** or **Cancel**",
+        "**Connect LinkedIn** link under your name if LinkedIn isn't connected",
+        "Map pin buttons in the location area to change or clear your map pin (**Save pin** in the pop-up)",
+        "Timezone dropdown in the profile card",
+        "**Email signature** card",
+        "**Directory page** card with **Edit your page** button (only if you have a directory page)",
+        "**Get the app on your phone** card (right side, only if the app isn't installed yet)",
+        "**Integrations** card with **Refresh** and **Connect** buttons for Google, Outlook, Zoom, LinkedIn, WhatsApp, Instagram and Facebook; reconnect and disconnect icons once connected",
+        "**Ava reply alerts** card: **Off**, **Copilot**, **Autopilot** choices, **Where Ava tells you** (**This phone or computer** with **Turn on here**, **WhatsApp from BCA**, **Email to yourself**), and **Pause for** 1 week, 2 weeks or 1 month for Ava's nudges",
+        "Billing tab: **Manage billing**, **View plans**, **Update payment method**, **Change plan**, **Payments and invoices** with **Invoice** download and **Change** or **Add details** for who invoices are made out to"
       ],
-      "notes": "Profile fields save by themselves a moment after you stop typing; a Saved note shows at the top. Ava reply alerts need a mobile number for WhatsApp alerts, and Autopilot shows Coming soon. The voice card is admin-only, so never offer it."
+      "notes": "Autopilot shows Coming soon and can't be picked yet. Ava's where-she-tells-you options only appear when Copilot is on. A voice card exists on Profile but is admin-only, so never offer it."
     },
     {
       "path": "/coach/simulator",

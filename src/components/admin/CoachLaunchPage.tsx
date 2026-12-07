@@ -2,16 +2,17 @@
 
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { StageCircle } from "@/components/practice/StageCircle";
 import { cardClass } from "@/components/ui/Card";
-import { inCheckOrder, LAUNCH_JOB_COLUMNS, nextToCheck, type LaunchJobCoach, type LaunchJobId } from "@/lib/launch/jobs";
+import { useImpersonation } from "@/contexts/ImpersonationContext";
+import { inCheckOrder, LAUNCH_JOB_COLUMNS, type LaunchJobCoach, type LaunchJobId } from "@/lib/launch/jobs";
 import type { LaunchFacts } from "@/lib/launch/jobsServer";
 
 import { CoachGettingLive } from "./CoachGettingLive";
 import { LaunchJobPanel } from "./LaunchJobPanel";
-import { fetchDetail, fetchFacts, JOB_LOOK, jobHref, keptDetail, keptFacts, readBoardPlace, useLaunchJobs, type PickedJob } from "./launchJobsShared";
+import { campaignHref, campaignToOpen, fetchDetail, fetchFacts, JOB_LOOK, jobHref, keptDetail, keptFacts, nextJob, openHref, useLaunchJobs, type PickedJob } from "./launchJobsShared";
 
 /**
  * Admin → a coach → Launch (job 172, 7 Dec): one job at a time with room to
@@ -31,13 +32,33 @@ export function CoachLaunchPage({ coachRef, coachId, job }: { coachRef: string; 
   const steps = job === "steps";
 
   const at: PickedJob | null = coach && current ? { coachId: coach.coach_id, jobId: current.id } : null;
-  const nextFrom = () => {
-    if (!at || !coaches) return null;
-    // One coach picked on the board: stay on them until they're clear, then carry on with everyone.
-    const only = typeof window === "undefined" ? null : (readBoardPlace()?.only ?? null);
-    return (only === at.coachId ? nextToCheck(coaches.filter((c) => c.coach_id === only), at) : null) ?? nextToCheck(coaches, at);
-  };
-  const next = nextFrom();
+  const next = at && coaches ? nextJob(coaches, at) : null;
+
+  // Connect opens the real campaign in the coach's account (job 342). &card=1 stays on the card.
+  const { setImpersonatingCoachId } = useImpersonation();
+  const connectFor = coach && current?.id === "connect" && job === "connect" ? coach.coach_id : null;
+  const [onCard, setOnCard] = useState<string | null>(null);
+  const leaving = useRef<string | null>(null);
+  useEffect(() => {
+    if (!connectFor || leaving.current === connectFor || onCard === connectFor) return;
+    let gone = false;
+    void (async () => {
+      const stay = new URLSearchParams(window.location.search).get("card") === "1";
+      const detail = stay ? null : await fetchDetail({ coachId: connectFor, jobId: "connect" });
+      if (gone) return;
+      const campaign = detail && typeof detail !== "string" ? campaignToOpen(detail) : null;
+      if (!campaign) {
+        setOnCard(connectFor);
+        return;
+      }
+      leaving.current = connectFor;
+      setImpersonatingCoachId(connectFor);
+      router.replace(campaignHref(connectFor, campaign));
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [connectFor, onCard, router, setImpersonatingCoachId]);
   // Ava has finished one BCA commented on earlier, for another coach.
   const returned = inCheckOrder(coaches ?? []).find((x) => x.job.column === "check" && x.job.back && x.coach.coach_id !== coach?.coach_id);
   const place = useMemo(() => {
@@ -52,9 +73,9 @@ export function CoachLaunchPage({ coachRef, coachId, job }: { coachRef: string; 
   const open = (to: PickedJob) => {
     const target = coaches?.find((c) => c.coach_id === to.coachId);
     if (!target) return;
-    const href = jobHref(target, to.jobId);
+    const href = openHref(target, to.jobId);
     // The same coach: only the job changes, so there's no page to load.
-    if (target.coach_id === coach?.coach_id) window.history.pushState(null, "", href);
+    if (target.coach_id === coach?.coach_id && href.startsWith("/admin/")) window.history.pushState(null, "", href);
     else router.push(href);
   };
 
@@ -72,6 +93,7 @@ export function CoachLaunchPage({ coachRef, coachId, job }: { coachRef: string; 
   if (!coaches) return <p className="text-sm text-slate-500">{error ?? "Loading the launch…"}</p>;
   // Not being launched now: their steps, and the way to add them.
   if (!coach || !current || !at) return coachId ? <CoachGettingLive coachId={coachId} /> : null;
+  if (connectFor && onCard !== connectFor) return <p className="text-sm text-slate-500">Opening {coach.name.trim().split(/\s+/)[0]}&rsquo;s campaign…</p>;
 
   return (
     // With Ava open, the column on the right goes under her panel (28rem) and the words being read stay clear of it.
@@ -111,7 +133,7 @@ export function CoachLaunchPage({ coachRef, coachId, job }: { coachRef: string; 
   );
 }
 
-function JobList({ coach, current, onOpen }: { coach: LaunchJobCoach; current: LaunchJobId | null; onOpen: (id: LaunchJobId) => void }) {
+export function JobList({ coach, current, onOpen }: { coach: LaunchJobCoach; current: LaunchJobId | null; onOpen: (id: LaunchJobId) => void }) {
   const first = coach.name.trim().split(/\s+/)[0];
   return (
     <nav aria-label={`${first}'s launch`}>
@@ -140,7 +162,7 @@ function JobList({ coach, current, onOpen }: { coach: LaunchJobCoach; current: L
 }
 
 /** What the coach told us and what's on their LinkedIn: where every claim has to come from. */
-function Facts({ coachId, first }: { coachId: string; first: string }) {
+export function Facts({ coachId, first }: { coachId: string; first: string }) {
   const [facts, setFacts] = useState<LaunchFacts | null>(() => keptFacts(coachId));
   const [failed, setFailed] = useState(false);
   useEffect(() => {

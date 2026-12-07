@@ -70,6 +70,8 @@ import {
   type OutreachSendSafetyDecision,
 } from "@/lib/unipile/outreachSendSafety";
 import { normalizeUnipileProvider } from "@/lib/unipile/providers";
+import { EmailOptedOutError } from "@/lib/email/emailPreferences";
+import { emailTopicForCampaign } from "@/lib/email/emailTopics";
 import { sendsAtAnyHour } from "@/lib/unipile/campaignSendWindow";
 import { coachNames, raiseOutreachAlert } from "@/lib/unipile/outreachAlerts";
 
@@ -1572,9 +1574,11 @@ export async function processOutreachJobsTick(options?: {
               last_name: (lead.last_name as string | null) ?? null,
             },
             packedBody: text,
+            topic: emailTopicForCampaign(campaign.source_playbook_id as string | null),
           });
         } catch (err) {
-          if (!isMissingChannelContactError(err)) throw err;
+          const optedOut = err instanceof EmailOptedOutError;
+          if (!optedOut && !isMissingChannelContactError(err)) throw err;
           await advanceLeadAfterStep({
             lead,
             campaignId: job.campaign_id,
@@ -1588,7 +1592,9 @@ export async function processOutreachJobsTick(options?: {
               status: "succeeded",
               provider_ref: null,
               sent_by: "worker",
-              last_error: "Skipped: no email on this lead.",
+              last_error: optedOut
+                ? "Skipped: they unsubscribed from these emails."
+                : "Skipped: no email on this lead.",
             })
             .eq("id", job.id);
           succeeded += 1;

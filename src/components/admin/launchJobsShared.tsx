@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAvaTurns } from "@/components/ava/avaPageLink";
 import { STAGE_LOOK } from "@/components/practice/StageCircle";
-import type { LaunchJob, LaunchJobCoach, LaunchJobColumn, LaunchJobId } from "@/lib/launch/jobs";
+import { connectHeld, launchJobSpec, nextToCheck, type LaunchJob, type LaunchJobCoach, type LaunchJobColumn, type LaunchJobId } from "@/lib/launch/jobs";
 import type { JobDetail, LaunchFacts } from "@/lib/launch/jobsServer";
 import { supabaseClient } from "@/lib/supabaseClient";
 
@@ -23,6 +23,41 @@ export type PickedJob = { coachId: string; jobId: LaunchJobId };
 /** A job on the coach's own Launch page. */
 export function jobHref(coach: Pick<LaunchJobCoach, "coach_id" | "slug">, jobId: LaunchJobId): string {
   return `/admin/coaches/${encodeURIComponent(coach.slug ?? coach.coach_id)}?tab=getting-live&job=${jobId}&from=jobs`;
+}
+
+/** The draft waiting on Connect, if there is one. */
+export function connectDraft(detail: JobDetail) {
+  const sections = launchJobSpec("connect")!.sections!;
+  return detail.items.find((i) => i.status === "open" && i.kind === "draft" && (i.payload.sections ?? []).some((s) => sections.includes(s.key)));
+}
+
+/**
+ * The real campaign Connect opens (job 342): the one Ava's waiting words are in, else their own first one. None when she
+ * hasn't written it, or her words aren't in a campaign yet: those stay on the card.
+ */
+export function campaignToOpen(detail: JobDetail): string | null {
+  const draft = connectDraft(detail);
+  if (!draft) return detail.campaigns[0]?.id ?? null;
+  if (connectHeld(draft.payload.sections ?? [])) return null;
+  return detail.campaigns.find((c) => c.id === draft.payload.campaign)?.id ?? null;
+}
+
+/** The coach's account and the campaign's Steps. The coach is in the address, so Back and a refresh stay on the right one. */
+export function campaignHref(coachId: string, campaignId: string): string {
+  return `/coach/campaigns/${encodeURIComponent(campaignId)}?impersonate=${encodeURIComponent(coachId)}&tab=steps`;
+}
+
+/** Straight to the campaign when it's known already; the card's own address finds it otherwise. */
+export function openHref(coach: Pick<LaunchJobCoach, "coach_id" | "slug">, jobId: LaunchJobId): string {
+  const detail = jobId === "connect" ? keptDetail({ coachId: coach.coach_id, jobId }) : null;
+  const campaign = detail ? campaignToOpen(detail) : null;
+  return campaign ? campaignHref(coach.coach_id, campaign) : jobHref(coach, jobId);
+}
+
+/** The rest of this coach first. One coach picked on the board: stay on them until they're clear, then everyone. */
+export function nextJob(coaches: LaunchJobCoach[], at: PickedJob): PickedJob | null {
+  const only = typeof window === "undefined" ? null : (readBoardPlace()?.only ?? null);
+  return (only === at.coachId ? nextToCheck(coaches.filter((c) => c.coach_id === only), at) : null) ?? nextToCheck(coaches, at);
 }
 
 export async function jobHeaders(): Promise<Record<string, string>> {

@@ -5,7 +5,8 @@ import { loadCoachProposal, toProposal } from "@/lib/proposals/store";
 import { PROPOSAL_COLUMNS } from "@/lib/proposals/types";
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { sendUnipileEmail } from "@/lib/unipile/client";
+import { plainEmailToHtml } from "@/lib/email/plainEmailHtml";
+import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 
 export const runtime = "nodejs";
 
@@ -39,11 +40,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         { status: 400 }
       );
     }
-    const sent = await sendUnipileEmail({
+    const sent = await sendCoachEmail(auth.userId, {
       account_id: accountId,
       to: [{ identifier: to, display_name: proposal.prospect_name }],
       subject: body.subject?.trim() || "Your proposal",
-      body: message,
+      body: plainEmailToHtml(message),
     });
     if (!sent.ok) {
       console.error("proposal send:", sent.error);

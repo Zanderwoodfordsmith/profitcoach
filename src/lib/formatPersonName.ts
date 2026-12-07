@@ -14,7 +14,10 @@ function titleCaseWord(word: string): string {
   return word
     .split("-")
     .map((part) =>
-      part.length > 0
+      // "McNair", "O'Brien": already cased by hand, so leave it.
+      /^\p{Lu}.*\p{Ll}/u.test(part) && /^.+\p{Lu}/u.test(part)
+        ? part
+        : part.length > 0
         ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
         : part
     )

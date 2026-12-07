@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -15,7 +15,6 @@ import { CoachSetupBar } from "@/components/layout/CoachSetupBar";
 import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
 import { AvaDock } from "@/components/ava/AvaDock";
 import { SupportDockProvider } from "@/components/support/SupportDock";
-import { AvaSessionProvider } from "@/components/ava/useAvaSession";
 import { rememberAvaReturn, useAvaOpenRequests } from "@/components/ava/avaPageLink";
 import { SalesNavImportToast } from "@/components/leadFinder/SalesNavImportToast";
 import { BossWorkshopChromeContext } from "@/contexts/BossWorkshopChromeContext";
@@ -230,9 +229,12 @@ export default function CoachLayout({
     if (!avaChatPage) rememberAvaReturn(pathname);
   }, [avaChatPage, pathname]);
   const avaAsked = useAvaOpenRequests();
+  // Only a new ask: going between the admin and coach sections must not open her again after she's been closed.
+  const avaAskSeen = useRef(avaAsked);
   useEffect(() => {
-    if (!avaAsked) return;
-    setAiPanelOpen(true);
+    if (avaAskSeen.current === avaAsked) return;
+    avaAskSeen.current = avaAsked;
+    setAiOpen(true);
   }, [avaAsked]);
 
   const shellPadClass = `${
@@ -278,6 +280,7 @@ export default function CoachLayout({
 
   return (
     <div
+      data-ava-open={aiPanelAvailable && aiPanelOpen && !avaChatPage ? "" : undefined}
       className={`group/appshell coach-app-shell ${
         fullHeightPage ? "h-dvh overflow-hidden" : "min-h-screen"
       } ${shellPadClass} text-slate-900 ${
@@ -303,7 +306,6 @@ export default function CoachLayout({
         avaInMobileNav={showAiSparkles}
         chromeEnabled={chromeEnabled}
       >
-      <AvaSessionProvider>
       {/* One panel on the right at a time: Ava or the chat with BCA (18 Nov). */}
       <SupportDockProvider othersOpen={aiPanelOpen} onOpen={() => setAiOpen(false)}>
       <SearchOverlay />
@@ -391,7 +393,6 @@ export default function CoachLayout({
         />
       ) : null}
       </SupportDockProvider>
-      </AvaSessionProvider>
       </DashboardChromeProvider>
       <SalesNavImportToast />
     </div>

@@ -7,7 +7,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 
 ## Pages
 - **Campaigns** `/coach/(get-calls)/campaigns`: Get Calls → Campaigns. Open the Campaigns tab to work with your LinkedIn campaigns that start conversations.
-- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
+- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: switch it on or off, see how it is doing, manage its people, and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
 - **Pending connection requests** `/coach/(get-calls)/campaigns/invites`: Get Calls → Campaigns, then the ← Campaigns link's sibling page for pending invites (open Pending connection requests from the Campaigns page). See your waiting LinkedIn connection requests and withdraw the oldest ones, by hand or automatically, so new invites keep going out.
 - **Contacts** `/coach/(get-calls)/contacts`: Get Calls → Contacts. See everyone you know or could reach, in one list.
 - **Lead Magnets** `/coach/(get-calls)/lead-magnets`: Get Calls → Lead Magnets. Open your BOSS Score and other pages people can sign up on.
@@ -44,7 +44,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 - **Scripts** `/coach/scripts`: Win Clients → Scripts. Browse every script for your talks with owners, from first message to the close, and open one to use it.
 - **One script** `/coach/scripts/[script]`: Win Clients → Scripts → pick a script. Read one sales-call script part by part, fill in the blanks for the person you are speaking to, and copy messages to send.
 - **Search** `/coach/search`: Search box at the top of the app (or open /coach/search); not in the sidebar list. Search lessons, videos, resources, community posts and members, or reopen things you looked at recently. Tabs: **Classroom** `/coach/search`, **Community** `/coach/search?tab=community`, **Members** `/coach/search?tab=members`.
-- **Settings** `/coach/settings`: Click your profile or account area, then Settings (page at /coach/settings). Update your profile, connect your accounts, set Ava's alerts, manage billing and see your ladder. Tabs: **Profile** `/coach/settings?tab=profile`, **Billing** `/coach/settings?tab=billing`, **My Ladder** `/coach/settings?tab=ladder`.
+- **Settings** `/coach/settings`: Click your profile or account menu, then Settings (opens at /coach/settings). Update your profile, connect your accounts, set how Ava alerts you, manage billing, and see your ladder. Tabs: **Profile** `/coach/settings?tab=profile`, **Billing** `/coach/settings?tab=billing`, **My Ladder** `/coach/settings?tab=ladder`.
 - **Client Simulator** `/coach/simulator`: Keep Clients → Client Simulator. Practise a hard client talk out loud with an AI client, then get a score out of 50 and a report.
 - **Session report** `/coach/simulator/[id]`: Keep Clients → Client Simulator → open a past session from Your sessions (or finish a practice call). Read the score and feedback for one practice call with an AI client, listen back, and choose what to do next.
 - **Support** `/coach/support`: Support (in the app menu) → Chats or Help. Chat with Zander and Pam, or browse short help answers, to get unstuck. Tabs: **Chats** `/coach/support`, **Help** `/coach/support?tab=help`.

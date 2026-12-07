@@ -6,6 +6,8 @@ import { sendPushToUser } from "@/lib/push/webPush";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSupportMailboxAccount } from "@/lib/support/mailbox";
 import { sendUnipileEmail } from "@/lib/unipile/client";
+import { plainEmailToHtml } from "@/lib/email/plainEmailHtml";
+import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 
 export const runtime = "nodejs";
 
@@ -57,17 +59,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   // The prospect's copy comes from the coach's own email.
   const prospectEmail = proposal.prospect_email ?? proposal.sent_to;
   if (prospectEmail && coachMailbox) {
-    const res = await sendUnipileEmail({
+    const res = await sendCoachEmail(proposal.coach_id, {
       account_id: coachMailbox,
       to: [{ identifier: prospectEmail, display_name: proposal.prospect_name }],
       subject: `Your signed proposal${proposal.prospect_business ? ` for ${proposal.prospect_business}` : ""}`,
-      body: [
+      body: plainEmailToHtml([
         `Hi ${proposal.prospect_name.split(" ")[0]},`,
         `Thank you. You signed the proposal on ${when}. Here's your copy to keep:`,
         url,
         `I'll be in touch shortly with your welcome pack and your first sessions.`,
         coachName.split(" ")[0],
-      ].join("\n\n"),
+      ].join("\n\n")),
     }).catch(() => ({ ok: false as const }));
     sent.prospect = res.ok;
   }

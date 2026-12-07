@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { geist as geistSans, geistMono } from "@/fonts";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
+import { AvaSessionHost } from "@/components/ava/AvaSessionHost";
 import { ImpersonationProvider } from "@/contexts/ImpersonationContext";
 import { ScreenRecorderProvider } from "@/contexts/ScreenRecorderContext";
 
@@ -38,9 +39,11 @@ export default function RootLayout({
         <ImpersonationProvider>
           {/* Screen recording is held back from staging and live for now. */}
           {process.env.NODE_ENV === "development" ? (
-            <ScreenRecorderProvider>{children}</ScreenRecorderProvider>
+            <ScreenRecorderProvider>
+              <AvaSessionHost>{children}</AvaSessionHost>
+            </ScreenRecorderProvider>
           ) : (
-            children
+            <AvaSessionHost>{children}</AvaSessionHost>
           )}
         </ImpersonationProvider>
         <SpeedInsights />

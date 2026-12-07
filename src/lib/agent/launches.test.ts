@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { rulePartFor, rulesPrompt, rulesUnder, withRule } from "@/lib/practiceKnowledge/bcaRules";
 
-import { launchCardFromPath, launchCardHref } from "./launchScreen";
+import { campaignFromPath, launchCardFromPath, launchCardHref } from "./launchScreen";
 import { nameIn } from "./tools/launches";
 
 describe("the launch card on screen", () => {
@@ -17,6 +17,15 @@ describe("the launch card on screen", () => {
       assert.equal(launchCardFromPath(path), null, String(path));
     }
     assert.equal(launchCardFromPath("/admin/coaches/p?tab=getting-live&job=nonsense")?.job, null);
+  });
+});
+
+describe("Connect's real campaign on screen", () => {
+  const id = "3367de6d-1ab8-4f59-aae0-614650b65259";
+  it("is the campaign in the coach's account, and nothing else", () => {
+    assert.equal(campaignFromPath(`/coach/campaigns/${id}`), id);
+    assert.equal(campaignFromPath(`/coach/campaigns/${id}?tab=steps`), id);
+    for (const path of [null, "/coach/campaigns", "/coach/campaigns/invites", `/admin/campaigns/${id}`, `/coach/campaigns/${id}/more`]) assert.equal(campaignFromPath(path), null, String(path));
   });
 });
 

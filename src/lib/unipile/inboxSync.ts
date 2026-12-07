@@ -1,3 +1,4 @@
+import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 import { findContactByIdentity } from "@/lib/contacts/identity";
 import {
   linkedInIdentityIncomplete,
@@ -71,7 +72,6 @@ import {
   listUnipileChats,
   listUnipileEmails,
   sendUnipileChatMessage,
-  sendUnipileEmail,
 } from "@/lib/unipile/client";
 import {
   isMailingProvider,
@@ -2089,7 +2089,7 @@ export async function replyUnipileConversation(input: {
       ((lastMsg?.metadata as { provider_id?: string } | null)?.provider_id) ||
       undefined;
 
-    const res = await sendUnipileEmail({
+    const res = await sendCoachEmail(input.coachId, {
       account_id: conv.unipile_account_id as string,
       to: [{ identifier: to }],
       subject: conv.subject

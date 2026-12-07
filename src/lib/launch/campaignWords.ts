@@ -140,13 +140,6 @@ export async function agreedCampaign(coachId: string): Promise<string | null> {
 }
 
 /**
- * Local dev shares the live database. Until the live site knows about hidden
- * campaigns it would show them to the coach, so only Zander Demo gets one here.
- */
-const DEMO_COACH = "5cb89c87-88a9-4cfc-9f95-9591f74f8529";
-const mayHide = (coachId: string) => process.env.NODE_ENV === "production" || coachId === DEMO_COACH;
-
-/**
  * Ava wrote or changed the Connect words: into the campaign they belong in.
  * That's the one this draft already points at, or the one BCA's agreed words
  * went into, or a new hidden one. Never one the coach wrote themselves, and
@@ -176,7 +169,7 @@ export async function placeConnect(coachId: string, sections: Section[], linked?
     }
     return campaign.id;
   }
-  return mayHide(coachId) ? (await newCampaign(coachId, section, true)).id : undefined;
+  return (await newCampaign(coachId, section, true)).id;
 }
 
 /** Good: the coach can see it now. Still switched off. */

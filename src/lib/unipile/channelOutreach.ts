@@ -7,12 +7,14 @@ import {
   reactUnipilePost,
   resolveUnipileUser,
   sendUnipileChatMessage,
-  sendUnipileEmail,
   sendUnipileInvitation,
   startUnipileChat,
 } from "@/lib/unipile/client";
 import { unpackEmailBody } from "@/lib/unipile/playbookSteps";
 import { plainEmailToHtml } from "@/lib/email/plainEmailHtml";
+import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
+import { emailFooterOrThrow } from "@/lib/email/emailPreferences";
+import type { EmailTopic } from "@/lib/email/emailTopics";
 import { facebookProfileIdentifier } from "@/lib/unipile/facebookIdentity";
 import { instagramUsername } from "@/lib/unipile/instagramIdentity";
 import { liftWhatsAppImportBlock } from "@/lib/messaging/whatsappImport";
@@ -357,6 +359,7 @@ export async function sendCampaignEmail(input: {
     last_name?: string | null;
   };
   packedBody: string;
+  topic: EmailTopic;
 }): Promise<string | null> {
   const accountId = await resolveAccountIdForChannel(input.coachId, "email");
   if (!accountId) {
@@ -388,16 +391,18 @@ export async function sendCampaignEmail(input: {
       "This person needs an email address."
     );
   }
+  const footerHtml = await emailFooterOrThrow(input.coachId, email, input.topic);
   const unpacked = unpackEmailBody(input.packedBody);
   const displayName =
     [input.lead.first_name, input.lead.last_name].filter(Boolean).join(" ") ||
     asString(data[0]?.full_name) ||
     undefined;
-  const sent = await sendUnipileEmail({
+  const sent = await sendCoachEmail(input.coachId, {
     account_id: accountId,
     to: [{ identifier: email, display_name: displayName }],
     subject: unpacked.subject,
     body: plainEmailToHtml(unpacked.body),
+    footerHtml,
   });
   if (!sent.ok) throw new Error(sent.error || "Email send failed");
   return sent.data?.tracking_id ?? sent.data?.provider_id ?? email;

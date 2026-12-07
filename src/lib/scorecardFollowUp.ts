@@ -193,6 +193,15 @@ async function sendReportEmailFromSupport(input: { coachId: string; contactId: s
   const email = (contact?.email as string | null)?.trim();
   if (!email || /@noemail\.local$/i.test(email)) return;
 
+  const { emailFooterOrThrow, EmailOptedOutError } = await import("@/lib/email/emailPreferences");
+  let footerHtml: string;
+  try {
+    footerHtml = await emailFooterOrThrow(coachId, email, "scorecard");
+  } catch (err) {
+    if (err instanceof EmailOptedOutError) return;
+    throw err;
+  }
+
   const { isUnipileConfigured, sendUnipileEmail } = await import("@/lib/unipile/client");
   if (!isUnipileConfigured()) return;
   const { getSupportMailboxAccount } = await import("@/lib/support/mailbox");
@@ -264,7 +273,10 @@ async function sendReportEmailFromSupport(input: { coachId: string; contactId: s
     account_id: mailbox.unipile_account_id,
     to: [{ identifier: email, ...(contact?.full_name ? { display_name: String(contact.full_name) } : {}) }],
     subject: unpacked.subject,
-    body: (await import("@/lib/email/plainEmailHtml")).plainEmailToHtml(unpacked.body),
+    body:
+      (await import("@/lib/email/plainEmailHtml")).plainEmailToHtml(unpacked.body) +
+      (await (await import("@/lib/email/sendCoachEmail")).coachSignatureHtml(coachId)) +
+      footerHtml,
   };
   const from = {
     identifier: BCA_SUPPORT_EMAIL,

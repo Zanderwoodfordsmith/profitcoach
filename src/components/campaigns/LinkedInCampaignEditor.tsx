@@ -289,7 +289,13 @@ function seedCampaignEditor(campaignId: string, impersonatingCoachId?: string | 
 
 export function LinkedInCampaignEditor({
   words,
+  version,
 }: {
+  /**
+   * BCA has this campaign's words to check: every message starts open. It changes when Ava changes the words, so the
+   * new ones show without a refresh.
+   */
+  version?: string;
   /**
    * The coach's Launch page (admin): this campaign's Steps and nothing else.
    * People, imports and the on switch stay on its own page. `version` goes up when Ava changes the words.
@@ -595,7 +601,7 @@ export function LinkedInCampaignEditor({
   }, [campaignId, impersonatingCoachId, loadCore, loadExtras, reading]);
 
   // Ava changed the words: show them.
-  const wordsVersion = words?.version;
+  const wordsVersion = words?.version ?? version;
   const shownVersion = useRef(wordsVersion);
   useEffect(() => {
     if (shownVersion.current === wordsVersion) return;
@@ -1421,8 +1427,13 @@ export function LinkedInCampaignEditor({
       ) : null}
 
       {/* ——— STEPS ——— */}
-      {tab === "steps" ? (
+      {tab === "steps" && !coreReady ? (
+        <p className="py-16 text-center text-sm text-slate-500">Loading steps…</p>
+      ) : null}
+      {tab === "steps" && coreReady ? (
         <CampaignSequenceBuilder
+          key={version ? "checking" : "editing"}
+          reading={Boolean(version)}
           steps={steps}
           campaignId={campaign.id}
           peopleAtStep={peopleAtStep}

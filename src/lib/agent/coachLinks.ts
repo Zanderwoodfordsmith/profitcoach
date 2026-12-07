@@ -4,11 +4,8 @@ import { getLeadMagnet, magnetShareCopyUrl } from "@/lib/leadMagnets/catalog";
 import { coachBookPath } from "@/lib/shareLinks/bookUrl";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-/**
- * The coach's three links, as Get Calls → Toolkit → Links shows them, so Ava
- * puts the real links in posts and newsletters instead of a gap.
- */
-export async function coachLinkLines(coachId: string): Promise<string[]> {
+/** The coach's three links, as Get Calls → Toolkit → Links shows them. Empty when they have none. */
+export async function loadCoachLinks(coachId: string) {
   const [{ data: coach }, calendars, { data: custom }] = await Promise.all([
     supabaseAdmin.from("coaches").select("slug").eq("id", coachId).maybeSingle(),
     listCoachCalendars(coachId).catch(() => []),
@@ -22,10 +19,15 @@ export async function coachLinkLines(coachId: string): Promise<string[]> {
   const booking = slug && call ? url(coachBookPath(slug, call.slug)) : "";
   const score = slug ? url(getLeadMagnet("boss-score")?.pathForSlug(slug) ?? "") : "";
   const newsletter = (custom ?? []).find((l) => /newsletter/i.test(`${l.title ?? ""} ${l.url ?? ""}`))?.url ?? "";
+  return { booking, callName: call?.name ?? "Constraint Call", score, newsletter: newsletter as string };
+}
 
+/** The same links as lines for Ava, so she puts the real ones in posts and newsletters instead of a gap. */
+export async function coachLinkLines(coachId: string): Promise<string[]> {
+  const { booking, callName, score, newsletter } = await loadCoachLinks(coachId);
   return [
     `## Their links`,
-    `Booking link (${call?.name ?? "Constraint Call"}): ${booking || "none yet. Write [calendar link] and tell them to tick Public book link in Get Calls → Calls → Calendar settings."}`,
+    `Booking link (${callName}): ${booking || "none yet. Write [calendar link] and tell them to tick Public book link in Get Calls → Calls → Calendar settings."}`,
     `BOSS Score link: ${score || "none yet (no public URL set on the Links page)."}`,
     `Newsletter link: ${newsletter || "none saved under Your links on the Links page."}`,
   ];

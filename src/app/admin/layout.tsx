@@ -1,14 +1,13 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { BossWorkshopChromeContext } from "@/contexts/BossWorkshopChromeContext";
 import { DashboardChromeProvider } from "@/contexts/DashboardChromeContext";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { AvaDock } from "@/components/ava/AvaDock";
-import { AvaSessionProvider } from "@/components/ava/useAvaSession";
 import { AdminSupportDockProvider } from "@/components/support/AdminSupportDock";
 import { rememberAvaReturn, useAvaOpenRequests } from "@/components/ava/avaPageLink";
 import { UsageTracker } from "@/components/analytics/UsageTracker";
@@ -144,9 +143,12 @@ export default function AdminLayout({
     if (!avaChatPage) rememberAvaReturn(pathname);
   }, [avaChatPage, pathname]);
   const avaAsked = useAvaOpenRequests();
+  // Only a new ask: going between the admin and coach sections must not open her again after she's been closed.
+  const avaAskSeen = useRef(avaAsked);
   useEffect(() => {
-    if (!avaAsked) return;
-    setAiPanelOpen(true);
+    if (avaAskSeen.current === avaAsked) return;
+    avaAskSeen.current = avaAsked;
+    setAiOpen(true);
   }, [avaAsked]);
 
   const shellPadClass = `${
@@ -219,7 +221,6 @@ export default function AdminLayout({
         avaInMobileNav={showAiSparkles}
         chromeEnabled={chromeEnabled}
       >
-      <AvaSessionProvider>
       <AdminSupportDockProvider>
         <SearchOverlay />
         <SectionTour />
@@ -299,7 +300,6 @@ export default function AdminLayout({
           onToggleFullscreen={() => setAiPanelFullscreen((f) => !f)}
         />
       ) : null}
-      </AvaSessionProvider>
       </DashboardChromeProvider>
       <SalesNavImportToast />
     </div>

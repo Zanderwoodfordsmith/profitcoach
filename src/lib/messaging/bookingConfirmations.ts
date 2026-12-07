@@ -26,11 +26,11 @@ import {
   orientationReminderText,
 } from "@/lib/messaging/orientationReminderEmail";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 import { getOkMailingAccount } from "@/lib/unipile/outreachAccounts";
 import {
   getUnipileEmail,
   isUnipileConfigured,
-  sendUnipileEmail,
 } from "@/lib/unipile/client";
 
 export type BookingNotifyInput = {
@@ -334,7 +334,7 @@ async function sendBookingEmail(args: {
     ? await lastUnipileEmailId(args.conversationId)
     : undefined;
 
-  let res = await sendUnipileEmail({
+  let res = await sendCoachEmail(args.input.coachId, {
     account_id: mailbox.unipile_account_id,
     to: [
       {
@@ -348,7 +348,7 @@ async function sendBookingEmail(args: {
   });
 
   if (!res.ok && replyTo) {
-    res = await sendUnipileEmail({
+    res = await sendCoachEmail(args.input.coachId, {
       account_id: mailbox.unipile_account_id,
       to: [
         {

@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 
 import {
   programmeJoinPaymentCount,
-  recurringIntervalSeconds,
+  programmePlanEndSeconds,
 } from "@/config/programmeJoin";
 import { stripeServer } from "@/lib/stripeServer";
 
@@ -42,18 +42,16 @@ export async function ensureProgrammeJoinLimitedPayments(
 
   const interval = price?.recurring?.interval ?? "month";
   const intervalCount = price?.recurring?.interval_count ?? 1;
-  const start =
-    typeof subscription.start_date === "number"
-      ? subscription.start_date
-      : Math.floor(Date.now() / 1000);
-
-  const cancelAt =
-    start +
-    recurringIntervalSeconds(interval, intervalCount) * (payments - 1) +
-    2 * 24 * 60 * 60;
+  const cancelAt = programmePlanEndSeconds(
+    subscription.billing_cycle_anchor ?? subscription.start_date,
+    interval,
+    intervalCount,
+    payments
+  );
 
   const updated = await stripeServer.subscriptions.update(subscription.id, {
     cancel_at: cancelAt,
+    proration_behavior: "none",
     metadata: {
       ...subMeta,
       product: "programme_join",

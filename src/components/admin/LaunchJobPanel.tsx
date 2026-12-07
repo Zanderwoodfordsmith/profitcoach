@@ -29,7 +29,7 @@ import "@/components/practice/document/blueprint.css";
  * stays here when there isn't one; what she changed is marked in the words.
  */
 
-async function call(url: string, body: Record<string, unknown>): Promise<string | null> {
+export async function call(url: string, body: Record<string, unknown>): Promise<string | null> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await jobHeaders()) },
@@ -363,7 +363,7 @@ const GOOD_HINT: Partial<Record<LaunchJobId, string>> = {
 };
 
 /** BCA's last comment and what Ava did about it: the first thing to see when a job comes back. */
-function LastComment({ talk, asking, changed, swaps }: { talk: ActivityItem[]; asking: string | null; changed: number; /** Shown here when the words below are the campaign's own editor. */ swaps: { label: string; was: string; now: string }[] }) {
+export function LastComment({ talk, asking, changed, swaps }: { talk: ActivityItem[]; asking: string | null; changed: number; /** Shown here when the words below are the campaign's own editor. */ swaps: { label: string; was: string; now: string }[] }) {
   const working = asking !== null;
   const [note, ...rest] = talk;
   // The board knows the new comment before the history here has it. It quotes BCA's words, cut short when long.
@@ -511,7 +511,7 @@ function Sequence({ blocks, was, onSaveMessage }: { blocks: BlueprintBlock[]; wa
 }
 
 /** The last step on a job: tell the coach. Sent from here as Ava, or BCA tells them another way. */
-function MessageToSend({
+export function MessageToSend({
   item,
   first,
   about,

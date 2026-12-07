@@ -14,6 +14,8 @@ import { LinkedInMark } from "@/components/icons/LinkedInMark";
 import { BillingSettingsTab } from "@/components/settings/BillingSettingsTab";
 import { IntegrationsSettingsTab } from "@/components/settings/IntegrationsSettingsTab";
 import { AvaReplyAlertsCard } from "@/components/settings/AvaReplyAlertsCard";
+import { EmailSignatureCard } from "@/components/settings/EmailSignatureCard";
+import { senderName } from "@/lib/email/emailSignature";
 import { AddToPhoneCard } from "@/components/settings/AddToPhoneCard";
 import { ProfileAvatarPicker } from "@/components/settings/ProfileAvatarPicker";
 import {
@@ -584,6 +586,11 @@ export function BossDashboardSettings({
               compact
             />
           }
+        />
+
+        <EmailSignatureCard
+          name={senderName({ first_name: firstName, last_name: lastName, full_name: profile.full_name })}
+          avatarUrl={profile.avatar_url}
         />
 
         {/* Admin-only until coaches get voice cloning. Hidden on member Profile, including impersonation. */}

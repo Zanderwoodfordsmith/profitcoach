@@ -45,26 +45,32 @@ export function programmeJoinPaymentCount(
   return n;
 }
 
-/** Approximate interval length for scheduling cancel_at after N charges. */
-export function recurringIntervalSeconds(
+/**
+ * When a plan of N payments ends: exactly N full billing periods after it starts.
+ * Any earlier and Stripe only charges part of the last payment; any later and
+ * it starts an extra one. Month ends clamp the way Stripe does (31 Jan → 28 Feb).
+ */
+export function programmePlanEndSeconds(
+  startSeconds: number,
   interval: string,
-  intervalCount: number
+  intervalCount: number,
+  payments: number
 ): number {
-  const count = Math.max(1, intervalCount || 1);
+  const periods = Math.max(1, intervalCount || 1) * payments;
   const day = 24 * 60 * 60;
-  switch (interval) {
-    case "day":
-      return day * count;
-    case "week":
-      return 7 * day * count;
-    case "month":
-      // Calendar months vary; pad slightly so the Nth invoice still fires.
-      return 31 * day * count;
-    case "year":
-      return 366 * day * count;
-    default:
-      return 31 * day * count;
-  }
+  if (interval === "day") return startSeconds + day * periods;
+  if (interval === "week") return startSeconds + 7 * day * periods;
+
+  const months = interval === "year" ? 12 * periods : periods;
+  const end = new Date(startSeconds * 1000);
+  const dayOfMonth = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const lastDay = new Date(
+    Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  end.setUTCDate(Math.min(dayOfMonth, lastDay));
+  return Math.floor(end.getTime() / 1000);
 }
 
 /**

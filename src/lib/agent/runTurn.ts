@@ -175,8 +175,8 @@ async function writeTitle(
 const SPOKEN = `Talking out loud: they spoke this and will hear your reply, so it has to work by ear. Answer in one or two short sentences, the way you'd say it across a desk, then at most one short question: about 35 words in all, so leave out anything they didn't ask. Round numbers. Use people's names, or they. No lists, headings, links, ids or symbols, and no reading out long text unless they ask: say what matters and that it's on screen. If you need to look something up, say so in a few words first, then use the tool. Their words come from speech to text, so a name may be spelt wrong: match it to the nearest real one. A confirmation card still needs their press, so say it's on screen.`;
 
 /** Pages where BCA is usually working launches: her launch skill is open from the first word. */
-const BCA_PAGES = /^\/admin(\/|\?|$)/;
-const LAUNCH_PAGES = /^\/admin(\/coaches\/[^/?]+)?\/?(\?|$)/;
+const BCA_PAGES = /^(\/admin(\/|\?|$)|\/coach\/campaigns\/[0-9a-f-]{36})/i;
+const LAUNCH_PAGES = /^(\/admin(\/coaches\/[^/?]+)?\/?(\?|$)|\/coach\/campaigns\/[0-9a-f-]{36})/i;
 
 function workingState(opts: {
   mode: AgentChatRow["mode"];
@@ -262,12 +262,15 @@ export async function runAgentTurn(opts: {
   const model = agentModel();
   const toolChanges = modelSupportsToolChanges(model);
 
-  // Coach mode always acts on the actor. Admin mode on the chat's coach.
+  // BCA is in a coach's account: that coach, whoever the chat was about before. One chat now follows them from coach to coach.
+  const onScreenCoach = mode === "admin" && opts.input.kind === "message" && opts.screenPath?.startsWith("/coach/") ? actor.impersonatedCoachId : null;
+  const chatCoachId = onScreenCoach ?? chat.coach_id;
+  // Coach mode always acts on the actor. Admin mode on the coach on screen, else the chat's coach.
   let coach: AgentCoach | null =
     mode === "coach"
       ? await loadAgentCoach(actor.actorUserId)
-      : chat.coach_id
-        ? await loadAgentCoach(chat.coach_id)
+      : chatCoachId
+        ? await loadAgentCoach(chatCoachId)
         : null;
   const revealed = revealedTools(chat.api_messages);
   // A capability counts as open only if it is still allowed (Admin → Ava → Skills) and its tools are still revealed.
