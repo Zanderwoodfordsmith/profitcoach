@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useAvaTurns } from "@/components/ava/avaPageLink";
 import { STAGE_LOOK } from "@/components/practice/StageCircle";
 import type { LaunchJob, LaunchJobCoach, LaunchJobColumn, LaunchJobId } from "@/lib/launch/jobs";
 import type { JobDetail, LaunchFacts } from "@/lib/launch/jobsServer";
@@ -71,11 +72,11 @@ export function useLaunchJobs() {
   /** Goes up each time the jobs load, so the open one loads again too. */
   const [version, setVersion] = useState(0);
   const runs = useRef<string | null>(null);
-  /** The newest load or move: an answer asked for before it would put a card back where it was. */
+  /** Goes up with each move: an answer asked for before it would put a card back where it was. */
   const latest = useRef(0);
 
-  const load = useCallback(async () => {
-    const asked = ++latest.current;
+  const loadOnce = useCallback(async () => {
+    const asked = latest.current;
     const res = await fetch("/api/admin/launch/jobs", { headers: await jobHeaders() }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { coaches?: LaunchJobCoach[]; error?: string } | null;
     if (asked !== latest.current) return;
@@ -94,12 +95,45 @@ export function useLaunchJobs() {
     }
   }, []);
 
+  /**
+   * One load at a time. Asked again during one, it loads once more after it. Starting over each time meant a board
+   * slower than the polling never finished loading, and cards stayed on Working (7 Dec).
+   */
+  const loading = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
+  const load = useCallback((): Promise<void> => {
+    if (loading.current) {
+      again.current = true;
+      return loading.current;
+    }
+    const run = (async () => {
+      do {
+        again.current = false;
+        await loadOnce();
+      } while (again.current);
+    })().finally(() => {
+      loading.current = null;
+    });
+    loading.current = run;
+    return run;
+  }, [loadOnce]);
+
   useEffect(() => {
     const stored = readKept();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the last jobs show at once, then refresh
     if (stored) setCoaches(stored);
     void load();
   }, [load]);
+
+  // Ava changed, started or agreed a card from her panel: show it now.
+  const avaTurns = useAvaTurns();
+  const seenTurns = useRef(avaTurns);
+  useEffect(() => {
+    if (seenTurns.current === avaTurns) return;
+    seenTurns.current = avaTurns;
+     
+    void load();
+  }, [avaTurns, load]);
 
   const busy = Boolean(coaches?.some((c) => c.jobs.some((j) => j.column === "working")));
 
@@ -114,7 +148,7 @@ export function useLaunchJobs() {
       const now = [...body.working].sort().join(",");
       const changed = runs.current !== null && runs.current !== now;
       runs.current = now;
-      if (changed || (busy && !now)) await load();
+      if (changed || (busy && !now && !loading.current)) await load();
     };
     const timer = window.setInterval(() => void ask(), busy ? BUSY_MS : IDLE_MS);
     void ask();

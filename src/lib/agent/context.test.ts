@@ -12,6 +12,7 @@ import {
   resolveReference,
 } from "./context";
 import { AGENT_TOOLS, anthropicToolsForMode, getAgentTool, toolAllowedForActor, toolAllowedInMode } from "./tools";
+import { launchTools } from "./tools/launches";
 
 describe("agent context (ICM wiring)", () => {
   it("parses frontmatter scalars and lists", () => {
@@ -94,6 +95,24 @@ describe("agent context (ICM wiring)", () => {
     for (const adminOnly of ["find_coach", "switch_coach", "set_agent_access"]) {
       assert.ok(!names.includes(adminOnly), `${adminOnly} leaked into coach mode`);
     }
+  });
+
+  it("a coach's Ava never gets BCA's launch tools, or hears of them", () => {
+    const launches = loadCapabilities().find((cap) => cap.id === "launches")!;
+    assert.deepEqual(launches.modes, ["admin"]);
+    for (const name of launchTools.map((tool) => tool.name)) {
+      assert.ok(launches.tools.includes(name), `${name} is not in the launches skill`);
+      for (const limited of [true, false]) {
+        assert.ok(!toolAllowedForActor(getAgentTool(name)!, "coach", limited), `${name} leaked to coaches`);
+        assert.ok(!anthropicToolsForMode("coach", limited).some((tool) => tool.name === name), `${name} leaked into a coach's tool list`);
+      }
+    }
+    for (const limited of [true, false]) assert.ok(!capabilitiesForActor("coach", limited).some((cap) => cap.id === "launches"));
+    const router = loadRouter("coach");
+    for (const cap of loadCapabilities().filter((c) => !c.modes.includes("coach") && c.id !== "blueprint-writing")) {
+      assert.ok(!router.includes(`\`${cap.id}\``), `a coach's router names ${cap.id}`);
+    }
+    assert.ok(router.includes("`fill-the-gaps`") && router.includes("`escalate-to-bca`"));
   });
 
   it("only core tools load up front; the list is stable", () => {

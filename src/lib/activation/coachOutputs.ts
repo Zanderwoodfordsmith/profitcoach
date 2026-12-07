@@ -112,7 +112,7 @@ export const COACH_OUTPUT_GROUPS: OutputGroup[] = [
       {
         id: "lists",
         name: "Ideal client lists (Sales Navigator)",
-        what: "2 to 6 lists, one per trade or market, each 300+ and together 1,000 to 2,500 or more. UK, 1 to 200 staff (up to 500 for coaches whose clients are bigger), owners and MDs. Ava tests up to 12 lists, checks 30 people a list, drops weak ones and shows her best 6. Never the coach's own company. Some coaches add extra lists for their ideal avatar. Feeds Connect.",
+        what: "2 to 6 lists, one per trade or market, each 300+ and together 1,000 to 2,500 or more. UK, 1 to 200 staff (11 to 200 when a list is over 3,000 people, up to 500 for coaches whose clients are bigger), owners and MDs. Ava tests up to 12 lists, checks 30 people a list, drops weak ones and shows her best 6. Never the coach's own company. Some coaches add extra lists for their ideal avatar. Feeds Connect.",
         custom: "Custom",
         coachChecks: true,
         status: "live",
@@ -190,7 +190,7 @@ export const COACH_OUTPUT_GROUPS: OutputGroup[] = [
   },
   {
     id: "campaigns",
-    name: "The four campaigns",
+    name: "Campaigns",
     outputs: [
       {
         id: "connect",
@@ -224,11 +224,11 @@ export const COACH_OUTPUT_GROUPS: OutputGroup[] = [
         custom: "Mostly standard",
         coachChecks: true,
         status: "partly",
-        inLaunchChain: true,
+        inLaunchChain: false,
         templates: [LIB("7e1ece70-ac96-4c04-b2ad-a7c29d29d3d9", "Warm network (starting point)")],
         skills: [],
         pages: [TO_CHECK],
-        open: "Agreed 28 Nov. The chain drafts it as \"Existing connections\" for all connected owners; it should go only to the Introducers list.",
+        open: "Not part of the launch since 7 Dec: offered later, once they have had some replies.",
       },
       {
         id: "interested",

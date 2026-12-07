@@ -48,6 +48,7 @@ export const coreTools: AgentToolDef[] = [
           .from("linkedin_campaigns")
           .select("id, name, status, channel, updated_at")
           .eq("coach_id", coach.id)
+          .in("hidden_from_coach", ctx.mode === "admin" ? [true, false] : [false])
           .neq("status", "archived")
           .order("updated_at", { ascending: false })
           .limit(30),

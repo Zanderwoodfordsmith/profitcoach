@@ -43,6 +43,7 @@ import {
   keepAbPair,
   keepStepVariants,
   campaignStepHasCopy,
+  campaignStepCanSendByHand,
   campaignStepHasSendMode,
   campaignStepIncompleteHint,
   campaignStepSendMode,
@@ -2131,7 +2132,7 @@ export function StepInlineEditor({
         </div>
       ) : null}
 
-      {step.send_mode === "remind" ? (
+      {step.send_mode === "remind" && campaignStepHasSendMode(step.step_type) ? (
         <ManualSendAfter
           hours={step.fallback_hours}
           onChange={(fallback_hours) => onChange({ fallback_hours })}
@@ -2166,6 +2167,7 @@ export function CampaignSequenceBuilder({
   mergeFields = DEFAULT_MERGE_FIELD_PICKER,
   manualFallbackHours = null,
   onManualFallbackHoursChange,
+  reading = false,
 }: {
   steps: SequenceStep[];
   campaignId?: string;
@@ -2194,8 +2196,12 @@ export function CampaignSequenceBuilder({
   mergeFields?: MergeFieldPickerContext;
   manualFallbackHours?: number | null;
   onManualFallbackHoursChange?: (hours: number | null) => void;
+  /** BCA reading it on the Launch page: every message starts open, without the list of steps to add. */
+  reading?: boolean;
 }) {
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [expanded, setExpanded] = useState<Set<number>>(
+    () => new Set(reading ? steps.flatMap((s, i) => (s.step_type === "wait" ? [] : [i])) : [])
+  );
   const [openGroups, setOpenGroups] = useState<Set<PaletteGroupId>>(
     () => new Set(["flow", "linkedin", "channels", "instagram"])
   );
@@ -2931,9 +2937,10 @@ export function CampaignSequenceBuilder({
                                   </span>
                                 )
                               ) : null}
-                              {campaignStepHasSendMode(step.step_type) ? (
+                              {campaignStepCanSendByHand(step.step_type) ? (
                                 <>
-                                  {campaignStepSendMode(step.send_mode) ===
+                                  {campaignStepHasSendMode(step.step_type) &&
+                                  campaignStepSendMode(step.send_mode) ===
                                     "remind" &&
                                   !campaignFallbackEnabled(
                                     step.fallback_hours
@@ -2953,7 +2960,9 @@ export function CampaignSequenceBuilder({
                                           ),
                                           fallbackHours: step.fallback_hours,
                                           defaultFallbackHours:
-                                            manualFallbackHours,
+                                            campaignStepHasSendMode(step.step_type)
+                                              ? manualFallbackHours
+                                              : null,
                                         })
                                       );
                                       onCommitSteps();
@@ -3065,6 +3074,7 @@ export function CampaignSequenceBuilder({
         </div>
       </ContentWithRailMain>
 
+      {reading ? null : (
       <ContentWithRailAside className="lg:top-24">
         {sidebarExtra ? <div className="mb-4">{sidebarExtra}</div> : null}
         <div className={cardClass("soft", "px-3 py-3")}>
@@ -3119,6 +3129,7 @@ export function CampaignSequenceBuilder({
           </div>
         </div>
       </ContentWithRailAside>
+      )}
     </ContentWithRail>
   );
 }

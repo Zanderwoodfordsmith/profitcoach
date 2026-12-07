@@ -4,7 +4,8 @@ import { ActionDecisionError, decideAction } from "@/lib/agent/actions";
 import { resolveAgentActor } from "@/lib/agent/auth";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+// After a launch card is agreed, Ava writes what it unlocked.
+export const maxDuration = 300;
 
 type Ctx = { params: Promise<{ id: string }> };
 

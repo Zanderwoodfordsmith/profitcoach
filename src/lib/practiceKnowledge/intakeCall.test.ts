@@ -38,7 +38,7 @@ describe("Ava call protocol", () => {
     const afterPam = practiceStepStates({
       interviewCompletedAt: "2026-10-17T12:00:00.000Z",
       decisionLockedAt: "2026-10-18T12:00:00.000Z",
-      builtSections: { "linkedin:rewrite": {}, "campaigns:messaging": {} },
+      builtSections: { "linkedin:rewrite": {} },
     });
     assert.deepEqual(afterPam, { ava: "done", pam: "done", build: "current" });
 
@@ -48,8 +48,6 @@ describe("Ava call protocol", () => {
       builtSections: {
         "linkedin:rewrite": {},
         "campaigns:messaging": {},
-        "campaigns:conversation": {},
-        "campaigns:reactivation": {},
       },
     });
     assert.deepEqual(built, { ava: "done", pam: "done", build: "done" });

@@ -90,9 +90,6 @@ export function useBlueprintAva({
         prompt: `Let's keep filling in ${whose} blueprint.`,
       });
     }
-    if (page?.slug === "content") {
-      starters.push({ key: "newsletter", label: "Write this week's newsletter", prompt: `Write this week's LinkedIn newsletter for ${whose} avatar.` });
-    }
     if (!everywhere) {
       starters.push({ key: "check-all", label: `Look over ${whose} blueprint with me`, prompt: `Let's go through ${whose} blueprint together and check it's right.` });
     }

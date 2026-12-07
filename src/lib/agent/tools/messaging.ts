@@ -100,7 +100,7 @@ async function stepsGate(
   steps: CampaignStepInput[]
 ): Promise<GateDecision> {
   const coach = coachOf(ctx);
-  const campaign = await loadCampaignRow(coach.id, campaignId);
+  const campaign = await loadCampaignRow(coach.id, campaignId, ctx.mode);
   if (campaign.status !== "running") return { confirm: false };
   return {
     confirm: true,
@@ -223,7 +223,7 @@ export const messagingTools: AgentToolDef[] = [
     },
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
-      const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+      const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
       const steps = await blueprintSteps(ctx, handoffOf(input));
       await replaceCampaignSteps(campaign.id, steps);
       return { campaign: campaign.name, steps: steps.length, summary: summariseSteps(steps) };
@@ -263,7 +263,7 @@ export const messagingTools: AgentToolDef[] = [
     },
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
-      const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+      const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
       const parsed = stepsFromDraft(input.steps);
       if ("error" in parsed) throw new AgentToolError(parsed.error);
       await replaceCampaignSteps(campaign.id, parsed.steps);

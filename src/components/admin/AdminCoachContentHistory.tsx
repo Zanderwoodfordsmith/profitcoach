@@ -65,7 +65,6 @@ export function AdminCoachContentHistory({ coachId }: { coachId: string }) {
             getHeaders={getHeaders}
             openIssueId={openIssueId}
             onOpenIssue={setOpenIssueId}
-            blueprintHref={null}
           />
         </>
       ) : null}

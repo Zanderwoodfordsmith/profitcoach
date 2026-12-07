@@ -173,8 +173,16 @@ export function loadIdentity(): string {
   return readContent("agent/AGENT.md");
 }
 
-export function loadRouter(): string {
-  return readContent("agent/ROUTER.md");
+/** For a coach, without the admin-only rows and skill names: their Ava isn't told those exist. */
+export function loadRouter(mode: AgentMode = "admin"): string {
+  const text = readContent("agent/ROUTER.md");
+  if (mode === "admin") return text;
+  const hidden = loadCapabilities().filter((cap) => !cap.modes.includes("coach")).map((cap) => cap.id);
+  return text
+    .split("\n")
+    .filter((line) => !line.startsWith("| Admin only"))
+    .map((line) => (line.startsWith("`") ? hidden.reduce((all, id) => all.replace(`\`${id}\`, `, ""), line) : line))
+    .join("\n");
 }
 
 /**

@@ -1,14 +1,17 @@
 import "server-only";
 
+import { getAlertsWhatsAppAccount } from "@/lib/ava/alertsWhatsApp";
 import { launchViewStep, loadLaunchList, type GettingLiveStep, type LaunchListCoach } from "@/lib/gettingLive";
 import { openForCoaches } from "@/lib/launch/jobActivity";
 import type { LaunchMove } from "@/lib/launch/launchGroup";
+import { LAUNCH_CONTENT_DAYS } from "@/lib/launch/launchProgress";
 import { normalizeOptimizerDraft } from "@/lib/linkedinProfileOptimizer/draft";
 import { linkedInProfileState, type LinkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 import { pageScope } from "@/lib/launch/avaWork";
 import type { BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
 import { recentCoachEdits } from "@/lib/practiceKnowledge/coachEdits";
 import { boardCard, boardPages, type BoardCard } from "@/lib/practiceKnowledge/blueprintBoard";
+import { issueHeading, newsletterTitle } from "@/lib/practiceKnowledge/newsletters";
 import { commentPage } from "@/lib/practiceKnowledge/pageChat";
 import { summariseThreads } from "@/lib/practiceKnowledge/sectionCommentTypes";
 import { commentHeadsForCoaches } from "@/lib/practiceKnowledge/sectionComments";
@@ -59,6 +62,12 @@ export type CoachOutputFacts = {
   /** Newsletter issues published in the last 120 days. */
   newsletters_published: number;
   posts_30d: number;
+  /** Written for the 12 weeks of content, out or waiting to go out; launching coaches only (7 Dec). */
+  content: { newsletters: number; posts: number };
+  /** Ava tells them about replies, by phone alert or WhatsApp; launching coaches only (7 Dec). */
+  reply_alerts: boolean;
+  /** They can't market themselves openly yet, so content isn't part of their launch. */
+  discreet: boolean;
   booking_pages: number;
   /** A Google or Outlook calendar connected (Settings → Integrations), and WhatsApp connected (3 Dec). */
   calendar_connected: boolean;
@@ -303,6 +312,7 @@ export async function loadBoardCoaches(
     ])
   );
   const pages = boardPages();
+  const contentLoad = loadLaunchContent([...(launchList?.keys() ?? [])]);
 
   // Ideal client people by fit (3 Dec): counted on the Pool, which holds each person
   // once and keeps where they came from, leaving out brought-in connections. Connected
@@ -345,6 +355,7 @@ export async function loadBoardCoaches(
     }),
   ]);
 
+  const launchContent = await contentLoad;
   const coaches: BoardCoach[] = [];
   for (const raw of rows ?? []) {
     const mapped = mapKnowledgeRow(raw as Record<string, unknown>);
@@ -415,6 +426,12 @@ export async function loadBoardCoaches(
         campaigns: campaignsOf.get(row.coach_id) ?? { connect: [], vip: [], referral: [], interested: [], nurture: [] },
         newsletters_published: issuesOf.get(row.coach_id) ?? 0,
         posts_30d: postsOf.get(row.coach_id) ?? 0,
+        content: {
+          newsletters: newslettersWritten(row, launchContent.issues.get(row.coach_id) ?? []),
+          posts: launchContent.posts.get(row.coach_id) ?? 0,
+        },
+        reply_alerts: launchContent.alerts.has(row.coach_id),
+        discreet: row.payload.identity.linkedin_visibility?.value === "discreet",
         booking_pages: calendarsOf.get(row.coach_id) ?? 0,
         calendar_connected: calendarOk.has(row.coach_id),
         whatsapp_connected: whatsappOk.has(row.coach_id),
@@ -428,6 +445,61 @@ export async function loadBoardCoaches(
   }
 
   return { coaches, pages };
+}
+
+/** Posts, newsletters and reply alerts for the coaches we're launching (7 Dec). */
+async function loadLaunchContent(ids: string[]): Promise<{ posts: Map<string, number>; issues: Map<string, string[]>; alerts: Set<string> }> {
+  const posts = new Map<string, number>();
+  const issues = new Map<string, string[]>();
+  const alerts = new Set<string>();
+  if (!ids.length) return { posts, issues, alerts };
+  const since = new Date(Date.now() - LAUNCH_CONTENT_DAYS * 86_400_000).toISOString();
+  // More than 1,000 rows come back in pages.
+  const history = async () => {
+    const all: { user_id: string }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabaseAdmin.from("linkedin_post_history").select("user_id").in("user_id", ids).gte("posted_at", since).order("id").range(from, from + 999);
+      all.push(...((data ?? []) as { user_id: string }[]));
+      if ((data?.length ?? 0) < 1000) return all;
+    }
+  };
+  const [posted, waiting, published, subs, settings, phones, wa] = await Promise.all([
+    history(),
+    supabaseAdmin.from("linkedin_scheduled_posts").select("user_id").in("user_id", ids).in("status", ["draft", "scheduled"]),
+    supabaseAdmin.from("linkedin_newsletter_issues").select("user_id, title").in("user_id", ids).gte("published_at", since),
+    supabaseAdmin.from("web_push_subscriptions").select("user_id").in("user_id", ids),
+    supabaseAdmin.from("coach_ava_settings").select("coach_id, reply_mode, notify_push, notify_whatsapp").in("coach_id", ids),
+    supabaseAdmin.from("profiles").select("id, phone").in("id", ids),
+    getAlertsWhatsAppAccount(),
+  ]);
+  for (const r of [...posted, ...((waiting.data ?? []) as { user_id: string }[])]) posts.set(r.user_id, (posts.get(r.user_id) ?? 0) + 1);
+  for (const r of (published.data ?? []) as { user_id: string; title: string | null }[]) issues.set(r.user_id, [...(issues.get(r.user_id) ?? []), r.title ?? ""]);
+  // The same test as "Turn on reply alerts" on the coach's checklist. No settings saved means the defaults: on.
+  const pushed = new Set(((subs.data ?? []) as { user_id: string }[]).map((r) => r.user_id));
+  const phoned = new Set(((phones.data ?? []) as { id: string; phone: string | null }[]).filter((r) => r.phone?.trim()).map((r) => r.id));
+  const settingsOf = new Map(((settings.data ?? []) as { coach_id: string; reply_mode: string; notify_push: boolean; notify_whatsapp: boolean }[]).map((r) => [r.coach_id, r]));
+  for (const id of ids) {
+    const s = settingsOf.get(id);
+    if (s?.reply_mode === "off") continue;
+    if ((s?.notify_push !== false && pushed.has(id)) || (s?.notify_whatsapp !== false && phoned.has(id) && wa?.status === "OK")) alerts.add(id);
+  }
+  return { posts, issues, alerts };
+}
+
+const plainTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** Issues out in the last 12 weeks, plus the ones written and still to go out (a draft already published counts once). */
+function newslettersWritten(row: PracticeKnowledgeRow, published: string[]): number {
+  const out = new Set(published.map(plainTitle));
+  const drafts = Object.entries(row.built_sections).filter(
+    ([key, s]) =>
+      (key === "content:newsletter" || /^content:nl-[a-z0-9]{6,12}$/.test(key)) &&
+      s.publish?.status !== "published" &&
+      s.blocks.length > 1 && // "New issue" starts as one line
+      !out.has(plainTitle(newsletterTitle(s.blocks, ""))) &&
+      !out.has(plainTitle(issueHeading(s.blocks, "")))
+  );
+  return published.length + drafts.length;
 }
 
 function launchSteps(coach: LaunchListCoach | undefined, row: PracticeKnowledgeRow): BoardCoach["launch"] {

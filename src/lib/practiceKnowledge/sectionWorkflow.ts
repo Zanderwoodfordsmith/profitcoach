@@ -1,5 +1,4 @@
-import { BLUEPRINT_SECTIONS, fieldFilled, fieldValue, type SectionRef } from "./blueprint";
-import { CAMPAIGN_HANDOFFS } from "./campaignHandoff";
+import { BLUEPRINT_GROUPS, BLUEPRINT_SECTIONS, fieldFilled, fieldValue, type SectionRef } from "./blueprint";
 import { sourced } from "./sourced";
 import type { PracticeKnowledgePayload, PracticeKnowledgeRow } from "./types";
 
@@ -8,7 +7,8 @@ import type { PracticeKnowledgePayload, PracticeKnowledgeRow } from "./types";
  * To do: someone still has to produce it.
  * Review: it exists, and this version has not been signed off.
  * Done: signed off against the current version. A later edit returns it to Review.
- * Ideal Client is the exception: Done once it's released (RECOMMENDED_PAGES).
+ * Two exceptions, never signed off: Ideal Client is Done once it's released
+ * (RECOMMENDED_PAGES), About You once it's answered (noSignOff).
  */
 export type WorkflowStatus = "todo" | "review" | "done";
 /**
@@ -48,8 +48,8 @@ export type SectionWorkflow = {
   askedCoach?: boolean;
 };
 
-/** Written sections a coach can sign off, which then wait for BCA before they can be sent. */
-const BCA_GATE = new Set(["linkedin:rewrite", ...CAMPAIGN_HANDOFFS.map((h) => h.section)]);
+/** Written sections a coach can sign off, which then wait for BCA. Not campaigns (7 Dec): BCA agrees the words first and switches them on. */
+const BCA_GATE = new Set(["linkedin:rewrite"]);
 
 /**
  * Pages that are BCA's recommendation (7 Dec): BCA's check before Release is
@@ -57,6 +57,14 @@ const BCA_GATE = new Set(["linkedin:rewrite", ...CAMPAIGN_HANDOFFS.map((h) => h.
  * a later change doesn't reopen them.
  */
 export const RECOMMENDED_PAGES = new Set(["market"]);
+
+/** About You: the coach's own answers, so it only ever Needs coach or is Done (7 Dec). */
+export const COACH_PAGES = new Set(BLUEPRINT_GROUPS.filter((group) => group.yours).flatMap((group) => group.pages.map((page) => page.slug)));
+
+/** Pages the coach never signs off: what's there is Done, and a later change doesn't reopen it. */
+export function noSignOff(slug: string): boolean {
+  return RECOMMENDED_PAGES.has(slug) || COACH_PAGES.has(slug);
+}
 
 /**
  * Who a section waits on while it is To do. Everything in About You waits on
@@ -152,7 +160,9 @@ function chosenStatus(
 export function sectionWorkflow(ref: SectionRef, row: PracticeKnowledgeRow): SectionWorkflow {
   const { section, key } = ref;
   const revision = sectionRevision(ref, row);
-  const choice = chosenStatus(row.payload, key);
+  const chosen = chosenStatus(row.payload, key);
+  // About You has no Review or In progress, so one set by hand before 7 Dec no longer counts.
+  const choice = chosen && COACH_PAGES.has(ref.page.slug) && (chosen.status === "review" || chosen.started) ? null : chosen;
   const coachAt = stampAt(row.payload, key, "coach");
   const fieldsChanged = changedFields(ref, row, coachAt);
   const changed = Boolean(coachAt && revision && revision > coachAt);
@@ -222,7 +232,7 @@ function signed(
   if (!revision) {
     return { status: "todo", owner: todoOwner(ref), ...base, changed: false, changedFields: [] };
   }
-  if (RECOMMENDED_PAGES.has(ref.page.slug)) {
+  if (noSignOff(ref.page.slug)) {
     return { status: "done", owner: null, ...base, changed: false, changedFields: [] };
   }
   const implicit =

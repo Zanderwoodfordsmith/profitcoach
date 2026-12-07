@@ -21,7 +21,7 @@ import {
   buildLeadAssessmentUrl,
   buildLeadAssessmentProUrl,
 } from "@/lib/unipile/interest";
-import { callWaitFrom, messageMediaFrom, messageSendConfigFrom } from "@/lib/unipile/campaignStepTypes";
+import { callWaitFrom, inviteNoConnectFrom, messageMediaFrom, messageSendConfigFrom } from "@/lib/unipile/campaignStepTypes";
 
 export type RemindQueueItem = {
   job_id: string;
@@ -416,18 +416,133 @@ async function resolveAccountAndProvider(input: {
   return { accountId, providerId };
 }
 
+/**
+ * Coach sends a connection request by hand. The person then waits on this step
+ * until they accept, the same as an automatic one. Already connected: straight
+ * on to the first message.
+ */
+async function sendRemindInvite(input: {
+  coachId: string;
+  body?: string | null;
+  loaded: Awaited<ReturnType<typeof loadAwaitingJob>>;
+}) {
+  const { job, campaign, step, lead } = input.loaded;
+  // An emptied box means "no note", not "use the template".
+  const note =
+    input.body != null && !input.body.trim()
+      ? ""
+      : await renderPreviewForJob({
+          coachId: input.coachId,
+          lead: lead as Record<string, unknown>,
+          step: step as Record<string, unknown>,
+          draftBody: input.body ?? (job.draft_body as string | null),
+        });
+  if (note.length > 300) {
+    throw new Error(`LinkedIn allows 300 characters in a connection note. This one is ${note.length}.`);
+  }
+
+  const { data: claimed } = await supabaseAdmin
+    .from("linkedin_send_jobs")
+    .update({ status: "running", attempts: (job.attempts ?? 0) + 1 })
+    .eq("id", job.id)
+    .eq("status", "awaiting_coach")
+    .select("id")
+    .maybeSingle();
+  if (!claimed) throw new Error("Remind job not found or already handled.");
+
+  try {
+    const { accountId, providerId } = await resolveAccountAndProvider({
+      campaign: campaign as Record<string, unknown>,
+      lead: lead as Record<string, unknown>,
+    });
+    const { sendUnipileInvitation } = await import("@/lib/unipile/client");
+    const res = await sendUnipileInvitation({
+      account_id: accountId,
+      provider_id: providerId,
+      message: note || undefined,
+    });
+    const connected =
+      !res.ok &&
+      (String(res.error || "").includes("already_connected") ||
+        (res.raw as { type?: string })?.type === "errors/already_connected");
+    if (!res.ok && !connected) throw new Error(res.error || "Invite failed");
+
+    if (connected) {
+      await advanceLeadAfterStep({
+        lead,
+        campaignId: job.campaign_id as string,
+        coachId: input.coachId,
+        nextPosition: (step.position as number) + 1,
+        patch: { status: "connected" },
+      });
+    } else {
+      const noConnect = inviteNoConnectFrom(step.config);
+      await supabaseAdmin
+        .from("linkedin_campaign_leads")
+        .update({
+          status: "invited",
+          invitation_id: res.data?.invitation_id ?? null,
+          last_error: null,
+          next_action_at:
+            noConnect.on_no_connect === "other_campaign" && noConnect.no_connect_wait_hours
+              ? new Date(Date.now() + noConnect.no_connect_wait_hours * 3600 * 1000).toISOString()
+              : null,
+        })
+        .eq("id", lead.id);
+    }
+
+    await supabaseAdmin
+      .from("linkedin_send_jobs")
+      .update({
+        status: "succeeded",
+        provider_ref: connected ? "already_connected" : res.data?.invitation_id ?? null,
+        draft_body: input.body ?? job.draft_body,
+        sent_by: "coach",
+        last_error: null,
+      })
+      .eq("id", job.id);
+
+    if (!connected) {
+      const outreachAccountId = (campaign.outreach_account_id as string | null) ?? null;
+      try {
+        await recordSuccessfulOutreachSend({
+          coachId: input.coachId,
+          jobId: job.id as string,
+          outreachAccountId,
+          sendAccount: outreachAccountId ? await loadAccountSendSettings(outreachAccountId) : null,
+          kind: "invite",
+          delaySeed: String(job.id),
+        });
+      } catch {
+        /* LinkedIn already sent — do not revert the job. */
+      }
+    }
+    return { ok: true as const };
+  } catch (err) {
+    await supabaseAdmin
+      .from("linkedin_send_jobs")
+      .update({
+        status: "awaiting_coach",
+        last_error: err instanceof Error ? err.message : "Send failed",
+      })
+      .eq("id", job.id);
+    throw err;
+  }
+}
+
 /** Coach sends (optional edited body) and advances the lead. */
 export async function sendRemindJob(input: {
   coachId: string;
   jobId: string;
   body?: string | null;
 }) {
-  const { job, campaign, step, lead } = await loadAwaitingJob(
-    input.coachId,
-    input.jobId
-  );
+  const loaded = await loadAwaitingJob(input.coachId, input.jobId);
+  const { job, campaign, step, lead } = loaded;
+  if (step.step_type === "invite") {
+    return sendRemindInvite({ coachId: input.coachId, body: input.body, loaded });
+  }
   if (step.step_type !== "message") {
-    throw new Error("Only message steps can be coach-sent.");
+    throw new Error("Only messages and connection requests can be coach-sent.");
   }
 
   const { data: claimed } = await supabaseAdmin
@@ -575,6 +690,15 @@ export async function skipRemindJob(input: {
     })
     .eq("id", job.id)
     .eq("status", "awaiting_coach");
+
+  // No request means no way to message them: they leave the campaign.
+  if (step.step_type === "invite") {
+    await supabaseAdmin
+      .from("linkedin_campaign_leads")
+      .update({ status: "skipped", next_action_at: null, last_error: "Skipped by coach" })
+      .eq("id", lead.id);
+    return { ok: true as const };
+  }
 
   await advanceIfStillOnStep({
     coachId: input.coachId,

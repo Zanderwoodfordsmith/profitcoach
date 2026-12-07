@@ -180,6 +180,26 @@ export function ImpersonationProvider({
   );
 }
 
+/**
+ * One part of an admin page acting on a coach, without switching the whole tab
+ * to viewing as them. Only for parts whose every request passes the id from
+ * useImpersonation: one that reads the stored id would act on someone else.
+ */
+export function ActingOnCoach({ coachId, children }: { coachId: string; children: React.ReactNode }) {
+  const value = useMemo<ImpersonationContextValue>(
+    () => ({
+      impersonatingCoachId: coachId,
+      setImpersonatingCoachId: () => {},
+      clearImpersonation: () => {},
+      impersonatingContactId: null,
+      setImpersonatingContactId: () => {},
+      clearContactImpersonation: () => {},
+    }),
+    [coachId]
+  );
+  return <ImpersonationContext.Provider value={value}>{children}</ImpersonationContext.Provider>;
+}
+
 export function useImpersonation(): ImpersonationContextValue {
   const ctx = useContext(ImpersonationContext);
   if (!ctx) {

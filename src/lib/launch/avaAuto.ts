@@ -8,7 +8,7 @@ import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { loadCoachLinkedInSummary } from "@/lib/firstCampaign/loadCoachContext";
 import { ensureCoachPool } from "@/lib/leadLists/audienceLists";
 import { listFitLabel } from "@/lib/pool/fit";
-import { BLUEPRINT_SECTIONS, fieldFilled, sectionByKey, type FieldSpec, type SectionRef } from "@/lib/practiceKnowledge/blueprint";
+import { BLUEPRINT_SECTIONS, fieldFilled, parkedJob, sectionByKey, type FieldSpec, type SectionRef } from "@/lib/practiceKnowledge/blueprint";
 import { blueprintContextFromRow } from "@/lib/practiceKnowledge/blueprintContext";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import { listOnboardingTranscripts, onboardingTranscriptText } from "@/lib/practiceKnowledge/ingestOnboarding";
@@ -27,9 +27,11 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { BCA_SALES_NAV_PROFILE_ID, requireLiveLinkedInUnipileAccount } from "@/lib/unipile/linkedinSearchAccount";
 
 import { avaWorkFor, fillableAnswer, missingFor, pageScope } from "./avaWork";
+import { CONNECT_KEY, placeConnect } from "./campaignWords";
 import { inputPrint, withOpenDrafts } from "./drafts";
+import { onlyRetired } from "./jobs";
 import { markListNewForCoach, noteCoachAboutProspects } from "./prospectsRelease";
-import { inBatches, judgeList, listBrief, listScore, MIN_CHECKED, proposeListFixes, QUALITY_SAMPLE, rankSearches, searchSample } from "./listQuality";
+import { BIG_LIST, BIG_LIST_KEEPS, inBatches, judgeList, listBrief, listScore, MIN_CHECKED, proposeListFixes, QUALITY_SAMPLE, rankSearches, searchSample, withoutSmallestFirms } from "./listQuality";
 import { trackedRun } from "./runs";
 import { whatNextMessage } from "./whatNext";
 import {
@@ -61,7 +63,7 @@ export const LIST_SCOPE = "lead-list";
 
 /** People on a coach's list: aim for 1,000 to 2,500, and 200 at least (20 Nov: messages still go out in a thin market). */
 export const LIST_TARGET = { floor: 200, aim: 1_000, most: 2_500 };
-/** Ava plans and tests up to 12 lists, then shows her best 6 (Zander, 30 Nov: 20 was too many). Sizes stay together, 1 to 200 (3 Dec). */
+/** Ava plans and tests up to 12 lists, then shows her best 6 (Zander, 30 Nov: 20 was too many). Sizes stay together, 1 to 200 (3 Dec), and a list over 3,000 leaves out 1 to 10 (7 Dec). */
 const MAX_LISTS = 12;
 
 /** The writing rules ban dashes as punctuation; the model still slips them in. */
@@ -206,11 +208,14 @@ Fill the boxes now. JSON only.`;
 
 // ---------------------------------------------------------------- prospect lists
 
-/** People already in the coach's Pool. */
+/**
+ * People in the coach's Pool they could send a connection request to. Their own
+ * LinkedIn connections are in there too, and never count as a list (Zander, 7 Dec).
+ */
 async function poolSize(coachId: string): Promise<number> {
   const pool = await ensureCoachPool(coachId).catch(() => null);
   if (!pool) return 0;
-  const { count } = await supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("list_id", pool.id);
+  const { count } = await supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("list_id", pool.id).neq("source", "connections");
   return count ?? 0;
 }
 
@@ -252,7 +257,7 @@ What a good plan looks like:
 - 2 to ${MAX_LISTS} separate lists, never more than ${MAX_LISTS}: cover every sector in the list box before splitting any further. Split by sub-sector, so each list is clean and the coach can see what's in it. Example (Paul Hamnett, gyms): "Gyms", "Padel, tennis and squash clubs", "Boutique fitness studios".
 - Every list is tested (counted, and ${QUALITY_SAMPLE} people checked), then only the best 6 are shown first, so give each list a real chance of being one of them. Split a sector only where its firms name themselves differently and would take a different message. Example (drinks): "Spirits" (vodka, whisky, whiskey, gin, rum, distillery), "Wine" (wine, wines, vineyard, winery), "Beer and cider" (brewery, brewing, ales, cider). Never make tiny lists just to cover every niche.
 - One way in per list, most of the time: company-name words OR an industry (Zander's rule, 21 Nov). Both together often shrinks the list too much, and LinkedIn's industry labels are often wrong. The exception (Zander, 30 Nov): a niche whose company words other trades share too (racing, performance, classic) can take an industry group plus company-name words, which is often the cleanest list. Example (motorsport): Motor Vehicle Manufacturing, Motor Vehicle Parts Manufacturing, Retail Motor Vehicles, Vehicle Repair and Maintenance, Wholesale Motor Vehicles and Parts, with motorsport, racing, performance, classic, restoration, tuning, motorcycles: 702 people and 23 of 30 fitting, against 9 of 30 for the words alone. The connection note's business type and location keep a mixed list personal. An industry on its own is a good list when it only holds the coach's market (for example Distilleries, Breweries, Wineries; exact names from the industry list below). Rarely, an industry list can take a few company-name words to narrow it. When a word also names shops, cafés or salons (coffee, tea, bakery, beauty), leave those out with exclude words (shop, café, cafe, salon) instead of adding an industry. Never use broad industries (Manufacturing, Retail, Wholesale) on their own.
-- Staff size: use 1 to 200 ("1-10", "11-50" and "51-200" in the same list) for almost every list (Zander, 3 Dec). Many owners never link their staff, so a 30-person firm often shows as 1 to 10, and owner-led firms run well past 50 staff. We find each firm's real size when the list comes in, and the coach can filter later. Never split a list by size or because it is big, and never make separate 1 to 10 lists. Add "201-500" when the coach's clients are bigger firms: the list box asks for them, or the coach's own results come from firms of 200 staff or more.
+- Staff size: use 1 to 200 ("1-10", "11-50" and "51-200" in the same list) for almost every list (Zander, 3 Dec). Many owners never link their staff, so a 30-person firm often shows as 1 to 10, and owner-led firms run well past 50 staff. We find each firm's real size when the list comes in, and the coach can filter later. Never split a list by size or because it is big, and never make separate 1 to 10 lists. When LinkedIn counts a list at over ${BIG_LIST.toLocaleString("en-GB")} people, 1 to 10 is taken off for you afterwards, so still plan it with 1 to 200. Add "201-500" when the coach's clients are bigger firms: the list box asks for them, or the coach's own results come from firms of 200 staff or more.
 - Aim for ${LIST_TARGET.aim.toLocaleString("en-GB")} to ${LIST_TARGET.most.toLocaleString("en-GB")} people in total. ${LIST_TARGET.floor} is the least, so messages can still go out in a thin market. A big list (5,000 people or more) is fine: the import gets past LinkedIn's 2,500 a search on its own, so never split a list for size.
 - Team sizes allowed: "1-10", "11-50", "51-200", "201-500".
 - Company-name words first (how owners name their own business). Keywords only when owners don't name their business that way. Never both in one list. At most 8 words a list, quotes round phrases, no loose words many firms use (solutions, services, group, systems), and no words other trades share (care, clean, health, fresh, farm, kitchen, water, natural): they pull in care homes, cleaners, clinics and builders.
@@ -273,7 +278,7 @@ ${SALES_NAV_INDUSTRIES.map((i) => i.title).join("; ")}`;
 
   const user = `${sources}
 
-People already in their Pool: ${inPool.toLocaleString("en-GB")}.
+People already in their Pool, not counting their own LinkedIn connections: ${inPool.toLocaleString("en-GB")}.
 ${previous?.payload.searches?.length ? `\nYour last plan:\n${previous.payload.searches.map((s) => `- ${s.label}: ${s.size ?? "?"} people`).join("\n")}\n` : ""}${changes?.trim() ? `\nBCA asked for this change: ${changes.trim()}\n` : ""}
 Plan the lists now. JSON only.`;
 
@@ -310,19 +315,22 @@ Return the whole new plan, every list you keep, in the same JSON. In "thinking",
   // so a small or noisy list is never the first to go out; then tick from the top up to 2,500 people.
   const brief = listBrief(row);
   const qualities = await Promise.all(planned.map((p, i) => judgeList(brief, p.draft, counted.samples[i] ?? [])));
-  const { kept, dropped } = dropBadLists(
-    await fixWeakLists(
-      coachId,
-      userId,
-      brief,
-      planned.map((p, i) => ({
-        ...p.draft,
-        size: counted.sizes[i] ?? null,
-        roughSize: counted.sizes[i] != null && counted.rough,
-        quality: qualities[i] ?? undefined,
-      }))
-    )
+  const fixed = await fixWeakLists(
+    coachId,
+    userId,
+    brief,
+    planned.map((p, i) => ({
+      ...p.draft,
+      size: counted.sizes[i] ?? null,
+      roughSize: counted.sizes[i] != null && counted.rough,
+      quality: qualities[i] ?? undefined,
+    }))
   );
+  const trimmed = await trimBigLists(coachId, userId, brief, fixed);
+  if (trimmed.labels.length) {
+    thinking = `${thinking} Over ${BIG_LIST.toLocaleString("en-GB")} people, so firms of 1 to 10 staff are left out: ${trimmed.labels.join(", ")}.`.trim();
+  }
+  const { kept, dropped } = dropBadLists(trimmed.searches);
   const ordered = rankSearches(kept);
   let total = 0;
   let full = false;
@@ -570,6 +578,32 @@ async function fixWeakLists(
         },
       };
   });
+}
+
+/**
+ * A list over 3,000 people has enough without the smallest firms (Zander,
+ * 7 Dec), so 1 to 10 staff comes off and the coach targets slightly bigger
+ * businesses. LinkedIn counts it and Ava checks 30 people again. It stays as
+ * it was when that leaves under 1,000, or LinkedIn won't count it.
+ */
+async function trimBigLists(
+  coachId: string,
+  userId: string | null,
+  brief: string,
+  searches: ProspectSearchDraft[]
+): Promise<{ searches: ProspectSearchDraft[]; labels: string[] }> {
+  const labels: string[] = [];
+  const next = await inBatches(searches, 3, async (s) => {
+    const url = s.size !== null && s.size > BIG_LIST ? withoutSmallestFirms(s.url) : null;
+    if (!url) return s;
+    const counted = await countSearches(coachId, userId, [url]);
+    const size = counted.sizes[0] ?? null;
+    if (size === null || size < BIG_LIST_KEEPS) return s;
+    const quality = await judgeList(brief, s, counted.samples[0] ?? []);
+    labels.push(s.label);
+    return { ...s, url, size, roughSize: counted.rough, quality: quality ?? s.quality };
+  });
+  return { searches: next, labels };
 }
 
 async function openSearches(id: string): Promise<ActivityItem> {
@@ -864,6 +898,7 @@ export async function editOpenDraft(
     const sections = payload.sections ?? [];
     if (!sections.some((section) => section.key === edit.key)) throw new Error("That section isn't in this draft.");
     payload.sections = sections.map((section) => (section.key === edit.key ? { ...section, blocks: edit.blocks! } : section));
+    if (edit.key === CONNECT_KEY) payload.campaign = await placeConnect(draft.coach_id, payload.sections, payload.campaign);
   } else {
     throw new Error("Nothing to change.");
   }
@@ -946,10 +981,10 @@ export const LAUNCH_CHAIN: ChainStep[] = [
   { id: "lists", label: "Prospect lists", scope: LIST_SCOPE, kind: "searches" },
   {
     id: "campaigns",
-    label: "Connection campaigns",
+    label: "Connect campaign",
     scope: pageScope("campaigns"),
     kind: "draft",
-    sections: ["campaigns:messaging", "campaigns:conversation"],
+    sections: ["campaigns:messaging"],
   },
 ];
 
@@ -990,12 +1025,13 @@ async function advanceOnce(coachId: string, userId: string | null): Promise<stri
   for (const s of LAUNCH_CHAIN.filter((c) => c.sections)) {
     const existing = openOfKind(s);
     if (existing) {
-      const keys = (existing.payload.sections ?? []).map((x) => x.key).filter((key) => s.sections!.includes(key));
+      const inDraft = (existing.payload.sections ?? []).map((x) => x.key);
+      const keys = inDraft.filter((key) => s.sections!.includes(key));
       const base = await withOpenDrafts(coachId, raw, [s.scope]);
       // Sections that were blocked when this draft was written (e.g. pain points before the Ideal Client
       // boxes were drafted) and can be written now. Never added to a draft BCA has edited.
       const more = existing.edited ? [] : writable(s.scope, base).filter((key) => s.sections!.includes(key) && !keys.includes(key));
-      if (keys.length && (more.length || outOfDate(existing, inputPrint(base, { sections: keys })))) {
+      if (keys.length && (more.length || outOfDate(existing, inputPrint(base, { sections: inDraft })))) {
         runs.push({ label: `${s.label} (${more.length ? "rest added" : "rewritten"})`, run: on(s, () => runAva(coachId, s.scope, userId, [...keys, ...more])) });
       }
       continue;
@@ -1079,7 +1115,7 @@ export async function chainState(coachId: string): Promise<ChainState[]> {
   const waitingOn = (labels: string[]) => `Waiting on ${labels.join(", ")}`;
   return LAUNCH_CHAIN.map((step): ChainState => {
     const base = { id: step.id, label: step.label, scope: step.scope };
-    const open = items.find((i) => i.status === "open" && i.job_key === step.scope && i.kind === step.kind);
+    const open = items.find((i) => i.status === "open" && i.job_key === step.scope && i.kind === step.kind && !onlyRetired((i.payload.sections ?? []).map((s) => s.key)));
     if (open) return { ...base, state: "check", itemId: open.id, note: "Ava's draft is ready for you" };
     const finished = items.some((i) => i.status !== "open" && i.job_key === step.scope && i.kind === step.kind);
     if (step.sections) {
@@ -1103,7 +1139,7 @@ export async function chainState(coachId: string): Promise<ChainState[]> {
     }
     // Lead lists.
     if (finished) return { ...base, state: "released", note: "Imported" };
-    if (inPool >= LIST_TARGET.aim) return { ...base, state: "released", note: `${inPool.toLocaleString("en-GB")} already in their Pool` };
+    if (inPool >= LIST_TARGET.aim) return { ...base, state: "released", note: `${inPool.toLocaleString("en-GB")} new people already in their Pool` };
     if (!listBoxReady(row)) return { ...base, state: "waiting", note: waitingOn(["Who goes on your list"]) };
     return { ...base, state: "next", note: "Ava plans these next" };
   });
@@ -1130,7 +1166,8 @@ export async function toCheckItems(): Promise<ToCheckItem[]> {
     .in("kind", ["draft", "answers", "searches", "message"])
     .order("created_at", { ascending: true })
     .limit(500);
-  return ((data ?? []) as Pick<ActivityItem, "id" | "coach_id" | "job_key" | "kind" | "created_at" | "payload">[]).map((item) => ({
+  const waiting = ((data ?? []) as Pick<ActivityItem, "id" | "coach_id" | "job_key" | "kind" | "created_at" | "payload">[]).filter((i) => !parkedJob(i.job_key) && !onlyRetired((i.payload.sections ?? []).map((s) => s.key)));
+  return waiting.map((item) => ({
     id: item.id,
     coach_id: item.coach_id,
     job_key: item.job_key,

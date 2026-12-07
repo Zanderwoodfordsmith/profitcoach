@@ -7,7 +7,7 @@ import { LAUNCH_GROUPS, launchDue, launchGroup, type LaunchMove } from "./launch
  * Blueprint, their campaigns), never set by hand. Browser-safe.
  */
 
-export type LaunchJobId = "setup" | "ideal-client" | "voice" | "offer" | "linkedin" | "lists" | "connect" | "existing" | "content" | "sales" | "go-live";
+export type LaunchJobId = "setup" | "ideal-client" | "voice" | "offer" | "linkedin" | "lists" | "connect" | "existing" | "go-live";
 
 export type LaunchJobColumn = "todo" | "working" | "check" | "coach" | "done";
 
@@ -41,11 +41,19 @@ export const LAUNCH_JOBS: LaunchJobSpec[] = [
   { id: "linkedin", title: "LinkedIn profile", scope: "page:linkedin", page: "linkedin" },
   { id: "lists", title: "Prospect lists", scope: "lead-list", page: "lists" },
   { id: "connect", title: "Connect campaign", scope: "page:campaigns", sections: ["campaigns:messaging"], page: "campaigns" },
-  { id: "existing", title: "Existing connections", scope: "page:campaigns", sections: ["campaigns:conversation"], page: "campaigns" },
-  { id: "content", title: "Content", scope: "page:content", page: "content", extra: true },
-  { id: "sales", title: "Pitch", scope: "page:sales", page: "sales", extra: true },
   { id: "go-live", title: "Go live", scope: null },
 ];
+
+/**
+ * "Existing connections" isn't one of the four campaigns (28 Nov: it folded into Referral), so it's not a job and
+ * Ava doesn't write it for launches. Drafts she wrote before 7 Dec are kept, but nobody is asked to check them.
+ */
+const RETIRED = new Set(["campaigns:conversation"]);
+
+/** A draft with nothing in it BCA still uses. */
+export function onlyRetired(sections: string[]): boolean {
+  return sections.length > 0 && sections.every((key) => RETIRED.has(key));
+}
 
 export function launchJobSpec(id: string): LaunchJobSpec | null {
   return LAUNCH_JOBS.find((j) => j.id === id) ?? null;
@@ -82,7 +90,15 @@ export type OpenWork = {
   sections: string[];
   /** [Blanks] Ava left for facts nobody has given us, by section. */
   blanks?: Record<string, number>;
+  /** Ava wrote no Connect messages: the coach has no commercial achievement to write them from. */
+  held?: boolean;
 };
+
+/** A Connect draft with no messages in it: Ava's reason for not writing it yet (7 Dec). */
+export function connectHeld(sections: { key: string; blocks: { type: string }[] }[]): boolean {
+  const connect = sections.find((s) => s.key === "campaigns:messaging");
+  return Boolean(connect) && !connect!.blocks.some((b) => b.type === "message");
+}
 
 /** What the server knows about one coach, for working out their jobs. */
 export type LaunchJobFacts = {
@@ -119,7 +135,7 @@ function shortDay(day: string): string {
 export function openFor(spec: LaunchJobSpec, open: OpenWork[]): OpenWork[] {
   const first = LAUNCH_JOBS.find((j) => j.scope === spec.scope);
   return open.filter((item) => {
-    if (item.job_key !== spec.scope) return false;
+    if (item.job_key !== spec.scope || onlyRetired(item.sections)) return false;
     if (item.kind === "draft") return !spec.sections || item.sections.some((key) => spec.sections!.includes(key)) || (first?.id === spec.id && !ownedElsewhere(spec.scope!, item.sections));
     return first?.id === spec.id;
   });
@@ -139,7 +155,7 @@ const CHECK_NOTE: Record<string, string> = {
 };
 
 /** Fewest checked people worth switching a campaign on for (avaAuto LIST_TARGET.floor). */
-const ENOUGH_PEOPLE = 200;
+export const ENOUGH_PEOPLE = 200;
 
 /** Their lists are in: Ava's were imported, or what they already had holds enough checked people. */
 function listsIn(f: LaunchJobFacts): boolean {
@@ -192,8 +208,12 @@ export function launchJobsFor(f: LaunchJobFacts, today: string): LaunchJob[] {
       const send = !real.length;
       const blanks = real.reduce((n, i) => n + Object.entries(i.blanks ?? {}).reduce((m, [key, count]) => m + (!spec.sections || spec.sections.includes(key) ? count : 0), 0), 0);
       const missing = `${blanks} blank${blanks === 1 ? "" : "s"} in it`;
+      if (spec.id === "connect" && real.some((i) => i.held)) {
+        out.push({ ...base, column: "todo", note: "Not ready: no commercial achievement yet", error });
+        continue;
+      }
       // Campaign messages go out as written: one with a blank isn't ready to read, let alone agree.
-      if (blanks && (spec.id === "connect" || spec.id === "existing")) {
+      if (blanks && spec.id === "connect") {
         out.push({ ...base, column: "todo", note: `Not ready: ${missing}`, error });
         continue;
       }
@@ -206,7 +226,7 @@ export function launchJobsFor(f: LaunchJobFacts, today: string): LaunchJob[] {
     // Nothing of Ava's is waiting: where the work itself is.
     if (spec.extra) {
       const column = f.pages[spec.page!];
-      // Written isn't asked: posts or a pitch nobody has passed on aren't with the coach.
+      // Written isn't asked: an offer nobody has passed on isn't with the coach.
       if (column === "coach_review" && f.released.includes(scope)) out.push({ ...base, column: "coach", note: "They're checking it" });
       else if (error) out.push({ ...base, column: "todo", note: "Try again", error });
       continue;
@@ -215,7 +235,7 @@ export function launchJobsFor(f: LaunchJobFacts, today: string): LaunchJob[] {
       out.push({ ...base, column: "done", note: "Sending" });
       continue;
     }
-    if (spec.id === "connect" || spec.id === "existing") {
+    if (spec.id === "connect") {
       const written = f.sections[spec.sections![0]];
       if (written === "done") out.push({ ...base, column: "done", note: "Agreed" });
       else if (written === "coach") out.push({ ...base, column: "coach", note: "They're checking it" });

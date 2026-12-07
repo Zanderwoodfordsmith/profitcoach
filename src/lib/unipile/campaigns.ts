@@ -83,7 +83,7 @@ export type CampaignStepInput = {
 };
 
 const CAMPAIGN_LIST_SELECT =
-  "id, name, status, channel, source_playbook_id, daily_invite_limit, daily_message_limit, daily_react_limit, min_action_delay_seconds, timezone, send_rules, outreach_account_id, outreach_priority, outreach_weight, list_order, stats, created_at, updated_at";
+  "id, name, status, channel, source_playbook_id, daily_invite_limit, daily_message_limit, daily_react_limit, min_action_delay_seconds, timezone, send_rules, outreach_account_id, outreach_priority, outreach_weight, list_order, stats, hidden_from_coach, created_at, updated_at";
 
 type CampaignListRow = {
   id: string;
@@ -102,6 +102,8 @@ type CampaignListRow = {
   outreach_weight?: number | null;
   list_order?: number | null;
   stats?: unknown;
+  /** BCA is still checking it: the coach does not see it. */
+  hidden_from_coach?: boolean;
   created_at?: string;
   updated_at: string;
 };
@@ -229,7 +231,8 @@ async function withCampaignListCounts(campaigns: CampaignListRow[]) {
   );
 }
 
-export async function listCampaigns(coachId: string) {
+/** Ones BCA is still checking are left out unless asked for. */
+export async function listCampaigns(coachId: string, options?: { withHidden?: boolean }) {
   try {
     const { ensureDefaultCampaigns } = await import(
       "@/lib/unipile/defaultCampaigns"
@@ -239,12 +242,13 @@ export async function listCampaigns(coachId: string) {
     console.error("ensureDefaultCampaigns:", err);
   }
 
-  const { data, error } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("linkedin_campaigns")
     .select(CAMPAIGN_LIST_SELECT)
     .eq("coach_id", coachId)
-    .neq("status", "archived")
-    .order("updated_at", { ascending: false });
+    .neq("status", "archived");
+  if (!options?.withHidden) query = query.eq("hidden_from_coach", false);
+  const { data, error } = await query.order("updated_at", { ascending: false });
   if (error) throw new Error(error.message);
 
   return withCampaignListCounts((data ?? []) as CampaignListRow[]);
@@ -274,6 +278,13 @@ export async function campaignOwnedByCoach(
     .maybeSingle();
   if (error) throw new Error(error.message);
   return Boolean(data);
+}
+
+/** BCA is still checking this one, so the coach can't open it. setCampaignStatus won't switch it on. */
+export async function campaignIsHidden(campaignId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("linkedin_campaigns").select("hidden_from_coach").eq("id", campaignId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return Boolean(data?.hidden_from_coach);
 }
 
 const CAMPAIGN_JOBS_SELECT =
@@ -413,6 +424,8 @@ export async function createCampaign(
     name: string;
     outreach_account_id?: string | null;
     channel?: CampaignChannel;
+    /** Only BCA sees it until they press Good. */
+    hidden?: boolean;
   }
 ) {
   const name = input.name.trim() || "Untitled campaign";
@@ -433,6 +446,7 @@ export async function createCampaign(
       outreach_account_id: input.outreach_account_id ?? null,
       outreach_priority: priority.outreach_priority,
       outreach_weight: priority.outreach_weight,
+      ...(input.hidden ? { hidden_from_coach: true } : {}),
     })
     .select("*")
     .single();
@@ -2013,10 +2027,11 @@ export async function setCampaignStatus(
   if (status === "running") {
     const { data: row } = await supabaseAdmin
       .from("linkedin_campaigns")
-      .select("channel, outreach_account_id")
+      .select("channel, outreach_account_id, hidden_from_coach")
       .eq("id", campaignId)
       .eq("coach_id", coachId)
       .maybeSingle();
+    if (row?.hidden_from_coach) throw new Error("BCA is still checking this campaign. Press Good on it first.");
     const channel = (row?.channel as string | null) || "linkedin";
     if (channel !== "email") {
       const { loadCoachLinkedInSendSettings, loadAccountSendSettings } =

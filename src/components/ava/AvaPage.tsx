@@ -224,6 +224,7 @@ export function AvaPage({
                 <AvaChat
                   convo={convo}
                   transcribe={session.transcribe}
+                  talk={session.talk}
                   chats={chats}
                   greeting={session.greeting}
                   first={session.first}

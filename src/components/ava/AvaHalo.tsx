@@ -14,6 +14,8 @@ export type AvaHaloProps = {
   state?: AvaState;
   dark?: boolean;
   className?: string;
+  /** The voice being heard, 0 to 1, so the ring moves with it. Null: a made-up one. */
+  level?: () => number | null;
 };
 
 function rgba(c: readonly number[], a: number) {
@@ -133,7 +135,7 @@ function drawCore(
   ctx.restore();
 }
 
-export function AvaHalo({ size, state = "idle", dark = false, className, core = true }: AvaHaloProps & { core?: boolean }) {
+export function AvaHalo({ size, state = "idle", dark = false, className, level, core = true }: AvaHaloProps & { core?: boolean }) {
   const from = dark ? [26, 143, 212] : [5, 30, 54];
   const midC = dark ? [140, 205, 250] : [12, 82, 144];
   const to = dark ? [255, 255, 255] : [26, 143, 212];
@@ -173,7 +175,7 @@ export function AvaHalo({ size, state = "idle", dark = false, className, core = 
       ctx.restore();
     }
     if (core) drawCore(ctx, c, unit, R, t, e, v, build, dark);
-  }, state);
+  }, state, level);
   return (
     <Wrap size={size} className={className}>
       <canvas ref={ref} style={canvasStyle()} />

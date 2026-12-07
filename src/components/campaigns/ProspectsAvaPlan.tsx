@@ -25,7 +25,8 @@ function noteFor(first: string): string {
  * Ava's list plan, checked and released where the lists live (job 322, 29 Nov).
  * BCA viewing a coach's Prospects sees a slim bar when Ava has lists waiting;
  * open it to change, check or import them. Importing marks each list New for
- * the coach and puts BCA's note in their Prospects chat. Coaches never see it.
+ * the coach and puts BCA's note in their Prospects chat. Coaches only see the
+ * lists once they're in, with how we found each one (7 Dec, from the Blueprint).
  */
 export function ProspectsAvaPlan() {
   const { impersonatingCoachId } = useImpersonation();
@@ -38,7 +39,6 @@ export function ProspectsAvaPlan() {
   const [showMessage, setShowMessage] = useState(false);
 
   const fetchLists = useCallback(async (): Promise<ListsData | null> => {
-    if (!impersonatingCoachId) return null;
     const headers = await getCoachAuthHeaders(impersonatingCoachId);
     if (!headers) return null;
     const res = await fetch("/api/coach/practice/lists", { headers }).catch(() => null);
@@ -62,9 +62,9 @@ export function ProspectsAvaPlan() {
   }, [fetchLists]);
 
   const waiting = data?.admin ? data.waiting : null;
-  // Nothing waiting: BCA still sees the last plan that came in, with what was checked (Zander, 30 Nov).
-  const released = data?.admin ? data.released : null;
-  if (!onProspects || !impersonatingCoachId || (!waiting && !released && !note)) return null;
+  // Nothing waiting: the last plan that came in, with how each list was found (Zander, 30 Nov).
+  const released = data?.released ?? null;
+  if (!onProspects || (!waiting && !released && !note)) return null;
   const first = data?.coachFirst || "the coach";
   const text = message ?? noteFor(first);
 
@@ -101,8 +101,7 @@ export function ProspectsAvaPlan() {
         >
           <span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
           <span className="min-w-0 flex-1 text-ui text-slate-900">
-            <span className="font-medium">Ava&apos;s lists for {first}, imported</span>
-            <span className="text-slate-600"> · only BCA sees this</span>
+            <span className="font-medium">How we found {data?.admin ? `${first}’s` : "your"} lists</span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 text-ui font-medium text-sky-700">
             {open ? "Hide" : "See them"}

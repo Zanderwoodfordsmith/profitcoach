@@ -3,6 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
+import { SUPPORT_TOPICS, type SupportTopicKey } from "./supportTopics";
+
 /**
  * Plain topics for support tickets (job 237), so the Support dashboard can say
  * what coaches ask about most. A cheap model reads the ticket and picks one.
@@ -15,28 +17,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const TOPIC_MODEL = "claude-haiku-5-5";
 
-export const SUPPORT_TOPICS = [
-  { key: "access", label: "Login and access", hint: "passwords, logging in, VA or second logins, changing email, locked out" },
-  { key: "billing", label: "Billing", hint: "payments, invoices, Stripe, membership fees, direct debits" },
-  { key: "boss", label: "BOSS Score and Pro", hint: "scorecard, BOSS Score, BOSS Pro, assessments, results pages, score landing pages" },
-  { key: "campaigns", label: "LinkedIn and campaigns", hint: "campaigns, LinkedIn sync, Connect AI, Sales Navigator, outreach messages" },
-  { key: "prospects", label: "Prospects and contacts", hint: "prospect list, pool, importing contacts, CRM, Google Maps import, do not contact" },
-  { key: "blueprint", label: "Blueprint and launch", hint: "Blueprint, LinkedIn profile, website, brand kit, logo, launch steps, sending documents or details for their profile" },
-  { key: "calls", label: "Calls and calendar", hint: "booking calls, calendar sync, Zoom, BOSS review bookings, events" },
-  { key: "inbox", label: "Inbox and email", hint: "Conversations inbox, email connection, Outlook, Gmail, notifications" },
-  { key: "training", label: "Training and coaching", hint: "Classroom, lessons, resources, simulators, coaching method, certification" },
-  { key: "ava", label: "Ava", hint: "Ava, the in-app AI assistant: how to use her, her answers" },
-  { key: "community", label: "Community", hint: "community feed, posts, map, reactions" },
-  { key: "other", label: "Other", hint: "anything else" },
-] as const;
-
-export type SupportTopicKey = (typeof SUPPORT_TOPICS)[number]["key"];
-
 const TOPIC_KEYS = SUPPORT_TOPICS.map((t) => t.key) as readonly string[];
-
-export function supportTopicLabel(key: string | null | undefined): string {
-  return SUPPORT_TOPICS.find((t) => t.key === key)?.label ?? "Not sorted yet";
-}
 
 const SYSTEM = `You sort support tickets from business coaches who use a coaching app into one topic.
 

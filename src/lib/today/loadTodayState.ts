@@ -139,7 +139,8 @@ export async function loadTodayState(coachId: string): Promise<TodayState> {
       supabaseAdmin
         .from("linkedin_campaigns")
         .select("id, name, status, source_playbook_id")
-        .eq("coach_id", coachId),
+        .eq("coach_id", coachId)
+        .eq("hidden_from_coach", false),
       countTagged(coachId, "VIP"),
       countTagged(coachId, "Introducer"),
       supabaseAdmin
@@ -239,7 +240,10 @@ export async function loadTodayState(coachId: string): Promise<TodayState> {
     const person: TodayPerson = {
       id: job.id as string,
       name: nameOf(lead?.first_name, lead?.last_name),
-      detail: (lead?.company as string | null) ?? null,
+      detail:
+        stepType.get(job.step_id as string) === "invite"
+          ? ["Connection request", lead?.company as string | null].filter(Boolean).join(" · ")
+          : (lead?.company as string | null) ?? null,
       href: (lead?.linkedin_url as string | null) ?? null,
     };
     const camp = campaignById.get(job.campaign_id as string);

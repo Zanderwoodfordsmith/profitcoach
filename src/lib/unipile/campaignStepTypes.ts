@@ -515,6 +515,19 @@ export function campaignStepHasSendMode(type: string): boolean {
   return type === "message";
 }
 
+/** Connection requests can wait for the coach too (VIP). They have no fallback: never sent unless the coach presses Send. */
+export function campaignStepCanSendByHand(type: string): boolean {
+  return type === "invite" || campaignStepHasSendMode(type);
+}
+
+/** The send mode a step is saved with: only messages and connection requests can wait for the coach. */
+export function campaignStepStoredSendMode(
+  type: string,
+  sendMode: string | null | undefined
+): CampaignSendMode {
+  return campaignStepCanSendByHand(type) ? campaignStepSendMode(sendMode) : "auto";
+}
+
 export function campaignStepSendMode(
   sendMode: string | null | undefined
 ): CampaignSendMode {

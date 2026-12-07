@@ -287,12 +287,21 @@ function seedCampaignEditor(campaignId: string, impersonatingCoachId?: string | 
   };
 }
 
-export function LinkedInCampaignEditor() {
+export function LinkedInCampaignEditor({
+  words,
+}: {
+  /**
+   * The coach's Launch page (admin): this campaign's Steps and nothing else.
+   * People, imports and the on switch stay on its own page. `version` goes up when Ava changes the words.
+   */
+  words?: { campaignId: string; version: string };
+} = {}) {
   const params = useParams();
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const prefix = pathname.startsWith("/admin") ? "/admin" : "/coach";
-  const campaignId = String(params.id || "");
+  const campaignId = words?.campaignId ?? String(params.id || "");
+  const reading = Boolean(words);
   const { impersonatingCoachId } = useImpersonation();
   const seeded = seedCampaignEditor(campaignId, impersonatingCoachId);
 
@@ -433,7 +442,7 @@ export function LinkedInCampaignEditor() {
       if (!campaignId) return;
       const payload = await fetchHubQuery(
         campaignCoreQueryKey(campaignId, impersonatingCoachId),
-        () => loadCampaignCorePayload(campaignId),
+        () => loadCampaignCorePayload(campaignId, impersonatingCoachId),
         opts
       );
       applyCore(payload);
@@ -446,7 +455,7 @@ export function LinkedInCampaignEditor() {
       if (!campaignId) return;
       const payload = await fetchHubQuery(
         campaignExtrasQueryKey(campaignId, impersonatingCoachId),
-        () => loadCampaignExtrasPayload(campaignId),
+        () => loadCampaignExtrasPayload(campaignId, impersonatingCoachId),
         opts
       );
       applyExtras(payload);
@@ -557,7 +566,8 @@ export function LinkedInCampaignEditor() {
 
     (async () => {
       try {
-        await loadCore();
+        // Read again each time BCA opens it: Ava may have changed it since.
+        await loadCore(reading ? { force: true } : undefined);
         if (!cancelled) setLoading(false);
         void loadExtras();
         if (!nextSeed.accounts.length) {
@@ -582,14 +592,23 @@ export function LinkedInCampaignEditor() {
     return () => {
       cancelled = true;
     };
-  }, [campaignId, impersonatingCoachId, loadCore, loadExtras]);
+  }, [campaignId, impersonatingCoachId, loadCore, loadExtras, reading]);
+
+  // Ava changed the words: show them.
+  const wordsVersion = words?.version;
+  const shownVersion = useRef(wordsVersion);
+  useEffect(() => {
+    if (shownVersion.current === wordsVersion) return;
+    shownVersion.current = wordsVersion;
+    void loadCore({ force: true }).catch(() => setError("Could not load the new words. Refresh the page."));
+  }, [wordsVersion, loadCore]);
 
   useEffect(() => {
-    if (!campaign?.source_playbook_id) return;
+    if (reading || !campaign?.source_playbook_id) return;
     const magnet = magnetForPlaybookId(campaign.source_playbook_id);
     if (!magnet) return;
     router.replace(`${prefix}/lead-magnets/${magnet.id}`);
-  }, [campaign, prefix, router]);
+  }, [campaign, prefix, reading, router]);
 
   const statusCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -1066,6 +1085,35 @@ export function LinkedInCampaignEditor() {
         >
           ← Back to campaigns
         </Link>
+      </div>
+    );
+  }
+
+  if (reading) {
+    return (
+      <div>
+        {error ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p> : null}
+        {coreReady ? (
+          <CampaignSequenceBuilder
+            reading
+            steps={steps}
+            campaignId={campaign.id}
+            peopleAtStep={peopleAtStep}
+            abStats={abStats}
+            accounts={accounts}
+            connectingProvider={connectingProvider}
+            onAddStep={addStep}
+            onConnect={(provider) => void connectProvider(provider)}
+            onPatchStep={patchStep}
+            onCommitSteps={commitSteps}
+            onDeleteStep={deleteStep}
+            onDuplicateStep={duplicateStep}
+            onReorderSteps={reorderSteps}
+            campaigns={otherCampaigns}
+            mergeFields={mergeFieldPickerForPlaybook(campaign.source_playbook_id)}
+            manualFallbackHours={campaign.manual_fallback_hours ?? null}
+          />
+        ) : null}
       </div>
     );
   }

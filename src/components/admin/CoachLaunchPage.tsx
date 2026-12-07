@@ -74,7 +74,8 @@ export function CoachLaunchPage({ coachRef, coachId, job }: { coachRef: string; 
   if (!coach || !current || !at) return coachId ? <CoachGettingLive coachId={coachId} /> : null;
 
   return (
-    <div className="-mx-4 -mb-6 -mt-4 flex flex-col bg-white max-lg:min-h-[70dvh] md:-mx-8 lg:h-[calc(100dvh-6.5rem)] lg:flex-row">
+    // With Ava open, the column on the right goes under her panel (28rem) and the words being read stay clear of it.
+    <div className="-mx-4 -mb-6 -mt-4 flex flex-col bg-white max-lg:min-h-[70dvh] md:-mx-8 lg:h-[calc(100dvh-6.5rem)] lg:flex-row lg:group-data-[ava-open]/appshell:pr-28">
       {steps ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
           <CoachGettingLive coachId={coach.coach_id} />

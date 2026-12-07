@@ -43,7 +43,7 @@ export const FIELD_WHY: Partial<Record<FieldSpec["path"], string>> = {
   "identity.postcode": "Part of the address. Not used anywhere yet.",
   "identity.country": "Part of the address. Not used anywhere yet.",
   "identity.website": "Where campaigns and newsletters link. Blank means your Profit Coach page.",
-  "working_times.prospect_call_hours": "When prospects can book a call. Saving it updates Calls.",
+  "working_times.prospect_call_hours": "When prospects can book a call. Now set in Calls.",
   "client.characteristics": "Who the ideal client is, so every message is written to one real person and the prospect list matches.",
   "client.pains_now": "What hurts today, in their words. Messages open with these.",
   "client.desires_now": "What they want instead. Your offer and value session point to it.",

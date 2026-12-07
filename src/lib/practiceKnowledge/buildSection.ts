@@ -15,6 +15,7 @@ import { ensureCoachLinkedIn, type CoachLinkedIn } from "./coachLinkedIn";
 import { fitConnectionNote } from "./connectionNote";
 import { listOnboardingTranscripts, onboardingTranscriptText } from "./ingestOnboarding";
 import { copyCheckPrompt } from "@/lib/copywritingMethod";
+import { loadBcaRules, rulesPrompt } from "./bcaRules";
 import { SECTION_SKILLS, skillSystemPrompt, skillUserPrompt, writerContract } from "./skills";
 import { listValue } from "./sourced";
 import {
@@ -59,8 +60,14 @@ export async function sectionPrompt(
   key: string,
   existing?: PracticeKnowledgeRow
 ): Promise<{ row: PracticeKnowledgeRow; system: string; user: string; maxTokens: number }> {
-  const system = skillSystemPrompt(key);
-  if (!system) throw new Error("That section is not one we write.");
+  const method = skillSystemPrompt(key);
+  if (!method) throw new Error("That section is not one we write.");
+  // BCA's general rules from checking launches. A failed read never stops the writing.
+  const rules = await loadBcaRules().then((text) => rulesPrompt(text, key)).catch((err) => {
+    console.error("bca rules:", err instanceof Error ? err.message : err);
+    return "";
+  });
+  const system = rules ? `${method}\n\n---\n\n${rules}` : method;
 
   const [row, linkedin, session, decisionRow, profile, onboarding] = await Promise.all([
     existing ?? ensurePracticeKnowledge(coachId),
@@ -109,7 +116,8 @@ export async function writeSectionBlocks(
   const { data, error } = await generateCampaignJson<{ blocks?: unknown }>({ ...prompt, writing: true });
   let blocks = sanitizeBlocks(data?.blocks);
   // Campaigns reach owners, so they get the check pass. A failed check keeps the first draft.
-  if (blocks.length && key.startsWith("campaigns:")) {
+  // One with no messages is Ava saying there isn't enough to write it from: nothing to check.
+  if (blocks.some((b) => b.type === "message") && key.startsWith("campaigns:")) {
     const checked = await generateCampaignJson<{ blocks?: unknown }>({
       ...prompt,
       writing: true,

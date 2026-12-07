@@ -98,7 +98,6 @@ function NewsletterPageBody({ coachId, onAdmin }: { coachId: string | null; onAd
         getHeaders={getHeaders}
         openIssueId={searchParams.get("issue")}
         onOpenIssue={openIssue}
-        blueprintHref={onAdmin ? null : "/coach/blueprint/content"}
         onDraftSaved={() => history.reload()}
       />
     </div>

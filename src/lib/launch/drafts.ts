@@ -4,6 +4,7 @@ import { fieldValue, sectionByKey, sectionReads, type FieldSpec } from "@/lib/pr
 import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
+import { withRealWords } from "./campaignWords";
 import { overlayDrafts, storedAnswer, type OpenDraft } from "./draftOverlay";
 
 export { overlayDrafts, storedAnswer };
@@ -24,7 +25,7 @@ async function openDrafts(coachId: string): Promise<OpenDraft[]> {
     .eq("status", "open")
     .in("kind", ["draft", "answers"])
     .order("created_at", { ascending: true });
-  return (data ?? []) as OpenDraft[];
+  return withRealWords((data ?? []) as OpenDraft[]);
 }
 
 

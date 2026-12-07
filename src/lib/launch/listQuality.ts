@@ -388,6 +388,19 @@ export function rankSearches<T extends Pick<ProspectSearchDraft, "size" | "quali
     .map(({ s }) => s);
 }
 
+/** Over this many people, a list leaves out firms of 1 to 10 staff (Zander, 7 Dec)... */
+export const BIG_LIST = 3_000;
+/** ...as long as this many are left. */
+export const BIG_LIST_KEEPS = 1_000;
+
+/** The same search without firms of 1 to 10 staff; null when it has no such firms, or nothing else. */
+export function withoutSmallestFirms(url: string): string | null {
+  const band = String.raw`\(id(?:%3A|:)B(?:%2C|,)text(?:%3A|:)1-10(?:%2C|,)selectionType(?:%3A|:)INCLUDED\)`;
+  const comma = "(?:%2C|,)";
+  const next = url.replace(new RegExp(`${band}${comma}|${comma}${band}`), "");
+  return next === url ? null : next;
+}
+
 /**
  * Count one search and check 30 of its people against the coach's list boxes,
  * the same check as Ava's launch plans (29 Nov: every list Ava suggests gets

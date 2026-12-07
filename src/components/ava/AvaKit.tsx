@@ -539,6 +539,7 @@ export function AvaComposer({
   placeholder,
   busy,
   voice,
+  onTalk,
 }: {
   boxRef: RefObject<HTMLTextAreaElement | null>;
   value: string;
@@ -547,6 +548,8 @@ export function AvaComposer({
   placeholder: string;
   busy: boolean;
   voice: AvaVoice;
+  /** Start talking with her out loud. */
+  onTalk: () => void;
 }) {
   const room = useAvaRoom();
   const dark = useAvaDark();
@@ -613,15 +616,15 @@ export function AvaComposer({
   );
 
   if (stage || dark) {
-    // Her dark rooms: one glass pill. Voice sits on the right; it becomes Send once there are words to send.
+    // Her dark rooms: one glass pill. The microphone types for you; Talk starts a conversation, and becomes Send once there are words to send.
     const typed = Boolean(value.trim()) || busy;
     const voiceButton = (
       <button
         type="button"
         onClick={() => void voice.toggle()}
         aria-pressed={voice.recording}
-        aria-label={voice.recording ? "Stop and turn into text" : "Talk instead of typing"}
-        title={voice.recording ? "Stop" : "Talk"}
+        aria-label={voice.recording ? "Stop and turn into text" : "Speak instead of typing"}
+        title={voice.recording ? "Stop" : "Speak instead of typing"}
         disabled={voice.transcribing}
         className={`grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ava-ring)] ${
           voice.recording ? "bg-[var(--ava-danger-tint)] text-[var(--ava-danger)]" : "text-[var(--ava-ink)] hover:bg-[var(--ava-tint)]"
@@ -632,14 +635,27 @@ export function AvaComposer({
         ) : voice.recording ? (
           <Square className="h-4 w-4" aria-hidden />
         ) : (
-          <AudioLines className="h-5 w-5" aria-hidden />
+          <Mic className="h-[1.125rem] w-[1.125rem]" aria-hidden />
         )}
+      </button>
+    );
+    const talkButton = (
+      <button
+        type="button"
+        onClick={onTalk}
+        disabled={voice.recording || voice.transcribing}
+        aria-label="Talk with Ava"
+        title="Talk with Ava"
+        className="ava-primary ava-send flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-35"
+      >
+        <AudioLines className="h-5 w-5" aria-hidden />
       </button>
     );
     return (
       <div className="ava-composer ava-pill-box flex items-end gap-1 border py-1.5 pl-4 pr-1.5">
         {box}
-        {typed && !voice.recording && !voice.transcribing ? send : voiceButton}
+        {voiceButton}
+        {typed ? send : talkButton}
       </div>
     );
   }
@@ -647,7 +663,17 @@ export function AvaComposer({
     <div className="ava-composer rounded-2xl border border-[var(--ava-field-rule)] bg-[var(--ava-field)] focus-within:border-[var(--ava-sky)] focus-within:ring-2 focus-within:ring-[var(--ava-ring)]">
       {box}
       <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
-        {speak}
+        <div className="flex items-center">
+          {speak}
+          <button
+            type="button"
+            onClick={onTalk}
+            disabled={voice.recording || voice.transcribing || busy}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--ava-muted)] outline-none transition-colors hover:bg-[var(--ava-tint)] hover:text-[var(--ava-ink)] focus-visible:ring-2 focus-visible:ring-[var(--ava-ring)] disabled:opacity-35"
+          >
+            <AudioLines className="h-3.5 w-3.5" aria-hidden /> Talk
+          </button>
+        </div>
         {send}
       </div>
     </div>

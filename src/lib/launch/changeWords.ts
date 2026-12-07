@@ -3,18 +3,18 @@ import "server-only";
 import { connectionNoteLength } from "@/lib/campaigns/connectionNote";
 import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { sectionByKey } from "@/lib/practiceKnowledge/blueprint";
-import { messageBlanks, sectionPrompt } from "@/lib/practiceKnowledge/buildSection";
+import { messageBlanks, sectionPrompt, writeSectionBlocks } from "@/lib/practiceKnowledge/buildSection";
 import { campaignPlan, handoffForSection } from "@/lib/practiceKnowledge/campaignHandoff";
 import { ensurePracticeKnowledge } from "@/lib/practiceKnowledge/store";
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
+import { CONNECT_KEY, isRequest, placeConnect, withCampaignWords } from "./campaignWords";
 import { withOpenDrafts } from "./drafts";
 import { add, COMMENT_RULES, listActivity, openOf, type DraftSection } from "./jobActivity";
-import { unfilledGaps, type LaunchJobSpec } from "./jobs";
+import { connectHeld, unfilledGaps, type LaunchJobSpec } from "./jobs";
 
 type Message = Extract<BlueprintBlock, { type: "message" }>;
-const isRequest = (label?: string) => /^connection request/i.test(label ?? "");
 
 /** The words that would go out, checked: over LinkedIn's limit or a gap left in means not yet. */
 export function campaignProblem(section: Pick<DraftSection, "key" | "blocks">): string | null {
@@ -32,29 +32,10 @@ export function campaignProblem(section: Pick<DraftSection, "key" | "blocks">): 
   return null;
 }
 
-/** The written section with the campaign's own words in it: Get Calls is what BCA is reading, and it can be newer. */
-export function withCampaignWords(blocks: BlueprintBlock[], messages: { label: string; body: string }[]): BlueprintBlock[] {
-  if (!messages.length) return blocks;
-  const follow = messages.filter((m) => !isRequest(m.label));
-  const written = blocks.filter((b): b is Message => b.type === "message" && !isRequest(b.label));
-  const requests = blocks.filter((b) => b.type === "message" && isRequest(b.label)).length;
-  if (written.length !== follow.length || requests !== messages.length - follow.length) {
-    const b = messages.find((m) => /^connection request b$/i.test(m.label));
-    const asBlock = (m: { label: string; body: string }): BlueprintBlock => ({ type: "message", label: m.label, body: m.body });
-    return [{ type: "heading", text: "The sequence" }, ...messages.filter((m) => m !== b).map(asBlock), ...(b ? [{ type: "heading" as const, text: "Connection request B" }, asBlock(b)] : [])];
-  }
-  let n = 0;
-  return blocks.map((block) => {
-    if (block.type !== "message") return block;
-    const now = isRequest(block.label) ? messages.find((m) => m.label.toLowerCase() === block.label?.toLowerCase()) : follow[n++];
-    return now ? { ...block, body: now.body } : block;
-  });
-}
-
 /**
  * BCA's comment on a campaign (Launch Jobs): Ava changes the messages it's
  * about and leaves every other word alone, so it takes one go and BCA sees
- * exactly what moved. Nothing reaches Get Calls until BCA presses Good.
+ * exactly what moved. Connect's words change in the campaign itself.
  */
 export async function changeWords(opts: {
   coachId: string;
@@ -63,6 +44,8 @@ export async function changeWords(opts: {
   note: string;
   /** The campaign's words on screen, when no draft was waiting. */
   onScreen: { label: string; body: string }[];
+  /** The campaign those words are in. */
+  campaignId?: string;
 }): Promise<void> {
   const { coachId, spec, userId, note } = opts;
   const scope = spec.scope!;
@@ -74,9 +57,20 @@ export async function changeWords(opts: {
   const waiting = (open?.payload.sections ?? []).find((s) => s.key === key);
   const base = waiting?.blocks ?? withCampaignWords(row.built_sections[key]?.blocks ?? [], opts.onScreen);
   const current = base.filter((b): b is Message => b.type === "message");
-  if (!current.length) throw new Error("There are no messages to change yet.");
+  if (!current.length && !(waiting && connectHeld([waiting]))) throw new Error("There are no messages to change yet.");
 
   const { system, user, maxTokens } = await sectionPrompt(coachId, key, row);
+  if (!current.length) {
+    // Ava was waiting for a commercial achievement, so this comment is usually it: she writes the campaign with it.
+    const asked = `${user}\n\n## From BCA, just now\n\n${[...history.filter((i) => i.kind === "note").map((i) => i.body), note].join("\n\n")}\n\nThis is part of the coach's record: facts in it can be used as they're given. You held this campaign for want of a commercial achievement. Write it if there's one now, or if BCA says to write it anyway. Return only the JSON object.`;
+    const { blocks, error } = await writeSectionBlocks(key, { system, user: asked, maxTokens });
+    if (!blocks.length) throw new Error(error || "Ava couldn't write this. Try again.");
+    const written = !connectHeld([{ key, blocks }]);
+    if (written) await saveChanged({ coachId, scope, key, blocks, was: [], note, userId });
+    const why = blocks.flatMap((b) => (b.type === "callout" ? [b.text] : [])).join("\n");
+    await add({ coachId, jobKey: scope, kind: "ava", body: written ? "I've written the campaign with that." : why || "There still isn't a commercial achievement to write it from.", payload: { job: spec.id, changed: written }, createdBy: null });
+    return;
+  }
   const ask = [
     user,
     "# This time: change what's already written",
@@ -136,17 +130,20 @@ export async function changeWords(opts: {
     return b.type === "message" && now.type === "message" && now.body !== b.body ? [{ key, label: b.label ?? "", body: b.body }] : [];
   });
   const reply = data?.reply?.trim() || (was.length ? "Changed." : "I didn't change anything. Tell me which message you mean?");
-  if (was.length) await saveChanged({ coachId, scope, key, blocks, was, note, userId });
+  if (was.length) await saveChanged({ coachId, scope, key, blocks, was, note, userId, campaignId: waiting ? undefined : opts.campaignId });
   await add({ coachId, jobKey: scope, kind: "ava", body: reply, payload: { job: spec.id, changed: was.length > 0 }, createdBy: null });
 }
 
 /** Put the changed part into the page's open draft, read again now: the other campaign on it may have moved while Ava was writing. */
-async function saveChanged(opts: { coachId: string; scope: string; key: string; blocks: BlueprintBlock[]; was: { key: string; label: string; body: string }[]; note: string; userId: string | null }): Promise<void> {
+async function saveChanged(opts: { coachId: string; scope: string; key: string; blocks: BlueprintBlock[]; was: { key: string; label: string; body: string }[]; note: string; userId: string | null; campaignId?: string }): Promise<void> {
   const open = await openOf(opts.coachId, opts.scope, "draft");
   const section: DraftSection = { key: opts.key, title: sectionByKey(opts.key)?.section.title ?? opts.key, blocks: opts.blocks, drafted_at: new Date().toISOString() };
   const sections = open?.payload.sections ?? [];
+  const linked = open?.payload.campaign ?? opts.campaignId;
+  const campaign = opts.key === CONNECT_KEY ? await placeConnect(opts.coachId, [section], linked) : open?.payload.campaign;
   const payload = {
     ...(open?.payload ?? {}),
+    campaign,
     sections: sections.some((s) => s.key === opts.key) ? sections.map((s) => (s.key === opts.key ? section : s)) : [...sections, section],
     version: (open?.payload.version ?? 0) + 1,
     changes: opts.note,

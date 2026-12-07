@@ -8,10 +8,12 @@ import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import type { AgentCoach, AgentMode, AgentShow } from "@/lib/agent/types";
 import { deriveAiScreenContext } from "@/lib/profitCoachAi/screenContext";
+import { transcribeBlob } from "@/lib/speech/microphone";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 import type { AvaStarterSpec } from "./AvaChat";
-import { avaPageHandlers, bumpAvaTurns, useAvaPageContext } from "./avaPageLink";
+import { useAvaTalk } from "./useAvaTalk";
+import { avaPageHandlers, bumpAvaTurns, requestAvaOpen, useAvaPageContext } from "./avaPageLink";
 
 /**
  * The app's one Ava conversation (4 Nov: the Blueprint too): who she is
@@ -60,6 +62,12 @@ const STARTERS = [
   "Write this week's LinkedIn newsletter",
 ];
 
+/** In the admin section Ava works for BCA across every coach (7 Dec), so she offers that first. */
+const BCA_STARTERS = ["What should I focus on today?", "Take me through the next launch", "Who is waiting on us, and who are we waiting on?", "Which coaches are stuck?"];
+
+/** Pages whose address says which card is open, after the ?. */
+const CARD_PAGES = /^\/admin(\/coaches\/[^/]+)?$/;
+
 /**
  * What to offer first on the page you are on. First match wins. Only pages
  * Ava can act on: she has no Classroom or inbox skills yet.
@@ -77,15 +85,6 @@ const PAGE_STARTERS: { segment: string; prompt: string }[] = [
 function pageStarter(pathname: string): string | null {
   const parts = pathname.split("/");
   return PAGE_STARTERS.find((rule) => parts.includes(rule.segment))?.prompt ?? null;
-}
-
-function bufferToBase64(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
 }
 
 function useAvaSessionState(active: boolean) {
@@ -122,9 +121,26 @@ function useAvaSessionState(active: boolean) {
     avaPageHandlers().onWrote?.();
   }, [router]);
   const showOnPage = useCallback((show: AgentShow) => avaPageHandlers().onShow?.(show), []);
+  const pagePath = page?.screenPath;
+  const screenPath = useCallback(
+    () => pagePath ?? (CARD_PAGES.test(pathname) ? `${pathname}${window.location.search}` : pathname),
+    [pagePath, pathname],
+  );
+  // Ava puts a launch card on screen: the page moves under her, and from her own page she comes to the side.
+  const goTo = useCallback(
+    (href: string) => {
+      requestAvaOpen();
+      router.push(href);
+    },
+    [router],
+  );
+  const talking = useRef(false);
+  const spoken = useCallback(() => talking.current, []);
   const convo = useAgentConversation({
     authHeaders,
-    screenPath: page?.screenPath ?? pathname,
+    spoken,
+    screenPath,
+    onGo: goTo,
     defaultCoach: agent?.coach ?? null,
     onWrote: refresh,
     // On the Blueprint she moves the document; elsewhere she leaves a link.
@@ -230,26 +246,40 @@ function useAvaSessionState(active: boolean) {
   const transcribe = useCallback(
     async (blob: Blob): Promise<string | null> => {
       const headers = await authHeaders();
-      if (!headers) return null;
-      const res = await fetch("/api/coach/profit-coach-ai/transcribe", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          audio_base64: bufferToBase64(await blob.arrayBuffer()),
-        }),
-      }).catch(() => null);
-      const data = (await res?.json().catch(() => null)) as {
-        text?: string;
-      } | null;
-      return data?.text?.trim() || null;
+      if (!headers) throw new Error("Please sign in again.");
+      return transcribeBlob(blob, headers);
     },
     [authHeaders],
   );
 
+  const speak = useCallback(
+    async (text: string): Promise<Blob | null> => {
+      const headers = await authHeaders();
+      const res = headers ? await fetch("/api/agent/speak", { method: "POST", headers, body: JSON.stringify({ text }) }) : null;
+      return res?.ok ? res.blob() : null;
+    },
+    [authHeaders],
+  );
+  const listenToken = useCallback(async (): Promise<string> => {
+    const headers = await authHeaders();
+    if (!headers) throw new Error("Please sign in again.");
+    const res = await fetch("/api/agent/listen", { method: "POST", headers }).catch(() => null);
+    if (!res) throw new Error("No connection. Check your internet and try again.");
+    const body = (await res.json().catch(() => null)) as { token?: string; error?: string } | null;
+    if (!res.ok || !body?.token) throw new Error(body?.error || "Talking isn't working right now. Please type instead.");
+    return body.token;
+  }, [authHeaders]);
+  const talk = useAvaTalk({ items: convo.items, streaming: convo.streaming, listenToken, send: convo.send, speak });
+  useEffect(() => {
+    talking.current = talk.state !== "off";
+  }, [talk.state]);
+
   const mode = agent?.mode ?? "coach";
   const admin = mode === "admin";
   const first = profile?.first_name?.trim() || profile?.full_name?.split(/\s+/)[0] || "";
-  const subtitle = admin ? (convo.coach ? `Working on ${convo.coach.name}` : `On ${screen.label}`) : `On ${screen.label}`;
+  /** Working for BCA, not looking at a coach's own view. */
+  const forBca = admin && pathname.startsWith("/admin");
+  const subtitle = admin ? `BCA · ${convo.coach ? `Working on ${convo.coach.name}` : `On ${screen.label}`}` : `On ${screen.label}`;
 
   const send = convo.send;
   const starters = useMemo<AvaStarterSpec[]>(() => {
@@ -262,14 +292,14 @@ function useAvaSessionState(active: boolean) {
       }));
     }
     const here = pageStarter(pathname);
-    const prompts = [...(here ? [here] : []), ...STARTERS.filter((prompt) => prompt !== here)].slice(0, 4);
+    const prompts = [...(here ? [here] : []), ...(forBca ? BCA_STARTERS : STARTERS).filter((prompt) => prompt !== here)].slice(0, 4);
     return prompts.map((prompt, i) => ({
       key: prompt,
       label: prompt,
       primary: i === 0,
       onPick: () => void send(prompt),
     }));
-  }, [send, pathname, page]);
+  }, [send, pathname, page, forBca]);
 
   const moreIdeas = useMemo(
     () =>
@@ -289,6 +319,7 @@ function useAvaSessionState(active: boolean) {
     updateChat,
     deleteChat,
     transcribe,
+    talk,
     starters,
     subtitle,
     admin,
@@ -296,7 +327,9 @@ function useAvaSessionState(active: boolean) {
     greeting: page?.greeting ?? (first ? `Hi ${first}, I'm Ava` : "Hi, I'm Ava"),
     intro:
       page?.intro ??
-      "I find prospects, build lists, set up campaigns and write your messages from your Blueprint. Anything that sends, spends money or removes people waits for your OK.",
+      (forBca
+        ? "I can see every coach's launch. Ask me what to focus on, or go through the cards with me: say the change and I'll make it while you read the next one."
+        : "I find prospects, build lists, set up campaigns and write your messages from your Blueprint. Anything that sends, spends money or removes people waits for your OK."),
     /** BCA on a coach's Blueprint page: her panel offers the slot for waiting work. */
     bcaWork: Boolean(page?.bcaWork),
     placeholder: "Ask Ava, or tell her what to do",

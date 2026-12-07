@@ -23,7 +23,12 @@ export function primeCallAudio() {
   }
 }
 
-function playOnElement(blob: Blob): Promise<boolean> {
+/** Ends what is playing now, as if it had finished. */
+let cut: (() => void) | null = null;
+/** Held mid-sentence by pauseSpeech. */
+let held = false;
+
+function playOnElement(blob: Blob, rate: number): Promise<boolean> {
   return new Promise((resolve) => {
     if (!player) return resolve(false);
     const el = player;
@@ -31,15 +36,25 @@ function playOnElement(blob: Blob): Promise<boolean> {
     const done = (ok: boolean) => {
       el.onended = null;
       el.onerror = null;
+      el.onpause = null;
+      cut = null;
       URL.revokeObjectURL(url);
       resolve(ok);
     };
     el.onended = () => done(true);
     el.onerror = () => done(false);
+    // Plugging headphones in or out makes the browser pause her: carry on.
+    el.onpause = () => {
+      if (!held && !el.ended && cut) setTimeout(() => !held && cut && el.paused && void el.play().catch(() => done(true)), 300);
+    };
+    cut = () => {
+      done(true);
+      el.pause();
+    };
     el.src = url;
     el.preservesPitch = true;
-    el.playbackRate = SPEECH_RATE;
-    el.play().catch(() => done(false));
+    el.playbackRate = rate;
+    if (!held) el.play().catch(() => done(false));
   });
 }
 
@@ -52,20 +67,43 @@ async function playOnContext(blob: Blob): Promise<void> {
   source.buffer = buffer;
   source.connect(ctx.destination);
   await new Promise<void>((resolve) => {
-    source.onended = () => resolve();
+    source.onended = () => {
+      cut = null;
+      resolve();
+    };
+    cut = () => source.stop();
     source.start();
   });
 }
 
-export function playSpeech(blob: Blob): Promise<void> {
+export function playSpeech(blob: Blob, rate = SPEECH_RATE): Promise<void> {
   return new Promise((resolve) => {
     void (async () => {
       try {
-        if (!(await playOnElement(blob))) await playOnContext(blob);
+        if (!(await playOnElement(blob, rate))) await playOnContext(blob);
       } catch {
         // Silent failure: the question is on screen too.
       }
       resolve();
     })();
   });
+}
+
+/** Stop her mid-sentence. */
+export function stopSpeech() {
+  held = false;
+  cut?.();
+}
+
+/** Hold her where she is, in case someone is talking. */
+export function pauseSpeech() {
+  held = true;
+  if (cut) player?.pause();
+}
+
+/** Nobody was: carry on from there. */
+export function resumeSpeech() {
+  if (!held) return;
+  held = false;
+  if (cut) void player?.play().catch(() => cut?.());
 }

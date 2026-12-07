@@ -3,21 +3,20 @@ import "server-only";
 import { loadLaunchList } from "@/lib/gettingLive";
 import { BLUEPRINT_GROUPS, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
 import { loadBoardCoaches } from "@/lib/practiceKnowledge/boardData";
-import { campaignPlan, handoffForSection } from "@/lib/practiceKnowledge/campaignHandoff";
 import { sectionWorkflow } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { ensurePracticeKnowledge, mapKnowledgeRow, saveBuiltSection } from "@/lib/practiceKnowledge/store";
 import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 import { WRITING_MODEL } from "@/lib/anthropicModel";
 import type { LinkedInProfileSnapshot } from "@/lib/apify/linkedinProfileTypes";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { createCampaign, replaceCampaignSteps, type CampaignStepInput } from "@/lib/unipile/campaigns";
 import { salesNavigatorFor } from "@/lib/unipile/linkedinSetupState";
 
 import { chainState, draftLinkedInProfile, draftPageAnswers, draftProspectSearches, importSearches, releaseDraft } from "./avaAuto";
+import { agreedCampaign, dropHidden, newCampaign, showToCoach, stepMessages, withRealWords, writeInto } from "./campaignWords";
 import { campaignProblem, changeWords } from "./changeWords";
 import { inputPrint, withOpenDrafts } from "./drafts";
-import { add, dismiss, listActivity, openOf, queueWhatNext, runAva, saveAnswers, talkToAva, type ActivityItem, type DraftSection } from "./jobActivity";
-import { LAUNCH_JOBS, launchJobsFor, launchJobSpec, unfilledGaps, wordsIntoSteps, type LaunchJobCoach, type LaunchJobId, type LaunchJobSpec, type OpenWork } from "./jobs";
+import { add, listActivity, openOf, queueWhatNext, runAva, saveAnswers, talkToAva, type ActivityItem, type DraftSection } from "./jobActivity";
+import { connectHeld, LAUNCH_JOBS, launchJobsFor, launchJobSpec, onlyRetired, unfilledGaps, type LaunchJobCoach, type LaunchJobId, type LaunchJobSpec, type OpenWork } from "./jobs";
 import { dayString } from "./launchGroup";
 import { loadRuns } from "./runs";
 
@@ -101,19 +100,21 @@ export async function loadLaunchJobs(): Promise<LaunchJobCoach[]> {
   const rowOf = new Map(((knowledge.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.coach_id), mapKnowledgeRow(r)]));
   const chainOf = new Map(chains);
   const today = dayString(new Date());
+  const waiting = await withRealWords((openRows.data ?? []) as Pick<ActivityItem, "coach_id" | "job_key" | "kind" | "payload" | "created_at">[]);
 
   return coaches
     .filter((c) => c.launching && c.launch_move !== "later")
     .sort((a, b) => Number(a.connect_live) - Number(b.connect_live) || (a.launch_order ?? 10_000) - (b.launch_order ?? 10_000) || a.name.localeCompare(b.name))
     .map((c) => {
       const row = rowOf.get(c.coach_id);
-      const open: OpenWork[] = ((openRows.data ?? []) as Pick<ActivityItem, "coach_id" | "job_key" | "kind" | "payload">[])
+      const open: OpenWork[] = waiting
         .filter((i) => i.coach_id === c.coach_id)
         .map((i) => ({
           job_key: i.job_key,
           kind: i.kind,
           sections: (i.payload?.sections ?? []).map((s) => s.key),
           blanks: Object.fromEntries((i.payload?.sections ?? []).map((s) => [s.key, blanksIn(s)])),
+          held: connectHeld(i.payload?.sections ?? []),
         }));
       const byScope = (list: typeof runs.working, pick: (r: (typeof runs.working)[number]) => string) =>
         Object.fromEntries(list.filter((r) => r.coach_id === c.coach_id).map((r) => [r.job_id ?? r.job_key, pick(r)]));
@@ -138,9 +139,7 @@ export async function loadLaunchJobs(): Promise<LaunchJobCoach[]> {
             about_done: ABOUT_PAGES.every((slug) => c.cards[slug]?.column !== "needs_coach"),
             chain: Object.fromEntries((chainOf.get(c.coach_id) ?? []).map((s) => [s.id, { state: s.state, note: s.note }])),
             pages: Object.fromEntries(Object.entries(c.cards).map(([slug, card]) => [slug, card.column])),
-            sections: row
-              ? { "campaigns:messaging": writtenState("campaigns:messaging", row), "campaigns:conversation": writtenState("campaigns:conversation", row) }
-              : {},
+            sections: row ? { "campaigns:messaging": writtenState("campaigns:messaging", row) } : {},
             released: (releasedRows.data ?? []).filter((r) => r.coach_id === c.coach_id).map((r) => String(r.job_key)),
             open,
             working: byScope(runs.working, (r) => r.label || "Ava is on it"),
@@ -158,68 +157,29 @@ export type JobCampaign = {
   name: string;
   /** draft = never switched on, so agreed words can go into it. */
   status: string;
+  /** The coach doesn't see it until BCA presses Good. */
+  hidden: boolean;
   people: number;
   /** What it sends, in order. */
   messages: { label: string; body: string; note?: string }[];
 };
 
-type CampaignStepRow = { campaign_id: string; step_type: string; body: string | null; wait_hours: number | null; variants: { key: string; body: string }[] | null };
-
-function waitText(hours: number): string {
-  if (hours < 24) return hours <= 1 ? "Soon after the one before" : `${hours} hours after the one before`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} after the one before`;
-}
-
-/** A campaign's steps as the messages people get. {{first_name}} shows as {first_name}, like Ava's drafts. */
-function campaignMessages(steps: CampaignStepRow[]): JobCampaign["messages"] {
-  const out: JobCampaign["messages"] = [];
-  const plain = (text: string) => text.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, "{$1}");
-  let wait = 0;
-  let n = 0;
-  for (const step of steps) {
-    if (step.step_type === "wait") {
-      wait += step.wait_hours ?? 0;
-      continue;
-    }
-    if (step.step_type === "invite") {
-      out.push({ label: "Connection request", body: plain(step.body ?? "") || "Sent without a note." });
-      const b = (step.variants ?? []).find((v) => v.key?.toUpperCase() === "B");
-      if (b?.body) out.push({ label: "Connection request B", body: plain(b.body) });
-    } else if (step.body?.trim()) {
-      n += 1;
-      out.push({ label: `Message ${n}`, body: plain(step.body), note: wait ? `${waitText(wait)}.` : undefined });
-    }
-    wait = 0;
-  }
-  return out;
-}
-
 /** Their campaigns for this job: the one the agreed words went into, then any that's sending, then the newest. */
 async function jobCampaigns(coachId: string, spec: LaunchJobSpec): Promise<JobCampaign[]> {
-  if (spec.id !== "connect" && spec.id !== "existing" && spec.id !== "go-live") return [];
+  if (spec.id !== "connect" && spec.id !== "go-live") return [];
   const { campaignKind } = await import("@/lib/practiceKnowledge/boardData");
   const { data, error } = await supabaseAdmin
     .from("linkedin_campaigns")
-    .select("id, name, status, source_playbook_id")
+    .select("id, name, status, source_playbook_id, hidden_from_coach")
     .eq("coach_id", coachId)
     .eq("channel", "linkedin")
     .neq("status", "archived")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
-  const kind = spec.id === "existing" ? "referral" : "connect";
-  const mine = ((data ?? []) as { id: string; name: string | null; status: string; source_playbook_id: string | null }[]).filter((c) => campaignKind(c) === kind);
+  const mine = ((data ?? []) as { id: string; name: string | null; status: string; source_playbook_id: string | null; hidden_from_coach: boolean }[]).filter((c) => campaignKind(c) === "connect");
   if (!mine.length) return [];
   const [put, steps, ...counts] = await Promise.all([
-    supabaseAdmin
-      .from("launch_job_activity")
-      .select("payload")
-      .eq("coach_id", coachId)
-      .eq("job_key", "page:campaigns")
-      .eq("kind", "event")
-      .not("payload->>campaign", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1),
+    Promise.all([openOf(coachId, "page:campaigns", "draft"), agreedCampaign(coachId)]),
     supabaseAdmin
       .from("linkedin_campaign_steps")
       .select("campaign_id, step_type, body, wait_hours, variants")
@@ -228,14 +188,15 @@ async function jobCampaigns(coachId: string, spec: LaunchJobSpec): Promise<JobCa
     ...mine.map((c) => supabaseAdmin.from("linkedin_campaign_leads").select("id", { count: "exact", head: true }).eq("campaign_id", c.id)),
   ]);
   if (steps.error) throw new Error(steps.error.message);
-  const wordsIn = (put.data?.[0]?.payload as { campaign?: string } | undefined)?.campaign;
+  const wordsIn = put[0]?.payload.campaign ?? put[1];
   const rank = (c: { id: string; status: string }) => (c.id === wordsIn ? 0 : c.status === "running" ? 1 : 2);
   const found = mine.map((c, i) => ({
     id: c.id,
     name: c.name ?? "Campaign",
     status: c.status,
+    hidden: c.hidden_from_coach,
     people: counts[i].count ?? 0,
-    messages: campaignMessages(((steps.data ?? []) as CampaignStepRow[]).filter((s) => s.campaign_id === c.id)),
+    messages: stepMessages(((steps.data ?? []) as Parameters<typeof stepMessages>[0]).filter((s) => s.campaign_id === c.id)),
   }));
   return found.sort((a, b) => rank(a) - rank(b));
 }
@@ -245,7 +206,7 @@ export type JobDetail = { items: ActivityItem[]; campaigns: JobCampaign[] };
 /** One job's history, oldest first, and its campaigns in Get Calls. */
 export async function loadJob(coachId: string, spec: LaunchJobSpec): Promise<JobDetail> {
   const [items, campaigns] = await Promise.all([spec.scope ? listActivity(coachId, spec.scope) : Promise.resolve([]), jobCampaigns(coachId, spec)]);
-  // What was said on the other card sharing this page stays there.
+  // What was said on another card sharing this page stays off this one.
   return { items: items.filter((i) => !i.payload.job || i.payload.job === spec.id), campaigns };
 }
 
@@ -318,11 +279,11 @@ export async function replyToJob(coachId: string, jobId: string, userId: string 
     else await draftLinkedInProfile(coachId, userId, note);
     return;
   }
-  if (spec.id === "connect" || spec.id === "existing") {
-    // Agreed words for Connect go into Get Calls, so with no draft waiting that's what BCA is reading and changing.
-    const campaigns = spec.id === "connect" ? await jobCampaigns(coachId, spec) : [];
-    const onScreen = (campaigns.find((c) => c.id === campaignId) ?? campaigns[0])?.messages ?? [];
-    await changeWords({ coachId, spec, userId, note, onScreen });
+  if (spec.id === "connect") {
+    // Agreed words go into Get Calls, so with no draft waiting that's what BCA is reading and changing.
+    const campaigns = await jobCampaigns(coachId, spec);
+    const shown = campaigns.find((c) => c.id === campaignId) ?? campaigns[0];
+    await changeWords({ coachId, spec, userId, note, onScreen: shown?.messages ?? [], campaignId: shown?.status === "draft" ? shown.id : undefined });
     return;
   }
   await talkToAva(coachId, spec.scope, userId, note, spec.sections, spec.id);
@@ -338,41 +299,36 @@ export async function startJob(coachId: string, jobId: string, userId: string | 
     const step = (await chainState(coachId)).find((s) => s.id === "ideal-client");
     if (step?.state === "next") return void (await draftPageAnswers(coachId, "market", userId));
   }
-  const others = ((await openOf(coachId, spec.scope, "draft"))?.payload.sections ?? []).map((s) => s.key);
+  const others = ((await openOf(coachId, spec.scope, "draft"))?.payload.sections ?? []).map((s) => s.key).filter((key) => !onlyRetired([key]));
   // runAva replaces the page's open draft, so what another job has open there is written again with it.
   await runAva(coachId, spec.scope, userId, spec.sections ? [...spec.sections, ...others] : undefined);
 }
 
-/** Put the agreed Connect words into Get Calls, switched off. Never touches a campaign that's been on. */
-async function intoGetCalls(coachId: string, section: DraftSection, campaignId: string | null, userId: string | null): Promise<void> {
-  const handoff = handoffForSection(section.key)!;
-  const plan = campaignPlan(handoff, { blocks: section.blocks, generated_at: "", model: "", edited_at: null })!;
-  let id = campaignId;
-  let name = plan.name;
+/**
+ * Good on Connect: the coach can see the campaign, still switched off. The words are already in it, unless BCA picked
+ * another one for them; an older draft that isn't in a campaign yet goes into the one picked, or a new one.
+ */
+async function agreeConnect(coachId: string, draft: ActivityItem, section: DraftSection, picked: string | null, userId: string | null): Promise<void> {
+  const linked = draft.payload.campaign ?? null;
+  let id = picked ?? linked;
+  let name = "";
   let before: unknown[] = [];
-  if (id) {
-    const { data: campaign } = await supabaseAdmin.from("linkedin_campaigns").select("id, name, status").eq("id", id).eq("coach_id", coachId).maybeSingle();
-    if (!campaign) throw new Error("That campaign has gone. Pick another.");
-    if (campaign.status !== "draft") throw new Error(`${campaign.name} has been switched on, so its words weren't changed. Pick another campaign.`);
-    const { data: steps, error } = await supabaseAdmin
-      .from("linkedin_campaign_steps")
-      .select("id, position, step_type, body, wait_hours, variants, send_mode, fallback_hours, fallback_body, config")
-      .eq("campaign_id", id)
-      .order("position");
-    if (error) throw new Error(error.message);
-    name = campaign.name ?? name;
-    before = steps ?? [];
-    await replaceCampaignSteps(id, wordsIntoSteps((steps ?? []) as CampaignStepInput[], plan.steps) as CampaignStepInput[]);
+  if (id && id !== linked) {
+    ({ name, before } = await writeInto(coachId, id, section));
+    if (linked) await dropHidden(coachId, linked);
+  } else if (!id) {
+    ({ id, name } = await newCampaign(coachId, section, false));
   } else {
-    const campaign = await createCampaign(coachId, { name: plan.name, channel: "linkedin" });
-    id = campaign.id as string;
-    await replaceCampaignSteps(id, plan.steps);
+    const { data } = await supabaseAdmin.from("linkedin_campaigns").select("name").eq("id", id).maybeSingle();
+    if (!data) throw new Error("That campaign has gone. Pick another.");
+    name = data.name ?? "Campaign";
   }
+  await showToCoach(coachId, id);
   await add({
     coachId,
     jobKey: "page:campaigns",
     kind: "event",
-    body: `Put the words into "${name}" in Get Calls. It's still switched off.`,
+    body: id === linked ? `Agreed the words in "${name}". It's still switched off.` : `Put the words into "${name}" in Get Calls. It's still switched off.`,
     // The steps as they were, in case they're wanted back.
     payload: { campaign: id, previousSteps: before } as ActivityItem["payload"],
     createdBy: userId,
@@ -461,16 +417,10 @@ export async function approveJob(opts: {
     if (!section) throw new Error("This draft isn't waiting any more.");
     const problem = campaignProblem(section);
     if (problem) throw new Error(problem);
-    await intoGetCalls(coachId, section, opts.campaignId ?? null, userId);
+    await agreeConnect(coachId, draft, section, opts.campaignId ?? null, userId);
   }
   const partial = mine.length > 0 && mine.length < keys.length;
-  const messageBefore = await openOf(coachId, spec.scope, "message");
   await releaseSections(draft, mine.length ? mine : keys, userId);
   // A whole release queues the message to the coach itself; a part of one does it here.
-  if (partial && spec.id !== "existing") await queueWhatNext(coachId, spec.scope);
-  // Both campaigns share a page and one message, which goes with Connect: agreeing Existing connections adds no second one.
-  if (spec.id === "existing" && !messageBefore) {
-    const extra = await openOf(coachId, spec.scope, "message");
-    if (extra) await dismiss(extra.id, userId);
-  }
+  if (partial) await queueWhatNext(coachId, spec.scope);
 }

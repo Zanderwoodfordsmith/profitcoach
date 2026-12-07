@@ -11,6 +11,8 @@ import { useQueuedAiPrompt } from "@/lib/profitCoachAi/queuedPrompt";
 import { AvaAction, AvaComposer, AvaFeed, AvaHistoryList, AvaMenuIcon, AvaRecent, AvaStarter, useAvaDark, useAvaRoom } from "./AvaKit";
 import { AvaChatMenu } from "./AvaChatMenu";
 import { AvaHalo } from "./AvaHalo";
+import { AvaTalkView } from "./AvaTalkView";
+import type { AvaTalk } from "./useAvaTalk";
 
 /**
  * One conversation with Ava, as every surface shows it: the conversation
@@ -26,6 +28,7 @@ export type AvaStarterSpec = { key: string; label: ReactNode; primary?: boolean;
 export function AvaChat({
   convo,
   transcribe,
+  talk,
   chats,
   greeting,
   intro,
@@ -55,6 +58,8 @@ export function AvaChat({
 }: {
   convo: AvaConversation;
   transcribe: (blob: Blob) => Promise<string | null>;
+  /** Talking with her out loud. */
+  talk: AvaTalk;
   /** Ava's past conversations, for History and Recent. Null while loading. */
   chats: AgentChatSummary[] | null;
   greeting: string;
@@ -108,6 +113,8 @@ export function AvaChat({
     boxRef.current?.focus();
   });
   const empty = convo.items.length === 0;
+  const { attach } = talk;
+  useEffect(() => attach(), [attach]);
 
   // "Ask AI" from search: the words land in this box, ready to send.
   useQueuedAiPrompt((text) => {
@@ -254,6 +261,7 @@ export function AvaChat({
   ) : (
     <>
       {convo.error || voice.failed ? <p className="mb-2 text-sm text-[var(--ava-danger)]">{convo.error || voice.failed}</p> : null}
+      {talk.note ? <p className="mb-2 text-sm text-[var(--ava-muted)]" role="status">{talk.note}</p> : null}
       <AvaComposer
         boxRef={boxRef}
         value={draft}
@@ -262,12 +270,25 @@ export function AvaChat({
         placeholder={empty ? placeholder : "Reply to Ava"}
         busy={convo.streaming}
         voice={voice}
+        onTalk={talk.start}
       />
     </>
   );
 
   // On the stage, an empty conversation is the start screen: the box sits in it, not in the footer.
   const heroE = stage && onChat && empty && !convo.readOnly;
+
+  const feed = empty ? null : (
+    <AvaFeed
+      items={convo.items}
+      busyId={convo.deciding}
+      streaming={convo.streaming}
+      showCoach={showCoach}
+      onDecide={(action, decision) => void convo.decide(action, decision)}
+      onNavigate={onNavigate}
+      thumbs={convo.readOnly || !convo.chatId ? undefined : { marks: convo.marks, onMark: convo.markReply }}
+    />
+  );
 
   const body = detail ? (
     detail.body
@@ -283,16 +304,8 @@ export function AvaChat({
     ) : (
       <AvaHistoryList chats={chats} currentId={convo.chatId} coachFirst={coachFirst} onOpen={(id) => void open(id)} extra={historyExtra} />
     )
-  ) : !empty ? (
-    <AvaFeed
-      items={convo.items}
-      busyId={convo.deciding}
-      streaming={convo.streaming}
-      showCoach={showCoach}
-      onDecide={(action, decision) => void convo.decide(action, decision)}
-      onNavigate={onNavigate}
-      thumbs={convo.readOnly || !convo.chatId ? undefined : { marks: convo.marks, onMark: convo.markReply }}
-    />
+  ) : feed ? (
+    feed
   ) : stage ? (
     heroStyle === "face" ? (
     // With her face: her portrait in the room behind (AvaRoomBackground), the words, the box and the jobs on the left.
@@ -452,6 +465,22 @@ export function AvaChat({
       ) : null}
     </div>
   );
+
+  // Talking takes over the chat, in the panel and on her page.
+  if (talk.state !== "off") {
+    return (
+      <div ref={panelRef} className="h-full min-h-0">
+        <AvaTalkView talk={talk}>
+          {feed || convo.error ? (
+            <>
+              {feed}
+              {convo.error ? <p className="mt-2 text-sm text-[var(--ava-danger)]">{convo.error}</p> : null}
+            </>
+          ) : null}
+        </AvaTalkView>
+      </div>
+    );
+  }
 
   return (
     <div ref={panelRef} className="flex h-full min-h-0 flex-col">

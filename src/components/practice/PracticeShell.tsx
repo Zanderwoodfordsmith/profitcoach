@@ -5,10 +5,10 @@ import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageSquare, PanelLeftOpen, X, Zap } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageSquare, PanelLeftOpen, X, Zap } from "lucide-react";
 
 import type { AgentShow } from "@/lib/agent/types";
-import { BLUEPRINT_GROUPS, BLUEPRINT_PAGES, sectionByKey, type BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
+import { BLUEPRINT_MENU, BLUEPRINT_PAGES, sectionByKey, type BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
 import { chatKeyPage, commentPage } from "@/lib/practiceKnowledge/pageChat";
 import { avaWorkFor, pageScope } from "@/lib/launch/avaWork";
 import { useAvaOpen } from "@/components/jobs/JobActivity";
@@ -29,7 +29,7 @@ import { useBlueprintAva } from "./ava/useBlueprintAva";
 import { OPEN_SECTION_EVENT } from "./document/SectionView";
 import { PageIcon } from "./pageIcons";
 import { DraftStrip } from "./DraftBar";
-import { DraftLayer } from "./DraftLayer";
+import { AfterDrafts, DraftLayer } from "./DraftLayer";
 import { usePractice } from "./PracticeProvider";
 import { useMatchesBreakpoint } from "@/hooks/useBreakpoint";
 import { BLUEPRINT_LOOK } from "./blueprintLook";
@@ -477,7 +477,7 @@ export function PracticeShell({
 
   const renderNav = (compact: boolean) => (
     <nav aria-label="Practice blueprint" className="space-y-1">
-      {BLUEPRINT_GROUPS.map((section) => (
+      {BLUEPRINT_MENU.map((section) => (
         <div
           key={section.label}
           className={compact ? "border-t border-[var(--app-subnav-rule)] pt-2 first:border-t-0 first:pt-0" : "pt-3.5 first:pt-0"}
@@ -649,8 +649,7 @@ export function PracticeShell({
             />
             {ready ? <DraftStrip /> : null}
             {/* Left-aligned, as in the Scripts: the text stays put when the chat opens or closes. */}
-            {/* Lead lists is a wide table, so that page gets more room. */}
-            <div className={`@container w-full ${page.slug === "lists" ? "max-w-[76rem] lg:px-10" : "max-w-[51rem] lg:px-14"} px-6 pt-8 pb-24 md:px-10 print:p-0`}>
+            <div className="@container w-full max-w-[51rem] px-6 pt-8 pb-24 md:px-10 lg:px-14 print:p-0">
               <header>
                 {/* The page's status on the title's row, right-aligned. */}
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -659,16 +658,14 @@ export function PracticeShell({
                   </h1>
                   {ready ? (
                     <div className="bp-no-print flex shrink-0 items-center gap-2">
-                      {page.open ? <OpenInApp link={page.open} to={href} /> : null}
                       <PageStatusControl page={page} />
                     </div>
                   ) : null}
                 </div>
                 <PageBlurb page={page} className="mt-2.5 max-w-[62ch] text-[1.0625rem] leading-[1.55] text-[#475569]" />
-                {ready ? <LivesInApp page={page} to={href} /> : null}
               </header>
               <div className="pt-6">
-                {ready ? children : <p className="text-sm text-slate-600">{error || "Opening your blueprint…"}</p>}
+                {ready ? <AfterDrafts>{children}</AfterDrafts> : <p className="text-sm text-slate-600">{error || "Opening your blueprint…"}</p>}
               </div>
             </div>
           </DraftLayer>
@@ -687,7 +684,6 @@ export function PracticeShell({
           </h1>
           {ready && page ? (
             <div className="bp-no-print flex shrink-0 items-center gap-2">
-              {page.open ? <OpenInApp link={page.open} to={href} /> : null}
               <PageStatusControl page={page} />
               {side !== "comments" ? <CommentsButton pageSlug={page.slug} /> : null}
             </div>
@@ -696,7 +692,6 @@ export function PracticeShell({
           {page ? (
             <PageBlurb page={page} className="mt-2.5 text-lg leading-[1.55] text-[#475569]" />
           ) : null}
-          {ready && page ? <LivesInApp page={page} to={href} /> : null}
         </header>
         )}
         <div className={isDocumentPage ? "" : "pt-8"}>
@@ -758,11 +753,11 @@ function CleanTopBar({
   onSide: (mode: SideMode) => void;
   onPage: (page: BlueprintLink) => void;
 }) {
-  const pages = BLUEPRINT_PAGES.filter((item) => !isDocument(item.slug));
+  const pages = BLUEPRINT_PAGES.filter((item) => !isDocument(item.slug) && !item.inApp);
   const index = pages.findIndex((item) => item.slug === page.slug);
   const prev = index > 0 ? pages[index - 1] : null;
   const next = index >= 0 && index < pages.length - 1 ? pages[index + 1] : null;
-  const group = BLUEPRINT_GROUPS.find((g) => g.pages.some((item) => item.slug === page.slug));
+  const group = BLUEPRINT_MENU.find((g) => g.pages.some((item) => item.slug === page.slug));
   // The Overview has a chat too, for anything not about one page.
   const onePage = hasChat(page.slug);
   const quiet =
@@ -884,50 +879,5 @@ function AvaNavMark({ mark }: { mark: "open" | "ready" | null }) {
       className={`mt-0.5 -ml-1.5 h-3.5 w-3.5 shrink-0 ${mark === "open" ? "fill-[#0c5290] text-[#0c5290]" : "text-[#0c5290]"}`}
       aria-label={mark === "open" ? "Ava has something for you to check" : "Ava could write this now"}
     />
-  );
-}
-
-/** A page whose work runs elsewhere in the app (Lead lists → Pool, Campaigns) links there beside its title. */
-/**
- * Where the real work lives (28 Nov, while the Blueprint and the app overlap):
- * the Blueprint keeps the plan; the live lists and campaigns are changed in
- * the app. Phased out as drafts move to where they live (job 322).
- */
-const LIVES_IN_APP: Record<string, { text: string; href: string; label: string }> = {
-  lists: {
-    text: "Your lists live in Contacts. This page shows the plan and what came in. To change who's on a list, or to tag people VIP or Referral, use Contacts.",
-    href: "/coach/contacts",
-    label: "Open Contacts",
-  },
-  campaigns: {
-    text: "Your campaigns run in Get Calls, under Campaigns. Changes on this page don't change a campaign that's already running, so make them in Campaigns.",
-    href: "/coach/campaigns",
-    label: "Open Campaigns",
-  },
-};
-
-function LivesInApp({ page, to }: { page: { slug: string }; to: (path: string) => string }) {
-  const note = LIVES_IN_APP[page.slug];
-  if (!note) return null;
-  return (
-    <div className="bp-no-print mt-4 flex max-w-[62ch] flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-sky-100 bg-sky-50/70 px-4 py-3">
-      <p className="min-w-0 flex-1 text-sm leading-relaxed text-slate-700">{note.text}</p>
-      <Link href={to(note.href)} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-sky-700 hover:text-sky-800">
-        {note.label}
-        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-      </Link>
-    </div>
-  );
-}
-
-function OpenInApp({ link, to }: { link: { href: string; label: string }; to: (path: string) => string }) {
-  return (
-    <Link
-      href={to(link.href)}
-      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-sky-700 hover:border-slate-300 hover:text-sky-800"
-    >
-      {link.label}
-      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-    </Link>
   );
 }

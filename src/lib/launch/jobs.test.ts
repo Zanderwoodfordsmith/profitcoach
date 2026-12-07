@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { inCheckOrder, launchJobsFor, nextToCheck, unfilledGaps, wordsIntoSteps, type LaunchJobFacts } from "./jobs";
+import { connectHeld, inCheckOrder, launchJobsFor, nextToCheck, unfilledGaps, wordsIntoSteps, type LaunchJobFacts } from "./jobs";
 
 const released = { state: "released" as const, note: "Released" };
 const facts = (over: Partial<LaunchJobFacts> = {}): LaunchJobFacts => ({
@@ -14,7 +14,7 @@ const facts = (over: Partial<LaunchJobFacts> = {}): LaunchJobFacts => ({
   about_done: true,
   chain: { "ideal-client": released, voice: released, market: released, linkedin: released, lists: released, campaigns: released },
   pages: { linkedin: "done" },
-  sections: { "campaigns:messaging": "done", "campaigns:conversation": "done" },
+  sections: { "campaigns:messaging": "done" },
   released: [],
   open: [],
   working: {},
@@ -39,9 +39,9 @@ describe("launch jobs", () => {
     assert.equal(job({ ...f, working: {} }, "linkedin")?.column, "check");
   });
 
-  it("splits one page's draft into its jobs", () => {
+  it("asks nobody to check an old Existing connections draft", () => {
     const f = facts({ open: [{ job_key: "page:campaigns", kind: "draft", sections: ["campaigns:conversation"] }] });
-    assert.equal(job(f, "existing")?.column, "check");
+    assert.equal(job(f, "existing"), undefined);
     assert.equal(job(f, "connect")?.column, "done");
   });
 
@@ -76,17 +76,20 @@ describe("launch jobs", () => {
   });
 
   it("finishes one coach before the next, extras after everyone", () => {
-    const check = (id: "connect" | "existing" | "linkedin" | "content") => ({ id, title: id, column: "check" as const, note: "" });
-    const coach = (id: string) => ({ coach_id: id, name: id, avatar_url: null, slug: null, sending: false, jobs: [check("linkedin"), check("connect"), check("existing"), check("content")] });
+    const check = (id: "connect" | "voice" | "linkedin" | "offer") => ({ id, title: id, column: "check" as const, note: "" });
+    const coach = (id: string) => ({ coach_id: id, name: id, avatar_url: null, slug: null, sending: false, jobs: [check("linkedin"), check("connect"), check("voice"), check("offer")] });
     const order = inCheckOrder([coach("a"), coach("b")]).map((x) => `${x.coach.coach_id} ${x.job.id}`);
-    assert.deepEqual(order, ["a connect", "a linkedin", "a existing", "b connect", "b linkedin", "b existing", "a content", "b content"]);
+    assert.deepEqual(order, ["a connect", "a linkedin", "a voice", "b connect", "b linkedin", "b voice", "a offer", "b offer"]);
   });
 
   it("only shows Working on the card BCA commented on", () => {
-    const open = [{ job_key: "page:campaigns", kind: "draft", sections: ["campaigns:messaging", "campaigns:conversation"] }];
+    const open = [
+      { job_key: "page:campaigns", kind: "draft", sections: ["campaigns:messaging", "campaigns:conversation"] },
+      { job_key: "page:linkedin", kind: "draft", sections: ["linkedin:rewrite"] },
+    ];
     assert.equal(job(facts({ open, working: { connect: "x" } }), "connect")?.column, "working");
-    assert.equal(job(facts({ open, working: { connect: "x" } }), "existing")?.column, "check");
-    assert.equal(job(facts({ open, working: { "page:campaigns": "x" } }), "existing")?.column, "working");
+    assert.equal(job(facts({ open, working: { connect: "x" } }), "linkedin")?.column, "check");
+    assert.equal(job(facts({ open, working: { "page:campaigns": "x" } }), "connect")?.column, "working");
   });
 
   it("says what came of a comment", () => {
@@ -101,14 +104,23 @@ describe("launch jobs", () => {
     const draft = (n: number) => facts({ open: [{ job_key: "page:campaigns", kind: "draft", sections: ["campaigns:messaging", "campaigns:conversation"], blanks: { "campaigns:messaging": n, "campaigns:conversation": 0 } }] });
     assert.equal(job(draft(4), "connect")?.column, "todo");
     assert.equal(job(draft(4), "connect")?.note, "Not ready: 4 blanks in it");
-    assert.equal(job(draft(4), "existing")?.column, "check");
     assert.equal(job(draft(0), "connect")?.column, "check");
   });
 
-  it("only says the coach is checking posts BCA released", () => {
-    const written = { pages: { linkedin: "done", content: "coach_review" } } as const;
-    assert.equal(job(facts(written), "content"), undefined);
-    assert.equal(job(facts({ ...written, released: ["page:content"] }), "content")?.column, "coach");
+  it("holds a Connect campaign with no commercial achievement, and Go live with it", () => {
+    const f = facts({ sections: {}, open: [{ job_key: "page:campaigns", kind: "draft", sections: ["campaigns:messaging"], held: true }] });
+    assert.equal(job(f, "connect")?.column, "todo");
+    assert.equal(job(f, "connect")?.note, "Not ready: no commercial achievement yet");
+    assert.equal(job(f, "go-live")?.note, "Waiting on Connect campaign");
+    assert.equal(connectHeld([{ key: "campaigns:messaging", blocks: [{ type: "callout" }] }]), true);
+    assert.equal(connectHeld([{ key: "campaigns:messaging", blocks: [{ type: "message" }] }]), false);
+    assert.equal(connectHeld([{ key: "campaigns:conversation", blocks: [] }]), false);
+  });
+
+  it("only says the coach is checking an offer BCA released", () => {
+    const written = { pages: { linkedin: "done", offer: "coach_review" } } as const;
+    assert.equal(job(facts(written), "offer"), undefined);
+    assert.equal(job(facts({ ...written, released: ["page:offer"] }), "offer")?.column, "coach");
   });
 });
 

@@ -81,6 +81,7 @@ const SOURCE_LABELS: Record<WriterSource, string> = {
 
 const SHARED = [
   "content/practice-skills/_shared.md",
+  "content/practice-skills/_bca-rules.md",
   "content/ai-knowledge/writing-rules.md",
   "The Decision Record",
   "Public or discreet, and location",

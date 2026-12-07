@@ -24,6 +24,7 @@ Pick the capability for the task and open it with `open_capability`. Open severa
 | "How do I…", "where is…", "show me", a walkthrough | `guide` | |
 | Admin only: give a coach access to this agent | `coach-access` | |
 | Admin only, on a coach's Blueprint page: change the draft waiting at the top, read it, or leave a message for BCA to send the coach | `page-activity` | `blueprint-writing` to write a section from scratch |
+| Admin only: what to focus on, who is next, where launches are up to, who is stuck or waiting on whom, going through launch cards, changing or agreeing a card. Also opening or changing any one coach's Connect campaign, Existing connections, prospect lists, LinkedIn profile, Ideal Client, voice guide, offer, content or pitch | `launches`, before any other row | Only if the coach is not on the launch list: the capability for that piece |
 | Stuck, wants a human, wants out | `escalate-to-bca` | Book Zander only when it is extreme |
 
 ## Chained jobs
@@ -32,4 +33,4 @@ Pick the capability for the task and open it with `open_capability`. Open severa
 
 ## Capability ids
 
-`fill-the-gaps`, `check-blueprint`, `improve-section`, `practice-ready`, `find-prospects`, `sales-navigator-import`, `google-maps-import`, `google-search-import`, `lists`, `campaigns`, `campaign-people`, `campaign-messaging`, `linkedin-marketing`, `personalised-pitch`, `constraint`, `blueprint-writing`, `guide`, `coach-access`, `page-activity`, `escalate-to-bca`.
+`fill-the-gaps`, `check-blueprint`, `improve-section`, `practice-ready`, `find-prospects`, `sales-navigator-import`, `google-maps-import`, `google-search-import`, `lists`, `campaigns`, `campaign-people`, `campaign-messaging`, `linkedin-marketing`, `personalised-pitch`, `constraint`, `blueprint-writing`, `guide`, `coach-access`, `page-activity`, `launches`, `escalate-to-bca`.

@@ -2,6 +2,7 @@ import { isProspectCall } from "@/lib/coachHealth";
 import { GETTING_LIVE_STEPS, LAUNCH_STEPS, type GettingLiveStepKey } from "@/lib/gettingLiveSteps";
 import { gridCells, gridPages } from "@/lib/practiceKnowledge/blueprintGrid";
 import { isBuildableSection } from "@/lib/practiceKnowledge/buildSection";
+import { computeCompleteness } from "@/lib/practiceKnowledge/completeness";
 import { mapKnowledgeRow } from "@/lib/practiceKnowledge/store";
 import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -428,7 +429,8 @@ export async function loadGettingLive(opts: { coachId?: string } = {}): Promise<
     const ticks = byCoach.get(person.id)?.ticks ?? {};
     const linkedinConnected = connected.has(person.id);
 
-    const aboutYou = knowledgeRow?.completeness_score ?? 0;
+    // Worked out here, not the saved score: that is only as new as the coach's last save.
+    const aboutYou = knowledgeRow ? computeCompleteness(knowledgeRow.payload).score : 0;
     const written = knowledgeRow ? writtenKeys.filter((k) => knowledgeRow.built_sections[k]).length : 0;
     // The coach only agrees what goes out in their name: the Connection campaign's messages (and the LinkedIn profile, ticked by hand).
     const connection = knowledgeRow ? gridCells(knowledgeRow)[CONNECTION_KEY] : undefined;

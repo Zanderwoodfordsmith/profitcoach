@@ -557,7 +557,7 @@ export function chatLinkFor(
   if (thread.context_path?.startsWith("/coach/")) return { to: thread.context_path, label: "Open that page" };
   const sentFrom = contextPath(thread.page_path ?? null);
   if (!sentFrom) return null;
-  const blueprint = BLUEPRINT_PAGES.find((p) => href(p.href) === sentFrom);
+  const blueprint = BLUEPRINT_PAGES.find((p) => !p.inApp && href(p.href) === sentFrom);
   return { to: sentFrom, label: blueprint ? `Open ${blueprint.title} page` : "Open that page" };
 }
 

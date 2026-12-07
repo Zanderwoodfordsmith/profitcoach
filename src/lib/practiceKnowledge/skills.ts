@@ -100,7 +100,8 @@ Blocks, in this order:
     parts: ["connection-campaign/note.md", "connection-campaign/follow-ups.md"],
     maxTokens: 6000,
     task: `Write the connection campaign for this coach and avatar, using their best real proof. It goes to new owners from a list, 2nd and 3rd degree. Follow the recommended campaign in the method. Match the kind of coach they are in the word choice only (a boot camp coach is more direct than hugs). Do not add hobbies, books or stories here. There is not room.
-Blocks, in this order:
+First do "Is there enough to send?" in the method. If the record has no commercial achievement, write no message blocks at all. Return only one callout (tone "warning", title "Not ready: no commercial achievement yet") whose text says in a sentence what the record does have and why it isn't enough, then the one question to ask the coach.
+Otherwise, blocks in this order:
 1. lede: the angle of the campaign in one sentence.
 2. heading "The sequence", then message blocks for Connection request (300 characters or under, counting {first_name} as 10, {their_business} as 35 and {company} as 30; note the count; open "Hi {first_name}, I see you run {their_business}." then a line break before the hook), Message 1 (5 minutes, the ad shape), Message 2 (1 day), Message 3 (2 days), Message 4 (4 days), Message 5 (2 weeks). Put the timing in each note.
 3. heading "Connection request B" with one message block: the same note with one part changed, following "The A/B test" in the method (usually the hook). Its note says which part it tests.

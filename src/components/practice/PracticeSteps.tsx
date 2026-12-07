@@ -144,7 +144,7 @@ function StepControl({
       ? state === "done"
         ? href("/coach/blueprint/market#s-market-options")
         : PAM_DECISION_CALL_PATH
-      : href("/coach/blueprint/campaigns");
+      : "/coach/campaigns";
 
   return (
     <Link href={to} aria-current={state === "current" ? "step" : undefined} aria-label={name} className={className}>

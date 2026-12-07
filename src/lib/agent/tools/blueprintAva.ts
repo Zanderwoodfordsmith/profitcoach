@@ -170,7 +170,12 @@ async function checkCopy(input: AgentToolInput, coachId: string) {
 }
 
 /** Where a Blueprint page lives for this viewer, with the section anchor the page scrolls to. */
-function blueprintHref(mode: "admin" | "coach", page: BlueprintLink, ref: SectionRef | null): string {
+function blueprintHref(mode: "admin" | "coach", page: BlueprintLink, ref: SectionRef | null, coachId: string | null): string {
+  // These aren't in the Blueprint (7 Dec): the real page.
+  if (page.inApp) {
+    const real = page.slug === "content" && ref && ref.key !== "content:posts" ? "/coach/newsletters" : page.href;
+    return mode === "admin" && coachId ? `${real}?impersonate=${coachId}` : real;
+  }
   const base = mode === "admin" ? "/admin/blueprint/coach" : "/coach/blueprint";
   const anchor = ref ? `#s-${ref.key.replace(":", "-")}` : "";
   return `${base}${page.href.slice("/coach/blueprint".length)}${anchor}`;
@@ -534,7 +539,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
       const show: AgentShow = {
         page: page.slug,
         section: ref?.key ?? null,
-        href: blueprintHref(ctx.mode, page, ref),
+        href: blueprintHref(ctx.mode, page, ref, ctx.coach?.id ?? null),
         label: ref ? `Open ${where(ref)}` : `Open ${page.title}`,
       };
       return { shown: true, _show: show, _note: ref ? `Showing ${where(ref)}` : `Showing ${page.title}` };

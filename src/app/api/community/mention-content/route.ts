@@ -14,7 +14,7 @@ import { applyLegacyCourseVisibility } from "@/lib/academy/lessonVisibility";
 import { parseLessonVideoChapters } from "@/lib/academy/lessonVideoChapters";
 import { flattenResourcePages } from "@/lib/resources/library";
 import { RESOURCE_GROUPS } from "@/lib/resources/libraryData";
-import { BLUEPRINT_GROUPS, sectionKey } from "@/lib/practiceKnowledge/blueprint";
+import { BLUEPRINT_MENU, sectionKey } from "@/lib/practiceKnowledge/blueprint";
 import { verifyAccessToken } from "@/lib/auth/verifyAccessToken";
 
 export type MentionTreeChapter = { chapterId: string; title: string };
@@ -155,7 +155,7 @@ function resourceDocuments(): MentionTreeDocument[] {
 
 /** Every coach's Blueprint has the same pages, sections and boxes, so one link opens each reader's own. */
 function blueprintPages(): MentionTreeBlueprintPage[] {
-  return BLUEPRINT_GROUPS.flatMap((group) =>
+  return BLUEPRINT_MENU.flatMap((group) =>
     group.pages.map((page) => ({
       slug: page.slug,
       title: page.title,

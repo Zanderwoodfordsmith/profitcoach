@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       new URL(request.url).searchParams.get("archived") === "1";
     const campaigns = archivedOnly
       ? await listArchivedCampaigns(auth.coachId)
-      : await listCampaigns(auth.coachId);
+      : await listCampaigns(auth.coachId, { withHidden: auth.bca });
     return NextResponse.json({ campaigns });
   } catch (err) {
     return NextResponse.json(

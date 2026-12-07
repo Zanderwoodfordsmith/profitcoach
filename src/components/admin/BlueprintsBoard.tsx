@@ -10,12 +10,14 @@ import type { BoardCoach } from "@/app/api/admin/blueprints/route";
 import type { LaunchStepKey } from "@/lib/practiceKnowledge/boardData";
 import { COACH_HEALTH_NUMBER_COLUMNS, type CoachHealthNumberKey } from "@/components/admin/CoachHealthCells";
 import type { CoachHealthRow } from "@/lib/coachHealth";
+import { jobHref } from "@/components/admin/launchJobsShared";
 import { PageIcon } from "@/components/practice/pageIcons";
 import { STAGE_LOOK, StageCircle } from "@/components/practice/StageCircle";
 import { BLUEPRINT_GROUPS, blueprintPage } from "@/lib/practiceKnowledge/blueprint";
 import { BOARD_COLUMNS, BOARD_TAGS, progressOf, type BoardColumnId, type BoardTag } from "@/lib/practiceKnowledge/blueprintBoard";
 import type { ChainState, ToCheckItem } from "@/lib/launch/avaAuto";
 import { dayString, groupCoaches, LAUNCH_GROUPS, launchDue, launchFacts, launchGroup, launchWaits, type LaunchGroupId, type LaunchMove } from "@/lib/launch/launchGroup";
+import { launchPercent, launchPieces } from "@/lib/launch/launchProgress";
 import { formatSupportRelativeCompact } from "@/lib/support/tickets";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { TablePaginationFooter } from "@/components/table/TablePaginationFooter";
@@ -54,20 +56,60 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "name", label: "Name, A to Z" },
 ];
 
+/** A coach we're launching: how far the launch is. Anyone else: how far their Blueprint is. */
 function percentOf(coach: BoardCoach): number {
-  return progressOf(Object.values(coach.cards)).percent;
+  return coach.launching ? launchPercent(launchPieces(coach)) : progressOf(Object.values(coach.cards)).percent;
 }
 
-/** A slim bar and the percentage: points over the most the coach could have (5 a page). */
+/** A slim bar and the percentage. On hover, for a launch: each piece and where it is (7 Dec). */
 function ProgressCell({ coach }: { coach: BoardCoach }) {
-  const { percent, points, max } = progressOf(Object.values(coach.cards));
-  return (
-    <span className="flex h-8 items-center gap-2 px-1.5" title={`${points} of ${max} points`}>
+  const percent = percentOf(coach);
+  const bar = (
+    <span className="flex h-8 items-center gap-2 px-1.5">
       <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" aria-hidden>
         <span className="block h-full rounded-full bg-[#1a8fd4]" style={{ width: `${percent}%` }} />
       </span>
       <span className="text-sm tabular-nums text-slate-700">{percent}%</span>
     </span>
+  );
+  if (!coach.launching) return <span title="How much of their Blueprint is done">{bar}</span>;
+  const pieces = launchPieces(coach);
+  const rows = (stage: 1 | 2) => pieces.filter((p) => p.stage === stage).map((p) => [p.label, p.note, `${Math.round(p.share * 100)}%`]);
+  const hasContent = pieces.some((p) => p.stage === 2);
+  return (
+    <HoverCard
+      card={
+        <span className="flex flex-col gap-4">
+          <span className="block">
+            <CardSection>1. Set up and campaigns</CardSection>
+            <PieceTable rows={rows(1)} />
+          </span>
+          <span className="block">
+            <CardSection>2. Content</CardSection>
+            {hasContent ? <PieceTable rows={rows(2)} /> : <span className="block text-xs text-slate-500">Not counted: they can&apos;t market themselves openly yet.</span>}
+          </span>
+        </span>
+      }
+    >
+      {bar}
+    </HoverCard>
+  );
+}
+
+/** Piece, where it is, how much of it is done. */
+function PieceTable({ rows }: { rows: string[][] }) {
+  return (
+    <table className="w-full border-collapse text-xs">
+      <tbody>
+        {rows.map(([label, note, share]) => (
+          <tr key={label} className="border-b border-slate-100 last:border-0">
+            <td className="whitespace-nowrap py-1 pr-3 text-slate-900">{label}</td>
+            <td className="w-full py-1 text-slate-500">{note}</td>
+            <td className="py-1 pl-3 text-right tabular-nums text-slate-700">{share}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -156,6 +198,8 @@ function campaignHref(coach: BoardCoach, kind: CampaignKind): string {
 }
 
 function cardHref(coach: BoardCoach, page: string): string {
+  // Campaign words are checked on the coach's Launch tab (7 Dec).
+  if (page === "campaigns" && coach.launching) return jobHref(coach, "connect");
   const path = blueprintPage(page)?.href ?? `/coach/blueprint/${encodeURIComponent(page)}`;
   return `${path}?impersonate=${encodeURIComponent(coach.coach_id)}`;
 }
@@ -201,7 +245,7 @@ type CheckData = { items: ToCheckItem[]; chains: Record<string, ChainState[]> };
  * The board only mounts after the page loads, so reading storage here can't
  * clash with server rendering.
  */
-const BOARD_STORE = "admin-launch-board-v2";
+const BOARD_STORE = "admin-launch-board-v3";
 const CHECK_STORE = "admin-launch-to-check-v1";
 
 function readStored<T>(key: string, valid: (v: T) => boolean): T | null {
@@ -684,9 +728,8 @@ export function BlueprintsBoard({
   );
 }
 
-/** Where each waiting thing is checked: its Blueprint page. Prospect lists wait on Your Ideal Client. */
+/** What each waiting thing is about, for cardHref: its Blueprint page, their Contacts or their Launch tab. */
 function checkPage(jobKey: string): string {
-  // Lead lists have their own Blueprint page since 21 Nov (job 248).
   if (jobKey === "lead-list") return "lists";
   return jobKey.startsWith("page:") ? jobKey.slice(5) : "market";
 }
@@ -1193,7 +1236,7 @@ const OUTPUT_GROUPS: { id: OutputGroup; label: string; hint: string }[] = [
   { id: "coach", label: "Coach sets up", hint: "The coach's part: connections and answers only they can give" },
   { id: "build", label: "BCA builds", hint: "Ava drafts these, BCA checks and releases" },
   { id: "contacts", label: "Contacts", hint: "Who they can message: their lists, connections and the people they've tagged" },
-  { id: "campaigns", label: "Campaigns", hint: "The four campaigns" },
+  { id: "campaigns", label: "Campaigns", hint: "The three campaigns every launch has" },
   { id: "content", label: "Content", hint: "Newsletters and posts" },
   { id: "results", label: "Results", hint: "What their campaigns have brought in: the same numbers as the All view" },
 ];
@@ -1215,10 +1258,8 @@ const OUTPUT_COLUMNS: OutputColumn[] = [
   { group: "contacts", key: "owners", label: "Connected owners", hint: "Build: their connections with an owner title (the Connected owners list), Good fit in green, OK in amber, Bad in red, not checked yet in grey. Click to open their Contacts", kind: "owners" },
   { group: "contacts", key: "lists", label: "Prospects", hint: "Build: people on their ideal client lists (imports, not their connections), Good fit in green and OK in amber, each person once. Hover for Bad fits and each list, click to open their Contacts", kind: "lists", page: "lists" },
   { group: "contacts", key: "vip-tags", label: "VIP", hint: "Coach: people they've tagged VIP", kind: "tagged", tag: "vip" },
-  { group: "contacts", key: "referral-tags", label: "Referral", hint: "Coach: people they've tagged Referral (introducers included)", kind: "tagged", tag: "referral" },
   { group: "campaigns", key: "connect", label: "Connect", hint: "Campaign: Connect, to people they aren't connected to", kind: "campaign", campaign: "connect", page: "campaigns" },
   { group: "campaigns", key: "vip", label: "VIP", hint: "Campaign: VIP, personal messages to connected owners who fit", kind: "campaign", campaign: "vip", appCant: true },
-  { group: "campaigns", key: "referral", label: "Referral", hint: "Campaign: Referral, to people they know", kind: "campaign", campaign: "referral", page: "campaigns" },
   { group: "campaigns", key: "interested", label: "Interested", hint: "Campaign: Interested, follow-up after a yes, a BOSS Score or a no-show", kind: "campaign", campaign: "interested", appCant: true },
   { group: "content", key: "news", label: "Newsletters", hint: "Content: newsletters published, out of 6", kind: "newsletters" },
   { group: "content", key: "posts", label: "Posts", hint: "Content: LinkedIn posts in the last 30 days", kind: "posts" },
@@ -1273,7 +1314,7 @@ function TaggedCount({ coach, tag }: { coach: BoardCoach; tag: "vip" | "referral
 function OutputCampaignCell(props: { coach: BoardCoach; column: Extract<OutputColumn, { kind: "campaign" }>; waitingHere: boolean; href: string | null }) {
   const { coach, column, waitingHere, href } = props;
   const mark = <OutputCampaignMark {...props} />;
-  // Ava's draft waiting opens it on the Blueprint; otherwise go to the campaign itself (3 Dec).
+  // Ava's draft waiting opens it on their Launch tab; otherwise go to the campaign itself (3 Dec).
   if (waitingHere && href) return mark;
   const list = coach.outputs?.campaigns?.[column.campaign] ?? [];
   const to = campaignHref(coach, column.campaign);

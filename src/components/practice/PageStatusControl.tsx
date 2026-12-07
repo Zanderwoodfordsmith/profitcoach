@@ -9,7 +9,7 @@ import { BOARD_COLUMNS, BOARD_TAGS, boardCard, type BoardColumnId } from "@/lib/
 import type { BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
 import { pageStatus } from "@/lib/practiceKnowledge/pageStatus";
 import { practiceHeaders } from "@/lib/practiceKnowledge/practiceApi";
-import type { ManualStatus } from "@/lib/practiceKnowledge/sectionWorkflow";
+import { COACH_PAGES, type ManualStatus } from "@/lib/practiceKnowledge/sectionWorkflow";
 
 import { usePractice } from "./PracticeProvider";
 import { STAGE_LOOK, StageCircle } from "./StageCircle";
@@ -82,6 +82,8 @@ export function PageStatusControl({ page }: { page: BlueprintLink }) {
 
   const card = boardCard(page, row, 0);
   const column = BOARD_COLUMNS.find((c) => c.id === card.column)!;
+  // About You is the coach's own answers: it needs them, or it's done.
+  const options = COACH_PAGES.has(page.slug) ? BCA_OPTIONS.filter((o) => o.id === "coach" || o.id === "done") : BCA_OPTIONS;
   const sendCheck = card.tag === "to_send";
   return (
     <span className="inline-flex items-center gap-2">
@@ -112,7 +114,7 @@ export function PageStatusControl({ page }: { page: BlueprintLink }) {
         </button>
         {open ? (
           <div role="menu" className="absolute right-0 top-full z-20 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-            {BCA_OPTIONS.map((option) => (
+            {options.map((option) => (
               <button
                 key={option.id}
                 type="button"

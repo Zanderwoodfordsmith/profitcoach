@@ -218,6 +218,7 @@ export function LinkedInRemindQueue({
                 const open = editingId === item.job_id;
                 const busy = busyId === item.job_id;
                 const isCall = item.step_type === "call";
+                const isInvite = item.step_type === "invite";
                 const status =
                   item.state === "overdue"
                     ? {
@@ -304,6 +305,11 @@ export function LinkedInRemindQueue({
                           rows={4}
                           className={fieldClass("textarea", "normal")}
                         />
+                        {isInvite && open ? (
+                          <p className={`text-xs ${draft.length > 300 ? "text-rose-700" : "text-slate-500"}`}>
+                            {draft.length} of 300. Leave it empty to send without a note.
+                          </p>
+                        ) : null}
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
@@ -311,14 +317,14 @@ export function LinkedInRemindQueue({
                               busy ||
                               preview ||
                               isDemoPreviewId(item.job_id) ||
-                              !draft.trim()
+                              (isInvite ? draft.length > 300 : !draft.trim())
                             }
                             onClick={() =>
                               void act(item.job_id, "send", { body: draft })
                             }
                             className={buttonClass("main", "small")}
                           >
-                            {busy ? "Sending…" : "Send"}
+                            {busy ? "Sending…" : isInvite ? "Send request" : "Send"}
                           </button>
                           <button
                             type="button"
@@ -336,7 +342,9 @@ export function LinkedInRemindQueue({
                             onClick={() => {
                               if (
                                 !window.confirm(
-                                  "Skip this message and continue the sequence?"
+                                  isInvite
+                                    ? "Skip this person? They leave the campaign, because you can't message them until you're connected."
+                                    : "Skip this message and continue the sequence?"
                                 )
                               )
                                 return;

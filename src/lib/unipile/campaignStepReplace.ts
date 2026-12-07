@@ -1,5 +1,7 @@
 import {
   campaignStepAllowsVariants,
+  campaignStepHasSendMode,
+  campaignStepStoredSendMode,
   campaignStepStoresBody,
   isCampaignStepType,
   keepStepVariants,
@@ -54,12 +56,9 @@ export function cleanCampaignStepsForSave(
   const cleaned: CleanedCampaignStep[] = [];
   for (const s of steps) {
     if (!isCampaignStepType(s.step_type)) continue;
-    const sendMode =
-      s.step_type === "message" && s.send_mode === "remind"
-        ? "remind"
-        : "auto";
+    const sendMode = campaignStepStoredSendMode(s.step_type, s.send_mode);
     const fallbackHours =
-      sendMode === "remind" && s.fallback_hours != null
+      sendMode === "remind" && campaignStepHasSendMode(s.step_type) && s.fallback_hours != null
         ? Math.max(1, Math.min(720, Number(s.fallback_hours)))
         : null;
     const rawId = typeof s.id === "string" ? s.id.trim() : "";

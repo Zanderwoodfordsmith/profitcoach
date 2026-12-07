@@ -20,10 +20,7 @@ const BLUEPRINT_ABOUT: Record<string, string> = {
   about: "the coach's own story, results, voice, hours and practice set-up; the one page they fill in",
   market: "who the coach helps: ideal client, market, niche",
   linkedin: "the coach's LinkedIn profile wording: headline, About, banner",
-  campaigns: "the LinkedIn campaign messages BCA writes for the coach: connection notes, follow-ups, angle",
-  content: "LinkedIn posts and newsletter plan",
   offer: "the coach's offer, price, packages",
-  sales: "the personalised pitch for sales calls",
 };
 
 export const CHAT_PAGES: ChatPage[] = [
@@ -58,8 +55,8 @@ export const CHAT_PAGES: ChatPage[] = [
     about: "Settings → Billing: card, invoices, payments",
   },
   { path: "/coach/membership", group: "The app", name: "Membership", button: "Open Membership", about: "membership plans, upgrading, what each plan includes" },
-  { path: "/coach/campaigns", group: "The app", name: "Campaigns", button: "Open Campaigns", about: "running LinkedIn campaigns: sending, pausing, results" },
-  { path: "/coach/contacts", group: "The app", name: "Contacts", button: "Open Contacts", about: "the lead lists, importing from Sales Navigator" },
+  { path: "/coach/campaigns", group: "The app", name: "Campaigns", button: "Open Campaigns", about: "LinkedIn campaigns: the messages BCA writes for the coach (connection notes, follow-ups), sending, pausing, results" },
+  { path: "/coach/contacts", group: "The app", name: "Contacts", button: "Open Contacts", about: "the lead lists, how BCA found them, importing from Sales Navigator" },
   { path: "/coach/pipeline", group: "The app", name: "Pipeline", button: "Open Pipeline", about: "the people they're talking to and where each one is up to" },
   { path: "/coach/lead-magnets", group: "The app", name: "Lead Magnets", button: "Open Lead Magnets", about: "the BOSS Score and other sign-up pages" },
   { path: "/coach/conversations", group: "The app", name: "Conversations", button: "Open Conversations", about: "LinkedIn replies and conversations with prospects" },

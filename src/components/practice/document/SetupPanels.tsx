@@ -3,15 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 
-import { WeeklyHoursEditor } from "@/components/booking/WeeklyHoursEditor";
 import {
   ACCOUNT_SETTING_TIMEZONES,
   accountTimezoneOptionLabel,
 } from "@/lib/accountProfileTimezones";
-import {
-  DEFAULT_WEEKDAY_AVAILABILITY,
-  type AvailabilityRuleRow,
-} from "@/lib/booking/computeBookingSlots";
+import type { AvailabilityRuleRow } from "@/lib/booking/computeBookingSlots";
 import {
   fieldValue,
   type FieldSpec,
@@ -42,9 +38,6 @@ import { InfoTip } from "./InfoTip";
 const INPUT =
   "bp-input w-full rounded-xl border border-[#e3e9f0] bg-[#f4f7fa] px-3.5 py-2.5 text-left text-read text-[var(--bp-ink)] transition-[background-color,border-color,box-shadow] placeholder:text-[#9aa8b8] hover:border-[#d3dce6] hover:bg-[#f0f4f8] focus:border-[#bfdcf2] focus:bg-white focus:shadow-[0_0_0_4px_rgba(26,143,212,0.12)] focus:outline-none";
 
-const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-
 const PRIMARY_SOCIALS = ["linkedin", "instagram", "facebook"] as const;
 const MORE_SOCIALS = ["youtube", "tiktok", "x"] as const;
 
@@ -65,12 +58,6 @@ function socialConnectPending(): boolean {
     return false;
   }
 }
-
-const PREFERRED_HOURS: FieldSpec = {
-  path: "working_times.preferred_hours",
-  label: "Hours",
-  kind: "text",
-};
 
 const LINKEDIN_FIELD: FieldSpec = {
   path: "identity.linkedin_url",
@@ -110,38 +97,6 @@ function pickZone(input: {
   if (input.stored) return input.stored;
   if (input.savedRules && input.calendar) return input.calendar;
   return input.profile || input.browser || input.calendar || "Europe/London";
-}
-
-/** Mon to Fri, 09:00 to 17:00 */
-export function summarizeCallHours(rules: AvailabilityRuleRow[]): string {
-  // Each day's slots in time order, e.g. "09:00 to 11:00 and 15:00 to 16:00".
-  const timesFor = (day: number) =>
-    rules
-      .filter((rule) => rule.weekday === day)
-      .map((rule) => ({ start: rule.start_time.slice(0, 5), end: rule.end_time.slice(0, 5) }))
-      .sort((a, b) => a.start.localeCompare(b.start))
-      .map((slot) => `${slot.start} to ${slot.end}`)
-      .join(" and ");
-  const groups: { days: number[]; times: string }[] = [];
-  for (const day of DAY_ORDER) {
-    const times = timesFor(day);
-    if (!times) continue;
-    const prev = groups[groups.length - 1];
-    const prevDay = prev?.days[prev.days.length - 1];
-    const consecutive =
-      prev && prevDay !== undefined && DAY_ORDER.indexOf(day) === DAY_ORDER.indexOf(prevDay) + 1 && prev.times === times;
-    if (consecutive && prev) prev.days.push(day);
-    else groups.push({ days: [day], times });
-  }
-  return groups
-    .map((group) => {
-      const names =
-        group.days.length === 1
-          ? DAY[group.days[0]]
-          : `${DAY[group.days[0]]} to ${DAY[group.days[group.days.length - 1]]}`;
-      return `${names}, ${group.times}`;
-    })
-    .join("; ");
 }
 
 function FieldLabel({
@@ -576,145 +531,6 @@ function BirthdayRow({ field, changed }: { field: FieldSpec; changed?: boolean }
       </div>
       {stored && !parsed.month ? (
         <p className="mt-1.5 text-xs text-[var(--bp-muted)]">You wrote &ldquo;{stored}&rdquo;. Pick the day and month to save it properly.</p>
-      ) : null}
-    </div>
-  );
-}
-
-function CallHours({ field, changed }: { field: FieldSpec; changed?: boolean }) {
-  const { payload, saveField, sample, authHeaders } = usePractice();
-  const storedTz = payload ? textAt(payload, "identity.timezone") : "";
-  const existing = payload ? textAt(payload, field.path) : "";
-  const [rules, setRules] = useState<AvailabilityRuleRow[]>(
-    DEFAULT_WEEKDAY_AVAILABILITY.map((rule) => ({ ...rule }))
-  );
-  const [timezone, setTimezone] = useState(storedTz || "Europe/London");
-  const [loading, setLoading] = useState(!sample);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const synced = useRef(false);
-  const saveRef = useRef(saveField);
-  saveRef.current = saveField;
-  const authRef = useRef(authHeaders);
-  authRef.current = authHeaders;
-  const existingRef = useRef(existing);
-  existingRef.current = existing;
-  const storedTzRef = useRef(storedTz);
-  storedTzRef.current = storedTz;
-
-  useEffect(() => {
-    if (storedTz) setTimezone(storedTz);
-  }, [storedTz]);
-
-  useEffect(() => {
-    if (sample || synced.current) return;
-    let cancel = false;
-    void (async () => {
-      const headers = await authRef.current();
-      if (cancel) return;
-      if (!headers) {
-        setLoading(false);
-        return;
-      }
-      const res = await fetch("/api/coach/calendars", { headers });
-      const body = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        timezone?: string;
-        rules?: AvailabilityRuleRow[];
-      };
-      if (cancel) return;
-      if (!res.ok) {
-        setError(body.error || "Could not load your call hours.");
-        setLoading(false);
-        return;
-      }
-      const serverRules = body.rules ?? [];
-      setRules(
-        serverRules.length > 0
-          ? serverRules
-          : DEFAULT_WEEKDAY_AVAILABILITY.map((rule) => ({ ...rule }))
-      );
-      if (!storedTzRef.current && body.timezone) setTimezone(body.timezone);
-      synced.current = true;
-      setLoading(false);
-      if (serverRules.length > 0 && !existingRef.current) {
-        const summary = summarizeCallHours(serverRules);
-        if (summary) {
-          saveRef.current(field, summary);
-          saveRef.current(PREFERRED_HOURS, summary);
-        }
-      }
-    })();
-    return () => {
-      cancel = true;
-    };
-  }, [sample, field]);
-
-  async function save() {
-    if (sample) return;
-    const summary = summarizeCallHours(rules);
-    if (!summary) {
-      setError("Choose at least one day.");
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    const headers = await authHeaders();
-    if (!headers) {
-      setSaving(false);
-      setError("Not signed in.");
-      return;
-    }
-    const zone = storedTz || timezone;
-    const res = await fetch("/api/coach/calendars", {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({ timezone: zone, rules }),
-    });
-    setSaving(false);
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(body.error || "Could not save your hours.");
-      return;
-    }
-    saveField(field, summary);
-    saveField(PREFERRED_HOURS, summary);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 1800);
-  }
-
-  return (
-    <div>
-      {/* The section title already says what this is, so no "Hours" label over it. */}
-      <p className="mb-3 px-0.5 text-sm leading-6 text-[var(--bp-muted)]">
-        {changed ? <span className={badgeClass("amber", "mr-2 align-[1px]")}>Changed</span> : null}
-        Tick the days you take calls, then set the times. Saving here updates Calls, so you only do this once.
-      </p>
-      {loading ? (
-        <p className="inline-flex items-center gap-2 text-sm text-[var(--bp-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Loading your hours…
-        </p>
-      ) : (
-        <WeeklyHoursEditor
-          plain
-          hideTimezone
-          title="Hours"
-          timezone={storedTz || timezone}
-          onTimezoneChange={setTimezone}
-          rules={rules}
-          onRulesChange={setRules}
-          onSave={() => void save()}
-          saving={saving}
-          multiple
-        />
-      )}
-      {error ? <p className="mt-2 text-sm text-[#9b1c1c]">{error}</p> : null}
-      {saved ? (
-        <p aria-live="polite" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#17663a]">
-          <Check className="h-3 w-3" aria-hidden /> Saved
-        </p>
       ) : null}
     </div>
   );
@@ -1341,7 +1157,6 @@ export function SetupWidget({ field, changed }: { field: FieldSpec; changed?: bo
   if (field.widget === "phone") return <PhoneRow field={field} changed={changed} />;
   if (field.widget === "whatsapp") return <WhatsAppRow field={field} />;
   if (field.widget === "timezone") return <TimezoneRow field={field} />;
-  if (field.widget === "hours") return <CallHours field={field} changed={changed} />;
   if (field.widget === "email") return <EmailConnect field={field} />;
   if (field.widget === "tone") return <ToneSliders field={field} changed={changed} />;
   if (field.widget === "style") return <CoachStyleSliders field={field} changed={changed} />;

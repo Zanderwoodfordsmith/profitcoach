@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { microphoneProblem, SPEECH_RECORDING } from "@/lib/speech/microphone";
+
 /**
  * The Blueprint's message boxes (Ava and Comments) share two behaviours: the
  * box grows with what you write, and you can speak instead of typing.
@@ -64,7 +66,7 @@ export function useVoiceInput(transcribe: (blob: Blob) => Promise<string | null>
     setFailed(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(stream, SPEECH_RECORDING);
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size) chunksRef.current.push(e.data);
@@ -72,17 +74,22 @@ export function useVoiceInput(transcribe: (blob: Blob) => Promise<string | null>
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setTranscribing(true);
-        const said = await transcribe(new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" }));
-        setTranscribing(false);
-        if (said) onTextRef.current(said);
-        else setFailed("Could not make that out. Try again, or type it.");
+        try {
+          const said = await transcribe(new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" }));
+          if (said) onTextRef.current(said);
+          else setFailed("Could not make that out. Try again, or type it.");
+        } catch (err) {
+          setFailed(err instanceof Error ? err.message : "The microphone isn't working right now. Please type instead.");
+        } finally {
+          setTranscribing(false);
+        }
       };
       recorderRef.current = recorder;
       recorder.start();
       setRecording(true);
-    } catch {
+    } catch (err) {
       setRecording(false);
-      setFailed("Could not use the microphone.");
+      setFailed(microphoneProblem(err));
     }
   }
 

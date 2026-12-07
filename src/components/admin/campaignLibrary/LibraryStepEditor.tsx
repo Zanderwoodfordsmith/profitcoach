@@ -21,6 +21,7 @@ import {
 import {
   CAMPAIGN_STEP_TYPES,
   campaignStepHasCopy,
+  campaignStepStoredSendMode,
   campaignStepTypeLabel,
   defaultStepConfig,
   type CampaignStepType,
@@ -139,7 +140,7 @@ export function LibraryStepEditor({ itemId }: { itemId: string }) {
       step_type: type,
       body: campaignStepHasCopy(type) ? step.body ?? "" : null,
       wait_hours: type === "wait" ? step.wait_hours ?? 24 : null,
-      send_mode: type === "message" ? step.send_mode ?? "auto" : "auto",
+      send_mode: campaignStepStoredSendMode(type, step.send_mode),
       variants: [],
       config: defaultStepConfig(type),
     };

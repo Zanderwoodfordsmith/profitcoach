@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 export const runtime = "nodejs";
 
 /**
- * The Blueprint's Lead lists page (job 248, 21 Nov): Ava's list plan and what
+ * The bar on Contacts (job 248, 21 Nov): Ava's list plan and what
  * came in. The coach sees the plan once it's imported (the released version);
  * BCA also sees the plan still waiting, to change or import it.
  */
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     admin: check.callerIsAdmin,
     coachFirst,
-    released: released ? { ...released, imported: imported.map((i) => ({ ...i, count: counts.get(i.list) ?? null })) } : null,
+    released: released ? { ...released, payload: check.callerIsAdmin ? released.payload : { ...released.payload, changes: undefined }, imported: imported.map((i) => ({ ...i, count: counts.get(i.list) ?? null })) } : null,
     waiting,
   });
 }

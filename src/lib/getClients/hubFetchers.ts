@@ -263,9 +263,10 @@ export function prospectContactQueryKey(
 }
 
 export async function loadCampaignCorePayload(
-  campaignId: string
+  campaignId: string,
+  impersonatingCoachId?: string | null
 ): Promise<CampaignDetailCorePayload> {
-  const headers = await authHeaders();
+  const headers = await getCoachAuthHeaders(impersonatingCoachId);
   if (!headers) throw new Error("Sign in required.");
   const res = await fetch(
     `/api/coach/linkedin-outreach/campaigns/${encodeURIComponent(campaignId)}?part=core`,
@@ -285,9 +286,10 @@ export async function loadCampaignCorePayload(
 }
 
 export async function loadCampaignExtrasPayload(
-  campaignId: string
+  campaignId: string,
+  impersonatingCoachId?: string | null
 ): Promise<CampaignDetailExtrasPayload> {
-  const headers = await authHeaders();
+  const headers = await getCoachAuthHeaders(impersonatingCoachId);
   if (!headers) throw new Error("Sign in required.");
   const res = await fetch(
     `/api/coach/linkedin-outreach/campaigns/${encodeURIComponent(campaignId)}?part=extras`,

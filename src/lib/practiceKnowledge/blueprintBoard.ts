@@ -22,7 +22,7 @@ export const BOARD_COLUMNS: { id: BoardColumnId; label: string; hint: string }[]
   { id: "bca_todo", label: "BCA to do", hint: "Not started: BCA fills it in first, usually from the Blueprint Call." },
   { id: "in_progress", label: "In progress", hint: "We have everything we need. Ready to write: run Ava. Draft to check: read Ava's draft. Check before sending: the coach signed it off." },
   { id: "coach_review", label: "Coach review", hint: "Written and waiting on the coach to sign it off." },
-  { id: "done", label: "Done", hint: "Signed off, where a later change brings it back to review. Ideal Client is done once you release it." },
+  { id: "done", label: "Done", hint: "Signed off, where a later change brings it back to review. Ideal Client is done once you release it, About You once it's answered." },
 ];
 
 /** Where an In progress page is, for BCA only. */
@@ -55,11 +55,11 @@ export function progressOf(cards: Pick<BoardCard, "column" | "tag">[]): { points
   return { points, max, percent: max ? Math.round((points / max) * 100) : 0 };
 }
 
-/** The pages a coach works through: the overview and hidden groups left out. */
+/** The pages a coach works through: the overview, hidden groups and parked pages left out. */
 export function boardPages(): BlueprintLink[] {
   return BLUEPRINT_GROUPS.filter((group) => !group.hidden)
     .flatMap((group) => group.pages)
-    .filter((page) => page.slug !== "command");
+    .filter((page) => page.slug !== "command" && !page.parked);
 }
 
 export type BoardCard = {

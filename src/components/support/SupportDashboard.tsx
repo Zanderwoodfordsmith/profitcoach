@@ -31,7 +31,7 @@ import {
   type PeriodStats,
   type Pointer,
 } from "@/lib/support/dashboardStats";
-import { SUPPORT_TOPICS, supportTopicLabel } from "@/lib/support/ticketTopics";
+import { SUPPORT_TOPICS, supportTopicLabel } from "@/lib/support/supportTopics";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 /**

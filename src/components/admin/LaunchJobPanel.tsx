@@ -4,16 +4,19 @@ import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AvaHalo } from "@/components/ava/AvaHalo";
+import { LinkedInCampaignEditor } from "@/components/campaigns/LinkedInCampaignEditor";
 import { Blocks } from "@/components/practice/document/Blocks";
 import { StageCircle } from "@/components/practice/StageCircle";
 import { buttonClass } from "@/components/ui/Button";
 import { fieldClass } from "@/components/ui/Field";
+import { ActingOnCoach } from "@/contexts/ImpersonationContext";
 import type { ActivityItem, DraftSection, ProspectSearchDraft } from "@/lib/launch/jobActivity";
-import { launchJobSpec, type LaunchJob, type LaunchJobCoach, type LaunchJobId } from "@/lib/launch/jobs";
+import { connectHeld, launchJobSpec, type LaunchJob, type LaunchJobCoach, type LaunchJobId } from "@/lib/launch/jobs";
 import type { JobCampaign, JobDetail } from "@/lib/launch/jobsServer";
 import { blueprintPage } from "@/lib/practiceKnowledge/blueprint";
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
 import { formatSupportRelativeCompact } from "@/lib/support/tickets";
+import { wordDiff } from "@/lib/wordDiff";
 
 import { fetchDetail, JOB_LOOK, jobHeaders, keptDetail, type PickedJob } from "./launchJobsShared";
 
@@ -91,9 +94,9 @@ export function LaunchJobPanel({
   const items = detail?.items ?? [];
   const openItems = items.filter((i) => i.status === "open");
   const draft = openItems.find((i) => i.kind === "draft" && (i.payload.sections ?? []).some(mine));
-  const answers = spec.id === "existing" ? undefined : openItems.find((i) => i.kind === "answers");
+  const answers = openItems.find((i) => i.kind === "answers");
   const searches = openItems.find((i) => i.kind === "searches");
-  const message = spec.id === "existing" ? undefined : openItems.find((i) => i.kind === "message");
+  const message = openItems.find((i) => i.kind === "message");
   const toRead = [draft, answers, searches].filter((i): i is ActivityItem => Boolean(i));
   const past = items.filter((i) => i.status !== "open" && i.kind !== "draft" && i.kind !== "searches" && i.kind !== "answers");
   // BCA's last comment and what came of it, until it's agreed.
@@ -107,9 +110,14 @@ export function LaunchJobPanel({
   const campaigns = detail?.campaigns ?? [];
   // Agreed words only ever go into one that's never been switched on.
   const drafts = campaigns.filter((c) => c.status === "draft");
-  const choosing = Boolean(toRead.length) && job.id === "connect";
+  // Ava hasn't written it: there's nothing to agree until the coach's result is in.
+  const held = job.id === "connect" && connectHeld(draft?.payload.sections ?? []);
+  const choosing = Boolean(toRead.length) && job.id === "connect" && !held;
   const campaignId = campaign ?? (choosing ? drafts : campaigns)[0]?.id ?? "new";
   const shownCampaign = campaigns.find((c) => c.id === campaignId);
+  // The words are in this campaign, and it has never been on: the real one is here to read and change.
+  const placed = Boolean(shownCampaign) && draft?.payload.campaign === shownCampaign?.id;
+  const real = job.id === "connect" && shownCampaign?.status === "draft" && (placed || !toRead.length) ? shownCampaign : null;
   const telling = Boolean(message) && !toRead.length && !working && !change;
   const page = spec.page ? blueprintPage(spec.page) : null;
   const asCoach = (path: string) => `${path}?impersonate=${encodeURIComponent(coach.coach_id)}`;
@@ -211,11 +219,12 @@ export function LaunchJobPanel({
             <p className="text-sm text-slate-500">{error ?? "Loading…"}</p>
           ) : (
             <>
-              {spec.id === "connect" || spec.id === "existing" || spec.id === "go-live" ? (
+              {spec.id === "connect" || spec.id === "go-live" ? (
                 <CampaignStrip
                   campaigns={choosing ? drafts : campaigns}
                   campaign={shownCampaign}
                   choosing={choosing}
+                  placed={choosing && placed}
                   onPick={setCampaign}
                   href={shownCampaign ? asCoach(`/coach/campaigns/${encodeURIComponent(shownCampaign.id)}`) : null}
                 />
@@ -225,11 +234,29 @@ export function LaunchJobPanel({
                 <History items={earlier ? history : talk.length ? [] : history.slice(-3)} first={first} hidden={earlier ? 0 : talk.length ? history.length : Math.max(0, history.length - 3)} onMore={() => setEarlier(true)} />
               ) : null}
 
-              {talk.length || working ? <LastComment talk={talk} asking={working ? job.note : null} changed={changed} /> : null}
+              {talk.length || working ? <LastComment
+                  talk={talk}
+                  asking={working ? job.note : null}
+                  changed={changed}
+                  swaps={
+                    real && draft
+                      ? (draft.payload.was ?? []).flatMap((w) => {
+                          const now = (draft.payload.sections ?? []).filter(mine).flatMap((s) => s.blocks).find((b) => b.type === "message" && b.label === w.label);
+                          return now?.type === "message" && now.body !== w.body ? [{ label: w.label, was: w.body, now: now.body }] : [];
+                        })
+                      : []
+                  }
+                /> : null}
 
               {answers ? <Boxes item={answers} first={first} disabled={Boolean(busy) || working} onSave={(path, value) => act("Saving your words…", { action: "edit_answer", id: answers.id, path, text: value })} /> : null}
               {searches ? <Lists searches={searches.payload.searches ?? []} thinking={searches.payload.thinking} note={searches.body} ticks={ticks} disabled={Boolean(busy) || working} onTick={(id, on) => setTicks((t) => ({ ...t, [id]: on }))} /> : null}
-              {draft ? (
+              {real ? (
+                <div inert={working || undefined} className={working ? "opacity-60" : undefined}>
+                  <ActingOnCoach coachId={coach.coach_id}>
+                    <LinkedInCampaignEditor key={real.id} words={{ campaignId: real.id, version: (draft?.payload.sections ?? []).find(mine)?.drafted_at ?? "" }} />
+                  </ActingOnCoach>
+                </div>
+              ) : draft ? (
                 <div className="bp-doc @container space-y-8">
                   {draft.payload.failed?.length ? <p className="text-sm text-rose-700">Ava couldn&rsquo;t write: {draft.payload.failed.join(", ")}.</p> : null}
                   {(draft.payload.sections ?? []).filter(mine).map((section) => (
@@ -243,7 +270,7 @@ export function LaunchJobPanel({
 
               {!toRead.length && !message ? <NothingWaiting coach={coach} job={job} first={first} agreed={shownCampaign?.messages.length ? undefined : agreed} mine={mine} busy={Boolean(busy)} onStart={() => void hand("start")} canStart={Boolean(spec.scope)} /> : null}
 
-              {!toRead.length && shownCampaign?.messages.length ? (
+              {!real && !toRead.length && shownCampaign?.messages.length ? (
                 <div className={`bp-doc @container ${message ? "" : "mt-5"}`}>
                   <Sequence blocks={shownCampaign.messages.map((m): BlueprintBlock => ({ type: "message", ...m }))} />
                 </div>
@@ -251,8 +278,8 @@ export function LaunchJobPanel({
 
               {page && !shownCampaign ? (
                 <p className="mt-6">
-                  <a href={asCoach(page.href ?? `/coach/blueprint/${page.slug}`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0c5290] hover:underline">
-                    Open it in {first}&rsquo;s Blueprint
+                  <a href={asCoach(page.href)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0c5290] hover:underline">
+                    {page.inApp ? `Open ${first}’s ${page.slug === "lists" ? "Contacts" : "Campaigns"}` : `Open it in ${first}’s Blueprint`}
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
                   </a>
                 </p>
@@ -300,7 +327,7 @@ export function LaunchJobPanel({
                     }
                   }}
                   aria-label="Tell Ava what to change"
-                  placeholder={toRead.length ? "Tell Ava what to change…" : "Ask Ava for something on this one…"}
+                  placeholder={held ? `Tell Ava ${first}’s result and she writes the campaign…` : toRead.length ? "Tell Ava what to change…" : "Ask Ava for something on this one…"}
                   className={fieldClass("textarea", "normal", "resize-none")}
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -308,7 +335,7 @@ export function LaunchJobPanel({
                   <button type="button" disabled={Boolean(busy) || !text.trim()} onClick={() => void hand("reply")} className={buttonClass(toRead.length && !text.trim() ? "second" : "main", "small")}>
                     Send to Ava
                   </button>
-                  {toRead.length ? (
+                  {toRead.length && !held ? (
                     <button
                       type="button"
                       disabled={Boolean(busy) || Boolean(text.trim())}
@@ -330,13 +357,13 @@ export function LaunchJobPanel({
 }
 
 const GOOD_HINT: Partial<Record<LaunchJobId, string>> = {
-  connect: "Goes into their Blueprint and into Get Calls, switched off. Nothing is sent.",
+  connect: "The coach can see the campaign, still switched off. Nothing is sent.",
   linkedin: "Goes into their LinkedIn page for them to copy across. Nothing is sent.",
   lists: "Starts importing the ticked lists into their Prospects.",
 };
 
 /** BCA's last comment and what Ava did about it: the first thing to see when a job comes back. */
-function LastComment({ talk, asking, changed }: { talk: ActivityItem[]; asking: string | null; changed: number }) {
+function LastComment({ talk, asking, changed, swaps }: { talk: ActivityItem[]; asking: string | null; changed: number; /** Shown here when the words below are the campaign's own editor. */ swaps: { label: string; was: string; now: string }[] }) {
   const working = asking !== null;
   const [note, ...rest] = talk;
   // The board knows the new comment before the history here has it. It quotes BCA's words, cut short when long.
@@ -365,6 +392,18 @@ function LastComment({ talk, asking, changed }: { talk: ActivityItem[]; asking: 
       ) : null}
       {nothing ? <p className="font-medium text-amber-900">Nothing has changed yet. Answer her below.</p> : null}
       {!working && changed ? <p className="text-slate-600">{changed === 1 ? "1 message changed" : `${changed} messages changed`}: new words in green, old ones crossed out.</p> : null}
+      {working
+        ? null
+        : swaps.map((s) => (
+            <div key={s.label} className="rounded-md bg-white px-3 py-2 ring-1 ring-inset ring-emerald-200">
+              <p className="font-semibold text-slate-900">{s.label}</p>
+              <p className="whitespace-pre-wrap text-slate-800">
+                {wordDiff(s.was, s.now).map((part, i) =>
+                  part.kind === "same" ? part.text : part.kind === "new" ? <ins key={i} className="rounded-sm bg-emerald-100 text-emerald-950 no-underline">{part.text}</ins> : <del key={i} className="text-slate-500">{part.text}</del>
+                )}
+              </p>
+            </div>
+          ))}
     </div>
   );
 }
@@ -405,20 +444,23 @@ function CampaignStrip({
   campaigns,
   campaign,
   choosing,
+  placed,
   onPick,
   href,
 }: {
   campaigns: JobCampaign[];
   campaign?: JobCampaign;
-  /** The words aren't in a campaign yet: pick where Good puts them. */
+  /** Not agreed yet: BCA can still pick where the words go. */
   choosing: boolean;
+  /** The words being read are already in this campaign. */
+  placed: boolean;
   onPick: (id: string) => void;
   href: string | null;
 }) {
   if (!campaigns.length && !choosing) return null;
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
-      <span className="text-sm text-slate-600">{choosing ? "Good puts this into" : "Campaign"}</span>
+      <span className="text-sm text-slate-600">{placed ? "These words are in" : choosing ? "Good puts this into" : "Campaign"}</span>
       {choosing || campaigns.length > 1 ? (
         <select aria-label="Campaign" value={campaign?.id ?? "new"} onChange={(e) => onPick(e.target.value)} className={fieldClass("select", "small", "min-w-0 max-w-[14rem]")}>
           {campaigns.map((c) => (
@@ -432,7 +474,7 @@ function CampaignStrip({
         <span className="min-w-0 truncate text-sm font-semibold text-slate-900">{campaign?.name}</span>
       )}
       <span className="flex-1 whitespace-nowrap text-sm text-slate-600">
-        {campaign ? `${CAMPAIGN_STATUS[campaign.status] ?? campaign.status} · ${campaign.people ? `${campaign.people.toLocaleString("en-GB")} people` : "nobody in it yet"}` : "Made when you press Good, switched off"}
+        {campaign ? `${CAMPAIGN_STATUS[campaign.status] ?? campaign.status}${campaign.hidden ? ", hidden from the coach until Good" : ""} · ${campaign.people ? `${campaign.people.toLocaleString("en-GB")} people` : "nobody in it yet"}` : "Made when you press Good, switched off"}
       </span>
       {href ? (
         <a href={href} target="_blank" rel="noopener noreferrer" className={buttonClass("second", "small")}>

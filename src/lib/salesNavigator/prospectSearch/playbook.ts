@@ -100,6 +100,7 @@ Most coaches should NOT start here.
 Plan, count, then look again. Size decides the order and what stays:
 - Under 300 people is too small for an automated campaign on its own and must never be the first list. Widen it (take the industry off a company-name list; add the words firms really use in their names) or combine it with a similar list that takes the same message. If neither works, keep it low in the order: a small, specific list is still fine for a one-off campaign. Drop only lists off the market.
 - Big is fine: never split a list for size (the import handles 2,500+).
+- Over 3,000 people: take 1–10 staff off and count again, so the coach targets slightly bigger firms (Zander, 7 Dec). Around 2,500 is ideal. Keep 1–10 only if taking it off leaves under 1,000.
 - Aim for 500+ a list where the market allows; biggest, cleanest lists first, because the first list is the one the coach starts with.
 - Quality before import: check 10 people spread across page 1 of each search and label each Good, OK or Bad (Good: owner or boss of a real firm in the market; OK: probably, but unclear; Bad: a shop, wholesaler, agency, consultant, side project or outside the market). Rank lists by good people = size × share that are Good or OK, so a big, clean list goes first and a noisy one drops down.
 

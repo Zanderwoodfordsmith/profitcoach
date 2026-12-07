@@ -35,10 +35,10 @@ describe("section workflow", () => {
   });
 
   it("asks the coach to review a written section, then treats a later edit as changed", () => {
-    const ref = sectionByKey("voice:sound")!;
+    const ref = sectionByKey("sales:script")!;
     const written = row({
       built_sections: {
-        "voice:sound": { blocks: [{ type: "lede", text: "Direct" }], generated_at: "2026-03-01T00:00:00.000Z", model: "m" },
+        "sales:script": { blocks: [{ type: "lede", text: "Direct" }], generated_at: "2026-03-01T00:00:00.000Z", model: "m" },
       },
     });
     assert.deepEqual(
@@ -46,11 +46,11 @@ describe("section workflow", () => {
       { status: "review", owner: "coach" }
     );
 
-    written.payload.review.approved_sections = sourced({ "voice:sound": "2026-03-02T00:00:00.000Z" }, "coach_edit");
+    written.payload.review.approved_sections = sourced({ "sales:script": "2026-03-02T00:00:00.000Z" }, "coach_edit");
     assert.equal(sectionWorkflow(ref, written).status, "done");
 
-    written.built_sections["voice:sound"] = {
-      ...written.built_sections["voice:sound"],
+    written.built_sections["sales:script"] = {
+      ...written.built_sections["sales:script"],
       edited_at: "2026-03-03T00:00:00.000Z",
     };
     const again = sectionWorkflow(ref, written);
@@ -79,7 +79,7 @@ describe("section workflow", () => {
     assert.equal(sectionWorkflow(ref, written).status, "review");
   });
 
-  it("holds campaign messaging for BCA after the coach signs off", () => {
+  it("is done once the coach signs off their campaign", () => {
     const ref = sectionByKey("campaigns:messaging")!;
     const sample = row({
       payload: emptyPracticePayload(),
@@ -87,12 +87,8 @@ describe("section workflow", () => {
         "campaigns:messaging": { blocks: [{ type: "lede", text: "Hi" }], generated_at: "2026-03-01T00:00:00.000Z", model: "m" },
       },
     });
+    assert.equal(sectionWorkflow(ref, sample).status, "review");
     sample.payload.review.approved_sections = sourced({ "campaigns:messaging": "2026-03-02T00:00:00.000Z" }, "coach_edit");
-    assert.deepEqual(
-      { status: sectionWorkflow(ref, sample).status, owner: sectionWorkflow(ref, sample).owner },
-      { status: "review", owner: "bca" }
-    );
-    sample.payload.review.bca_approved_sections = sourced({ "campaigns:messaging": "2026-03-04T00:00:00.000Z" }, "admin");
     assert.equal(sectionWorkflow(ref, sample).status, "done");
   });
 
@@ -112,28 +108,32 @@ describe("section workflow", () => {
     assert.equal(work.owner, "bca");
   });
 
-  it("starts imported facts in Review and missing facts in To do", () => {
+  it("counts About You as Done once it is answered, whoever filled it in, and keeps it Done after an edit", () => {
     const ref = sectionByKey("story:experience")!;
     assert.equal(sectionWorkflow(ref, row()).status, "todo");
     assert.equal(sectionWorkflow(ref, row()).owner, "coach");
 
     const payload = emptyPracticePayload();
     payload.market.roles_held = sourced(["Managing Director"], "linkedin", "2026-02-01T00:00:00.000Z");
+    assert.equal(sectionWorkflow(ref, row({ payload })).status, "todo");
     payload.market.industries_worked = sourced(["Building services"], "linkedin", "2026-02-01T00:00:00.000Z");
-    const filled = sectionWorkflow(ref, row({ payload }));
-    assert.equal(filled.status, "review");
-    assert.equal(filled.owner, "coach");
-
-    payload.review.approved_sections = sourced({ "story:experience": "2026-02-02T00:00:00.000Z" }, "coach_edit");
     assert.equal(sectionWorkflow(ref, row({ payload })).status, "done");
 
+    payload.review.approved_sections = sourced({ "story:experience": "2026-02-02T00:00:00.000Z" }, "coach_edit");
     payload.market.roles_held = sourced(["Finance Director"], "coach_edit", "2026-02-03T00:00:00.000Z");
-    const changed = sectionWorkflow(ref, row({ payload }));
-    assert.equal(changed.status, "review");
-    assert.deepEqual(changed.changedFields, ["market.roles_held"]);
+    assert.equal(sectionWorkflow(ref, row({ payload })).status, "done");
+
+    // Set to Review or In progress by hand before 7 Dec: no longer counts.
+    for (const old of ["review", "progress"]) {
+      payload.review.section_status = sourced({ "story:experience": `${old}|2026-02-04T00:00:00.000Z` }, "admin");
+      assert.equal(sectionWorkflow(ref, row({ payload })).status, "done");
+    }
+    // BCA can still ask the coach for more.
+    payload.review.section_status = sourced({ "story:experience": "coach|2026-02-04T00:00:00.000Z" }, "admin");
+    assert.equal(sectionWorkflow(ref, row({ payload })).askedCoach, true);
   });
 
-  it("treats the coach's own answers as Done until they change them", () => {
+  it("treats the coach's own answers as Done", () => {
     const ref = sectionByKey("story:problems")!;
     const payload = emptyPracticePayload();
     payload.proof.problems_asked = sourced(["Cash is tight"], "interview", "2026-01-01T00:00:00.000Z");
@@ -149,7 +149,7 @@ describe("section workflow", () => {
     assert.equal(sectionWorkflow(ref, row({ payload })).status, "todo");
 
     payload.market.roles_held = sourced(["Finance Director"], "coach_edit", "2026-02-03T00:00:00.000Z");
-    assert.equal(sectionWorkflow(ref, row({ payload })).status, "review");
+    assert.equal(sectionWorkflow(ref, row({ payload })).status, "done");
   });
 
   it("stamps the first complete answer, and leaves an older stamp when it is edited", () => {

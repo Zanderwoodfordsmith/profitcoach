@@ -28,9 +28,17 @@ Career proof, when the results are from their career or past businesses:
 > Hi {first_name}, I see you run {their_business}.
 > Are you looking to [main desire]? I ask because during my [X] years as [role] at [Company] I used a simple system to [before → after] in under [timeframe] by [the thing they think they need]. Is this of interest?
 
-Tribe note, when there is no real result yet, or the list shares a group (a region, a role, a moment):
+Tribe note, when the list shares a group (a region, a role, a moment). Never a way round having no commercial achievement:
 
 > Hi {first_name}, I see you run a business in [region]. I'm connecting with owners here who [want what they want, in their words]. Is that you?
+
+## Is there enough to send?
+
+Check this before you write a word (7 Dec 2026, Zander). A Connect campaign needs one **commercial achievement** from the coach's record: their own business, their career or a client. Sales, profit, margin, costs, customers or what the business was worth, with where it started and where it got to. Figures are best. "From a loss to a profit" counts without them.
+
+These are not commercial achievements on their own: "from a start-up to a market leader", starting or selling a firm with no figures, years of experience, job titles, awards, or what they say they're good at.
+
+**None in the record? Don't write the campaign.** No tribe note in its place, and no big claim in words. Say it isn't ready and ask the coach for what's missing: what they ran, the figure before and after, how long it took, and what they did to get there.
 
 ## No blanks, ever
 
@@ -39,17 +47,18 @@ Every message is ready to send as written (7 Dec 2026, Zander). Nothing in [squa
 When the record has no figure for the best result, don't leave a hole. In this order:
 1. **Use another real result** that has its figures, if it's as close to their world and their size.
 2. **Say the same result in words**, as a before and after they can picture. Look in their LinkedIn roles as well as their answers:
-   - "I used a simple system to take a joinery firm from a start-up to a market leader, then sell it by…"
    - "as MD of an engineering firm I used a simple system to go from a loss to a steady profit in 12 months by…"
    - "as MD of a £40M haulage group I used a simple system to go from a loss to a profit in under 2 years by…"
 3. **Leave out the timeframe** when the record doesn't give one. Leave out a figure whose unit isn't clear ("0 to 400,000" of what?).
-4. **Use the tribe note** only when the record has no real result of any kind.
+4. **No commercial achievement at all?** Stop: "Is there enough to send?" above.
 
 The "by" part has to be true too. When the record doesn't say how they did that result, use what they say they're good at or did in that role, in an owner's words. Take it from their own answers, calls or LinkedIn. Pain points, the walkthrough and "Why you" were written by us, so they show how an owner talks, not what this coach did.
 
 Never borrow a "by" part or a result from the examples here ("winning bigger accounts") unless this coach's own record says it.
 
 **A discreet coach is still employed**, so don't name the firm they're at now: "my own security firm", not its name.
+
+**Their own firm still gets the role first** (7 Dec 2026, Zander): "I ask because, as MD of my own security firm, I used a simple system to…", not "I used a simple system to grow my own security firm…".
 
 If one figure would make the note clearly stronger, say so once, in a callout after the last message: "Worth asking [coach]: …", with the one question. The campaign must not depend on the answer.
 

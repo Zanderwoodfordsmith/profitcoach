@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import {
-  BLUEPRINT_GROUPS,
+  BLUEPRINT_MENU,
   sectionKey,
   type BlueprintLink,
 } from "@/lib/practiceKnowledge/blueprint";
@@ -135,7 +135,7 @@ export function BlueprintHome() {
   const [view, setView] = useHomeView();
   if (!knowledge || !payload) return null;
   const row = { ...knowledge, payload, linkedin_profile: linkedinProfile };
-  const groups = BLUEPRINT_GROUPS.map((group) => ({
+  const groups = BLUEPRINT_MENU.map((group) => ({
     ...group,
     pages: group.pages.filter((page) => page.slug !== "command"),
   })).filter((group) => group.pages.length > 0);

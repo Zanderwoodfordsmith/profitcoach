@@ -60,7 +60,7 @@ export type FieldSpec = {
    */
   /** A pounds amount: digits only, shown with £, stored like "£12,000". */
   money?: boolean;
-  widget?: "phone" | "whatsapp" | "timezone" | "hours" | "email" | "tone" | "style" | "switch" | "birthday";
+  widget?: "phone" | "whatsapp" | "timezone" | "email" | "tone" | "style" | "switch" | "birthday";
   /** Only shown when another answer is one of these values, e.g. guarantee terms once there is a guarantee. */
   showIf?: { path: FieldSpec["path"]; in: string[] };
   /** Columns for a rows field. Each row stores these keys, plus an id. */
@@ -180,8 +180,13 @@ export type BlueprintLink = {
   sections: BlueprintSection[];
   /** The how-to for this page, in the Classroom. Linked, not copied. */
   learn?: ClassroomLink[];
-  /** Where this page's work runs in the app, linked beside the title. */
-  open?: { href: string; label: string };
+  /**
+   * Not a page in the Blueprint (Zander, 7 Dec): coaches and BCA use the real one, at `href`.
+   * Kept in the data for what Ava writes, its status and its old chat.
+   */
+  inApp?: true;
+  /** Nobody is asked to write or check it: off the boards and out of what's waiting. Saved text is kept. */
+  parked?: true;
 };
 
 const CLASSROOM = "/coach/academy/classroom";
@@ -558,15 +563,14 @@ const GROUPS: BlueprintGroup[] = [
             ],
           },
           {
+            // 7 Dec: no longer asked. Coaches set their hours in Calls → Calendar settings.
             id: "calls",
             key: "setup:calls",
             title: "When you take calls",
             source: "from_you",
-            about: "The hours on your booking page. This is the same calendar as Calls, so you set it once.",
-            from: ["Your booking calendar"],
-            feeds: "Booking page calendar",
+            face: "stored",
             fields: [
-              { path: "working_times.prospect_call_hours", label: "Hours", kind: "text", required: true, widget: "hours", help: "Tick the days and set the times. Saving here updates Calls." },
+              { path: "working_times.prospect_call_hours", label: "Hours", kind: "text" },
             ],
           },
           {
@@ -733,11 +737,11 @@ const GROUPS: BlueprintGroup[] = [
         ],
       },
       {
-        // Its own view, not sections (job 248, 21 Nov): Ava's list plan, how each list searches, and what came in.
+        // The lists, and how we found them, are in Contacts.
         slug: "lists",
         title: "Prospect lists",
-        href: "/coach/blueprint/lists",
-        open: { href: "/coach/contacts", label: "Open Contacts" },
+        href: "/coach/contacts",
+        inApp: true,
         heading: "Who we reach out to",
         summary: "The lists of owners your campaigns go to: who is on each one, how we found them on LinkedIn, and how many came in.",
         short: "Who your campaigns go to, and how we found them.",
@@ -746,11 +750,10 @@ const GROUPS: BlueprintGroup[] = [
       {
         slug: "campaigns",
         title: "Campaigns",
-        href: "/coach/blueprint/campaigns",
-        open: { href: "/coach/campaigns", label: "Open Campaigns" },
+        href: "/coach/campaigns",
+        inApp: true,
         heading: "Create a repeatable flow of conversations",
-        // Job 331 (3 Dec): coaches see the four campaigns (FOUR_CAMPAIGNS) and a link to Campaigns.
-        // The sections below stay: Ava's campaign writers use them, and BCA checks the drafts here.
+        // The sections below are for Ava's campaign writers. BCA checks the words on the coach's Launch tab.
         summary: "The four campaigns that start conversations with owners, whether each one is on, and what each needs from you. They run in Campaigns.",
         short: "The four campaigns, and what each needs from you.",
         sections: [
@@ -767,9 +770,11 @@ const GROUPS: BlueprintGroup[] = [
             link: { href: "/coach/campaigns", label: "Open your campaigns" },
           },
           {
+            // Not one of the four campaigns (28 Nov), so nothing waits on it.
             id: "conversation",
             title: "Existing connections",
             source: "we_build",
+            face: "stored",
             about: "For people you're already connected with on LinkedIn but have never spoken to. Four short messages that start a chat and offer the free BOSS Score.",
             from: ["Pain points", "Commercial achievements", "Your voice"],
             feeds: "Get Calls message campaign",
@@ -781,6 +786,7 @@ const GROUPS: BlueprintGroup[] = [
             id: "reactivation",
             title: "Reactivation campaign",
             source: "we_build",
+            face: "stored",
             about: "For people you already know: past colleagues, old contacts, and anyone who connected or replied before and went quiet. Up to three short messages that restart the conversation.",
             from: ["Experience", "Commercial achievements", "Short bio", "Your voice"],
             feeds: "Get Calls reactivation campaign",
@@ -791,9 +797,12 @@ const GROUPS: BlueprintGroup[] = [
         ],
       },
       {
+        // Posts and the newsletter are in Get Calls. The sections are kept for Ava's writers and what's already saved.
         slug: "content",
         title: "Content",
-        href: "/coach/blueprint/content",
+        href: "/coach/content",
+        inApp: true,
+        parked: true,
         heading: "Stay in front of your network between campaigns",
         summary: "What your newsletter is called, who it is for and where it sends people, then your post pillars. The issues themselves live in Get Calls, under Newsletter.",
         short: "Your newsletter, and what you post about.",
@@ -802,6 +811,7 @@ const GROUPS: BlueprintGroup[] = [
             id: "info",
             title: "Newsletter",
             source: "from_you",
+            face: "stored",
             layout: "inline",
             about: "The name, who it is for, what it promises, how often it goes out, and the call to action. Every issue uses these.",
             link: { href: "/coach/newsletters", label: "Open your newsletter" },
@@ -841,6 +851,7 @@ const GROUPS: BlueprintGroup[] = [
             key: "content:posts",
             title: "Posts",
             source: "we_build",
+            face: "stored",
             about: "Content pillars, twelve post ideas, and two posts ready to go.",
             from: ["Story and proof", "Pain points", "Your voice"],
             feeds: "LinkedIn posts",
@@ -1158,9 +1169,12 @@ const GROUPS: BlueprintGroup[] = [
         ],
       },
       {
+        // Off for now (Zander, 7 Dec). Saved pitches are kept: the sales call scripts read them.
         slug: "sales",
         title: "Personalised Pitch",
-        href: "/coach/blueprint/sales",
+        href: "/coach/scripts",
+        inApp: true,
+        parked: true,
         heading: "Know exactly what to say when a prospect is interested",
         summary: "The Profit System pitch in your words: learn it once, then tailor it to each owner's number-one problem.",
         short: "Your pitch in your words, tailored to each owner.",
@@ -1174,6 +1188,7 @@ const GROUPS: BlueprintGroup[] = [
             id: "script",
             title: "Your personalised pitch",
             source: "we_build",
+            face: "stored",
             about: "What to say on the sales call, from the opening to the price and close, with your clients' objections answered. Ava can tailor it to each prospect before a call.",
             from: ["BCA sales conversation", "Your avatar", "Pain points", "Your offer"],
             feeds: "Your sales calls",
@@ -1229,6 +1244,9 @@ for (const group of GROUPS) {
 
 export const BLUEPRINT_GROUPS: BlueprintGroup[] = GROUPS.filter((group) => !group.hidden);
 
+/** What people see as the Blueprint: the pages that are really in it. */
+export const BLUEPRINT_MENU: BlueprintGroup[] = BLUEPRINT_GROUPS.map((group) => ({ ...group, pages: group.pages.filter((page) => !page.inApp) })).filter((group) => group.pages.length > 0);
+
 export const BLUEPRINT_PAGES = BLUEPRINT_GROUPS.flatMap((group) => group.pages);
 
 /** The stored key for a section: "page:id", or its own key if it moved page. */
@@ -1238,6 +1256,11 @@ export function sectionKey(page: Pick<BlueprintLink, "slug">, section: Pick<Blue
 
 export function blueprintPage(slug: string): BlueprintLink | null {
   return BLUEPRINT_PAGES.find((page) => page.slug === slug) ?? null;
+}
+
+/** Waiting work on a parked page ("page:content"): kept, but nobody is asked to check it. */
+export function parkedJob(jobKey: string): boolean {
+  return jobKey.startsWith("page:") && Boolean(blueprintPage(jobKey.slice(5))?.parked);
 }
 
 export type SectionRef = { group: BlueprintGroup; page: BlueprintLink; section: BlueprintSection; key: string };
@@ -1427,7 +1450,7 @@ export function commandCenter(row: PracticeKnowledgeRow): CommandCenterModel {
   } else if (row.status === "ready_to_build" || row.status === "building") {
     lead = "You are preparing to launch your first campaign.";
     detail = "Your Blueprint is the source. BCA builds LinkedIn, the campaign, follow-ups, and nurture from it.";
-    action = { label: "See what is being built", href: "/coach/blueprint/campaigns" };
+    action = { label: "See what is being built", href: "/coach/campaigns" };
     building = "LinkedIn, the first campaign, follow-ups, and nurture are queued.";
     milestone = "First campaign";
   } else {

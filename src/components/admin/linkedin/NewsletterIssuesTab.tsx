@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -1099,7 +1098,6 @@ export function NewsletterIssuesTab({
   getHeaders,
   openIssueId,
   onOpenIssue,
-  blueprintHref,
   onDraftSaved,
 }: {
   history: LinkedInHistoryPayload | null;
@@ -1111,7 +1109,6 @@ export function NewsletterIssuesTab({
   openIssueId: string | null;
   onOpenIssue: (id: string | null) => void;
   /** Where the newsletter's name and call to action are set. Hidden when null. */
-  blueprintHref: string | null;
   /** A draft was edited: fetch the list again so it shows the new text. Also turns on "New issue". */
   onDraftSaved?: () => void | Promise<void>;
 }) {
@@ -1272,12 +1269,6 @@ export function NewsletterIssuesTab({
         <div className="border-b border-[var(--app-subnav-rule)] px-6 py-4">
           <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
           {facts.length ? <p className="mt-0.5 text-xs tabular-nums text-slate-500">{facts.join(" · ")}</p> : null}
-          {blueprintHref ? (
-            <Link href={blueprintHref} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[var(--bp-blue)] hover:underline">
-              Name and call to action
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
-          ) : null}
           {onDraftSaved ? (
             <>
               <button type="button" onClick={() => void newIssue()} disabled={creating} className={buttonClass("second", "small", "mt-3 w-full")}>

@@ -68,7 +68,7 @@ export function adminChatLinkFor(row: {
   const path = linked?.path ?? (row.context_path?.startsWith("/coach/") ? row.context_path : null) ?? contextPath(row.page_path);
   if (!path) return null;
   const [bare, query] = path.split("?");
-  const blueprint = BLUEPRINT_PAGES.find((p) => p.href === bare);
+  const blueprint = BLUEPRINT_PAGES.find((p) => !p.inApp && p.href === bare);
   const label = linked?.button ?? (blueprint ? `Open ${blueprint.title} page` : "Open that page");
   const coach = encodeURIComponent(row.created_by);
   if (bare === "/coach/blueprint" || bare.startsWith("/coach/blueprint/")) {

@@ -30,6 +30,7 @@ export async function POST(request: Request) {
     message?: unknown;
     actionId?: unknown;
     screenPath?: unknown;
+    spoken?: unknown;
   };
   const screenPath =
     typeof body.screenPath === "string" && body.screenPath.startsWith("/")
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
         }
       };
       try {
-        await runAgentTurn({ actor, chat: turnChat, input, screenPath, emit });
+        await runAgentTurn({ actor, chat: turnChat, input, screenPath, spoken: body.spoken === true, emit });
       } finally {
         open = false;
         try {

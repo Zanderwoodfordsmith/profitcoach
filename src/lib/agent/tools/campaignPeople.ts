@@ -54,7 +54,7 @@ function names(rows: LeadRow[], max = 8): string {
 /** Lead ids that really belong to this coach's campaign, with their rows. */
 async function ownedLeads(input: AgentToolInput, ctx: AgentToolContext) {
   const coach = coachOf(ctx);
-  const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+  const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
   const ids = uuidList(input, "lead_ids");
   if (!ids.length) throw new AgentToolError("Pass lead ids from list_campaign_people.");
   const rows = await loadLeads(coach.id, campaign.id, ids);
@@ -64,7 +64,7 @@ async function ownedLeads(input: AgentToolInput, ctx: AgentToolContext) {
 
 async function addListGate(input: AgentToolInput, ctx: AgentToolContext): Promise<GateDecision> {
   const coach = coachOf(ctx);
-  const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+  const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
   const listId = str(input, "list_id");
   if (!isLeadListUuid(listId)) return { error: "Use a list id from list_lists." };
   const list = await loadOwnedLeadList(coach.id, listId);
@@ -144,7 +144,7 @@ export const campaignPeopleTools: AgentToolDef[] = [
     },
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
-      const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+      const campaign = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
       const search = str(input, "search");
       const status = str(input, "status").toLowerCase();
       const limit = Math.min(100, Math.max(1, num(input, "limit") ?? 25));

@@ -10,6 +10,7 @@ import { constraintTools } from "./constraint";
 import { coreTools } from "./core";
 import { escalateTools } from "./escalate";
 import { guideTools } from "./guide";
+import { launchTools } from "./launches";
 import { listTools } from "./lists";
 import { messagingTools } from "./messaging";
 import { onboardingTools } from "./onboarding";
@@ -31,6 +32,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   ...blueprintAvaTools,
   ...onboardingTools,
   ...pageActivityTools,
+  ...launchTools,
   ...escalateTools,
   ...guideTools,
 ];

@@ -167,7 +167,7 @@ const BLUEPRINT_BASE: Record<HubPrefix, string> = {
 };
 
 /** Keep in sync with `coachClientsTabItems` hrefs. */
-const KEEP_CLIENTS_TABS = ["clients", "boss-pro", "playbooks", "profit-levers"];
+const KEEP_CLIENTS_TABS = ["clients", "boss-pro", "playbooks", "profit-levers", "simulator"];
 
 const TOOLS_HUB_STORAGE_PREFIX: Record<RememberedToolsHub, string> = {
   blueprint: "pc-blueprint-last-page",
@@ -198,6 +198,8 @@ export function toolsHubPageForPathname(
     if (path === base) return base;
     if (!path.startsWith(`${base}/`)) return null;
     const slug = path.slice(base.length + 1).split("/")[0] ?? "";
+    // These left the Blueprint (7 Dec): never come back to one of them.
+    if (["lists", "campaigns", "content", "sales"].includes(slug)) return null;
     return /^[a-z0-9-]+$/.test(slug) ? `${base}/${slug}` : null;
   }
   if (hub === "academy") {

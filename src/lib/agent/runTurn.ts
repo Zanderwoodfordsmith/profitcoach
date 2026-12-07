@@ -14,6 +14,7 @@ import { refreshAgentContextOverrides } from "./agentOverrides";
 import { coachCard } from "./coachCard";
 import { loadAgentCoach } from "./coaches";
 import { addUsage, emptyTally, logAiUsage, type UsageTally } from "@/lib/ai/usageLog";
+import { launchScreenLines } from "./launchScreen";
 import { bcaPageWork, blueprintPageFromPath } from "./pageWork";
 
 import {
@@ -35,6 +36,7 @@ import {
 } from "./model";
 import { anthropicToolsForMode, getAgentTool, toolAllowedForActor } from "./tools";
 import { OPEN_CAPABILITY_TOOL } from "./tools/core";
+import { warmLaunchBoard } from "./tools/launches";
 import { AgentToolError } from "./tools/util";
 import type {
   AgentActionView,
@@ -79,7 +81,7 @@ function systemPrompt(mode: AgentChatRow["mode"], limited: boolean): string {
   const voice = raw ? parseFrontmatter(raw).body : null;
   // Help centre answers (job 211): how the app works, in the words coaches read on Support → Help.
   const help = `# Help centre answers\nWhen the coach asks how something in the app works, or where to find something, answer from these. Keep the link in the answer so they can open the page.\n\n${helpAnswersAsMarkdown()}`;
-  return [loadIdentity(), ...(voice ? [voice] : []), loadRouter(), help, session].join("\n\n---\n\n");
+  return [loadIdentity(), ...(voice ? [voice] : []), loadRouter(mode), help, session].join("\n\n---\n\n");
 }
 
 /** "Offer (offer)" when the page open is a Blueprint page, coach or admin view. */
@@ -169,6 +171,13 @@ async function writeTitle(
   }
 }
 
+/** They pressed Talk: the reply is read aloud, then Ava listens again. */
+const SPOKEN = `Talking out loud: they spoke this and will hear your reply, so it has to work by ear. Answer in one or two short sentences, the way you'd say it across a desk, then at most one short question: about 35 words in all, so leave out anything they didn't ask. Round numbers. Use people's names, or they. No lists, headings, links, ids or symbols, and no reading out long text unless they ask: say what matters and that it's on screen. If you need to look something up, say so in a few words first, then use the tool. Their words come from speech to text, so a name may be spelt wrong: match it to the nearest real one. A confirmation card still needs their press, so say it's on screen.`;
+
+/** Pages where BCA is usually working launches: her launch skill is open from the first word. */
+const BCA_PAGES = /^\/admin(\/|\?|$)/;
+const LAUNCH_PAGES = /^\/admin(\/coaches\/[^/?]+)?\/?(\?|$)/;
+
 function workingState(opts: {
   mode: AgentChatRow["mode"];
   coach: AgentCoach | null;
@@ -176,6 +185,7 @@ function workingState(opts: {
   opened: string[];
   /** Admin on a coach's Blueprint page: the page's work for BCA. */
   pageWork?: string[];
+  spoken?: boolean;
 }): string {
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
@@ -193,6 +203,7 @@ function workingState(opts: {
     ...(opts.pageWork ?? []),
     `Capabilities already open: ${opts.opened.length ? opts.opened.join(", ") : "none"}`,
     `Today: ${today}`,
+    ...(opts.spoken ? [SPOKEN] : []),
   ];
   return `<${WORKING_STATE_TAG}>\n${lines.join("\n")}\n</${WORKING_STATE_TAG}>`;
 }
@@ -238,6 +249,8 @@ export async function runAgentTurn(opts: {
   chat: AgentChatRow;
   input: AgentTurnInput;
   screenPath: string | null;
+  /** They are talking to her, and her reply is read aloud. */
+  spoken?: boolean;
   emit: Emit;
 }): Promise<void> {
   const { actor, chat, emit } = opts;
@@ -274,7 +287,22 @@ export async function runAgentTurn(opts: {
 
   emit({ type: "chat", chatId: chat.id, coach, mode });
 
-  const pageWork = mode === "admin" && coach ? await bcaPageWork(coach, opts.screenPath) : [];
+  const pageWork =
+    mode === "admin"
+      ? [...(coach ? await bcaPageWork(coach, opts.screenPath) : []), ...(await launchScreenLines(opts.screenPath))]
+      : [];
+
+  // BCA in the admin section: the launch skill is open before the first word, which saves a round trip.
+  const ready = mode === "admin" && BCA_PAGES.test(opts.screenPath ?? "") && !opened.has("launches") ? capabilityFor("launches") : null;
+  const readyTools = (ready?.tools ?? []).filter((name) => {
+    const tool = getAgentTool(name);
+    return tool && !tool.core && toolAllowedForActor(tool, mode, limited) && !revealed.has(name);
+  });
+  if (ready) {
+    opened.add(ready.id);
+    readyTools.forEach((name) => revealed.add(name));
+  }
+  if (mode === "admin" && opened.has("launches") && LAUNCH_PAGES.test(opts.screenPath ?? "")) warmLaunchBoard();
 
   const messages: StoredMessage[] = [...chat.api_messages];
   messages.push({
@@ -282,19 +310,30 @@ export async function runAgentTurn(opts: {
     content: [
       {
         type: "text",
-        text: workingState({ mode, coach, screenPath: opts.screenPath, opened: [...opened], pageWork }),
+        text: workingState({ mode, coach, screenPath: opts.screenPath, opened: [...opened], pageWork, spoken: opts.spoken }),
       },
+      ...(ready ? [{ type: "text" as const, text: `<${WORKING_STATE_TAG}>\n${capabilityContract(ready)}\n</${WORKING_STATE_TAG}>` }] : []),
       { type: "text", text: turnText(opts.input) },
     ],
   });
   let committed = messages.length;
+  // Saved once a reply follows it, like the tools a skill reveals mid-turn (below).
+  if (toolChanges && readyTools.length) {
+    messages.push({ role: "system", content: readyTools.map((name) => ({ type: "tool_addition", tool: { type: "tool_reference", name } })) });
+  }
 
+  /** Pages a tool has already taken them to this turn. */
+  const gone = new Set<string>();
   const ctx: AgentToolContext = {
     mode,
     actorUserId: actor.actorUserId,
     chatId: chat.id,
     coach,
     screenPath: opts.screenPath,
+    go: (link) => {
+      gone.add(link.href);
+      emit({ type: "link", link: { ...link, go: true } });
+    },
     setCoach: (next) => {
       if (mode !== "admin") return;
       coach = next;
@@ -421,9 +460,10 @@ export async function runAgentTurn(opts: {
       const result = await tool.run(input, ctx);
       const note = (result as { _note?: unknown } | null)?._note;
       emit({ type: "tool_end", id: block.id, name: tool.name, ok: true, ...(typeof note === "string" ? { note } : {}) });
-      const link = (result as { _link?: { href?: unknown; label?: unknown } } | null)?._link;
-      if (link && typeof link.href === "string") {
-        emit({ type: "link", link: { href: link.href, label: String(link.label ?? "Open") } });
+      const link = (result as { _link?: { href?: unknown; label?: unknown; go?: unknown } } | null)?._link;
+      // Already there: the tool took them while it was still reading.
+      if (link && typeof link.href === "string" && !gone.delete(link.href)) {
+        emit({ type: "link", link: { href: link.href, label: String(link.label ?? "Open"), ...(link.go === true ? { go: true } : {}) } });
       }
       const show = (result as { _show?: AgentShow } | null)?._show;
       if (show && typeof show.href === "string") emit({ type: "show", show });
@@ -453,7 +493,7 @@ export async function runAgentTurn(opts: {
         messages,
         ...(betas.length ? { betas } : {}),
         ...(modelSupportsDefaultFallback(model) ? { fallbacks: "default" } : {}),
-        ...(modelSupportsEffort(model) ? { output_config: { effort: "medium" } } : {}),
+        ...(modelSupportsEffort(model) ? { output_config: { effort: opts.spoken ? "low" : "medium" } } : {}),
         cache_control: { type: "ephemeral" },
       };
       const stream = client.beta.messages.stream(

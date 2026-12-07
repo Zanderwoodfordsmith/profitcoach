@@ -76,6 +76,16 @@ describe("cleanCampaignStepsForSave", () => {
     );
   });
 
+  it("keeps a connection request the coach sends by hand, with no auto-send after a wait", () => {
+    const [invite, email] = cleanCampaignStepsForSave([
+      { position: 0, step_type: "invite", body: "Hi", send_mode: "remind", fallback_hours: 24 },
+      { position: 1, step_type: "email", body: "Hi", send_mode: "remind" },
+    ]);
+    assert.equal(invite?.send_mode, "remind");
+    assert.equal(invite?.fallback_hours, null);
+    assert.equal(email?.send_mode, "auto");
+  });
+
   it("drops unknown step types", () => {
     const cleaned = cleanCampaignStepsForSave([
       {

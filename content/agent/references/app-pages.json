@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-07T06:15:23.021Z",
+  "generatedAt": "2026-12-07T09:50:25.331Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
       "path": "/coach",
       "adminPath": "/admin",
-      "hash": "81c8926efef72f4c",
+      "hash": "41838c6e64b8ee71",
       "coachVisible": false,
       "title": "Coach home (redirect)",
-      "where": "Not a page a coach opens. /coach sends coaches straight to Academy (Community).",
-      "summary": "Nothing to do here: it shows \"Redirecting…\" and sends the coach to the Academy community page.",
+      "where": "Not a page a coach opens. Signing in or going to /coach sends the coach straight to Academy (/coach/community).",
+      "summary": "A blank loading page that shows \"Redirecting…\" and then sends the coach to Academy.",
       "tabs": [],
       "controls": [],
-      "notes": "If the coach's profile or coach record cannot be found, the page shows an error message instead (\"Unable to load your profile.\" or \"Coach record not found…\"), and the coach should ask an admin. Admins not viewing as a coach are sent to the admin community page. Direct coaches to Academy in the sidebar instead."
+      "notes": "Coaches only ever see the word \"Redirecting…\" for a moment. If it fails they see \"Unable to load your profile.\" or a message saying the coach record was not found and an admin must set it up. Admins who are not viewing as a coach are sent to the admin community instead. Point coaches to Academy in the sidebar."
     },
     {
       "path": "/coach/(get-calls)/campaigns",
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "0628ec7b3f78ff2c",
+      "hash": "be66495d36a7b00a",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run, edit and watch a single outreach campaign: switch it on or off, write its steps, add people and see results.",
+      "summary": "Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it and write its steps.",
       "tabs": [
         {
           "label": "Overview",
@@ -50,19 +50,19 @@
       ],
       "controls": [
         "**← Campaigns** link at the top to go back to the list",
-        "On/Off switch next to the campaign name (turns the campaign on or off)",
-        "**Edit campaign name** pencil next to the name",
-        "**Save template** button: saves the steps and sending settings as your own template",
-        "**Duplicate** button: pop-up to copy Steps, People, or Steps and people (the copy starts switched off)",
-        "**Settings** button: opens campaign settings, including archive and delete",
-        "**Before you launch** style warning bar (e.g. \"Fix 1 thing before this can go live\") with Show/Hide",
-        "**Join a BCA group test** box with Show/Hide, then **Join this test** or **Leave test**",
-        "Overview: **By status** card with **View all** and **Add prospects**, **Conversion** card and **Daily activity** chart",
-        "Overview when empty: **Set up steps** or **Review steps**, and **Add people** options such as **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
-        "Prospects tab: table of people in the campaign, with add, pause, resume, move and delete actions",
-        "Steps tab: build the sequence, add steps, and **Choose a template** pop-up (Your templates and BCA templates, with rename and delete on your own)"
+        "On/Off switch next to the campaign name (turn campaign on or off)",
+        "Pencil button (**Edit campaign name**) to rename it",
+        "**Save template** button, saves the steps and settings as your own template (not the people)",
+        "**Duplicate** button, choose to copy **Steps**, **People** or **Steps and people**; the copy starts switched off",
+        "**Settings** button opens the campaign settings, including archive and delete",
+        "**Overview** tab: **By status** chart with **View all** and **Add prospects**, **Conversion** dials and **Daily activity** chart",
+        "**Prospects** tab: table of the people in the campaign, where you can add, pause, resume, move or delete people",
+        "**Steps** tab: build the sequence, add steps and pick **Choose a template**",
+        "**Set up steps** / **Review steps** and **Add people** options on an empty campaign (Already in the system, Add one person, Sales Navigator, Google Maps, Google Search, Upload CSV)",
+        "**Before you launch** check box showing things to fix (**Must fix**) or likely to cost replies, with Show/Hide",
+        "**Join a BCA group test** box with a **Test** dropdown and **Join this test** button; **Leave test** once joined"
       ],
-      "notes": "The On switch only works once a matching account is connected (LinkedIn, email or WhatsApp) and the campaign is not archived. The group test box is hidden for email campaigns and archived campaigns. Campaigns made from a lead magnet open on the Lead Magnets page instead.}"
+      "notes": "The On switch only works once the right account is connected (LinkedIn, email or WhatsApp for that campaign). The group test box is hidden on email campaigns and only appears when tests are available. Campaigns made from a lead magnet open on the Lead Magnets page instead."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -125,11 +125,11 @@
     {
       "path": "/coach/(get-calls)/lead-magnets/[magnetId]",
       "adminPath": "/admin/(get-calls)/lead-magnets/[magnetId]",
-      "hash": "94b5c7f40afa778b",
+      "hash": "155e47abc714712d",
       "coachVisible": true,
       "title": "One lead magnet",
-      "where": "Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score)",
-      "summary": "See who opted in, started and finished one lead magnet, share its link, and edit the follow-up emails sent to people.",
+      "where": "Get Calls → Lead Magnets → open a lead magnet (e.g. BOSS Score)",
+      "summary": "See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails sent afterwards.",
       "tabs": [
         {
           "label": "Overview",
@@ -145,20 +145,20 @@
         }
       ],
       "controls": [
-        "**Settings** button under the Get Calls tabs: pop-up called Lead magnet settings, where you choose who emails people after they take one (**This app** or **My old CRM**)",
-        "**Connect your email** link in Settings, shown when This app is chosen and no email is connected",
-        "**Share** button at the top right: pop-up with **Your public URL** field (with **Save**) and the share settings",
-        "**Edit your page** button at the top right (BOSS Score only)",
-        "Public link under the title with a **Copy** button; **Add a public link** appears if you have no link yet",
-        "Date range dropdown (Last 7 days, Last 14 days, Last 30 days, Last 90 days, All time, Custom range) with **From** and **To** dates, on Overview and People",
-        "**By stage** card on Overview with a **View all** button; click a stage to see those people",
-        "**Opted in** and **Completed** percentage dials on Overview",
-        "Stage chips (**All**, Opted in, Started, Completed) and **Search name or email** box on People",
-        "People list with Person, Stage, Score and When; click a row to open that person",
-        "Sequence tabs on Sequences (follow-up messages after someone starts or finishes) with the step builder",
-        "**Notify me when** box on Sequences: **Add alert** with **Bell**, **Email** and **WhatsApp** switches per alert"
+        "**Settings** button at the top right: opens \"Lead magnet settings\" where you choose who emails people after they take one, **This app** or **My old CRM**",
+        "**Share** button: opens a pop-up with **Your public URL** (with **Save**) and the share settings",
+        "**Copy** next to the public link: copies the link",
+        "**Add a public link** link: shown when you have no public link yet; opens the Share pop-up",
+        "**Edit your page** button: BOSS Score only, opens your public page in edit mode",
+        "Date range drop-down (**Last 7 days**, **Last 14 days**, **Last 30 days**, **Last 90 days**, **All time**, **Custom range** with **From** and **To** dates): on Overview and People",
+        "Overview: **By stage** card (Opted in, Started, Completed) with **View all**, plus dials for Opted in (BOSS Score only) and Completed",
+        "People: stage filters **All**, **Opted in**, **Started**, **Completed**, a **Search name or email** box, and a table with Person, Stage, Score and When; click a row to open that person",
+        "Sequences: a tab for each follow-up sequence, where you add, edit, reorder, duplicate and delete steps",
+        "**Notify me when** panel in Sequences: **Add alert** with **Bell**, **Email** and **WhatsApp** switches per alert",
+        "**Connect your email** link in Settings: opens Settings → Integrations when emails would come from the support address",
+        "**Rename it** link in Settings: opens the call settings to rename the call the emails offer"
       ],
-      "notes": "Opted-in numbers and views only fill in once the public link is working, so a coach with no public link should add one with Share first. The Settings choice applies to every lead magnet. If the lead magnet is not found the page shows 'Lead magnet not found' with a link back to lead magnets."
+      "notes": "Sequences only show once they are set up; otherwise a message says to refresh. The views count shows for BOSS Score only. If the lead magnet name in the link is wrong, the page says \"Lead magnet not found\" with a link back to lead magnets."
     },
     {
       "path": "/coach/academy-experiences/[courseId]",
@@ -385,75 +385,76 @@
     {
       "path": "/coach/blueprint",
       "adminPath": "/admin/blueprint",
-      "hash": "21a9c2aaf825afef",
+      "hash": "fbb9a6fa20c8ed66",
       "coachVisible": true,
       "title": "My Blueprint",
       "where": "My Blueprint in the sidebar",
-      "summary": "See where each page of your practice plan stands, do the setup steps that are waiting on you, and open any Blueprint page.",
+      "summary": "See where each page of your practice plan stands, finish the steps that are waiting on you, and open any page to read or answer it.",
       "tabs": [],
       "controls": [
-        "**Your Blueprint** heading with a **?** button (How your Blueprint works) that opens a pop-up with the three steps, a video and what each status means",
-        "**List** and **Board** switch at the top right to show the pages as rows or as cards by status",
-        "Setup checklist under the intro text, with the steps you do to get going",
-        "Page rows grouped by section, each with an icon, title, short line, chat count (or **new** count) and a status pill; click a row to open that page",
-        "Board columns **Needs you**, then BCA, In progress, Review and Done, each with page cards (the Needs you column folds to a thin strip when empty)",
-        "**Where you are** steps in the pop-up: talk to Ava, the Blueprint Call, then BCA builds the practice",
-        "**Sign off this page** button on a page when its status is Review (inside each page, not on this overview)",
-        "Ava opens from the top bar for chat and the voice call"
+        "**Your Blueprint** heading with a **How your Blueprint works** help button (question-mark icon) that opens a pop-up with where you are, a video and what each status means",
+        "**List** / **Board** switch at the top right: List shows pages in groups, Board shows a card per page in status columns",
+        "Setup checklist under the intro text: the things you do to get going",
+        "Page rows in List view: icon, title, short line, chat count or **new** badge, and a status label; click a row to open that page",
+        "Status labels: **Needs you**, BCA, **In progress**, **Review**, **Done**",
+        "Board columns, one per status, each with page cards that open the page",
+        "Three steps in the help pop-up: talk to Ava, the Blueprint Call, then BCA builds the practice",
+        "On a page, a status label with **Sign off this page** when it is in review (on the LinkedIn page the button says **It's on my LinkedIn**)",
+        "Chat panel on the right of each page, named **Chat**, with a **Close panel** button"
       ],
-      "notes": "The pages BCA builds look quieter until you have answered the cards that are yours. The Checklist/Timeline switch, Ava's draft strip with Release, and the Back to Launch button are admin-only, so never offer them to a coach. The page opens as a coach's own Blueprint, so what you see is only what has been released to you.}"
+      "notes": "The pages of the Blueprint are separate screens opened from this overview. Only admins see the Checklist/Timeline switch, Ava's draft bar with Release, Approve to send, the status menu with BCA options and the Decision Record edit button; never offer these to coaches. Until you answer your own cards, the pages BCA builds look faded but still open.}"
     },
     {
       "path": "/coach/blueprint/[slug]",
       "adminPath": null,
-      "hash": "9d3647973f7afa5f",
+      "hash": "47f1b98e33d160aa",
       "coachVisible": true,
       "title": "One Blueprint page",
-      "where": "My Blueprint → pick a page from the contents or the blueprint's page list",
-      "summary": "Read one page of your practice blueprint on its own, with the same content as the full document.",
+      "where": "My Blueprint → pick a page from the Contents list",
+      "summary": "Read and fill in one page of your practice blueprint on its own, with the same content as the full document.",
       "tabs": [],
       "controls": [
-        "**Parts of this page** buttons at the top of a page made of parts (for example About You), each ticked once nothing is left for you to answer",
+        "**Parts of this page** row of buttons at the top, which jumps to each part of longer pages (a tick shows when a part is done)",
+        "**You tell us** and **BCA writes it, you can edit it** key showing which boxes are yours to fill and which BCA wrote",
         "**How to do it, in the Classroom** box at the bottom with links to Classroom lessons",
-        "**Open Campaigns** link on the Campaigns page, which lists the four campaigns with a status such as On, Paused, Ready, not on yet, Not set up yet or Turned off for now",
-        "**Lead lists** page showing the lists built for you and how many people came in",
-        "**Decision Record** page with the agreed decisions in groups, each marked Agreed, Proposed by BCA or With BCA",
-        "**Download** menu (Whole blueprint for your AI, Just this page, Save as PDF) and **Still needed from you** with **Talk it through**, which may sit in the blueprint's shared layout around the page"
+        "**Download** button with **Whole blueprint for your AI**, **Just this page** and **Save as PDF**",
+        "**Still needed from you** box listing what BCA still needs, with a **Talk it through** button that opens Ava",
+        "**Edit** button on the Decision Record page (admin only)"
       ],
-      "notes": "The page title is shown by the blueprint layout, not in this page. The Edit button on the Decision Record, Ava's message drafts on Campaigns, and the waiting-lists notice on Lead lists are only for BCA admins, so never offer them to coaches. Unknown page names show a not-found page, and the page stays blank until the blueprint has loaded."
+      "notes": "The page title is not repeated on screen and the content depends on which page was opened. Coaches do not see the Write my blueprint buttons because BCA writes the drafts. On the Decision Record page coaches only read it; only admins can edit and lock it, and the Who does what group is hidden from coaches. Blueprint and Command Center pages are not opened here and show a not-found page.}"
     },
     {
       "path": "/coach/blueprint/blueprint",
       "adminPath": null,
-      "hash": "619ca1a6e07d2fce",
+      "hash": "028d74ee72179f0a",
       "coachVisible": true,
-      "title": "My Blueprint (whole document)",
-      "where": "My Blueprint, then the whole-document view of your blueprint",
-      "summary": "Read your whole practice blueprint as one document, see what BCA still needs from you, and jump to any chapter or page.",
+      "title": "Blueprint",
+      "where": "My Blueprint → Blueprint",
+      "summary": "Read your whole Practice Blueprint as one document, with a cover, contents and every chapter, and see what BCA still needs from you.",
       "tabs": [],
       "controls": [
-        "**Still needed from you** box near the top, with the count of things and a link to each one",
+        "**The Practice Blueprint** cover at the top, with your name and how many sections are written and how many are to do",
+        "**Still needed from you** box listing what you still need to give; each line links to that section",
         "**Talk it through** button in the Still needed box, opens Ava",
-        "**Contents** list with each numbered chapter and its pages, each a link",
-        "Chapter headings, each with its pages written out below",
-        "**How to do it, in the Classroom** links at the bottom of a page",
-        "**Open Campaigns** link in the Campaigns page, opens Campaigns",
-        "Part buttons at the top of a page made of parts, ticked **Done** once nothing is left for you to answer",
-        "Footer note saying the document is prepared by Business Coach Academy"
+        "**Contents** list of numbered chapters, each with links to its pages",
+        "Chapter headings with the pages and sections under them, jump to them from Contents",
+        "**How to do it, in the Classroom** links at the bottom of some pages",
+        "**Parts of this page** buttons on pages made of parts, ticked once nothing is left for you to answer",
+        "**Why we build it for you** welcome video from Zander (on the landing cover only)"
       ],
-      "notes": "The page shows nothing until the blueprint has loaded. The Write my blueprint, Write the rest and Rewrite everything bar is only shown to BCA, so coaches never see it. Decision Record editing, Ava's drafts of the messages and the Lead lists waiting note are BCA only, and a coach just reads the Decision Record."
+      "notes": "Coaches only read and edit here; the **Write my blueprint** / **Write the rest** / **Rewrite everything** build bar and the Decision Record **Edit** button are for BCA admins only, so never offer them. The Decision Record page hides the 'Who does what' group from coaches. The Download menu is not on this page."
     },
     {
       "path": "/coach/blueprint/jobs",
       "adminPath": null,
-      "hash": "c9d8caa02eef38f9",
+      "hash": "934e31c29c352457",
       "coachVisible": false,
-      "title": "Your plan (jobs)",
-      "where": "Not reachable by coaches. The address is /coach/blueprint/jobs, but it is not in the sidebar. My Blueprint is the coach's entry point.",
-      "summary": "A list or board of launch jobs with progress and chats with BCA; for now it is an admin-only preview.",
+      "title": "Your plan (jobs list)",
+      "where": "My Blueprint (this page is not reachable by coaches)",
+      "summary": "A list or board of launch jobs with status, progress and chat, but it sends coaches straight back to the My Blueprint page.",
       "tabs": [],
       "controls": [],
-      "notes": "This page is admin-only for now. If a coach opens it, they are sent straight back to My Blueprint. Never tell a coach to look for it; point them to My Blueprint instead."
+      "notes": "Admin only for now: any coach who opens it is redirected to My Blueprint. Ava must never send coaches here; the jobs list, its List/Board switch and job chats are not visible to coaches."
     },
     {
       "path": "/coach/boss-pro",
@@ -867,7 +868,7 @@
     {
       "path": "/coach/newsletters",
       "adminPath": "/admin/newsletters",
-      "hash": "8293c23b11674278",
+      "hash": "001d37ae6b06cf20",
       "coachVisible": true,
       "title": "Newsletter",
       "where": "Get Calls → Newsletter",
@@ -875,20 +876,21 @@
       "tabs": [],
       "controls": [
         "**New issue** button at the top of the left list, starts a blank draft with the title ready to type over",
-        "**Name and call to action** link under your newsletter name, opens My Blueprint",
-        "Left list with **Drafts**, **Scheduled** and **Published** groups that fold open and shut; drag the grip beside a draft to reorder the queue",
-        "**Import from LinkedIn** button in the **Bring in your past issues** box, reads your past issues and posts nothing",
-        "**Previous issue** and **Next issue** arrows in the top bar (**Issues** button goes back to the list on a phone)",
-        "**Title** box and the writing area (**Write your issue…**) with a formatting bar: Text style (Normal text, Heading, Subheading), Bold, Italic, Strikethrough, Link, Bullet list, Numbered list, Quote, Add a picture, Undo, Redo",
-        "**Alt text & link** button, appears when a picture is selected",
-        "**Add a cover photo** box, then **Change cover** and **Remove** on hover",
-        "**Cover photo** pop-up with **Templates** and **Upload your own** tabs, Design, Background and Words fields, and **Use this cover**",
+        "Left list of issues grouped as **Drafts**, **Scheduled** and **Published**; click a group name to fold it",
+        "Drag handle beside a draft in **Drafts** to put your drafts in any order",
+        "**Import from LinkedIn** button in the **Bring in your past issues** box, shown only if LinkedIn is connected and nothing has been imported yet",
+        "**Add a cover photo** box (or **Change cover** and **Remove** when hovering a cover) opens the **Cover photo** pop-up with **Templates** and **Upload your own**, then **Use this cover**",
+        "**Title** field and the **Write your issue…** writing area",
+        "Formatting bar: **Text style** (Normal text, Heading, Subheading), Bold, Italic, Strikethrough, Link, Bullet list, Numbered list, Quote, **Add a picture**, Undo, Redo",
+        "**Alt text & link** button appears when a picture is selected in the issue",
         "**Copy** button copies the issue with its pictures",
-        "**Status** menu with Draft, Scheduled on LinkedIn… (pick a time, then **Set**) and Published",
-        "**Post about this issue** section under a draft, for the feed post",
-        "On published issues: **Copy text** and **Open on LinkedIn**"
+        "**Status** menu with Draft, Scheduled on LinkedIn… (pick a date and time, then **Set**) and Published",
+        "**Open on LinkedIn** arrow for issues that are already out",
+        "**Post about this issue** section under a draft, for a feed post that gets people to open it",
+        "**Previous issue** and **Next issue** arrows in the top bar; **Issues** button on a phone goes back to the list",
+        "**Copy text** and **Open on LinkedIn** buttons on a published issue, which is read only"
       ],
-      "notes": "Drafts save automatically as you type (look for Saved). Published issues from LinkedIn are read only. The cover pop-up's **Ava makes it** tab and **Let Ava do it** button are admin-only, so never offer them. The import box only shows once LinkedIn is connected and nothing has been imported yet."
+      "notes": "Drafts save by themselves while you type; a Saving…/Saved note shows at the top. Ava makes it and Let Ava do it in the cover pop-up are admin-only, so never offer them to coaches. Issues you publish on LinkedIn and ones BCA writes appear here; the page shows No newsletter issues yet when there are none."
     },
     {
       "path": "/coach/pipeline",
@@ -1205,11 +1207,11 @@
     {
       "path": "/coach/support",
       "adminPath": "/admin/support",
-      "hash": "0e16c2cbe1e6a61c",
+      "hash": "6af400c23ed5178b",
       "coachVisible": true,
       "title": "Support",
-      "where": "Support in the sidebar (/coach/support)",
-      "summary": "Chat with Zander and Pam, or search the Help centre for short answers.",
+      "where": "Support (in the app menu) → Chats or Help",
+      "summary": "Chat with Zander and Pam, or browse short help answers, to get unstuck.",
       "tabs": [
         {
           "label": "Chats",
@@ -1221,22 +1223,21 @@
         }
       ],
       "controls": [
-        "**Your chats** list on Chats tab, grouped as **Needs you**, **Open** and **Done** (Done folds away)",
-        "**New chat** button at the top of the list, and on the welcome panel",
+        "**New chat** button at the top of Your chats (also on the welcome panel)",
         "**Post in community** button on the welcome panel",
+        "**Your chats** list, grouped as **Needs you**, **Open** and **Done** (Done folds away; click a chat to read it on the right)",
         "**Mark done** / **Reopen** button at the top of an open chat",
-        "Chat name at the top of an open chat: click to rename it",
-        "**Open page** link at the top of a chat linked to a page",
-        "Message box in a chat, with a reaction on each message from Zander or Pam",
-        "**Search for an answer** box on Help home",
-        "**Browse by topic** cards: Getting started, Academy, Blueprint, Get clients, Keep clients, Account and money",
-        "**Something not working?** card, for fixes to missing messages, logins, imports, bookings and links",
-        "**Did this answer your question?** **Yes** / **No** under each answer",
-        "**Send to Support** button after No, to say what you still need",
-        "**Start a chat** button in **Can't find what you're looking for?**",
-        "**Help home** link and topic list on the left of topic and answer pages"
+        "Click the chat name at the top of a chat to rename it",
+        "Message box in a chat to write to Zander or Pam, with attachments",
+        "**Search for an answer** box on Help",
+        "**Browse by topic** cards on Help (Getting started, Academy, Blueprint, Get clients, Keep clients, Account and money)",
+        "**Something not working?** link on Help, with quick fixes",
+        "**Start a chat** button under **Can't find what you're looking for?** on Help",
+        "**Did this answer your question?** **Yes** / **No** under a help answer",
+        "**Send to Support** after choosing No, to say what you still need",
+        "**Help home** link and topic list on the left of Help topic pages"
       ],
-      "notes": "Replies from Zander (the app) or Pam (coaching) usually come within a working day; the welcome says 2 business days. Help answers still waiting on Zander or Pam to confirm show to admins only, and admins also see yes/no totals. Help's Start a chat opens Chats with a new chat ready.}"
+      "notes": "Zander answers app questions and Pam answers coaching questions. Replies come within about a working day, or 2 business days as the welcome panel says. Admins also see help answers still waiting on confirmation and yes/no totals; coaches never see these, so don't mention them."
     },
     {
       "path": "/coach/today",

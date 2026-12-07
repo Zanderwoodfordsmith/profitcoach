@@ -174,6 +174,24 @@ const nextConfig: NextConfig = {
         destination: "/admin/blueprint/coach/about",
         permanent: false,
       },
+      // 7 Dec: lists, campaigns, content and the pitch left the Blueprint. Old links open the real ones, as that coach for BCA.
+      ...(
+        [
+          ["lists", "contacts"],
+          ["campaigns", "campaigns"],
+          ["content", "content"],
+          ["sales", "scripts"],
+        ] as const
+      ).flatMap(([page, to]) => [
+        { source: `/coach/blueprint/${page}`, destination: `/coach/${to}`, permanent: false },
+        {
+          source: `/admin/blueprint/coach/${page}`,
+          has: [{ type: "query" as const, key: "coach", value: "(?<coach>[^&]+)" }],
+          destination: `/coach/${to}?impersonate=:coach`,
+          permanent: false,
+        },
+        { source: `/admin/blueprint/coach/${page}`, destination: `/admin/${to}`, permanent: false },
+      ]),
       {
         source: "/coach/practice",
         destination: "/coach/blueprint",

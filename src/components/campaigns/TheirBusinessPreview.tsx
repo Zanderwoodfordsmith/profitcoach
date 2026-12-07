@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 
 type Person = { id: string; company: string; line: string; location: string | null };
@@ -10,6 +11,7 @@ const CELL = "truncate px-3 py-1.5";
 
 /** Under a message that uses "Business type and location": what Ava wrote for real people in the campaign. */
 export function TheirBusinessPreview({ campaignId, body }: { campaignId: string; body: string }) {
+  const { impersonatingCoachId } = useImpersonation();
   const show = Boolean(campaignId) && FIELD_RE.test(body);
   const [people, setPeople] = useState<Person[]>([]);
   const [next, setNext] = useState<number | null>(null);
@@ -19,7 +21,7 @@ export function TheirBusinessPreview({ campaignId, body }: { campaignId: string;
   async function load(offset: number) {
     setLoading(true);
     try {
-      const headers = await getCoachAuthHeaders();
+      const headers = await getCoachAuthHeaders(impersonatingCoachId);
       if (!headers) return;
       const res = await fetch(
         `/api/coach/linkedin-outreach/campaigns/${encodeURIComponent(campaignId)}/their-business?offset=${offset}`,

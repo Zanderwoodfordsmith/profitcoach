@@ -21,6 +21,7 @@ import {
 } from "@/lib/unipile/campaignLinkedInSend";
 import {
   campaignStepCreatesJob,
+  campaignStepStoredSendMode,
   inviteNoConnectFrom,
   isLinkedInOutreachStep,
   messageSendConfigFrom,
@@ -735,6 +736,24 @@ export async function advanceLeadAfterStep(input: {
   }
 }
 
+/** In the coach's own LinkedIn connections, as last synced. */
+async function leadIsAlreadyConnected(
+  coachId: string,
+  lead: Record<string, unknown>
+): Promise<boolean> {
+  const slug = lead.linkedin_url
+    ? linkedInPublicIdentifier(String(lead.linkedin_url))
+    : null;
+  if (!slug) return false;
+  const { data } = await supabaseAdmin
+    .from("coach_network_connections")
+    .select("public_identifier")
+    .eq("coach_id", coachId)
+    .in("public_identifier", [...new Set([slug, slug.toLowerCase()])])
+    .limit(1);
+  return Boolean(data?.length);
+}
+
 /** Called when LinkedIn reports a new connection (invite accepted). */
 export async function advanceLeadAfterInviteAccepted(input: {
   lead: Record<string, unknown>;
@@ -743,6 +762,22 @@ export async function advanceLeadAfterInviteAccepted(input: {
   providerId?: string | null;
 }) {
   const currentPos = Number(input.lead.current_step_position ?? 0);
+  // The coach sent this request in LinkedIn itself: take it off their list.
+  const { data: inviteStep } = await supabaseAdmin
+    .from("linkedin_campaign_steps")
+    .select("id")
+    .eq("campaign_id", input.campaignId)
+    .eq("position", currentPos)
+    .eq("step_type", "invite")
+    .maybeSingle();
+  if (inviteStep) {
+    await supabaseAdmin
+      .from("linkedin_send_jobs")
+      .update({ status: "cancelled", last_error: "Already connected" })
+      .eq("lead_id", input.lead.id as string)
+      .eq("step_id", inviteStep.id)
+      .eq("status", "awaiting_coach");
+  }
   await advanceLeadAfterStep({
     lead: input.lead,
     campaignId: input.campaignId,
@@ -853,11 +888,32 @@ export async function processOutreachJobsTick(options?: {
         .maybeSingle();
       if (!step || !lead) throw new Error("Step or lead missing.");
 
+      // A connection request the coach sends by hand: nobody already connected
+      // is asked again, they go straight to the first message.
+      if (
+        step.step_type === "invite" &&
+        step.send_mode === "remind" &&
+        (await leadIsAlreadyConnected(job.coach_id, lead))
+      ) {
+        await advanceLeadAfterStep({
+          lead,
+          campaignId: job.campaign_id,
+          coachId: job.coach_id,
+          nextPosition: (step.position as number) + 1,
+          patch: { status: "connected" },
+        });
+        await supabaseAdmin
+          .from("linkedin_send_jobs")
+          .update({ status: "succeeded", provider_ref: "already_connected" })
+          .eq("id", job.id);
+        succeeded += 1;
+        return;
+      }
+
       // Remind / call steps must never auto-run — park for coach.
       if (
         step.step_type === "call" ||
-        (step.step_type === "message" &&
-          (step.send_mode as string) === "remind")
+        campaignStepStoredSendMode(String(step.step_type), step.send_mode as string | null) === "remind"
       ) {
         await supabaseAdmin
           .from("linkedin_send_jobs")

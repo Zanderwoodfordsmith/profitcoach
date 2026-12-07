@@ -8,16 +8,14 @@ import type { ChecklistFacts } from "@/app/api/coach/practice/checklist/route";
 import { GetAppModal } from "@/components/install/GetAppModal";
 import { useSupportDock } from "@/components/support/SupportDock";
 import { useInstallDevice } from "@/lib/installDevice";
-import {
-  BLUEPRINT_GROUPS,
-  BLUEPRINT_PAGES,
-} from "@/lib/practiceKnowledge/blueprint";
+import { BLUEPRINT_GROUPS, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
 import {
   PAM_DECISION_CALL_PATH,
   practiceStepStates,
 } from "@/lib/practiceKnowledge/intakeCall";
 import { pageStatus } from "@/lib/practiceKnowledge/pageStatus";
 import { practiceHeaders } from "@/lib/practiceKnowledge/practiceApi";
+import { sectionWorkflow } from "@/lib/practiceKnowledge/sectionWorkflow";
 
 import { chatTitle } from "./BlueprintInbox";
 import { useSectionComments } from "./comments/SectionCommentsContext";
@@ -113,7 +111,7 @@ function callWhen(iso: string): string {
  * (new profile up, prospect list looks right). Drawn by the checklist and the timeline.
  */
 export function useSetupSteps() {
-  const { knowledge, payload, href, coachId, sample, decision, coachJoinedAt, setLinkedinProfile } = usePractice();
+  const { knowledge, payload, href, coachId, sample, decision, coachJoinedAt, setLinkedinProfile, signOffPage } = usePractice();
   const [facts, setFacts, asked] = useChecklistFacts(coachId, sample);
   const device = useInstallDevice();
   const [getApp, setGetApp] = useState(false);
@@ -137,8 +135,11 @@ export function useSetupSteps() {
       builtSections: knowledge.built_sections,
     }).pam === "done";
 
-  const campaignsPage = BLUEPRINT_PAGES.find((p) => p.slug === "campaigns");
-  const campaignStatus = campaignsPage ? pageStatus(campaignsPage, row) : null;
+  // Their Connect campaign: they read it in Campaigns and say it's good here (7 Dec). One already sending was agreed.
+  const connect = sectionByKey("campaigns:messaging");
+  const connectWork = connect ? sectionWorkflow(connect, row) : null;
+  const campaignStatus: "done" | "review" | null =
+    facts?.campaign_live || connectWork?.status === "done" ? "done" : connectWork?.status === "review" ? "review" : null;
 
   const installedHere =
     device === "installed" &&
@@ -254,7 +255,7 @@ export function useSetupSteps() {
           : undefined,
       look:
         prospects && !facts?.prospects_reviewed_at
-          ? { label: "See them", href: "/coach/pipeline" }
+          ? { label: "See them", href: "/coach/contacts" }
           : undefined,
     },
     {
@@ -262,9 +263,11 @@ export function useSetupSteps() {
       title: "Review your campaign",
       line:
         campaignStatus === "done"
-          ? "You approved your campaign."
+          ? facts?.campaign_live
+            ? "Your campaign is running."
+            : "You approved your campaign."
           : campaignStatus === "review"
-            ? "Read the messages and approve them."
+            ? "Read the messages, then tell us they look good."
             : "We write your first campaign in your voice.",
       state:
         campaignStatus === "done"
@@ -273,8 +276,12 @@ export function useSetupSteps() {
             ? "todo"
             : "waiting",
       action:
-        campaignStatus === "review" && campaignsPage
-          ? { label: "Review", href: href(campaignsPage.href) }
+        campaignStatus === "review"
+          ? { label: "Looks good", onClick: () => signOffPage("campaigns") }
+          : undefined,
+      look:
+        campaignStatus === "review"
+          ? { label: "See it", href: "/coach/campaigns" }
           : undefined,
     },
     {

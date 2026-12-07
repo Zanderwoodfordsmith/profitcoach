@@ -1,6 +1,8 @@
 import type { CampaignStepInput } from "@/lib/unipile/campaigns";
 import {
   campaignStepAllowsVariants,
+  campaignStepHasSendMode,
+  campaignStepStoredSendMode,
   campaignStepStoresBody,
   defaultStepConfig,
   isCampaignStepType,
@@ -148,12 +150,9 @@ export function cleanLibraryStep(
   position: number
 ): CampaignStepInput | null {
   if (!isCampaignStepType(step.step_type)) return null;
-  const sendMode =
-    step.step_type === "message" && step.send_mode === "remind"
-      ? "remind"
-      : "auto";
+  const sendMode = campaignStepStoredSendMode(step.step_type, step.send_mode);
   const fallbackHours =
-    sendMode === "remind" && step.fallback_hours != null
+    sendMode === "remind" && campaignStepHasSendMode(step.step_type) && step.fallback_hours != null
       ? Math.max(1, Math.min(720, Number(step.fallback_hours)))
       : null;
   const config = stripLiveCampaignRefs(

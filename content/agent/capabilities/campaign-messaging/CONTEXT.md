@@ -20,8 +20,8 @@ The words a campaign sends: the connection request note, then wait and message s
 ## Before you write
 1. `get_campaign` for the current steps and channel.
 2. `get_coach_brain` for the ideal client, pain language, proof and the blueprint's campaign messaging. If the blueprint already has the campaign written, prefer it: `use_blueprint_messaging` puts it into the campaign as it is. Pick the one that matches the campaign: connection (new 2nd and 3rd degree owners), messaging (connections who fit but have never spoken), reactivation (people they already know), nurture (not ready yet) or reply_interested (said yes). Rewrite only when they ask for something different.
-3. If there is no real proof (a client result with a number), say so and leave a clear placeholder in square brackets. Never invent a result, a client or a number.
-4. For a connection campaign, follow the recommended campaign in `connection-campaign.md`: a proof note (or a tribe note when there is no real number), never a link. If they ask about a blank invite, give the trade-off with its caveat: no note gets more accepts, a proof note tends to get more meetings.
+3. If there is no real proof (a client result with a number), say so. For a connection campaign, stop there and ask for it ("Is there enough to send?" in `note.md`). For any other, leave a clear placeholder in square brackets. Never invent a result, a client or a number.
+4. For a connection campaign, follow the recommended campaign in `connection-campaign.md`: a proof note (or a tribe note when the list shares a group), never a link. If they ask about a blank invite, give the trade-off with its caveat: no note gets more accepts, a proof note tends to get more meetings.
 5. Before you show any copy, run the checks in section 7 of the copywriting method and the 10-step checklist in `note.md`, and fix what fails.
 
 ## Questions about what works

@@ -63,11 +63,13 @@ export async function emailCoachAboutComment(input: {
   const slug = commentPage(input.sectionKey);
   const page = slug ? blueprintPage(slug) : null;
   const pageTitle = page?.title ?? "your Blueprint";
-  const url = `${getPublicAppBaseUrl(input.request)}${page?.href ?? "/coach/blueprint"}`;
+  // Lists and campaigns aren't Blueprint pages (7 Dec): their chat opens in Support.
+  const url = `${getPublicAppBaseUrl(input.request)}${page?.inApp ? "/coach/support" : (page?.href ?? "/coach/blueprint")}`;
+  const open = page?.inApp ? "Open the chat in Support" : `Open ${pageTitle} in your Blueprint`;
 
   const text = supportReplyBodyForEmail(input.body, input.media).slice(0, 4000);
   const html = `<p style="margin:0 0 20px;">${supportMarkdownToEmailInnerHtml(text)}</p>
-<p style="color:#334155;font-size:14px;margin:0 0 20px;"><a href="${escapeHtml(url)}" style="color:#0369a1;text-decoration:underline;">Open ${escapeHtml(pageTitle)} in your Blueprint</a> to see it and reply.</p>
+<p style="color:#334155;font-size:14px;margin:0 0 20px;"><a href="${escapeHtml(url)}" style="color:#0369a1;text-decoration:underline;">${escapeHtml(open)}</a> to see it and reply.</p>
 <p style="color:#334155;font-size:14px;margin:0;">${escapeHtml(signature)}</p>`;
 
   const to = [{ identifier: email, ...(coachName ? { display_name: coachName } : {}) }];

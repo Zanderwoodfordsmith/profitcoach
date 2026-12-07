@@ -18,9 +18,8 @@ const DOT: Record<ChainState["state"], string> = {
   waiting: "bg-slate-400",
 };
 
-/** The Blueprint page a launch item is checked on (same rule as Launches → To check). */
+/** What a launch item is about (same rule as Launches → To check). */
 function checkPage(jobKey: string): string {
-  // Lead lists have their own Blueprint page since 21 Nov (job 248).
   if (jobKey === "lead-list") return "lists";
   return jobKey.startsWith("page:") ? jobKey.slice(5) : "market";
 }
@@ -99,7 +98,9 @@ function HandingOver({ coachId, coachSlug, first }: { coachId: string; coachSlug
   }, [fetchAll, coachId, turns]);
 
   const base = `/admin/coaches/${encodeURIComponent(coachSlug)}`;
-  const checkHref = (page: string) => `${base}?tab=blueprint&doc=${encodeURIComponent(page)}&panel=activity`;
+  // Campaign words and lists are checked on the Launch tab, the rest on the Blueprint (7 Dec).
+  const checkHref = (page: string) =>
+    page === "campaigns" ? `${base}?tab=getting-live&job=connect` : page === "lists" ? `${base}?tab=getting-live&job=lists` : `${base}?tab=blueprint&doc=${encodeURIComponent(page)}&panel=activity`;
   const others = items.filter((item) => !chain?.some((step) => step.itemId === item.id));
   const waiting = (chain?.filter((s) => s.state === "check").length ?? 0) + others.length;
 

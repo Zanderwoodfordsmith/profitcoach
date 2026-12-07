@@ -71,7 +71,7 @@ export const JOURNEY_PHASES: JourneyPhase[] = [
   { id: "welcome", name: "Welcome", when: "First hour", goal: "They feel they made a good decision and know their three jobs." },
   { id: "setup", name: "Set up", when: "Days 0 to 3", goal: "About You done, LinkedIn and Sales Navigator connected, kickoff held." },
   { id: "build", name: "Build", when: "Days 3 to 14", goal: "Everything drafted, checked by the coach once, ready to go." },
-  { id: "launch", name: "Launch", when: "Day 14 (we promise 30)", goal: "All four campaigns sending, posts and newsletter 1 out." },
+  { id: "launch", name: "Launch", when: "Day 14 (we promise 30)", goal: "Connect, VIP and Interested on, then posts and newsletter 1 out." },
   { id: "warmup", name: "Warm-up", when: "Launch to L+30", goal: "First interested replies, answered within hours." },
   { id: "conversations", name: "Conversations", when: "L+30 to L+60", goal: "First booked Constraint Call." },
   { id: "client", name: "First client", when: "L+60 to L+90", goal: "First paying client." },
@@ -215,16 +215,16 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
     lanes: {
       coach: { text: "Nothing to do. Watches pieces appear.", status: "partly" },
       ava: {
-        text: "Drafts in order: ideal client, voice, market, LinkedIn profile, prospect lists, the four campaigns, six newsletters, 12 weeks of posts, proof stories where they exist.",
+        text: "Drafts in order: ideal client, voice, market, LinkedIn profile, prospect lists, the three campaigns (Connect, VIP, Interested), six newsletters, 12 weeks of posts, proof stories where they exist.",
         status: "partly",
       },
       bca: { text: "Checks each draft in To check and releases it.", status: "live" },
       system: {
-        text: "Shows the work as it happens: \"Ava found 2,340 owners\", \"wrote 36 posts\". Connections import, with Connected owners to pick VIPs from; the coach tags VIP and Referral.",
+        text: "Shows the work as it happens: \"Ava found 2,340 owners\", \"wrote 36 posts\". Connections import, with Connected owners to pick VIPs from; the coach tags them.",
         status: "build",
       },
     },
-    why: "People value the same result more when they see the work (Buell and Norton). Profile, lists and the Connect campaign are drafted today; VIP, Referral, Interested, newsletters and posts are not in the chain yet.",
+    why: "People value the same result more when they see the work (Buell and Norton). Profile, lists and the Connect campaign are drafted today; VIP, Interested, newsletters and posts are not in the chain yet.",
   },
   {
     id: "build-update",
@@ -270,7 +270,7 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
     feel: "It sounds like me. I'm ready.",
     lanes: {
       coach: {
-        text: "One sitting, about 45 minutes: the prospect lists, the connection note, VIP and Referral notes, newsletter 1, the first 4 weeks of posts. Asks for changes in the page chat.",
+        text: "One sitting, about 45 minutes: the prospect lists, the connection note, VIP notes, newsletter 1, the first 4 weeks of posts. Asks for changes in the page chat.",
         status: "partly",
       },
       ava: { text: "Walks them through each piece in order, one at a time.", channel: "App", status: "build" },
@@ -311,8 +311,8 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
           "You're live, {first}. Your campaigns are sending and your first newsletter is out. The first few weeks send fewer invites while LinkedIn gets used to your account, so a quiet start is normal. Replies usually start in week one or two. I'll tell you the moment someone's interested.",
         status: "build",
       },
-      bca: { text: "Presses go on all four campaigns.", status: "partly" },
-      system: { text: "Connect, VIP, Referral (if they want it) and Interested on; posts scheduled; launch date saved.", status: "partly" },
+      bca: { text: "Presses go on Connect, VIP and Interested.", status: "partly" },
+      system: { text: "Connect, VIP and Interested on; posts scheduled; launch date saved.", status: "partly" },
     },
     why: "A peak moment (peak-end rule). Launch date is the first invite or send (job 314).",
   },

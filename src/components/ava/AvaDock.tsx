@@ -39,6 +39,7 @@ export function AvaDock({
     updateChat,
     deleteChat,
     transcribe,
+    talk,
     starters,
     moreIdeas,
     subtitle,
@@ -88,6 +89,7 @@ export function AvaDock({
     <AvaChat
       convo={convo}
       transcribe={transcribe}
+      talk={talk}
       chats={chats}
       greeting={greeting}
       intro={intro}
@@ -139,7 +141,9 @@ export function AvaDock({
           <div ref={setSlot} className="flex min-w-0 flex-1 items-center" />
           <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2">
             <AvaHalo size={24} dark className="ava-dock-halo" />
-            <p className="text-[0.9375rem] font-semibold text-[var(--ava-ink)]">Ava</p>
+            <p className="text-[0.9375rem] font-semibold text-[var(--ava-ink)]">
+              Ava{admin ? <span className="ml-1.5 text-xs font-medium text-[var(--ava-muted)]">BCA</span> : null}
+            </p>
           </div>
           <AvaAction iconOnly icon={<X className="h-4 w-4" aria-hidden />} label="Close Ava" onClick={onClose} />
         </div>

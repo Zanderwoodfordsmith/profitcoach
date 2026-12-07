@@ -7,11 +7,11 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 
 ## Pages
 - **Campaigns** `/coach/(get-calls)/campaigns`: Get Calls → Campaigns. Open the Campaigns tab to work with your LinkedIn campaigns that start conversations.
-- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run, edit and watch a single outreach campaign: switch it on or off, write its steps, add people and see results. Tabs: **Overview**, **Prospects**, **Steps**.
+- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
 - **Pending connection requests** `/coach/(get-calls)/campaigns/invites`: Get Calls → Campaigns, then the ← Campaigns link's sibling page for pending invites (open Pending connection requests from the Campaigns page). See your waiting LinkedIn connection requests and withdraw the oldest ones, by hand or automatically, so new invites keep going out.
 - **Contacts** `/coach/(get-calls)/contacts`: Get Calls → Contacts. See everyone you know or could reach, in one list.
 - **Lead Magnets** `/coach/(get-calls)/lead-magnets`: Get Calls → Lead Magnets. Open your BOSS Score and other pages people can sign up on.
-- **One lead magnet** `/coach/(get-calls)/lead-magnets/[magnetId]`: Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score). See who opted in, started and finished one lead magnet, share its link, and edit the follow-up emails sent to people. Tabs: **Overview**, **People**, **Sequences**.
+- **One lead magnet** `/coach/(get-calls)/lead-magnets/[magnetId]`: Get Calls → Lead Magnets → open a lead magnet (e.g. BOSS Score). See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails sent afterwards. Tabs: **Overview**, **People**, **Sequences**.
 - **Classroom** `/coach/academy/classroom`: Academy → Classroom. Browse the Classroom courses, see how far you have got in each, and open a course, the Portfolio System map or the Vault.
 - **System** `/coach/academy/classroom/system`: Academy → Classroom → System (the lead flow map; use the Classroom link at the top left to go back). See the whole lead-to-client flow as one map, open the lesson behind each step, and try how many people you need at each stage to win the clients you want.
 - **Weekly Focus** `/coach/academy/classroom/weekly-focus`: Academy → Classroom → this week's focus (the Weekly Focus card). Read this week's focus and action, listen to the audio, and open the matching learning path, or look back at past weeks.
@@ -20,9 +20,9 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 - **One resource page** `/coach/academy/resources/[page]`: Academy → Resources → open any resource page. Read one resource page from the library, and copy its sheets, slides and files or watch its videos.
 - **Resources list** `/coach/academy/resources/list`: Academy → Resources, then the "← The Resource Library" link goes back; this older link list is reached from the Resource Library page. Browse and search the original list of Academy resource links, grouped by area, and open any of them in a new tab. Tabs: **Coach Delivery**, **Profit System**.
 - **Ava** `/coach/ava`: The sidebar doesn't list Ava by name in the names given, so the path is /coach/ava. Open the Ava page, where the coach can ask Ava for help.
-- **My Blueprint** `/coach/blueprint`: My Blueprint in the sidebar. See where each page of your practice plan stands, do the setup steps that are waiting on you, and open any Blueprint page.
-- **One Blueprint page** `/coach/blueprint/[slug]`: My Blueprint → pick a page from the contents or the blueprint's page list. Read one page of your practice blueprint on its own, with the same content as the full document.
-- **My Blueprint (whole document)** `/coach/blueprint/blueprint`: My Blueprint, then the whole-document view of your blueprint. Read your whole practice blueprint as one document, see what BCA still needs from you, and jump to any chapter or page.
+- **My Blueprint** `/coach/blueprint`: My Blueprint in the sidebar. See where each page of your practice plan stands, finish the steps that are waiting on you, and open any page to read or answer it.
+- **One Blueprint page** `/coach/blueprint/[slug]`: My Blueprint → pick a page from the Contents list. Read and fill in one page of your practice blueprint on its own, with the same content as the full document.
+- **Blueprint** `/coach/blueprint/blueprint`: My Blueprint → Blueprint. Read your whole Practice Blueprint as one document, with a cover, contents and every chapter, and see what BCA still needs from you.
 - **BOSS Score** `/coach/boss-pro`: Keep Clients → BOSS Score. Pick a client or prospect, score them across the BOSS grid, and review their charts and insights.
 - **Call Practice** `/coach/call-practice`: Win Clients → Call Practice. Practise a sales call out loud with an AI business owner, then get a score and a report.
 - **Call practice report** `/coach/call-practice/[id]`: Win Clients → Call Practice → open a past practice call from your list. Read the score and feedback for one practice sales call, listen back to it, and start another practice.
@@ -47,7 +47,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 - **Settings** `/coach/settings`: Click your profile or account area, then Settings (page at /coach/settings). Update your profile, connect your accounts, set Ava's alerts, manage billing and see your ladder. Tabs: **Profile** `/coach/settings?tab=profile`, **Billing** `/coach/settings?tab=billing`, **My Ladder** `/coach/settings?tab=ladder`.
 - **Client Simulator** `/coach/simulator`: Keep Clients → Client Simulator. Practise a hard client talk out loud with an AI client, then get a score out of 50 and a report.
 - **Session report** `/coach/simulator/[id]`: Keep Clients → Client Simulator → open a past session from Your sessions (or finish a practice call). Read the score and feedback for one practice call with an AI client, listen back, and choose what to do next.
-- **Support** `/coach/support`: Support in the sidebar (/coach/support). Chat with Zander and Pam, or search the Help centre for short answers. Tabs: **Chats** `/coach/support`, **Help** `/coach/support?tab=help`.
+- **Support** `/coach/support`: Support (in the app menu) → Chats or Help. Chat with Zander and Pam, or browse short help answers, to get unstuck. Tabs: **Chats** `/coach/support`, **Help** `/coach/support?tab=help`.
 - **Toolkit** `/coach/toolkit`: Get Calls → Toolkit (then pick the Brochure tab, or any other Toolkit tab). Get your 90-day brochure, post templates, banners and print files with your name, photo and QR code, ready to download or print. Tabs: **Links**, **Brochure** `/coach/toolkit`, **Social media posts** `/coach/toolkit?view=social`, **LinkedIn, email and calls** `/coach/toolkit?view=linkedin`, **Print** `/coach/toolkit?view=print`, **Brand graphics** `/coach/toolkit?view=brand`.
 - **Links** `/coach/toolkit/links`: Get Calls → Toolkit → Links. Copy or send your public links (scorecards, booking pages, reports, profiles and your own links) so an owner can start with you in one click. Tabs: **Links** `/coach/toolkit/links`, **Brochure**, **Social media posts**, **LinkedIn, email and calls**, **Print**, **Brand graphics**.
 
@@ -70,12 +70,10 @@ Sidebar → **My Blueprint**. Groups, then pages (with their path), then section
   - Hobbies and sports: **Hobbies and sports**
   - A story you would share: **A story you would share**
   - Favourite book and film: **Favourite book**, **Favourite film**
-  - How you sound
   - Your monthly income goal: **Your monthly income goal**
   - Can you market yourself openly?: **Can you market yourself openly?**
   - Business and contact: **Phone**, **Email**, **Time zone**, **Address**, **Address line 2**, **Town or city**, **Postcode**, **Country**, **Birthday**
   - Website and socials: **Website**
-  - When you take calls: **Hours**
   - Anything else we should know: **Anything else we should know**
 
 ### Get Calls
@@ -87,28 +85,9 @@ Sidebar → **My Blueprint**. Groups, then pages (with their path), then section
   - What makes them act: **The moment they act**, **Objections**
   - Why you: **Why you**
   - Who goes on your list: **What their business does**, **How big**, **Where**, **Job titles**, **Leave out**
-  - The walkthrough
   - Pain points
 - **LinkedIn Profile** (`/coach/blueprint/linkedin`)
-  - Your profile today: **LinkedIn**, **Headline**, **About**
   - Your profile
-- **Prospect lists** (`/coach/blueprint/lists`)
-- **Campaigns** (`/coach/blueprint/campaigns`)
-  - **Connect**: New owners from your lists. A connection request with a short note, then a few follow-ups. It runs by itself. You answer the replies.
-  - **VIP**: Owners you already know, tagged VIP. A personal message to each one, never a connection request. Ava drafts each message. You send it yourself, with a voice note.
-  - **Referral**: People who know the owners you want to meet, tagged Introducer. A personal note, then you ask who they know. You tag who to ask. Ava drafts the note.
-  - **Interested**: Starts when someone says yes, does the BOSS Score or misses a call. You get an alert and Ava drafts your reply, so you can offer a call fast.
-- **Content** (`/coach/blueprint/content`)
-  - Newsletter: **How often**, **Name**, **Positioning**, **Who it's for**, **Call to action**
-  - Posts
-  - Newsletter
-  - Cover
-  - Inbox
-  - Post
-  - InMail
-  - Article
-  - Analogy
-  - KPIs
 
 ### Win Clients
 - **Your Offer** (`/coach/blueprint/offer`)
@@ -120,6 +99,3 @@ Sidebar → **My Blueprint**. Groups, then pages (with their path), then section
   - Price and terms: **Price and terms**
   - The offer
   - Your offer in three lengths
-  - Your bio
-- **Personalised Pitch** (`/coach/blueprint/sales`)
-  - Your personalised pitch

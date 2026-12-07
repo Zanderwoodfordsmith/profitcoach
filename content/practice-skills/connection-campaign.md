@@ -12,7 +12,7 @@ BCA's recommendation as of 29 October 2026. It joins what worked in each source;
 
 | Step | When | What it does |
 |---|---|---|
-| Connection request | Day 0 | Proof note (note.md). Tribe note if the record has no real result at all. |
+| Connection request | Day 0 | Proof note (note.md). No commercial achievement in the record? The campaign waits ("Is there enough to send?" in note.md). |
 | Message 1 | 5 minutes after they accept, while they are still on LinkedIn | The ad shape: what they want as 1️⃣ 2️⃣, proof, one line on the real problem, "✅ Is this of interest?" |
 | Message 2 | 1 day | One problem owners like them describe, in their words. Is that true for them? |
 | Message 3 | 2 days | One useful insight with a number, and one question. |
@@ -29,7 +29,7 @@ Why this shape:
 | Use | When | In our data |
 |---|---|---|
 | Proof note (default) | The coach has a real before and after from someone like the reader, or from their own career. Numbers if the record has them, plain words if not ("No blanks, ever" in note.md). | 11.9% accept, 0.31 meeting requests per 100 |
-| Tribe note | No real result in the record at all, or the list shares a clear group: a region, a role, a moment. | 0.30 to 0.49 meeting requests per 100 |
+| Tribe note | The list shares a clear group: a region, a role, a moment. The coach still needs a commercial achievement for message 1. | 0.30 to 0.49 meeting requests per 100 |
 | Blank invite | Only as the test arm against a proof note on the same kind of people. | 17.8% accept, 0.12 meeting requests per 100 |
 
 Never a link. Never sell coaching or a call.

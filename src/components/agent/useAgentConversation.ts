@@ -26,14 +26,21 @@ export function useAgentConversation({
   defaultCoach,
   onWrote,
   onShow,
+  onGo,
+  spoken,
 }: {
   authHeaders: () => Promise<Record<string, string> | null>;
-  screenPath: string | null;
+  /** The page open. A function is read when the message is sent. */
+  screenPath: string | null | (() => string | null);
   defaultCoach: AgentCoach | null;
   /** Something changed in the app (a tool wrote, or a card was confirmed). */
   onWrote?: () => void;
   /** Ava wants a Blueprint page or section on screen. Without it, she leaves a link instead. */
   onShow?: (show: AgentShow) => void;
+  /** Ava is taking the person to a page (the link stays in the chat too). */
+  onGo?: (href: string) => void;
+  /** They're talking to her now, so she answers to be heard. Read when the message is sent. */
+  spoken?: () => boolean;
 }) {
   const [items, setItems] = useState<AgentDisplayItem[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -46,8 +53,10 @@ export function useAgentConversation({
   const [deciding, setDeciding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const showRef = useRef(onShow);
+  const goRef = useRef(onGo);
   useEffect(() => {
     showRef.current = onShow;
+    goRef.current = onGo;
   });
 
   const apply = useCallback((event: AgentStreamEvent) => {
@@ -55,6 +64,7 @@ export function useAgentConversation({
       showRef.current(event.show);
       return;
     }
+    if (event.type === "link" && event.link.go) goRef.current?.(event.link.href);
     switch (event.type) {
       case "chat":
         setChatId(event.chatId);
@@ -120,7 +130,7 @@ export function useAgentConversation({
         const res = await fetch("/api/agent/chat", {
           method: "POST",
           headers,
-          body: JSON.stringify({ ...body, chatId: currentChatId, screenPath }),
+          body: JSON.stringify({ ...body, chatId: currentChatId, screenPath: typeof screenPath === "function" ? screenPath() : screenPath, ...(spoken?.() ? { spoken: true } : {}) }),
         });
         if (!res.ok || !res.body) {
           const payload = (await res.json().catch(() => ({}))) as { error?: string };
@@ -156,7 +166,7 @@ export function useAgentConversation({
         if (wrote) onWrote?.();
       }
     },
-    [apply, authHeaders, onWrote, screenPath]
+    [apply, authHeaders, onWrote, screenPath, spoken]
   );
 
   const send = useCallback(

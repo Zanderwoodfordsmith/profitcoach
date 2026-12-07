@@ -32,7 +32,7 @@ function fill(payload: PracticeKnowledgePayload, path: string, value: string | s
   bucket[key] = sourced(value, "coach_edit", "2026-01-01T00:00:00.000Z");
 }
 
-const SALES_KEYS = ["sales:value", "sales:script", "offer:payment"] as const;
+const CAMPAIGN_KEYS = ["campaigns:messaging"] as const;
 
 describe("page status", () => {
   it("asks for the coach when this page still has empty answers", () => {
@@ -54,18 +54,16 @@ describe("page status", () => {
       "practice.voice_known_for",
       "practice.voice_coaching_style",
       "identity.phone",
-      "working_times.prospect_call_hours",
     ]) {
       fill(payload, path);
     }
-    // Answers in, short bio and "How you sound" not written yet. Imported facts wait for the coach to check.
-    assert.equal(pageStatusBySlug("about", row({ payload })), "review");
+    // Answers in, short bio and "How you sound" not written yet. Nothing to sign off: it's answered, so it's done.
+    assert.equal(pageStatusBySlug("about", row({ payload })), "done");
   });
 
   it("marks later pages as BCA to do while they are still unwritten", () => {
     assert.equal(pageStatusBySlug("campaigns", row()), "bca");
     assert.equal(pageStatusBySlug("linkedin", row()), "bca");
-    assert.equal(pageStatusBySlug("sales", row()), "bca");
     // Empty answers after About You are BCA's to fill, not the coach's.
     assert.equal(pageStatusBySlug("market", row()), "bca");
     assert.equal(pageStatusBySlug("offer", row()), "bca");
@@ -82,32 +80,32 @@ describe("page status", () => {
     ]) {
       fill(payload, path);
     }
-    assert.equal(pageStatusBySlug("sales", row({ payload })), "bca");
+    assert.equal(pageStatusBySlug("campaigns", row({ payload })), "bca");
   });
 
   it("asks for a review once BCA has written the page", () => {
     const at = "2026-02-01T00:00:00.000Z";
     const built = { blocks: [{ type: "lede" as const, text: "Ready" }], generated_at: at, model: "m" };
-    const built_sections = Object.fromEntries(SALES_KEYS.map((key) => [key, built]));
-    assert.equal(pageStatusBySlug("sales", row({ built_sections })), "review");
+    const built_sections = Object.fromEntries(CAMPAIGN_KEYS.map((key) => [key, built]));
+    assert.equal(pageStatusBySlug("campaigns", row({ built_sections })), "review");
   });
 
   it("stays BCA to do when some of the page is written and the rest is not", () => {
     const at = "2026-02-01T00:00:00.000Z";
     const built = { blocks: [{ type: "lede" as const, text: "Ready" }], generated_at: at, model: "m" };
-    assert.equal(pageStatusBySlug("sales", row({ built_sections: { "sales:value": built } })), "bca");
+    assert.equal(pageStatusBySlug("campaigns", row({ built_sections: { "campaigns:conversation": built } })), "bca");
   });
 
   it("marks a page done once the coach has signed off the current version", () => {
     const at = "2026-02-01T00:00:00.000Z";
     const payload = emptyPracticePayload();
     payload.review.approved_sections = sourced(
-      Object.fromEntries(SALES_KEYS.map((key) => [key, at])),
+      Object.fromEntries(CAMPAIGN_KEYS.map((key) => [key, at])),
       "coach_edit",
       at
     );
     const built = { blocks: [{ type: "lede" as const, text: "Ready" }], generated_at: at, model: "m" };
-    const built_sections = Object.fromEntries(SALES_KEYS.map((key) => [key, built]));
-    assert.equal(pageStatusBySlug("sales", row({ payload, built_sections })), "done");
+    const built_sections = Object.fromEntries(CAMPAIGN_KEYS.map((key) => [key, built]));
+    assert.equal(pageStatusBySlug("campaigns", row({ payload, built_sections })), "done");
   });
 });

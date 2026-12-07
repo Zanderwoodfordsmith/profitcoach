@@ -187,6 +187,7 @@ export default function AdminLayout({
 
   return (
     <div
+      data-ava-open={aiPanelAvailable && aiPanelOpen && !avaChatPage ? "" : undefined}
       className={`group/appshell ${
         fullHeightPage ? "h-dvh overflow-hidden" : "min-h-screen"
       } ${shellPadClass} text-slate-900 ${

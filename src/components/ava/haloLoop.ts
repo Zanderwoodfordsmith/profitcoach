@@ -34,16 +34,20 @@ export function fakeVoice(t: number, on: boolean) {
 export function useCanvasLoop(
   draw: (ctx: CanvasRenderingContext2D, size: number, t: number, energy: number, voice: number) => void,
   state: AvaState,
+  /** The real voice, 0 to 1. Null or left out: the made-up one. */
+  level?: () => number | null,
 ) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const drawRef = useRef(draw);
   const target = useRef(ENERGY[state]);
   const voiceOn = useRef(state === "speaking" || state === "listening");
+  const levelRef = useRef(level);
   // Latest draw and state for the running loop, updated after each render.
   useEffect(() => {
     drawRef.current = draw;
     target.current = ENERGY[state];
     voiceOn.current = state === "speaking" || state === "listening";
+    levelRef.current = level;
   });
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export function useCanvasLoop(
       energy += (target.current - energy) * 0.05;
       const size = canvas.clientWidth;
       ctx.clearRect(0, 0, size, size);
-      drawRef.current(ctx, size, t, energy, fakeVoice(t, voiceOn.current));
+      drawRef.current(ctx, size, t, energy, levelRef.current?.() ?? fakeVoice(t, voiceOn.current));
       if (!still) raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);

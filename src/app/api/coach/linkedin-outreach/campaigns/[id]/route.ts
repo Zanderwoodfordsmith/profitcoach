@@ -5,6 +5,7 @@ import {
   addCampaignLeads,
   addCampaignLeadsFromContacts,
   applyCampaignPlaybook,
+  campaignIsHidden,
   campaignOwnedByCoach,
   deleteCampaign,
   deleteCampaignLead,
@@ -46,6 +47,9 @@ export async function GET(request: Request, ctx: Ctx) {
   const params = new URL(request.url).searchParams;
   const part = params.get("part");
   try {
+    if (!auth.bca && (await campaignIsHidden(id))) {
+      return NextResponse.json({ error: "Not found." }, { status: 404 });
+    }
     if (part === "lead") {
       const leadId = params.get("lead") ?? "";
       if (!LEAD_ID_RE.test(leadId)) {
@@ -103,6 +107,9 @@ export async function PATCH(request: Request, ctx: Ctx) {
   >;
 
   try {
+    if (!auth.bca && (await campaignIsHidden(id))) {
+      return NextResponse.json({ error: "Not found." }, { status: 404 });
+    }
     if (Array.isArray(body.steps)) {
       const owned = await campaignOwnedByCoach(auth.coachId, id);
       if (!owned) {

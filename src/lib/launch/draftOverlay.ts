@@ -19,6 +19,8 @@ export type OpenDraft = {
     answers?: { path: string; value: string }[];
     by?: "ava";
     linkedinParts?: Record<string, string>;
+    /** The campaign in Get Calls that holds the Connect words. */
+    campaign?: string;
   };
 };
 

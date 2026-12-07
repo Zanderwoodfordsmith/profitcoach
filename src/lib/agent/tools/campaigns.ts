@@ -27,7 +27,7 @@ import {
 import { loadCoachLinkedInSendSettings } from "@/lib/unipile/accountSendPlan";
 import { recommendedWeeklyInvites } from "@/lib/unipile/accountSendSafety";
 
-import type { AgentToolContext, AgentToolDef, AgentToolInput, GateDecision } from "../types";
+import type { AgentMode, AgentToolContext, AgentToolDef, AgentToolInput, GateDecision } from "../types";
 import { AgentToolError, coachOf, isUuid, num, plural, str } from "./util";
 
 /** Campaigns: overview, detail, templates, create, settings and volume, on/off. */
@@ -44,18 +44,19 @@ export type CampaignRow = {
   outreach_account_id: string | null;
 };
 
-export async function loadCampaignRow(coachId: string, campaignId: string): Promise<CampaignRow> {
+/** A campaign BCA is still checking (hidden_from_coach) isn't there for a coach's own Ava. */
+export async function loadCampaignRow(coachId: string, campaignId: string, mode: AgentMode): Promise<CampaignRow> {
   if (!isUuid(campaignId)) throw new AgentToolError("Use a campaign id from list_campaigns.");
   const { data, error } = await supabaseAdmin
     .from("linkedin_campaigns")
     .select(
-      "id, name, status, channel, daily_invite_limit, daily_message_limit, outreach_priority, outreach_weight, outreach_account_id"
+      "id, name, status, channel, daily_invite_limit, daily_message_limit, outreach_priority, outreach_weight, outreach_account_id, hidden_from_coach"
     )
     .eq("id", campaignId)
     .eq("coach_id", coachId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) throw new AgentToolError("Campaign not found for this coach.");
+  if (!data || (mode !== "admin" && data.hidden_from_coach)) throw new AgentToolError("Campaign not found for this coach.");
   return data as CampaignRow;
 }
 
@@ -98,7 +99,7 @@ function settingsPatchFrom(input: AgentToolInput): SettingsPatch {
 
 async function settingsGate(input: AgentToolInput, ctx: AgentToolContext): Promise<GateDecision> {
   const coach = coachOf(ctx);
-  const row = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+  const row = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
   const patch = settingsPatchFrom(input);
   if (!Object.keys(patch).length) return { error: "Nothing to change. Pass a name, priority or daily limit." };
   if (patch.daily_invite_limit != null && (patch.daily_invite_limit < 1 || patch.daily_invite_limit > DAILY_INVITE_LIMIT_MAX)) {
@@ -126,7 +127,7 @@ async function statusGate(input: AgentToolInput, ctx: AgentToolContext): Promise
   const coach = coachOf(ctx);
   const status = str(input, "status");
   if (status !== "running" && status !== "paused") return { error: 'Status must be "running" or "paused".' };
-  const row = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+  const row = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
   if (status === "paused") return { confirm: false };
   if (row.status === "running") return { error: `${row.name} is already on.` };
 
@@ -171,7 +172,7 @@ export const campaignTools: AgentToolDef[] = [
     input_schema: { type: "object", properties: {} },
     run: async (_input, ctx) => {
       const coach = coachOf(ctx);
-      const campaigns = await listCampaigns(coach.id);
+      const campaigns = await listCampaigns(coach.id, { withHidden: ctx.mode === "admin" });
       return {
         campaigns: campaigns.map((c) => ({
           id: c.id,
@@ -209,8 +210,8 @@ export const campaignTools: AgentToolDef[] = [
       const id = str(input, "campaign_id");
       if (!isUuid(id)) throw new AgentToolError("Use a campaign id from list_campaigns.");
       const detail = await getCampaign(coach.id, id, { includeJobs: false });
-      if (!detail) throw new AgentToolError("Campaign not found for this coach.");
-      const campaign = detail.campaign as Record<string, unknown>;
+      const campaign = detail?.campaign as Record<string, unknown> | undefined;
+      if (!detail || !campaign || (ctx.mode !== "admin" && campaign.hidden_from_coach)) throw new AgentToolError("Campaign not found for this coach.");
       const statusCounts: Record<string, number> = {};
       for (const lead of detail.leads) {
         const status = String(lead.status ?? "queued");
@@ -313,7 +314,7 @@ export const campaignTools: AgentToolDef[] = [
     gate: settingsGate,
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
-      const row = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+      const row = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
       const patch = settingsPatchFrom(input);
       const update: Record<string, unknown> = {};
       if (patch.name) update.name = patch.name;
@@ -348,7 +349,7 @@ export const campaignTools: AgentToolDef[] = [
     gate: statusGate,
     run: async (input, ctx) => {
       const coach = coachOf(ctx);
-      const row = await loadCampaignRow(coach.id, str(input, "campaign_id"));
+      const row = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
       const status = str(input, "status") === "running" ? "running" : "paused";
       const saved = await setCampaignStatus(coach.id, row.id, status);
       if (status === "running") {

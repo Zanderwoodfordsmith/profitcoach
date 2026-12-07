@@ -150,13 +150,14 @@ const SKILL_GROUPS: AvaSkillGroup[] = [
   {
     id: "admin",
     title: "Admin",
-    hint: "Give a coach access to Ava.",
-    capabilityIds: ["coach-access"],
+    hint: "Run launches with BCA, and give a coach access to Ava.",
+    capabilityIds: ["launches", "coach-access"],
   },
 ];
 
 const PRACTICE_LABELS: Record<string, string> = {
   "_shared.md": "Shared writing method",
+  "_bca-rules.md": "Rules from BCA's checks",
   "story.md": "Story and bio",
   "voice.md": "Voice",
   "core-client.md": "Core client",
@@ -230,7 +231,7 @@ function fileRecord(
 }
 
 function practiceSkillIds(): string[] {
-  const names = new Set<string>(["_shared.md"]);
+  const names = new Set<string>(["_shared.md", "_bca-rules.md"]);
   for (const skill of Object.values(SECTION_SKILLS)) {
     names.add(skill.file);
     for (const part of skill.parts ?? []) names.add(part);
@@ -423,7 +424,7 @@ export function buildAvaCatalog(opts: {
           id,
           label: PRACTICE_LABELS[name] ?? name.replace(/\.md$/, ""),
           description:
-            name === "_shared.md"
+            name === "_shared.md" || name === "_bca-rules.md"
               ? "Loaded with every Blueprint writing skill."
               : "Classroom method Ava uses when she writes this Blueprint section.",
           kind: "practice-skill",

@@ -1,29 +1,13 @@
 import { parseStoredCommunityPostMedia, type CommunityPostMediaItem } from "@/lib/communityPostMedia";
+import { transcribeSpeech } from "@/lib/speech/transcribe";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-/** Whisper takes about 25 MB of audio; a voice note is far smaller. */
-const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
-
-/** Speech to text with Cloudflare Workers AI Whisper. Null when it can't. */
+/** Null when it can't, or when nobody spoke. */
 export async function transcribeAudio(bytes: Uint8Array): Promise<string | null> {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const token = process.env.CLOUDFLARE_WORKERS_AI_TOKEN;
-  if (!accountId || !token || bytes.byteLength === 0 || bytes.byteLength > MAX_AUDIO_BYTES) return null;
   try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/openai/whisper-large-v3-turbo`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ audio: Buffer.from(bytes).toString("base64") }),
-        signal: AbortSignal.timeout(45_000),
-      }
-    );
-    const data = (await res.json().catch(() => ({}))) as { success?: boolean; result?: { text?: string } };
-    const text = res.ok && data.success !== false ? data.result?.text?.trim() : "";
-    return text || null;
+    return (await transcribeSpeech(bytes)) || null;
   } catch (err) {
-    console.warn("voice transcript:", err);
+    console.warn("voice transcript:", err instanceof Error ? err.message : "failed");
     return null;
   }
 }

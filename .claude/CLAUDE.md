@@ -44,6 +44,8 @@ storage, migrations in `supabase/migrations`), Stripe billing, Vercel hosting.
 - **Building a coach's lists by hand:** update Ava's list plan for that coach
   (`launch_job_activity`, kind `searches`) with the new lists, counts and checks,
   replacing the old plan, so the Prospects bar shows what was built and checked.
+- **Recommending prospect lists:** go in score order (`listScore`) and show the
+  score. Over 3,000 people, take off 1 to 10 staff first and count again.
 - **After styling changes,** confirm the new classes landed in the served CSS.
   Turbopack can serve stale CSS: stop the server, delete `.next/dev`, restart.
 - **Security scans (Rafter) only when he asks.** Steps: `docs/security-scan.md`.

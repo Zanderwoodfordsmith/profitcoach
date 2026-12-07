@@ -70,12 +70,15 @@ async function searchLists(coachId: string, groups: string[]) {
   return strongest(hits, 6).map(({ row, score }) => ({ id: row.id, name: row.name, kind: row.kind, people: row.item_count ?? 0, match: matchLabel(score) }));
 }
 
-async function searchCampaigns(coachId: string, groups: string[]) {
-  const { data, error } = await supabaseAdmin
+async function searchCampaigns(coachId: string, groups: string[], withHidden: boolean) {
+  let query = supabaseAdmin
     .from("linkedin_campaigns")
     .select("id, name, status, channel")
     .eq("coach_id", coachId)
     .limit(500);
+  // BCA is still checking those: a coach's own Ava doesn't find them.
+  if (!withHidden) query = query.eq("hidden_from_coach", false);
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   const hits = (data ?? [])
     .map((row) => ({ row, score: matchScore(String(row.name ?? ""), groups, { fuzzy: true }) }))
@@ -221,7 +224,7 @@ export const searchTools: AgentToolDef[] = [
         places.has("coaches") ? searchCoaches(query, 6) : null,
         coach && places.has("people") ? searchPeople(coach.id, query, { limit: 12 }) : null,
         coach && places.has("lists") ? searchLists(coach.id, groups) : null,
-        coach && places.has("campaigns") ? searchCampaigns(coach.id, groups) : null,
+        coach && places.has("campaigns") ? searchCampaigns(coach.id, groups, ctx.mode === "admin") : null,
         coach && places.has("blueprint") ? searchBlueprint(coach.id, groups) : null,
         coach && places.has("memory")
           ? searchMemory(

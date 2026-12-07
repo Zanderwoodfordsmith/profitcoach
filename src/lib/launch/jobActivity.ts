@@ -2,8 +2,8 @@ import { WRITING_MODEL } from "@/lib/anthropicModel";
 import type { FitLabel } from "@/lib/pool/fit";
 import { resolveReference } from "@/lib/agent/context";
 import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
-import { sectionByKey } from "@/lib/practiceKnowledge/blueprint";
-import { RECOMMENDED_PAGES } from "@/lib/practiceKnowledge/sectionWorkflow";
+import { parkedJob, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
+import { noSignOff } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import { changesText, sectionPrompt, writeSectionBlocks } from "@/lib/practiceKnowledge/buildSection";
 import { ensureCoachLinkedIn } from "@/lib/practiceKnowledge/coachLinkedIn";
@@ -21,10 +21,12 @@ import {
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { tellCoachAbout } from "@/lib/support/tellCoachAbout";
 
+import { dropHidden, placeConnect, showToCoach, withRealWords } from "./campaignWords";
 import { inputPrint, storedAnswer, withOpenDrafts } from "./drafts";
 import { avaSectionsFor, avaWorkFor, fillableAnswer, missingLabel, scopeLabel, scopePage, type AvaMissing } from "./avaWork";
 import { launchThread } from "./threads";
 import { whatNextMessage } from "./whatNext";
+import { connectHeld } from "./jobs";
 
 /**
  * Ava's Activity (job 172): Ava working for BCA on one Blueprint page
@@ -106,6 +108,8 @@ export type ActivityItem = {
     changes?: string;
     /** The messages as they were before BCA's last comment, so the card can show what changed. */
     was?: { key: string; label: string; body: string }[];
+    /** The campaign in Get Calls that holds the Connect words: what's in `sections` is read from there (campaignWords.ts). */
+    campaign?: string;
     /** On a comment or Ava's answer: the Launch Jobs card it's on, and whether the words changed. */
     job?: string;
     changed?: boolean;
@@ -148,7 +152,7 @@ export async function listActivity(coachId: string, jobKey: string): Promise<Act
     .order("created_at", { ascending: true })
     .limit(300);
   if (error) throw new Error(error.message);
-  return (data ?? []) as ActivityItem[];
+  return withRealWords((data ?? []) as ActivityItem[]);
 }
 
 export async function add(item: {
@@ -183,7 +187,7 @@ export async function getItem(id: string): Promise<ActivityItem> {
   const { data, error } = await supabaseAdmin.from("launch_job_activity").select(SELECT).eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("That item has gone.");
-  return data as ActivityItem;
+  return (await withRealWords([data as ActivityItem]))[0];
 }
 
 export async function resolve(id: string, status: ActivityStatus, userId: string | null, patch: Partial<ActivityItem> = {}) {
@@ -217,7 +221,7 @@ export async function openOf(coachId: string, jobKey: string, kind: ActivityKind
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return (data as ActivityItem | null) ?? null;
+  return data ? (await withRealWords([data as ActivityItem]))[0] : null;
 }
 
 export async function coachFirstName(coachId: string): Promise<string> {
@@ -297,13 +301,14 @@ export async function runAva(coachId: string, jobKey: string, userId: string | n
   if (!keys.length) throw new Error("Nothing in this job for Ava to write.");
   const { sections, failed } = await draftSections(coachId, keys, { scope: jobKey });
   if (!sections.length) throw new Error("Ava couldn't write this. Try again.");
+  const campaign = await placeConnect(coachId, sections, (await openOf(coachId, jobKey, "draft"))?.payload.campaign);
   await replaceOpen(coachId, jobKey, "draft");
   return add({
     coachId,
     jobKey,
     kind: "draft",
     body: work.missing.length ? `Written with ${work.missing.length} thing${work.missing.length === 1 ? "" : "s"} missing.` : "",
-    payload: { sections, version: 1, failed: failed.length ? failed : undefined, inputs: inputPrint(row, { sections: sections.map((s) => s.key) }) },
+    payload: { sections, version: 1, failed: failed.length ? failed : undefined, inputs: inputPrint(row, { sections: sections.map((s) => s.key) }), campaign },
     status: "open",
     createdBy: userId,
   });
@@ -319,6 +324,7 @@ async function redraft(draft: ActivityItem, changes: string, keys: string[], use
   });
   if (!fresh.length) throw new Error("Ava couldn't make that change. Try again.");
   const byKey = new Map(fresh.map((s) => [s.key, s]));
+  const campaign = (await placeConnect(draft.coach_id, fresh, draft.payload.campaign)) ?? draft.payload.campaign;
   await resolve(draft.id, "replaced", userId);
   return add({
     coachId: draft.coach_id,
@@ -329,6 +335,7 @@ async function redraft(draft: ActivityItem, changes: string, keys: string[], use
       sections: current.map((s) => byKey.get(s.key) ?? s),
       version: (draft.payload.version ?? 1) + 1,
       changes,
+      campaign,
       failed: failed.length ? failed : undefined,
     },
     status: "open",
@@ -344,6 +351,7 @@ export async function saveDraft(id: string, userId: string | null): Promise<Acti
   const draft = await getItem(id);
   if (draft.kind !== "draft" || draft.status !== "open") throw new Error("This draft isn't waiting any more.");
   const sections = draft.payload.sections ?? [];
+  if (connectHeld(sections)) throw new Error("The Connect campaign isn't written yet: there's no commercial achievement to write it from.");
   for (const section of sections) {
     await saveBuiltSection({
       coachId: draft.coach_id,
@@ -351,12 +359,13 @@ export async function saveDraft(id: string, userId: string | null): Promise<Acti
       section: { blocks: section.blocks, generated_at: new Date().toISOString(), model: WRITING_MODEL, edited_at: null },
     });
   }
+  if (draft.payload.campaign) await showToCoach(draft.coach_id, draft.payload.campaign);
   await resolve(id, "saved", userId);
   const event = await add({
     coachId: draft.coach_id,
     jobKey: draft.job_key,
     kind: "event",
-    body: `Saved ${sections.map((s) => s.title).join(", ")} to the Blueprint${draft.edited ? ", after changes" : ", as Ava wrote it"}. ${RECOMMENDED_PAGES.has(scopePage(draft.job_key) ?? "") ? "It's done, as our recommendation." : "It's now with the coach to check."}`,
+    body: `Saved ${sections.map((s) => s.title).join(", ")} to the Blueprint${draft.edited ? ", after changes" : ", as Ava wrote it"}. ${noSignOff(scopePage(draft.job_key) ?? "") ? "It's done: nothing for the coach to sign off." : "It's now with the coach to check."}`,
     createdBy: userId,
   });
   await queueWhatNext(draft.coach_id, draft.job_key);
@@ -378,6 +387,7 @@ export async function dismiss(id: string, userId: string | null): Promise<void> 
   const item = await getItem(id);
   if (item.status !== "open") return;
   await resolve(id, "dismissed", userId);
+  if (item.kind === "draft" && item.payload.campaign) await dropHidden(item.coach_id, item.payload.campaign);
 }
 
 // ---------------------------------------------------------------- talking to Ava
@@ -915,7 +925,7 @@ export async function saveAnswers(id: string, userId: string | null, edits?: Ans
     kind: "event",
     body:
       item.payload.by === "ava"
-        ? `Released ${answers.map((a) => a.label).join(", ")} to the coach${RECOMMENDED_PAGES.has(scopePage(item.job_key) ?? "") ? "" : " to check"}${changed ? ", after changes" : ", as Ava wrote it"}.`
+        ? `Released ${answers.map((a) => a.label).join(", ")} to the coach${noSignOff(scopePage(item.job_key) ?? "") ? "" : " to check"}${changed ? ", after changes" : ", as Ava wrote it"}.`
         : `Put the coach's answers into the Blueprint: ${answers.map((a) => a.label).join(", ")}.`,
     createdBy: userId,
   });
@@ -949,6 +959,7 @@ export async function openForCoaches(coachIds?: string[]): Promise<Record<string
   const { data } = await query;
   const out: Record<string, Record<string, number>> = {};
   for (const row of data ?? []) {
+    if (parkedJob(row.job_key as string)) continue;
     const byJob = (out[row.coach_id as string] ??= {});
     byJob[row.job_key as string] = (byJob[row.job_key as string] ?? 0) + 1;
   }

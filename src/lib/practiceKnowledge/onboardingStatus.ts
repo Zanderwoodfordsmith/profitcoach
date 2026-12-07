@@ -36,7 +36,7 @@ export async function loadOnboardingStatus(coachId: string): Promise<OnboardingS
   else if (
     row.linkedin_seeded_at ||
     transcripts.length ||
-    completeness.missing_fields.length < 6
+    completeness.missing_fields.length < 5
   ) {
     stage = "facts";
   }

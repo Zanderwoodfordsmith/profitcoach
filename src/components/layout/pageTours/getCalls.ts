@@ -260,11 +260,6 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
       body: "Drafts, scheduled and published issues, in one list. Drag a draft to change the order they go out.",
     },
     {
-      selector: '[aria-label="Newsletter issues"] a[href$="/blueprint/content"]',
-      title: "Name and call to action",
-      body: "Set your newsletter's name and what you ask readers to do at the end, like take your BOSS Score.",
-    },
-    {
       selector: '[data-tour="newsletter-issue"]',
       title: "Read and edit the issue",
       body: "The issue you picked opens here as one page. Type straight into it. It saves as you go.",

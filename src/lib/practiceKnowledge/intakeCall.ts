@@ -22,8 +22,6 @@ export type PracticeStepState = "done" | "current" | "waiting";
 export const BUILD_READY_SECTIONS = [
   "linkedin:rewrite",
   "campaigns:messaging",
-  "campaigns:conversation",
-  "campaigns:reactivation",
 ] as const;
 
 export const PRACTICE_STEPS: { id: PracticeStepId; label: string }[] = [

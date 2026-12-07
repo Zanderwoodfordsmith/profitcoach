@@ -11,10 +11,10 @@ group: blueprint
 # LinkedIn marketing
 
 ## What this is
-The coach's public LinkedIn engine: one newsletter issue, then the messages that send people to it. You write it in their voice, for their avatar, from their real proof. It lives on the LinkedIn Newsletter page of their Blueprint.
+The coach's public LinkedIn engine: one newsletter issue, then the messages that send people to it. You write it in their voice, for their avatar, from their real proof. It lives in Get Calls → Newsletter.
 
 ## Inputs
-- Reads: the Blueprint's LinkedIn Newsletter page, avatar and proof (`blueprint_overview`, `read_section`).
+- Reads: the saved issue (`content:newsletter`), avatar and proof (`blueprint_overview`, `read_section`).
 - References: `_shared.md`, `linkedin-newsletter.md`, `nurture.md`, `writing-rules.md`, the Blueprint block format.
 - From the coach: the topic, and a personal story when it would help. Details in Before you write.
 

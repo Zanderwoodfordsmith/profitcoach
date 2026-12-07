@@ -289,27 +289,21 @@ async function describe(route: string, source: string, nav: string): Promise<Omi
 
 /**
  * The Blueprint's pages and boxes come from data, not page code, so they are
- * listed straight from BLUEPRINT_GROUPS (no AI): exact titles, never stale.
+ * listed straight from BLUEPRINT_MENU (no AI): exact titles, never stale.
  */
 async function blueprintOutline(): Promise<string[]> {
-  const { BLUEPRINT_GROUPS } = await import("@/lib/practiceKnowledge/blueprint");
-  const { FOUR_CAMPAIGNS } = await import("@/lib/campaigns/fourCampaigns");
+  const { BLUEPRINT_MENU } = await import("@/lib/practiceKnowledge/blueprint");
   const lines = [
     "",
     "## My Blueprint: every page, section and box",
     "Sidebar → **My Blueprint**. Groups, then pages (with their path), then sections and the boxes in each. Groups marked (coach fills in) are the coach's job; BCA writes the rest.",
   ];
-  for (const group of BLUEPRINT_GROUPS) {
+  for (const group of BLUEPRINT_MENU) {
     lines.push("", `### ${group.label}${group.yours ? " (coach fills in)" : ""}`);
     for (const page of group.pages) {
       lines.push(`- **${page.title}** (\`${page.href}\`)`);
-      // Coaches see the four campaigns here (job 331); the sections are only BCA's drafts.
-      if (page.slug === "campaigns") {
-        for (const c of FOUR_CAMPAIGNS) lines.push(`  - **${c.name}**: ${c.line} ${c.you}`);
-        continue;
-      }
       for (const section of page.sections) {
-        if (section.retired) continue;
+        if (section.retired || section.face === "stored") continue;
         const boxes = (section.fields ?? []).map((f) => f.label).filter(Boolean);
         lines.push(`  - ${section.title}${boxes.length ? `: ${boxes.map((b) => `**${b}**`).join(", ")}` : ""}`);
       }

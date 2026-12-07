@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
 
+import { transcribeSpeech } from "@/lib/speech/transcribe";
+
 import { requireCoachEffectiveId } from "../_auth";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
-/** ~8M base64 chars ≈ 6 MB audio — far above a 3-minute Opus voice note. */
-const MAX_AUDIO_BASE64_CHARS = 8_000_000;
+/** Vercel refuses bodies over 4.5 MB before this runs, so this is the real limit. */
+const MAX_AUDIO_BASE64_CHARS = 4_400_000;
 
 /**
- * Speech-to-text for the AI panel mic. Runs on Cloudflare Workers AI Whisper —
- * the browser's built-in recognition is Chrome/Safari-only (Arc and Brave ship
- * without Google's speech backend), so transcription happens server-side.
+ * Speech-to-text for the microphones in the app. The browser's built-in
+ * recognition is Chrome/Safari-only (Arc and Brave ship without Google's
+ * speech backend), so it happens on the server.
  */
 export async function POST(request: Request) {
   const auth = await requireCoachEffectiveId(request);
@@ -18,77 +21,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const aiToken = process.env.CLOUDFLARE_WORKERS_AI_TOKEN;
-  if (!accountId || !aiToken) {
-    return NextResponse.json(
-      {
-        error:
-          "Voice typing isn't available right now. Please type instead.",
-      },
-      { status: 503 }
-    );
-  }
-
-  let body: { audio_base64?: string };
-  try {
-    body = (await request.json()) as { audio_base64?: string };
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  const audio = body.audio_base64?.trim();
-  if (!audio) {
-    return NextResponse.json(
-      { error: "audio_base64 required" },
-      { status: 400 }
-    );
-  }
+  const body = (await request.json().catch(() => null)) as { audio_base64?: string } | null;
+  const audio = typeof body?.audio_base64 === "string" ? body.audio_base64.trim() : "";
+  if (!audio) return NextResponse.json({ error: "audio_base64 required" }, { status: 400 });
   if (audio.length > MAX_AUDIO_BASE64_CHARS) {
-    return NextResponse.json(
-      { error: "That recording is too long — keep it under a few minutes." },
-      { status: 413 }
-    );
+    return NextResponse.json({ error: "That recording is too long. Keep it under a few minutes." }, { status: 413 });
   }
 
   try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/openai/whisper-large-v3-turbo`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${aiToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ audio }),
-      }
-    );
-    const data = (await res.json().catch(() => ({}))) as {
-      success?: boolean;
-      result?: { text?: string };
-      errors?: { code?: number; message?: string }[];
-    };
-    if (
-      !res.ok ||
-      data.success === false ||
-      typeof data.result?.text !== "string"
-    ) {
-      console.error(
-        "profit-coach-ai transcribe: Workers AI error",
-        res.status,
-        data.errors
-      );
-      return NextResponse.json(
-        { error: "Transcription failed. Try again." },
-        { status: 502 }
-      );
-    }
-    return NextResponse.json({ text: data.result.text.trim() });
+    return NextResponse.json({ text: await transcribeSpeech(Buffer.from(audio, "base64")) });
   } catch (err) {
-    console.error("profit-coach-ai transcribe:", err);
-    return NextResponse.json(
-      { error: "Transcription failed. Try again." },
-      { status: 502 }
-    );
+    console.error("transcribe:", err instanceof Error ? err.message : "failed");
+    return NextResponse.json({ error: "The microphone isn't working right now. Please type instead." }, { status: 502 });
   }
 }

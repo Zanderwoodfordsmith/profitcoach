@@ -60,6 +60,7 @@ import { requestAvaOpen } from "@/components/ava/avaPageLink";
 import { SectionCommentsProvider } from "./comments/SectionCommentsContext";
 import { playSpeech, primeCallAudio } from "./ava/callAudio";
 import { randomUuid } from "@/lib/randomUuid";
+import { transcribeBlob } from "@/lib/speech/microphone";
 
 export type PracticeContextValue = {
   loading: boolean;
@@ -188,16 +189,6 @@ export const PRACTICE_BASE = "/coach/blueprint";
 
 /** Exported so the admin draft layer (job 248) can hand pages a copy with Ava's drafts laid over. */
 export const PracticeContext = createContext<PracticeContextValue | null>(null);
-
-function bufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
 
 /** A blank practice record for the empty preview. */
 function emptyRow(): PracticeKnowledgeRow {
@@ -484,15 +475,8 @@ export function PracticeProvider({
 
   async function transcribe(blob: Blob): Promise<string | null> {
     const headers = await practiceHeaders(coachId);
-    if (!headers) return null;
-    const audio_base64 = bufferToBase64(await blob.arrayBuffer());
-    const res = await fetch("/api/coach/profit-coach-ai/transcribe", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ audio_base64 }),
-    });
-    const data = (await res.json().catch(() => null)) as { text?: string } | null;
-    return data?.text?.trim() || null;
+    if (!headers) throw new Error("Please sign in again.");
+    return transcribeBlob(blob, headers);
   }
 
   async function saveBlocks(key: string, blocks: BlueprintBlock[]): Promise<boolean> {

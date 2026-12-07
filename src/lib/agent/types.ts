@@ -19,6 +19,8 @@ export type AgentToolContext = {
   setCoach: (coach: AgentCoach) => void;
   /** The page the person had open when they sent the message. */
   screenPath: string | null;
+  /** Take them to a page now, while the tool is still reading it. Return the same page as _link too. */
+  go?: (link: { href: string; label: string }) => void;
 };
 
 /** A row on a confirmation card. */
@@ -98,7 +100,8 @@ export type AgentActionView = {
   error: string | null;
 };
 
-export type AgentLink = { href: string; label: string };
+/** go: also take the person there now (BCA going through launch cards). Never set from history. */
+export type AgentLink = { href: string; label: string; go?: boolean };
 
 /** A Blueprint page or section Ava wants on screen. href is the fallback link where there is no Blueprint beside her. */
 export type AgentShow = { page: string; section: string | null; href: string; label: string };
