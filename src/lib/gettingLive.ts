@@ -530,7 +530,7 @@ export async function loadGettingLive(opts: { coachId?: string } = {}): Promise<
 export type LaunchListCoach = {
   /** Steps BCA ticked by hand on Getting live. */
   ticks: Ticks;
-  /** Unique people across their lead lists. */
+  /** People on their Pool, which holds everyone on their lead lists once. */
   leads: number;
   /** Their running campaigns' names. */
   running: string[];
@@ -581,12 +581,16 @@ export async function loadLaunchList(): Promise<Map<string, LaunchListCoach>> {
   const ids = candidates.filter((id) => isCoach.has(id) && (ALWAYS_ON.includes(id) || Boolean(byCoach.get(id)?.added_by_hand) || !paidBefore.has(id)));
   if (!ids.length) return new Map();
 
-  const [running, leadCounts] = await Promise.all([
+  const [running, pools] = await Promise.all([
     all<{ coach_id: string; name: string }>((f, t) =>
       supabaseAdmin.from("linkedin_campaigns").select("coach_id, name").in("coach_id", ids).eq("status", "running").range(f, t)
     ),
-    uniquePeopleFor(ids),
+    // The Pool's own count, not lead_list_unique_people: that took 5 seconds and the page waited for it (7 Dec).
+    all<{ coach_id: string; item_count: number | null }>((f, t) =>
+      supabaseAdmin.from("coach_lead_lists").select("coach_id, item_count").in("coach_id", ids).eq("kind", "pool").range(f, t)
+    ),
   ]);
+  const leadCounts = new Map(pools.map((p) => [p.coach_id, Number(p.item_count) || 0]));
   return new Map(
     ids.map((id) => [
       id,

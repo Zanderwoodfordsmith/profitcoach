@@ -113,7 +113,7 @@ function callWhen(iso: string): string {
  * (new profile up, prospect list looks right). Drawn by the checklist and the timeline.
  */
 export function useSetupSteps() {
-  const { knowledge, payload, href, coachId, sample, decision, coachJoinedAt } = usePractice();
+  const { knowledge, payload, href, coachId, sample, decision, coachJoinedAt, setLinkedinProfile } = usePractice();
   const [facts, setFacts, asked] = useChecklistFacts(coachId, sample);
   const device = useInstallDevice();
   const [getApp, setGetApp] = useState(false);
@@ -165,6 +165,7 @@ export function useSetupSteps() {
           ? "linkedin_updated_at"
           : "prospects_reviewed_at"]: body.at,
       });
+    if (body?.at && step === "linkedin_updated") setLinkedinProfile("up");
     setSaving(null);
   }
 

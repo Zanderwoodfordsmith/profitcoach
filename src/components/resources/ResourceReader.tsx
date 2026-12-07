@@ -72,6 +72,8 @@ function hostname(url: string): string {
 }
 
 function videoEmbedUrl(url: string): string | null {
+  const driveId = url.match(/drive\.google\.com\/file\/d\/([^/]+)/)?.[1];
+  if (driveId) return driveFileUrl(driveId, "preview");
   if (/ted\.com\/talks\//.test(url)) return url.replace(/^https:\/\/(www\.)?ted\.com/, "https://embed.ted.com").split("?")[0];
   return toYouTubeEmbedUrl(url);
 }

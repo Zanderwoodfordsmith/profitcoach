@@ -105,9 +105,9 @@ Blocks, in this order:
 2. heading "The sequence", then message blocks for Connection request (300 characters or under, counting {first_name} as 10, {their_business} as 35 and {company} as 30; note the count; open "Hi {first_name}, I see you run {their_business}." then a line break before the hook), Message 1 (5 minutes, the ad shape), Message 2 (1 day), Message 3 (2 days), Message 4 (4 days), Message 5 (2 weeks). Put the timing in each note.
 3. heading "Connection request B" with one message block: the same note with one part changed, following "The A/B test" in the method (usually the hook). Its note says which part it tests.
 Before you finish, run the "Part by part" checklists and the ten connection message checks yourself and fix anything that fails. Do not write the checks out: the coach sees only the messages.
-If the proof has no number yet, keep the placeholder in square brackets and add a callout (tone "warning") saying the campaign cannot launch until it has one.
-Every story, anecdote, number and result about the coach must come from their record. If a message needs one the record does not have, write a [square-bracket prompt] for the coach to fill instead. Never make one up.
-Use only these tokens in curly brackets: {first_name}, {their_business}, {company}, {assessment_url}. Anything the coach fills in by hand goes in square brackets.`,
+Every message goes out exactly as you write it, so never put anything in square brackets. If the record has no figure for the best result, follow "No blanks, ever" in the method: another real result, or the same one said in words.
+Every story, anecdote, number and result about the coach must come from their record (their answers, calls or LinkedIn). Never make one up.
+Use only these tokens in curly brackets: {first_name}, {their_business}, {company}, {assessment_url}.`,
   },
   "campaigns:conversation": {
     file: "campaigns.md",
@@ -116,7 +116,8 @@ Use only these tokens in curly brackets: {first_name}, {their_business}, {compan
 Blocks, in this order:
 1. lede: the angle in one sentence.
 2. heading "The sequence", then four message blocks: "First message" (a question about their focus, no pitch), "Insight" (3 days), "Scorecard offer" (4 days), "Leave the link" (5 days). Put the timing in each note.
-Use only these tokens in curly brackets: {first_name}, {company}, {assessment_url}. Anything the coach fills in by hand goes in square brackets.`,
+Every message goes out exactly as you write it, so never put anything in square brackets. If the record doesn't have a fact, write the line without it.
+Use only these tokens in curly brackets: {first_name}, {company}, {assessment_url}.`,
   },
   "campaigns:reactivation": {
     file: "campaigns.md",

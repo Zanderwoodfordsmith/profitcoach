@@ -11,17 +11,18 @@ The longest message, up to about 600 characters. Same shape as BCA's LinkedIn ad
 > Hi {first_name}, thanks for connecting.
 >
 > Are you looking to:
-> 1️⃣ [the thing they want most, in their words]
-> 2️⃣ [the second thing]
+> 1️⃣ [the want from the note's hook, said for their trade]
+> 2️⃣ [a second want, from their week]
 >
-> I ask because [Company / during my X years as role at Company] used a simple system to [before → after] in [timeframe].
+> I ask because [the same company or role as the note] used a simple system to [the same result as the note] in [timeframe]. [One line more on how.]
 >
 > [One line on the real problem: what was wrong, and that most firms like theirs have it.]
 >
 > ✅ Is this of interest?
 
 - **1️⃣ and 2️⃣ are what they want, not what the coach sells.** Never the BOSS Score, a call or an audit here. Lead with growth or time: in our data owners act most on growth plans and being too busy. Keep the pain for the one line after the proof.
-- **The proof:** if the coach has a second result, use it here so the note and message 1 carry different proof. If they have only one, repeat it in fuller words with the before and after.
+- **Each line is short, plain and something they can picture** (7 Dec 2026, Zander). Too vague: "turn that growth into money in the bank" (nothing to picture). Too narrow: "make more profit on every line and connection you sell", "every carrier deal" (trade words that aren't true for everyone on the list). Right: "win more of the profitable jobs", "grow without every deal coming back to you". Use a trade word only when the whole list would use it. Hooks copied from Pain points must pass this too.
+- **The proof is the same result as the connection note, always** (7 Dec 2026, Zander). That result is why they accepted. A new one here starts a different conversation. Tell it in fuller words: the before and after, and one more line on how, at the same distance as "The by part" in note.md. Never swap in a second result, however good it is. One short line with another real result can come after it, when the main one has no figures to show: "I also helped another company get 53% more orders in 2 weeks, on about an eighth of what rivals spent." If that company is outside their world, don't name it.
 - **The problem line** lets them off the hook: it wasn't them, it was what was missing ("They were busy firefighting instead of chasing the jobs that pay").
 - Two numbered points, three at most.
 
@@ -50,6 +51,8 @@ Under 300 characters. One problem owners like them describe, then ask if it's tr
 Under 300 characters. One idea with a number, tied to the proof or the Profit System, and one question.
 
 > {first_name}, a bit of maths I share with owners. Five numbers sit behind profit: leads, conversion, average job, how often clients come back, and margin. Lift each by 10% and profit grows by about 61%, because they multiply. Which of the five has the most room in yours?
+
+Always "profit grows by about 61%", never revenue: margin is one of the five.
 
 Other insights that work: every business has one constraint holding it at its level, and most owners are guessing which one it is; the owner's job changes as the business grows (doer, manager, leader).
 

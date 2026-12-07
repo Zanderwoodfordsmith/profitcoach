@@ -100,6 +100,8 @@ type Body = {
   text?: string;
   answers?: AnswerFill[];
   picks?: { id: string; on: boolean }[];
+  /** send, on the campaigns page: the campaign the message is about. */
+  campaignId?: string | null;
   /** edit: one section's blocks, or one LinkedIn part's words. edit_answer: one box (path + text). */
   path?: string;
   key?: string;
@@ -159,7 +161,7 @@ export async function POST(request: Request) {
         break;
       case "send":
         if (!body.id) return fail("Missing message.");
-        await sendMessage(body.id, userId, body.text ?? "");
+        await sendMessage(body.id, userId, body.text ?? "", body.campaignId);
         break;
       case "save_answers":
         if (!body.id) return fail("Missing answers.");

@@ -84,8 +84,14 @@ export function chatPageFor(path: string | null | undefined): ChatPage | null {
       about: "one of the coach's conversations with a prospect",
     };
   }
+  if (CAMPAIGN_PATH.test(path)) {
+    return { path, group: "The app", name: "A campaign", button: "Open the campaign", about: "one of the coach's LinkedIn campaigns" };
+  }
   return CHAT_PAGES.find((page) => page.path === path) ?? null;
 }
+
+/** One campaign in Get Calls (7 Dec): Ava tells the coach it's ready to check in a chat about exactly that one. */
+const CAMPAIGN_PATH = /^\/coach\/campaigns\/[0-9a-f-]{36}$/i;
 
 /**
  * One of the coach's conversations with a prospect (16 Nov, job 224): BCA starts
@@ -107,5 +113,5 @@ export function conversationIdOfChatPath(path: string | null | undefined): strin
 export function chatPageName(path: string): string {
   const page = chatPageFor(path) ?? chatPageFor(path.split("?")[0]);
   if (!page) return "this page";
-  return CONVERSATION_PATH.test(path) ? "this conversation" : page.name;
+  return CONVERSATION_PATH.test(path) ? "this conversation" : CAMPAIGN_PATH.test(path) ? "this campaign" : page.name;
 }

@@ -594,7 +594,7 @@ const GROUPS: BlueprintGroup[] = [
         title: "Your Ideal Client",
         href: "/coach/blueprint/market",
         heading: "Know exactly who you are built to help",
-        summary: "The one person every message is written to: who they are, what they are going through, and how they talk. We fill it in from your Blueprint Call, then you check it.",
+        summary: "The one person every message is written to: who they are, what they are going through, and how they talk. We fill it in from your Blueprint Call. It's what we recommend, so tell us if anything looks wrong.",
         short: "The one owner every message is written to.",
         sections: [
           {
@@ -763,7 +763,7 @@ const GROUPS: BlueprintGroup[] = [
             from: ["Pain points", "Commercial achievements", "Your voice"],
             feeds: "Get Calls connection campaign",
             needs: ["market:pains", "voice:sound"],
-            uses: { fields: ["proof.career_results", "market.industries_credibility", "client.says", "client.words_avoid", ...VOICE_STYLE_PATHS], sources: ["library", "preread"] },
+            uses: { fields: ["proof.career_results", "market.industries_credibility", "client.says", "client.words_avoid", ...VOICE_STYLE_PATHS], sources: ["linkedin", "library", "preread"] },
             link: { href: "/coach/campaigns", label: "Open your campaigns" },
           },
           {

@@ -51,7 +51,7 @@ export const SECTIONS: { title: string; icon: LucideIcon; about: string }[] = [
   {
     title: "Keep clients",
     icon: Briefcase,
-    about: "Onboard each new client and run every session: the masterfile, Sessions 1 to 4, and how to open and close.",
+    about: "Onboard each new client and run every session: the masterfile, Sessions 1 to 4, how to open and close, and a full group programme.",
   },
   {
     title: "Profit System",

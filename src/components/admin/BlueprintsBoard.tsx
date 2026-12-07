@@ -2,29 +2,37 @@
 
 import type { CampaignKind } from "@/lib/practiceKnowledge/boardData";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, FileCheck2, GripVertical, ListChecks, MessageSquare, Plus, Search, Send, Zap } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileCheck2, GripVertical, ListChecks, MessageSquare, Plus, Search, Send, Zap } from "lucide-react";
 
 import type { BoardCoach } from "@/app/api/admin/blueprints/route";
 import type { LaunchStepKey } from "@/lib/practiceKnowledge/boardData";
+import { COACH_HEALTH_NUMBER_COLUMNS, type CoachHealthNumberKey } from "@/components/admin/CoachHealthCells";
+import type { CoachHealthRow } from "@/lib/coachHealth";
 import { PageIcon } from "@/components/practice/pageIcons";
 import { STAGE_LOOK, StageCircle } from "@/components/practice/StageCircle";
 import { BLUEPRINT_GROUPS, blueprintPage } from "@/lib/practiceKnowledge/blueprint";
 import { BOARD_COLUMNS, BOARD_TAGS, progressOf, type BoardColumnId, type BoardTag } from "@/lib/practiceKnowledge/blueprintBoard";
 import type { ChainState, ToCheckItem } from "@/lib/launch/avaAuto";
+import { dayString, groupCoaches, LAUNCH_GROUPS, launchDue, launchFacts, launchGroup, launchWaits, type LaunchGroupId, type LaunchMove } from "@/lib/launch/launchGroup";
 import { formatSupportRelativeCompact } from "@/lib/support/tickets";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { TablePaginationFooter } from "@/components/table/TablePaginationFooter";
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
+import { usePagedRows } from "@/components/table/usePagedRows";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 
 type Page = { slug: string; title: string };
+type NoteUpdate = { note?: string | null; order?: number | null; move?: LaunchMove | null; check_on?: string | null };
 type View = "check" | "board" | "coaches";
 
 const VIEW_KEY = "admin-blueprints-view";
 const GROUP_KEY = "admin-blueprints-grouped";
 const SORT_KEY = "admin-blueprints-sort";
 const EMBEDDED_SORT_KEY = "admin-coaches-launch-sort";
+const EMBEDDED_PAGE_SIZE_KEY = "admin-coaches-launch-page-size";
+const FOLDED_KEY = "admin-coaches-launch-folded";
 
 export type LaunchSort = "order" | "check" | "newest" | "oldest" | "needs" | "least" | "name";
 type Sort = LaunchSort;
@@ -64,35 +72,31 @@ function ProgressCell({ coach }: { coach: BoardCoach }) {
 }
 
 /**
- * The one number for launches (3 Dec): how many coaches we're launching are sending,
- * who has waited longest without sending, and how much of Ava's work waits for BCA.
+ * The one number for launches (3 Dec): how many coaches we're launching are sending and how
+ * much of Ava's work waits for BCA. Who has waited longest shows on hover. Sits in the
+ * toolbar row beside the coach count (7 Dec).
  */
 function LaunchScore({ coaches, toCheck }: { coaches: BoardCoach[]; toCheck: number | null }) {
   const launching = coaches.filter((c) => c.launching);
   if (!launching.length) return null;
-  const sending = launching.filter((c) => c.launch?.campaign_live.done).length;
+  const sending = launching.filter((c) => c.connect_live).length;
   // Only new coaches (joined in the last 90 days): older ones on the list have sent before.
   const newSince = new Date(Date.now() - 90 * 86_400_000).toISOString();
   const waiting = launching
-    .filter((c) => !c.launch?.campaign_live.done && c.joined_at && c.joined_at >= newSince)
+    .filter((c) => !c.connect_live && c.joined_at && c.joined_at >= newSince)
     .sort((a, b) => (a.joined_at ?? "").localeCompare(b.joined_at ?? ""))[0];
   const waitDays = waiting?.joined_at ? Math.floor((Date.now() - Date.parse(waiting.joined_at)) / 86_400_000) : null;
+  const hint = waiting && waitDays != null ? `Waiting longest to start sending: ${waiting.name}, ${waitDays} days` : undefined;
   return (
-    <p className="border-b border-slate-200 px-4 py-2.5 text-sm text-slate-600">
-      <span className="font-semibold text-slate-900 tabular-nums">
+    <p className="whitespace-nowrap text-xs text-slate-500 tabular-nums" title={hint}>
+      <span className="font-semibold text-slate-900">
         {sending} of {launching.length}
       </span>{" "}
       sending
-      {waiting && waitDays != null ? (
-        <>
-          {" · "}waiting longest: <span className="font-semibold text-slate-900">{waiting.name}</span>,{" "}
-          <span className="tabular-nums">{waitDays} days</span>
-        </>
-      ) : null}
       {toCheck ? (
         <>
           {" · "}
-          <span className="font-semibold text-slate-900 tabular-nums">{toCheck}</span> of Ava&rsquo;s drafts to check
+          <span className="font-semibold text-slate-900">{toCheck}</span> to check
         </>
       ) : null}
     </p>
@@ -197,7 +201,7 @@ type CheckData = { items: ToCheckItem[]; chains: Record<string, ChainState[]> };
  * The board only mounts after the page loads, so reading storage here can't
  * clash with server rendering.
  */
-const BOARD_STORE = "admin-launch-board-v1";
+const BOARD_STORE = "admin-launch-board-v2";
 const CHECK_STORE = "admin-launch-to-check-v1";
 
 function readStored<T>(key: string, valid: (v: T) => boolean): T | null {
@@ -235,7 +239,7 @@ function storedCheck(): CheckData | null {
  * `embedded`: the Launch view inside Admin → Coaches → All coaches (21 Nov).
  * Only the By page grid, with a To check column. The page's own toolbar row
  * drives it: search, the Launching / Everyone filter and the sort; Add a coach
- * is portalled into `addSlot` in that row.
+ * is portalled into `addSlot` in that row, and the sending count into `scoreSlot`.
  */
 export function BlueprintsBoard({
   embedded = false,
@@ -243,12 +247,17 @@ export function BlueprintsBoard({
   everyone: everyoneProp,
   sort: sortProp,
   addSlot = null,
+  scoreSlot = null,
+  health,
 }: {
   embedded?: boolean;
   search?: string;
   everyone?: boolean;
   sort?: LaunchSort;
   addSlot?: HTMLElement | null;
+  scoreSlot?: HTMLElement | null;
+  /** Campaign results per coach id, the same numbers as the All view (7 Dec). */
+  health?: Map<string, CoachHealthRow>;
 } = {}) {
   const { setImpersonatingCoachId } = useImpersonation();
   const [data, setData] = useState<BoardData | null>(storedBoard);
@@ -387,9 +396,16 @@ export function BlueprintsBoard({
     [load]
   );
 
+  // Keep the stored copy in step with what's saved here, so a reload doesn't show a coach back in their old group (7 Dec).
+  useEffect(() => {
+    if (!data || data === lastBoard) return;
+    lastBoard = data;
+    writeStored(BOARD_STORE, data);
+  }, [data]);
+
   /** Save BCA's next step and order for a coach, and show it straight away. */
   const saveNote = useCallback(
-    async (coach_id: string, update: { note?: string | null; order?: number | null }) => {
+    async (coach_id: string, update: NoteUpdate) => {
       const headers = await adminHeaders();
       if (!headers) return false;
       const res = await fetch("/api/admin/launch/note", {
@@ -412,6 +428,7 @@ export function BlueprintsBoard({
                       ...c,
                       ...("note" in update ? { launch_note: update.note?.trim() || null } : {}),
                       ...("order" in update ? { launch_order: update.order ?? null } : {}),
+                      ...("move" in update ? { launch_move: update.move ?? null, launch_check_on: update.check_on ?? null } : {}),
                     }
                   : c
               ),
@@ -472,14 +489,23 @@ export function BlueprintsBoard({
   const showEveryone = embedded ? Boolean(everyoneProp) : everyone;
   const activeSort = embedded ? (sortProp ?? "order") : sort;
   const query = search.trim().toLowerCase();
+  const today = dayString(new Date());
   const coaches = useMemo(() => {
     if (!data) return [];
-    return sortCoaches(
+    const sorted = sortCoaches(
       data.coaches.filter((c) => (showEveryone || c.launching) && (!query || c.name.toLowerCase().includes(query))),
       activeSort,
       checkCounts
     );
-  }, [data, showEveryone, activeSort, checkCounts, query]);
+    // The Launch view groups by whose move it is (7 Dec), before paging so a group never splits out of order.
+    return embedded ? groupCoaches(sorted, today) : sorted;
+  }, [data, showEveryone, activeSort, checkCounts, query, embedded, today]);
+  const moveCounts = useMemo(() => {
+    const counts = new Map<LaunchGroupId, number>();
+    for (const c of coaches) counts.set(launchGroup(c, today), (counts.get(launchGroup(c, today)) ?? 0) + 1);
+    return counts;
+  }, [coaches, today]);
+  const paged = usePagedRows(coaches, EMBEDDED_PAGE_SIZE_KEY, `${query}|${showEveryone}|${activeSort}`);
   const pages = data?.pages ?? [];
   const notLaunching = useMemo(() => {
     const q = addQuery.trim().toLowerCase();
@@ -487,6 +513,13 @@ export function BlueprintsBoard({
       .filter((c) => !c.launching && (!q || c.name.toLowerCase().includes(q)))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data, addQuery]);
+
+  /** A drag moves rows within the page shown; the coaches on other pages keep their places. */
+  const reorderPage = (ids: string[]) => {
+    const all = coaches.map((c) => c.coach_id);
+    all.splice(paged.start, ids.length, ...ids);
+    void saveOrder(all);
+  };
 
   const switchButton = (id: View, label: string) => (
     <button
@@ -617,11 +650,11 @@ export function BlueprintsBoard({
   };
 
   return (
-    <div className={embedded ? "flex flex-col" : "flex min-h-0 flex-1 flex-col bg-slate-50"} onClickCapture={openAsCoach}>
+    <div className={`flex min-h-0 flex-1 flex-col ${embedded ? "" : "bg-slate-50"}`} onClickCapture={openAsCoach}>
       {embedded ? (addSlot && data ? createPortal(<div ref={menuRef}>{addControl}</div>, addSlot) : null) : toolbar}
       {error ? <p className="px-6 py-4 text-sm text-rose-700">{error}</p> : null}
       {!data && !error ? <p className="px-6 py-4 text-sm text-slate-500">Loading the Blueprints…</p> : null}
-      {data && embedded ? <LaunchScore coaches={data.coaches} toCheck={toCheck?.length ?? null} /> : null}
+      {data && scoreSlot ? createPortal(<LaunchScore coaches={data.coaches} toCheck={toCheck?.length ?? null} />, scoreSlot) : null}
       {data && view === "board" && !grouped ? (
         <Board coaches={coaches} pages={pages} showDone={showDone} onShowDone={() => setShowDone(true)} />
       ) : null}
@@ -631,15 +664,21 @@ export function BlueprintsBoard({
       {data && view === "check" ? <ToCheck items={toCheck} chains={chains} coaches={data.coaches} pages={pages} /> : null}
       {data && view === "coaches" ? (
         <PageLanes
-          coaches={coaches}
+          coaches={embedded ? paged.pageRows : coaches}
           pages={pages}
           onTick={(coach_id, step, on) => void saveLaunch({ coach_id, tick: { step, on } })}
           onSaveNote={embedded ? saveNote : undefined}
-          onReorder={embedded && activeSort === "order" && !query ? (ids) => void saveOrder(ids) : undefined}
+          onReorder={embedded && activeSort === "order" && !query ? reorderPage : undefined}
           checkByCoach={embedded ? checkByCoach : undefined}
           checkPagesByCoach={embedded ? checkPagesByCoach : undefined}
+          moveCounts={embedded ? moveCounts : undefined}
           bare={embedded}
+          scrollRef={paged.scrollRef}
+          health={health}
         />
+      ) : null}
+      {data && embedded && coaches.length > 0 ? (
+        <TablePaginationFooter {...paged.footer} noun="coaches" ariaLabel="Launch pages" className="px-4 max-md:rounded-b-2xl" />
       ) : null}
     </div>
   );
@@ -800,7 +839,7 @@ function joinedLabel(iso: string | null): string {
 /** The About You pages: the coach fills these in. */
 const COACH_PAGES = new Set(BLUEPRINT_GROUPS.filter((g) => g.yours).flatMap((g) => g.pages.map((p) => p.slug)));
 
-type Card = { coach: BoardCoach; page: Page; column: BoardColumnId; tag: BoardTag | null; note: string; unread: number; check_on?: string };
+type Card = { coach: BoardCoach; page: Page; column: BoardColumnId; tag: BoardTag | null; note: string; changed?: string; unread: number; check_on?: string };
 
 /** Ava done and To send wait on BCA's check. */
 const forCheck = (card: Pick<Card, "tag">) => card.tag === "ava_done" || card.tag === "to_send";
@@ -1135,17 +1174,20 @@ function LaunchCell({
  * order, instead of Blueprint pages. Pages keep their marks and links; the
  * rest come from the coach's campaigns, newsletters, posts and booking pages.
  */
-type OutputGroup = "coach" | "build" | "contacts" | "campaigns" | "content";
+type OutputGroup = "coach" | "build" | "contacts" | "campaigns" | "content" | "results";
 type OutputColumn = { group: OutputGroup } & (
   | { key: string; label: string; hint: string; kind: "page" | "lists"; page: string }
   | { key: string; label: string; hint: string; kind: "linkedin" | "email" | "booking" | "whatsapp" | "newsletters" | "posts" | "connections" | "owners" | "notbuilt" | "voice" | "other" }
   | { key: string; label: string; hint: string; kind: "tagged"; tag: "vip" | "referral" }
+  | { key: string; label: string; hint: string; kind: "result"; result: CoachHealthNumberKey }
+  | { key: string; label: string; hint: string; kind: "folded" }
   | { key: string; label: string; hint: string; kind: "campaign"; campaign: CampaignKind; page?: string; appCant?: boolean }
 );
 
 /**
  * The column groups, left to right (3 Dec): what the coach sets up (grey band),
- * then what BCA builds, their Contacts, the campaigns and the content.
+ * then what BCA builds, their Contacts, the campaigns, the content and the results
+ * (7 Dec). Click a group's name to fold it to one narrow column.
  */
 const OUTPUT_GROUPS: { id: OutputGroup; label: string; hint: string }[] = [
   { id: "coach", label: "Coach sets up", hint: "The coach's part: connections and answers only they can give" },
@@ -1153,7 +1195,11 @@ const OUTPUT_GROUPS: { id: OutputGroup; label: string; hint: string }[] = [
   { id: "contacts", label: "Contacts", hint: "Who they can message: their lists, connections and the people they've tagged" },
   { id: "campaigns", label: "Campaigns", hint: "The four campaigns" },
   { id: "content", label: "Content", hint: "Newsletters and posts" },
+  { id: "results", label: "Results", hint: "What their campaigns have brought in: the same numbers as the All view" },
 ];
+
+/** The All view's numbers that show on Launch, in order. */
+const RESULT_KEYS: CoachHealthNumberKey[] = ["invites", "acceptRate", "replies", "interested", "calls", "firstCall", "firstClient"];
 
 const OUTPUT_COLUMNS: OutputColumn[] = [
   { group: "coach", key: "li", label: "LinkedIn", hint: "Coach: LinkedIn connected, with Sales Navigator (tick), without it (half), or not connected (cross)", kind: "linkedin" },
@@ -1176,10 +1222,29 @@ const OUTPUT_COLUMNS: OutputColumn[] = [
   { group: "campaigns", key: "interested", label: "Interested", hint: "Campaign: Interested, follow-up after a yes, a BOSS Score or a no-show", kind: "campaign", campaign: "interested", appCant: true },
   { group: "content", key: "news", label: "Newsletters", hint: "Content: newsletters published, out of 6", kind: "newsletters" },
   { group: "content", key: "posts", label: "Posts", hint: "Content: LinkedIn posts in the last 30 days", kind: "posts" },
+  ...RESULT_KEYS.map((key): OutputColumn => {
+    const col = COACH_HEALTH_NUMBER_COLUMNS.find((c) => c.key === key)!;
+    return { group: "results", key: `result-${key}`, label: col.label, hint: col.title, kind: "result", result: key };
+  }),
 ];
 
-/** True for the first column of each group: it gets the dividing line. */
-const startsGroup = (i: number) => i === 0 || OUTPUT_COLUMNS[i - 1].group !== OUTPUT_COLUMNS[i].group;
+/** The columns to show: a folded group is one empty, narrow column under its name. */
+const shownColumns = (folded: Set<OutputGroup>): OutputColumn[] =>
+  OUTPUT_GROUPS.flatMap((g) =>
+    folded.has(g.id)
+      ? [{ group: g.id, key: `folded-${g.id}`, label: "", hint: `${g.label} is folded`, kind: "folded" as const }]
+      : OUTPUT_COLUMNS.filter((c) => c.group === g.id)
+  );
+
+function storedFolded(): Set<OutputGroup> {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(FOLDED_KEY) ?? "[]");
+    return new Set(OUTPUT_GROUPS.map((g) => g.id).filter((id) => Array.isArray(saved) && saved.includes(id)));
+  } catch {
+    return new Set();
+  }
+}
+
 /** The coach's columns read as one grey band, as on the Pages view. */
 const coachBand = (c: OutputColumn) => (c.group === "coach" ? "bg-slate-100" : "");
 
@@ -1572,14 +1637,17 @@ function ListsCell({ coach, waiting, href, className }: { coach: BoardCoach; wai
   );
 }
 
-/** The coach's place in Zander's order and BCA's next step. Click to change either (28 Nov). */
-function NextStepCell({
-  coach,
-  onSave,
-}: {
-  coach: BoardCoach;
-  onSave: (coachId: string, update: { note?: string | null; order?: number | null }) => Promise<boolean>;
-}) {
+const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const daysFromNow = (days: number) => dayString(new Date(Date.now() + days * 86_400_000));
+
+/** The coach's place in Zander's order, whose move it is, what the app can see (`facts`) and BCA's next step. Click to change any but the facts (28 Nov, 7 Dec). */
+function NextStepCell({ coach, facts, onSave }: { coach: BoardCoach; facts: string[]; onSave: (coachId: string, update: NoteUpdate) => Promise<boolean> }) {
+  const today = dayString(new Date());
+  // What the picker shows: sending coaches with nothing set are Sending, everyone else BCA to do.
+  const current: LaunchMove | "sending" = coach.launch_move ?? (coach.connect_live ? "sending" : "ours");
+  const [move, setMove] = useState(current);
+  const [checkOn, setCheckOn] = useState(coach.launch_check_on ?? "");
+  const waits = launchWaits(move);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(coach.launch_note ?? "");
   const [order, setOrder] = useState(coach.launch_order == null ? "" : String(coach.launch_order));
@@ -1587,12 +1655,20 @@ function NextStepCell({
   const open = () => {
     setNote(coach.launch_note ?? "");
     setOrder(coach.launch_order == null ? "" : String(coach.launch_order));
+    setMove(current);
+    setCheckOn(coach.launch_check_on ?? "");
     setEditing(true);
   };
   const save = async () => {
     setSaving(true);
     const n = order.trim() ? Number(order) : null;
-    const ok = await onSave(coach.coach_id, { note: note.trim() || null, order: Number.isFinite(n) ? n : null });
+    // BCA to do is the default for a coach who isn't sending, so they go to Sending by themselves later.
+    const savedMove = move === "sending" || (move === "ours" && !coach.connect_live) ? null : move;
+    const ok = await onSave(coach.coach_id, {
+      ...(note.trim() !== (coach.launch_note ?? "").trim() ? { note: note.trim() || null } : {}),
+      order: Number.isFinite(n) ? n : null,
+      ...(coach.launching ? { move: savedMove, check_on: waits ? checkOn : null } : {}),
+    });
     setSaving(false);
     if (ok) setEditing(false);
   };
@@ -1610,7 +1686,37 @@ function NextStepCell({
             inputMode="numeric"
             className="h-7 w-12 rounded-md border border-slate-300 px-1.5 text-sm tabular-nums focus:border-[#0C5290] focus:outline-none"
           />
+          {coach.launching ? (
+            <select
+              value={move}
+              onChange={(e) => {
+                const next = e.target.value as typeof move;
+                setMove(next);
+                if (next === "coach" || next === "review") setCheckOn(daysFromNow(3));
+                if (next === "later") setCheckOn(daysFromNow(30));
+              }}
+              aria-label={`Status for ${coach.name}`}
+              className="h-7 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-1 text-sm focus:border-[#0C5290] focus:outline-none"
+            >
+              {LAUNCH_GROUPS.filter((g) => g.id !== "none" && (g.id !== "sending" || coach.connect_live)).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </span>
+        {coach.launching && waits ? (
+          <label className="flex items-center gap-2 text-xs text-slate-600">
+            {move === "later" ? "Back on" : "Chase on"}
+            <input
+              type="date"
+              value={checkOn}
+              onChange={(e) => setCheckOn(e.target.value)}
+              className="h-7 min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 text-sm tabular-nums focus:border-[#0C5290] focus:outline-none"
+            />
+          </label>
+        ) : null}
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -1624,7 +1730,7 @@ function NextStepCell({
           className="w-full resize-y rounded-md border border-slate-300 px-2 py-1 text-sm leading-snug focus:border-[#0C5290] focus:outline-none"
         />
         <span className="flex items-center gap-3 text-xs">
-          <button type="button" onClick={() => void save()} disabled={saving} className="font-semibold text-[#0C5290] hover:underline disabled:opacity-60">
+          <button type="button" onClick={() => void save()} disabled={saving || (coach.launching && waits && !checkOn)} className="font-semibold text-[#0C5290] hover:underline disabled:opacity-60">
             {saving ? "Saving" : "Save"}
           </button>
           <button type="button" onClick={() => setEditing(false)} className="text-slate-600 hover:underline">
@@ -1638,12 +1744,24 @@ function NextStepCell({
     <button
       type="button"
       onClick={open}
-      title={coach.launch_note ?? "Add the next step"}
+      title={[facts.join("\n"), coach.launch_note ?? "Add the next step"].filter(Boolean).join("\n\n")}
       className="flex min-w-0 items-start gap-2 px-1.5 py-2 text-left hover:bg-slate-100"
     >
       <span className="mt-px w-5 shrink-0 text-right text-sm font-semibold tabular-nums text-slate-900">{coach.launch_order ?? ""}</span>
-      <span className={`line-clamp-3 text-sm leading-snug ${coach.launch_note ? "text-slate-700" : "text-slate-400"}`}>
-        {coach.launch_note ?? "Add the next step"}
+      <span className="min-w-0">
+        {coach.launching && coach.launch_check_on && launchWaits(coach.launch_move) ? (
+          <span className={`block text-xs font-semibold ${launchDue(coach, today) ? "text-amber-700" : "text-slate-500"}`}>
+            {coach.launch_move === "later" ? "Back" : "Chase"} {shortDay(coach.launch_check_on)}
+          </span>
+        ) : null}
+        {facts.map((fact) => (
+          <span key={fact} className="block truncate text-xs font-medium leading-5 text-slate-500">
+            {fact}
+          </span>
+        ))}
+        <span className={`${facts.length ? "line-clamp-2" : "line-clamp-3"} text-sm leading-snug ${coach.launch_note ? "text-slate-700" : "text-slate-400"}`}>
+          {coach.launch_note ?? "Add the next step"}
+        </span>
       </span>
     </button>
   );
@@ -1657,27 +1775,40 @@ function PageLanes({
   onReorder,
   checkByCoach,
   checkPagesByCoach,
+  moveCounts,
   bare = false,
+  scrollRef,
+  health,
 }: {
   coaches: BoardCoach[];
   pages: Page[];
   onTick: (coachId: string, step: LaunchStepKey, on: boolean) => void;
   /** The Launch view on All coaches: BCA's next step and order per coach (28 Nov). */
-  onSaveNote?: (coachId: string, update: { note?: string | null; order?: number | null }) => Promise<boolean>;
+  onSaveNote?: (coachId: string, update: NoteUpdate) => Promise<boolean>;
   /** Drag rows to reorder (Launch view, sorted by Your order, 28 Nov). */
   onReorder?: (orderedIds: string[]) => void;
   /** The Launch view on All coaches: a To check column after Progress (21 Nov). */
   checkByCoach?: Map<string, { count: number; page: string }>;
   /** Pages with something waiting in To check, so they show the lightning even if the page's stage doesn't know. */
   checkPagesByCoach?: Map<string, Set<string>>;
+  /** The Launch view: rows come grouped by whose move it is, with how many are in each group across all pages (7 Dec). */
+  moveCounts?: Map<LaunchGroupId, number>;
   /** Inside a card already: no frame of its own. */
   bare?: boolean;
+  scrollRef?: React.Ref<HTMLDivElement>;
+  health?: Map<string, CoachHealthRow>;
 }) {
   const lanes = laneRows(coaches, pages);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const today = dayString(new Date());
+  const moveOf = (id: string | null) => {
+    const coach = lanes.find((l) => l.coach.coach_id === id)?.coach;
+    return coach && moveCounts ? launchGroup(coach, today) : null;
+  };
   const drop = (targetId: string) => {
-    if (!onReorder || !dragId || dragId === targetId) return;
+    // A drag changes the order inside a group; whose move it is changes in the Next step cell.
+    if (!onReorder || !dragId || dragId === targetId || moveOf(dragId) !== moveOf(targetId)) return;
     const ids = lanes.map((l) => l.coach.coach_id).filter((id) => id !== dragId);
     const at = ids.indexOf(targetId);
     const from = lanes.findIndex((l) => l.coach.coach_id === dragId);
@@ -1686,62 +1817,96 @@ function PageLanes({
     ids.splice(from < to ? at + 1 : at, 0, dragId);
     onReorder(ids);
   };
+  const factsOf = (coach: BoardCoach) => {
+    const slugs = [...(checkPagesByCoach?.get(coach.coach_id) ?? [])];
+    return launchFacts(coach, slugs.map((slug) => (slug === "voice" ? "Voice" : shortTitle(blueprintPage(slug)?.title ?? slug).replace("LI Profile", "Profile"))));
+  };
   const withCheck = Boolean(checkByCoach);
   const withNote = Boolean(onSaveNote);
   // The Launch view shows the agreed outputs as its columns (Zander picked Outputs over Pages, 28 Nov).
   // Elsewhere this grid keeps one column per Blueprint page.
   const outputsMode = withNote;
+  const [folded, setFolded] = useState<Set<OutputGroup>>(storedFolded);
+  const toggleGroup = (id: OutputGroup) => {
+    const next = new Set(folded);
+    if (!next.delete(id)) next.add(id);
+    setFolded(next);
+    try {
+      window.localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+    } catch {
+      /* noop */
+    }
+  };
+  const columns = shownColumns(folded);
+  /** True for the first column of each group: it gets the dividing line. */
+  const startsGroup = (i: number) => i === 0 || columns[i - 1].group !== columns[i].group;
   // LinkedIn connected leads the coach's grey band, then a column per page, then the launch steps.
   const style = {
-    gridTemplateColumns: `13rem ${withNote ? (outputsMode ? "16rem " : "19rem ") : ""}4.5rem 6rem ${withCheck ? "6.5rem " : ""}repeat(${
-      outputsMode ? OUTPUT_COLUMNS.length : pages.length + 3 + LAUNCH_COLUMNS.length
-    }, minmax(${outputsMode ? "4.75rem" : "0"}, 1fr))`,
+    gridTemplateColumns: `13rem ${withNote ? (outputsMode ? "16rem " : "19rem ") : ""}4.5rem 6rem ${withCheck ? "6.5rem " : ""}${
+      outputsMode
+        ? columns.map((c) => (c.kind === "folded" ? "7rem" : "minmax(4.75rem, 1fr)")).join(" ")
+        : `repeat(${pages.length + 3 + LAUNCH_COLUMNS.length}, minmax(0, 1fr))`
+    }`,
   };
+  // As wide as the columns add up to, so the Coach column can stay put all the way across.
+  const minWidth = outputsMode
+    ? `${1 + 13 + 16 + 4.5 + 6 + (withCheck ? 6.5 : 0) + columns.reduce((sum, c) => sum + (c.kind === "folded" ? 7 : 4.75), 0)}rem`
+    : "68rem";
+  // The Coach column stays on the left while the rest scrolls (7 Dec). Not on a phone: it would fill the screen.
+  const pinned = outputsMode ? "md:sticky md:-left-px md:z-[1] md:border-r md:border-slate-200" : "";
   // Coach, Next step, Joined, Progress and To check: the columns before the outputs.
   const fixedColumns = 3 + (withNote ? 1 : 0) + (withCheck ? 1 : 0);
+  // Launch has the group names above, so its column names sit in a slimmer row (7 Dec).
+  const headHeight = outputsMode ? "h-8" : "h-10";
   // The coach's pages read as one grey band, top to bottom.
   const band = (slug: string) => (COACH_PAGES.has(slug) ? "bg-slate-100" : "");
   return (
-    <div className={bare ? "overflow-x-auto" : "min-h-0 flex-1 overflow-auto px-4 pb-10 md:px-6"}>
+    <div ref={scrollRef} className={`min-h-0 flex-1 overflow-auto ${bare ? "overscroll-contain" : "px-4 pb-10 md:px-6"}`}>
       <div
-        className={`${outputsMode ? "min-w-[112rem]" : "min-w-[68rem]"} ${bare ? "" : "rounded-xl bg-white ring-1 ring-inset ring-slate-200"}`}
+        className={bare ? "" : "rounded-xl bg-white ring-1 ring-inset ring-slate-200"}
+        style={{ minWidth }}
       >
         <div className={`sticky top-0 z-10 grid border-b border-slate-200 bg-white px-2 ${bare ? "" : "rounded-t-xl"}`} style={style}>
           {outputsMode ? (
             <>
               {/* The group names over the columns (3 Dec). */}
-              <span aria-hidden style={{ gridColumn: `span ${fixedColumns}` }} />
+              <span aria-hidden className={`bg-white ${pinned}`} />
+              <span aria-hidden style={{ gridColumn: `span ${fixedColumns - 1}` }} />
               {OUTPUT_GROUPS.map((g) => (
-                <span
+                <button
                   key={g.id}
-                  title={g.hint}
-                  style={{ gridColumn: `span ${OUTPUT_COLUMNS.filter((c) => c.group === g.id).length}` }}
-                  className={`flex h-7 items-end justify-center border-l border-slate-200 px-1 text-xs font-medium text-slate-500 ${g.id === "coach" ? "bg-slate-100" : ""}`}
+                  type="button"
+                  onClick={() => toggleGroup(g.id)}
+                  aria-expanded={!folded.has(g.id)}
+                  title={`${g.hint}. Click to ${folded.has(g.id) ? "open" : "fold"}`}
+                  style={{ gridColumn: `span ${columns.filter((c) => c.group === g.id).length}` }}
+                  className={`flex h-6 items-center justify-center gap-1 whitespace-nowrap border-l border-slate-200 px-1 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 ${g.id === "coach" ? "bg-slate-100" : ""}`}
                 >
                   {g.label}
-                </span>
+                  {folded.has(g.id) ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                </button>
               ))}
             </>
           ) : null}
           {/* Coach then Joined, the same as the All coaches table (21 Nov). */}
-          <h2 className="flex h-10 items-center px-1.5 text-sm font-semibold text-slate-900">Coach</h2>
+          <h2 className={`flex ${headHeight} items-center bg-white px-1.5 text-sm font-semibold text-slate-900 ${pinned}`}>Coach</h2>
           {withNote ? (
-            <h2 className="flex h-10 items-center px-1.5 text-sm font-semibold text-slate-900" title="Your working order and what happens next for this coach. Click to change.">
+            <h2 className={`flex ${headHeight} items-center px-1.5 text-sm font-semibold text-slate-900`} title="Your working order and what happens next for this coach. Click to change.">
               Next step
             </h2>
           ) : null}
-          <h2 className="flex h-10 items-center px-1.5 text-sm font-semibold text-slate-900">Joined</h2>
-          <h2 className="flex h-10 items-center px-1.5 text-sm font-semibold text-slate-900">Progress</h2>
+          <h2 className={`flex ${headHeight} items-center px-1.5 text-sm font-semibold text-slate-900`}>Joined</h2>
+          <h2 className={`flex ${headHeight} items-center px-1.5 text-sm font-semibold text-slate-900`}>Progress</h2>
           {withCheck ? (
-            <h2 className="flex h-10 items-center px-1.5 text-sm font-semibold text-slate-900" title="What Ava has waiting for BCA to check or release. Opens their Blueprint on the first one.">
+            <h2 className={`flex ${headHeight} items-center px-1.5 text-sm font-semibold text-slate-900`} title="What Ava has waiting for BCA to check or release. Opens their Blueprint on the first one.">
               To check
             </h2>
           ) : null}
           {outputsMode ? (
-            OUTPUT_COLUMNS.map((c, i) => (
+            columns.map((c, i) => (
               <h2
                 key={c.key}
-                className={`flex h-10 items-center justify-center px-1 text-center text-xs font-semibold leading-tight text-slate-900 ${startsGroup(i) ? "border-l border-slate-200" : ""} ${coachBand(c)}`}
+                className={`flex h-8 items-center justify-center px-1 text-center text-xs font-semibold leading-tight text-slate-900 ${startsGroup(i) ? "border-l border-slate-200" : ""} ${coachBand(c)}`}
                 title={c.hint}
               >
                 {c.label}
@@ -1780,9 +1945,12 @@ function PageLanes({
         </div>
         {lanes.length === 0 ? <p className="px-3.5 py-3 text-sm text-slate-500">No coaches here.</p> : null}
         <div className="divide-y divide-slate-200">
-          {lanes.map((lane) => (
+          {lanes.map((lane, laneIndex) => (
+            <Fragment key={lane.coach.coach_id}>
+            {moveCounts && (laneIndex === 0 || moveOf(lanes[laneIndex - 1].coach.coach_id) !== moveOf(lane.coach.coach_id)) ? (
+              <MoveRow first={laneIndex === 0} id={launchGroup(lane.coach, today)} count={moveCounts.get(launchGroup(lane.coach, today)) ?? 0} />
+            ) : null}
             <section
-              key={lane.coach.coach_id}
               aria-label={lane.coach.name}
               draggable={Boolean(onReorder)}
               onDragStart={(e) => {
@@ -1796,7 +1964,7 @@ function PageLanes({
                 e.dataTransfer.effectAllowed = "move";
               }}
               onDragOver={(e) => {
-                if (!onReorder || !dragId) return;
+                if (!onReorder || !dragId || moveOf(dragId) !== moveOf(lane.coach.coach_id)) return;
                 e.preventDefault();
                 if (overId !== lane.coach.coach_id) setOverId(lane.coach.coach_id);
               }}
@@ -1810,12 +1978,12 @@ function PageLanes({
                 setDragId(null);
                 setOverId(null);
               }}
-              className={`grid items-stretch px-2 hover:bg-slate-50 ${dragId === lane.coach.coach_id ? "opacity-50" : ""} ${
+              className={`group/lane grid items-stretch px-2 hover:bg-slate-50 ${dragId === lane.coach.coach_id ? "opacity-50" : ""} ${
                 overId === lane.coach.coach_id && dragId && dragId !== lane.coach.coach_id ? "bg-sky-50 ring-2 ring-inset ring-sky-400" : ""
               }`}
               style={style}
             >
-              <span className="flex min-w-0 items-center gap-2 px-1 py-2">
+              <span className={`flex min-w-0 items-center gap-2 px-1 py-2 ${pinned} ${outputsMode ? "bg-white group-hover/lane:bg-slate-50" : ""}`}>
                 {onReorder ? (
                   <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-300 hover:text-slate-500" aria-label="Drag to reorder" />
                 ) : null}
@@ -1834,7 +2002,7 @@ function PageLanes({
                   </span>
                 )}
               </span>
-              {onSaveNote ? <NextStepCell coach={lane.coach} onSave={onSaveNote} /> : null}
+              {onSaveNote ? <NextStepCell coach={lane.coach} facts={factsOf(lane.coach)} onSave={onSaveNote} /> : null}
               <span className="flex items-center">
                 <JoinedCell iso={lane.coach.joined_at} />
               </span>
@@ -1859,9 +2027,20 @@ function PageLanes({
                 </span>
               ) : null}
               {outputsMode ? (
-                OUTPUT_COLUMNS.map((c, i) => {
+                columns.map((c, i) => {
                   const cell = `flex min-h-11 items-center justify-center gap-1.5 px-1.5 ${startsGroup(i) ? "border-l border-slate-100" : ""} ${coachBand(c)}`;
                   const o = lane.coach.outputs;
+                  if (c.kind === "folded") return <span key={c.key} className={cell} />;
+                  if (c.kind === "result") {
+                    const row = health?.get(lane.coach.coach_id);
+                    const fromCampaigns = c.result === "calls" && row?.campaign_calls_30d ? `. ${row.campaign_calls_30d} from campaigns` : "";
+                    const value = !row ? "–" : c.result === "calls" ? row.calls_30d : COACH_HEALTH_NUMBER_COLUMNS.find((x) => x.key === c.result)!.value(row);
+                    return (
+                      <span key={c.key} className={`${cell} whitespace-nowrap text-xs font-semibold tabular-nums text-slate-700`} title={`${c.hint}${fromCampaigns}`}>
+                        {value}
+                      </span>
+                    );
+                  }
                   if (c.kind === "voice") {
                     const v = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has("voice")) || lane.coach.voice === "check" ? "check" : lane.coach.voice;
                     if (v === "check") {
@@ -1908,10 +2087,11 @@ function PageLanes({
                     if (!card) return <span key={c.key} className={cell} />;
                     const needsCheck = forCheck(card) || waitingHere;
                     const column = BOARD_COLUMNS.find((x) => x.id === card.column)!;
-                    const label = needsCheck ? `${card.page.title}: waiting for your check. Click to check it` : `${card.page.title}: ${column.label}`;
+                    const label = needsCheck ? `${card.page.title}: waiting for your check. Click to check it` : `${card.page.title}: ${column.label}${card.changed ? `. ${card.changed}` : ""}`;
                     return (
                       <Link key={c.key} href={href} title={label} aria-label={label} className={`${cell} hover:bg-slate-200/70`}>
                         {needsCheck ? <AvaBolt /> : <StageCircle look={STAGE_LOOK[card.column]} />}
+                        {card.changed ? <span className="ml-1 size-1.5 shrink-0 rounded-full bg-sky-600" aria-hidden /> : null}
                       </Link>
                     );
                   }
@@ -2028,7 +2208,7 @@ function PageLanes({
                 const column = BOARD_COLUMNS.find((c) => c.id === card.column)!;
                 const label = forCheck(card) || waitingHere
                   ? `${p.title}: ${card.tag ? BOARD_TAGS[card.tag].label : "To check"}. Click to check it`
-                  : `${p.title}: ${column.label}`;
+                  : `${p.title}: ${column.label}${card.changed ? `. ${card.changed}` : ""}`;
                 const href = cardHref(lane.coach, voiceOnly ? "about" : (card.check_on ?? p.slug));
                 // One mark a cell (21 Nov): an orange lightning when Ava's work is waiting for BCA's check, else the stage circle.
                 const needsCheck = forCheck(card) || waitingHere;
@@ -2039,6 +2219,7 @@ function PageLanes({
                     ) : (
                       <StageCircle look={STAGE_LOOK[card.column]} />
                     )}
+                    {card.changed ? <span className="size-1.5 shrink-0 rounded-full bg-sky-600" aria-hidden /> : null}
                     {card.unread ? (
                       <span className="inline-flex items-center gap-0.5 text-xs font-semibold tabular-nums text-rose-700">
                         <MessageSquare className="h-3 w-3" aria-hidden />
@@ -2063,9 +2244,38 @@ function PageLanes({
                 </>
               )}
             </section>
+            </Fragment>
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Each group's look: the Blueprint's status circle, on a small tag in its colour. Later has no Blueprint status, so it gets a clock. */
+const GROUP_LOOK: Record<LaunchGroupId, { look: (typeof STAGE_LOOK)[BoardColumnId] | null; tag: string }> = {
+  ours: { look: STAGE_LOOK.bca_todo, tag: "bg-slate-100 text-slate-800" },
+  coach: { look: STAGE_LOOK.needs_coach, tag: "bg-rose-50 text-rose-800" },
+  review: { look: STAGE_LOOK.coach_review, tag: "bg-amber-50 text-amber-800" },
+  later: { look: null, tag: "bg-slate-100 text-slate-600" },
+  sending: { look: STAGE_LOOK.done, tag: "bg-emerald-50 text-emerald-800" },
+  none: { look: null, tag: "bg-slate-100 text-slate-600" },
+};
+
+/** The heading over each group on the Launch view, like ClickUp's: a status tag and how many, with space above. Stays left as the columns scroll. */
+function MoveRow({ id, count, first }: { id: LaunchGroupId; count: number; first: boolean }) {
+  const group = LAUNCH_GROUPS.find((g) => g.id === id)!;
+  const { look, tag } = GROUP_LOOK[id];
+  return (
+    <div className={`bg-white pb-2 ${first ? "pt-3" : "pt-8"}`}>
+      <h3 className="sticky left-0 inline-flex items-center gap-2 px-3.5 text-sm font-semibold">
+        <span className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 ${tag}`}>
+          {look ? <StageCircle look={look} /> : id === "later" ? <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+          {group.label}
+        </span>
+        <span className="tabular-nums text-slate-500">{count}</span>
+        <span className="text-xs font-normal text-slate-500">{group.hint}</span>
+      </h3>
     </div>
   );
 }

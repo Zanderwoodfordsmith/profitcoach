@@ -101,6 +101,7 @@ export async function POST(request: Request) {
         coachId: check.userId,
         key,
         section: { ...current, blocks, edited_at: new Date().toISOString() },
+        byCoach: check.callerId === check.userId,
       });
       return NextResponse.json({ knowledge });
     }

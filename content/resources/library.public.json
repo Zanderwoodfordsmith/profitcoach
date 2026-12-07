@@ -226,6 +226,278 @@
       ]
     },
     {
+      "section": "Keep clients",
+      "title": "Run a mastermind",
+      "about": "Coach a group of owners together: 12 sessions with slides, worksheets and videos.",
+      "pages": [
+        {
+          "slug": "mastermind-overview",
+          "title": "How to run a mastermind",
+          "dek": "A 6-month group programme for business owners: 12 sessions, two a month.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-1-purpose-profit-plans",
+          "title": "Mastermind 1: Purpose, profit and plans",
+          "dek": "What the owner wants from life, and the business that pays for it.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-2-blueprint-cash-audit",
+          "title": "Mastermind 2: Business Blueprint, cash flow and audit",
+          "dek": "Find the cash, cut the waste, and score the business.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "video"
+            },
+            {
+              "type": "video"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-3-marketing",
+          "title": "Mastermind 3: Marketing",
+          "dek": "A marketing plan built around the right customers.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "file"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "video"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-4-revenue-sales",
+          "title": "Mastermind 4: Revenue and sales",
+          "dek": "Small gains in each sales number add up to a lot more profit.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "video"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-5-operations-systems",
+          "title": "Mastermind 5: Operations and systems",
+          "dek": "Get the work out of the owner's head and into a system.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "file"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-6-90-day-planning",
+          "title": "Mastermind 6: Audit review and 90-day planning",
+          "dek": "A 3-hour session. Everyone leaves with a finished plan.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "video"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-7-financials",
+          "title": "Mastermind 7: Financials",
+          "dek": "Help owners read their own numbers.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "video"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-8-metrics-dashboards",
+          "title": "Mastermind 8: Metrics and dashboards",
+          "dek": "A few numbers for each person, tracked every week.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "video"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-9-innovation",
+          "title": "Mastermind 9: Innovation",
+          "dek": "Small, steady improvement in every part of the business.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-10-management-leadership",
+          "title": "Mastermind 10: Management and leadership",
+          "dek": "Move from managing the work to leading the people.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-11-team-culture",
+          "title": "Mastermind 11: Team and culture",
+          "dek": "Hire well, train well, and build a team that trusts each other.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "slides"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-12-90-day-planning",
+          "title": "Mastermind 12: Audit review and 90-day planning",
+          "dek": "The last session: show the progress, then plan the next quarter.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            },
+            {
+              "type": "links"
+            }
+          ]
+        },
+        {
+          "slug": "mastermind-extra-sessions",
+          "title": "Mastermind: extra sessions",
+          "dek": "More topics from Pam's 12-month version.",
+          "updated": "2026-12-07",
+          "blocks": [
+            {
+              "type": "doc"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "section": "Profit System",
       "area": 1,
       "pillar": "Vision",

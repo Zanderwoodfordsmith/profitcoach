@@ -8,6 +8,7 @@ import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
 import { parseInline } from "@/lib/practiceKnowledge/inline";
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
+import { wordDiff } from "@/lib/wordDiff";
 
 /** A block's text with its bold, italic, struck and linked words shown as such. */
 function Inline({ text }: { text: string }) {
@@ -61,9 +62,11 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
 
 function MessageBlock({
   block,
+  was,
   onSave,
 }: {
   block: Extract<BlueprintBlock, { type: "message" }>;
+  was?: string;
   onSave?: (body: string) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
@@ -127,7 +130,17 @@ function MessageBlock({
         </div>
       ) : (
         <p className="whitespace-pre-wrap px-4 py-3.5 text-read text-[var(--bp-body)]">
-          {block.body}
+          {was === undefined
+            ? block.body
+            : wordDiff(was, block.body).map((part, i) =>
+                part.kind === "same" ? (
+                  part.text
+                ) : part.kind === "old" ? (
+                  <del key={i} className="mr-0.5 text-slate-400 decoration-slate-400">{part.text}</del>
+                ) : (
+                  <ins key={i} className="rounded bg-emerald-100 text-emerald-950 no-underline">{part.text}</ins>
+                )
+              )}
         </p>
       )}
       {block.note ? (
@@ -195,9 +208,12 @@ function Timeline({ block }: { block: Extract<BlueprintBlock, { type: "timeline"
 
 export function Blocks({
   blocks,
+  was,
   onSaveMessage,
 }: {
   blocks: BlueprintBlock[];
+  /** A message's words before the last change, to show what moved. */
+  was?: (label: string) => string | undefined;
   /** When set, message blocks get an Edit button that saves through this. */
   onSaveMessage?: (index: number, body: string) => Promise<boolean>;
 }) {
@@ -348,6 +364,7 @@ export function Blocks({
               <MessageBlock
                 key={`${key}-${block.body.length}`}
                 block={block}
+                was={was?.(block.label ?? "")}
                 onSave={onSaveMessage ? (body) => onSaveMessage(i, body) : undefined}
               />
             );

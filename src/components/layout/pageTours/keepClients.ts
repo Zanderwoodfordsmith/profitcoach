@@ -187,7 +187,7 @@ export const KEEP_CLIENTS_TOURS: Record<string, PageTourStep[]> = {
     {
       selector: '[data-tour="clientsim-cert"]',
       title: "Get certified",
-      body: "When you're ready, coach three sessions with no tips. A BCA coach checks every one, and a good average score gets you certified.",
+      body: "When you're ready, coach one session on Medium with no tips. Score 30 out of 50 to pass. A BCA coach checks every one.",
     },
   ],
 };

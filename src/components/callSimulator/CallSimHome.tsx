@@ -188,7 +188,7 @@ export function CallSimHome() {
           </button>
         </header>
 
-        <Cast index={index} onPick={setIndex} onStep={(d) => setIndex((i) => (i + d + PROSPECTS.length) % PROSPECTS.length)} used={null} people={PROSPECTS} />
+        <Cast index={index} onPick={setIndex} onStep={(d) => setIndex((i) => (i + d + PROSPECTS.length) % PROSPECTS.length)} people={PROSPECTS} />
 
         {/* Above the faces (z 10), so the call menu opens over them. */}
         <div className="relative z-[30] mt-2 border-t border-[var(--sim-cream-line)] pt-7">

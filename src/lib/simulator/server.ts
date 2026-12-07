@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-import type { SimAssessmentRow, SimSessionRow } from "./types";
+import type { Difficulty, SimAssessmentRow, SimSessionRow } from "./types";
 
 /**
  * Server-only: the simulator's tables and the ElevenLabs agent. One agent
@@ -9,8 +9,8 @@ import type { SimAssessmentRow, SimSessionRow } from "./types";
 
 /** Zander thinks the certification pass mark is 60% (30 of 50), maybe 70%. To confirm. */
 export const PASS_MARK = 30;
-/** Certification: this many coaching sessions, at least one on Hard, three different clients. */
-export const ASSESSMENT_SESSIONS = 3;
+/** Certification is one coaching session at this level, with any client (Zander, 7 Dec; it was three averaged). */
+export const ASSESSMENT_LEVEL: Difficulty = "medium";
 
 export function simulatorConfigured(): boolean {
   return Boolean(process.env.ELEVENLABS_API_KEY?.trim() && process.env.SIMULATOR_ELEVENLABS_AGENT_ID?.trim());
@@ -102,10 +102,10 @@ export async function assessmentSessions(assessmentId: string): Promise<SimSessi
   return (data as SimSessionSummary[] | null) ?? [];
 }
 
-/** Once the third assessment session is scored, work out the average and hand it in for review. */
+/** Once the certification session is scored, hand the attempt in for review. */
 export async function submitAssessmentIfDone(assessmentId: string): Promise<void> {
   const sessions = (await assessmentSessions(assessmentId)).filter((s) => s.status === "scored" && s.score !== null);
-  if (sessions.length < ASSESSMENT_SESSIONS) return;
+  if (!sessions.length) return;
   const average = Math.round((sessions.reduce((sum, s) => sum + (s.score ?? 0), 0) / sessions.length) * 10) / 10;
   await supabaseAdmin
     .from("sim_assessments")

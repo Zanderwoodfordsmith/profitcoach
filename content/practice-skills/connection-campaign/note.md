@@ -28,9 +28,30 @@ Career proof, when the results are from their career or past businesses:
 > Hi {first_name}, I see you run {their_business}.
 > Are you looking to [main desire]? I ask because during my [X] years as [role] at [Company] I used a simple system to [before → after] in under [timeframe] by [the thing they think they need]. Is this of interest?
 
-Tribe note, when there is no real number yet, or the list shares a group (a region, a role, a moment):
+Tribe note, when there is no real result yet, or the list shares a group (a region, a role, a moment):
 
 > Hi {first_name}, I see you run a business in [region]. I'm connecting with owners here who [want what they want, in their words]. Is that you?
+
+## No blanks, ever
+
+Every message is ready to send as written (7 Dec 2026, Zander). Nothing in [square brackets] in the notes or the follow-ups: no "[£ before]", "[timeframe]" or "[the change you made]". The brackets in the templates here are for you to fill from the record. This beats any general rule that allows a placeholder.
+
+When the record has no figure for the best result, don't leave a hole. In this order:
+1. **Use another real result** that has its figures, if it's as close to their world and their size.
+2. **Say the same result in words**, as a before and after they can picture. Look in their LinkedIn roles as well as their answers:
+   - "I used a simple system to take a joinery firm from a start-up to a market leader, then sell it by…"
+   - "as MD of an engineering firm I used a simple system to go from a loss to a steady profit in 12 months by…"
+   - "as MD of a £40M haulage group I used a simple system to go from a loss to a profit in under 2 years by…"
+3. **Leave out the timeframe** when the record doesn't give one. Leave out a figure whose unit isn't clear ("0 to 400,000" of what?).
+4. **Use the tribe note** only when the record has no real result of any kind.
+
+The "by" part has to be true too. When the record doesn't say how they did that result, use what they say they're good at or did in that role, in an owner's words. Take it from their own answers, calls or LinkedIn. Pain points, the walkthrough and "Why you" were written by us, so they show how an owner talks, not what this coach did.
+
+Never borrow a "by" part or a result from the examples here ("winning bigger accounts") unless this coach's own record says it.
+
+**A discreet coach is still employed**, so don't name the firm they're at now: "my own security firm", not its name.
+
+If one figure would make the note clearly stronger, say so once, in a callout after the last message: "Worth asking [coach]: …", with the one question. The campaign must not depend on the answer.
 
 ## The 10-step checklist
 
@@ -41,8 +62,8 @@ The note needs to be a 10 out of 10.
 4. **Hook as a question** on its own line, with a blank line after it, about the one thing they want: "Are you looking to win bigger contracts?"
 5. **"I ask because"** to justify the question.
 6. **"A simple system"** for curiosity.
-7. **Specific proof** with a before and after and a timeframe.
-8. **Mechanism** tied to the hook: the thing they already believe they need.
+7. **Specific proof** with a before and after and a timeframe. No figure in the record? Say it in words ("No blanks, ever").
+8. **Mechanism** tied to the hook: the thing they already believe they need, would want on its own, and don't have yet ("The by part" below).
 9. **Their language.** Simple words they would use.
 10. **Interest ask:** "Is this of interest?"
 
@@ -68,6 +89,7 @@ The drafts it replaced, and why they failed: "…starting with prices that hadn'
 - [ ] One question, on its own line, about the one thing they want most.
 - [ ] Plain words they'd say at the kitchen table: "grow your sales", "grow your profit". No jargon, no two hooks.
 - [ ] Points at an outcome coaching gives.
+- [ ] Says what they gain, never what they cut (7 Dec 2026, Zander): "grow your profit", not "cut costs" or "reduce overheads". When the coach's result is a saving, the hook is still profit, and the saving is the proof.
 - [ ] Growth by default. A pain hook ("struggling to…") is for the B test.
 
 ### "I ask because"
@@ -94,6 +116,18 @@ The drafts it replaced, and why they failed: "…starting with prices that hadn'
 - [ ] A move they may doubt (pricing, cutting staff) can stay, but soften the word and pair it with one they believe: "fixing our price lists and winning bigger accounts", not "raising prices".
 - [ ] "Our", not "my": a team doing sensible work, not a guru's trick.
 - [ ] True and from the record, so the coach can talk about it on a call. Take the words from how they described it, and keep only the parts an owner wants.
+- [ ] **They'd want it on its own** (7 Dec 2026, Zander). Cover up the result: would they still want the "by" part? "Getting off the tools", "winning bigger accounts" and "filling more rooms" pass. Common sense fails ("well, obviously"), and so does saying the result again in other words.
+- [ ] **They don't already have it.** Think of the smallest firm on the list. "Getting all our teams working from one platform" fails: a firm of 10 may already be on one.
+- [ ] **It's about their business, not the coach's old one.** Would 9 in 10 owners on the list recognise it? If not, say the everyday thing behind it, but not so broadly that it says nothing ("by improving operations").
+- [ ] **Write five, then pick.** Write five true "by" parts from the record, run these tests on each, and keep the best. Don't show the other four.
+
+| Coach's result | Fails | Why | Better |
+|---|---|---|---|
+| Saved $500K a year by going from three analytics tools to one | by moving from three paid analytics tools to one | Too close to the coach's old job: most owners don't have analytics tools | by streamlining how the team works and cutting out the doubling up |
+| The same | by only paying suppliers for what we needed | Obvious, repeats the result, and hints they waste money | The same |
+| The same | by getting all our teams working from one platform | A small firm may already have this | The same |
+| Grew a manufacturer from £3M to £16M | by putting board structure in place | A consultant's words: no owner lies awake wanting a board structure | by building a team to run it day to day |
+| Took an engineering firm from a loss to a profit | by firing loss-making clients | Sounds scary, and says the result again | by fixing our pricing and selling more to key customers |
 
 ### The ask
 - [ ] "Is this of interest?" on its own line. Nothing after it.
@@ -102,7 +136,7 @@ The drafts it replaced, and why they failed: "…starting with prices that hadn'
 
 Every connection campaign gets a B note, so each campaign teaches us something. B is the same note with **one** part changed; everything else stays word for word, so we know what made the difference. Pick the part like this:
 - **The hook, most of the time (8 or 9 campaigns in 10).** A different want, or the same want said another way: growth against pain ("Are you looking to grow your profit?" against "Are you struggling to improve your margins?"), or a different word from the strong-words table. Use the coach's other "Main desire hooks" from Pain points when they have them.
-- **The result, about 1 in 10.** When the coach has a second real result, just as strong and at the owner's scale. Never invent one, and never fall back to a weaker one just to have a test: test the hook instead.
+- **The result, about 1 in 10.** When the coach has a second real result, just as strong and at the owner's scale. Never invent one, and never fall back to a weaker one just to have a test: test the hook instead. Message 1 repeats the result in A, so test the hook unless the second result is clearly worth it.
 - **The mechanism, rarely (about 1 in 20).** Only when the hook and result are strong and the open question is what the owner believes they need ("by getting off the tools" against "by winning more profitable jobs").
 
 Both notes follow every rule here, including the length. Say in one line which part B tests.

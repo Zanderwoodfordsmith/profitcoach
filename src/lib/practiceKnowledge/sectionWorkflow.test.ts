@@ -59,6 +59,26 @@ describe("section workflow", () => {
     assert.equal(again.changed, true);
   });
 
+  it("counts Ideal Client as Done once it is written, and keeps it Done after an edit", () => {
+    const ref = sectionByKey("market:pains")!;
+    assert.equal(sectionWorkflow(ref, row()).status, "todo");
+    const written = row({
+      built_sections: {
+        "market:pains": { blocks: [{ type: "lede", text: "Cash" }], generated_at: "2026-03-01T00:00:00.000Z", model: "m" },
+      },
+    });
+    assert.equal(sectionWorkflow(ref, written).status, "done");
+    written.payload.review.approved_sections = sourced({ "market:pains": "2026-03-02T00:00:00.000Z" }, "coach_edit");
+    written.built_sections["market:pains"].edited_at = "2026-03-03T00:00:00.000Z";
+    assert.equal(sectionWorkflow(ref, written).status, "done");
+
+    // Asking for a change still sends it back to BCA, and BCA can still set it to Coach review by hand.
+    written.payload.review.notes = sourced([{ id: "n1", body: "Wrong", at: "2026-03-04T00:00:00.000Z", page: "market", section: "market:pains" }], "coach_edit");
+    assert.equal(sectionWorkflow(ref, written).owner, "bca");
+    written.payload.review.section_status = sourced({ "market:pains": "review|2026-03-05T00:00:00.000Z" }, "admin");
+    assert.equal(sectionWorkflow(ref, written).status, "review");
+  });
+
   it("holds campaign messaging for BCA after the coach signs off", () => {
     const ref = sectionByKey("campaigns:messaging")!;
     const sample = row({

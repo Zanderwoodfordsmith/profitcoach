@@ -130,11 +130,11 @@ function SetupVersion() {
 
 /** The blueprint's landing page: where each page stands, and what is waiting on you. */
 export function BlueprintHome() {
-  const { knowledge, payload, href, stayOnPage, viewer } = usePractice();
+  const { knowledge, payload, href, stayOnPage, viewer, linkedinProfile } = usePractice();
   const comments = useSectionComments();
   const [view, setView] = useHomeView();
   if (!knowledge || !payload) return null;
-  const row = { ...knowledge, payload };
+  const row = { ...knowledge, payload, linkedin_profile: linkedinProfile };
   const groups = BLUEPRINT_GROUPS.map((group) => ({
     ...group,
     pages: group.pages.filter((page) => page.slug !== "command"),
@@ -155,7 +155,7 @@ export function BlueprintHome() {
   );
 
   // Every page as a card, in the column for where it stands. A page with nothing to
-  // track (the LinkedIn profile has its own editor) sits with BCA's work.
+  // track sits with BCA's work.
   const allPages = groups.flatMap((group) => group.pages);
   const columns = PAGE_STATUS_ORDER.map((id) => ({
     id,

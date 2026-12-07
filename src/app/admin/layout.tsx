@@ -94,6 +94,7 @@ export default function AdminLayout({
     prospectsListPage ||
     prospectWorkspacePage ||
     campaignsListPage ||
+    coachesListPage ||
     fullBleedPage;
   const sidebarExpanded = sidebarOpen && !playbooksReader;
   const sidebarMounted = !playbooksReader;
@@ -249,7 +250,7 @@ export default function AdminLayout({
                 : fullBleedPage
                 ? "h-dvh overflow-hidden px-0 pb-0 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
                 : coachesListPage
-                ? "min-h-screen px-4 md:px-6 pb-6 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+                ? "h-dvh overflow-hidden px-4 md:px-6 md:pb-0 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
                 : "min-h-screen px-4 md:px-8 pb-6 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
             }`}
           >

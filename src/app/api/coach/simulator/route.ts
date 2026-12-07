@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
 import { listCustomClients } from "@/lib/simulator/custom";
 import {
-  ASSESSMENT_SESSIONS,
+  ASSESSMENT_LEVEL,
   MONTHLY_MINUTES,
   PASS_MARK,
   assessmentSessions,
@@ -11,6 +11,7 @@ import {
   listSessions,
   minutesThisMonth,
   simulatorConfigured,
+  submitAssessmentIfDone,
   weakSpot,
 } from "@/lib/simulator/server";
 
@@ -21,13 +22,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: check.error ?? "Unauthorized" }, { status: 401 });
   }
   try {
-    const [sessions, assessment, customClients, weak, minutes] = await Promise.all([
+    const [sessions, latest, customClients, weak, minutes] = await Promise.all([
       listSessions(check.userId),
       latestAssessment(check.userId),
       listCustomClients(check.userId),
       weakSpot(check.userId),
       minutesThisMonth(check.userId),
     ]);
+    // An attempt begun when certification took three sessions may already have its one.
+    let assessment = latest;
+    if (latest?.status === "in_progress") {
+      await submitAssessmentIfDone(latest.id);
+      assessment = await latestAssessment(check.userId);
+    }
     return NextResponse.json({
       configured: simulatorConfigured(),
       sessions,
@@ -36,7 +43,7 @@ export async function GET(request: Request) {
       minutes: { used: minutes, limit: check.callerIsAdmin ? null : MONTHLY_MINUTES },
       assessment: assessment ? { ...assessment, sessions: await assessmentSessions(assessment.id) } : null,
       passMark: PASS_MARK,
-      assessmentSessions: ASSESSMENT_SESSIONS,
+      assessmentLevel: ASSESSMENT_LEVEL,
     });
   } catch (err) {
     console.error("simulator GET:", err instanceof Error ? err.message : "failed");

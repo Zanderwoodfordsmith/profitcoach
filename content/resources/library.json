@@ -369,6 +369,516 @@
    ]
   },
   {
+   "section": "Keep clients",
+   "title": "Run a mastermind",
+   "about": "Coach a group of owners together: 12 sessions with slides, worksheets and videos.",
+   "pages": [
+    {
+     "slug": "mastermind-overview",
+     "title": "How to run a mastermind",
+     "dek": "A 6-month group programme for business owners: 12 sessions, two a month.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/overview.md"
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-1-purpose-profit-plans",
+     "title": "Mastermind 1: Purpose, profit and plans",
+     "dek": "What the owner wants from life, and the business that pays for it.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/1-purpose-profit-plans.md"
+      },
+      {
+       "type": "slides",
+       "id": "1GFAlDwXi2Kd1iHfc55cFmCLJPBzCq_MMFXB1QJ8aZ08",
+       "title": "Personal Dream",
+       "slides": 45
+      },
+      {
+       "type": "slides",
+       "id": "1sY0hkQHA_HD2qe3r6O-gXD5Qln1Gdc7GAcMAC3OoawQ",
+       "title": "Business Vision",
+       "slides": 35
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Dream Planner Worksheet",
+         "url": "https://drive.google.com/file/d/1stenutXDoG6br_1O4_0sKICLG2CSLilu/view"
+        },
+        {
+         "title": "Vision Worksheet",
+         "url": "https://drive.google.com/file/d/11fc3HbTnKfGBpImcPkTTwwwLxulWm9y_/view"
+        },
+        {
+         "title": "Client Masterfile",
+         "url": "client-masterfile"
+        }
+       ]
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "3 Year Orbit",
+         "url": "https://docs.google.com/presentation/d/1mc_zT5ol-d3p3nkt8iBs8o370jdqM-ITeMytyCwfhWY/edit"
+        },
+        {
+         "title": "Dream presentation script",
+         "url": "https://drive.google.com/file/d/1WhfCHsrzlfncLHb9qpoFxM9daxCJ3XMt/view"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-2-blueprint-cash-audit",
+     "title": "Mastermind 2: Business Blueprint, cash flow and audit",
+     "dek": "Find the cash, cut the waste, and score the business.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/2-blueprint-cash-audit.md"
+      },
+      {
+       "type": "slides",
+       "id": "1WdX9ac0hXf7muJJDoY2q_5ATgyJu1-i3bs0bgS6QC1s",
+       "title": "Profit & Cash",
+       "slides": 23
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Cashflow Forecaster",
+         "url": "cashflow-forecaster"
+        },
+        {
+         "title": "Cashflow Maximiser",
+         "url": "cashflow-maximiser"
+        },
+        {
+         "title": "Profit Maximiser",
+         "url": "profit-maximiser"
+        },
+        {
+         "title": "Client Masterfile",
+         "url": "client-masterfile"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1afAj7t-Rwe33wntPaBHkL6Z5DMvZ-n9r/view",
+       "title": "Video: Cashflow Forecaster (21 minutes)"
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1Q-Rs5gKD9yokaHxl6al6d-tAG9jdZigz/view",
+       "title": "Video: Profit Maximiser (13 minutes)"
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-3-marketing",
+     "title": "Mastermind 3: Marketing",
+     "dek": "A marketing plan built around the right customers.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/3-marketing.md"
+      },
+      {
+       "type": "file",
+       "id": "1kVdW2zQaQTK1WZQal55NvFwoiWEEJfKn",
+       "title": "Marketing Plan for Mastermind",
+       "format": "pptx"
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Marketing Plan, client copy",
+         "url": "https://drive.google.com/file/d/1BJyATakO32GZ8kkpvylZAr-eQkHahTH6/view"
+        },
+        {
+         "title": "The Perfect Website",
+         "url": "the-perfect-website"
+        },
+        {
+         "title": "Perfect Website Builder: Step by Step",
+         "url": "https://docs.google.com/document/d/1w6-xB1AzeOtFe6z8UD6gDHsLM8K3PhPJlnCqnHbTIyY/edit"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1anVncW80vFxx6rBostCyJNgWfJWNbkxF/view",
+       "title": "Video: The only 3 ways to grow leads (8 minutes)"
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "Marketing",
+         "url": "https://docs.google.com/presentation/d/1jK23bdhI6BxpZy-pboodNdI6pi-F-tr_w9euyXiuYVc/edit"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-4-revenue-sales",
+     "title": "Mastermind 4: Revenue and sales",
+     "dek": "Small gains in each sales number add up to a lot more profit.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/4-revenue-sales.md"
+      },
+      {
+       "type": "slides",
+       "id": "1oOjD3aRi8M2KcJ5ucxPhLkDFwCq7MK9d2E9n0GQKQU4",
+       "title": "Sales Strategy: Part 1",
+       "slides": 30
+      },
+      {
+       "type": "slides",
+       "id": "1NVfa9kVs58zvkFThOU2xyFl6KcUkdX9V7y55EDObHrM",
+       "title": "Sales Strategy: Part 2",
+       "slides": 37
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Business Booster",
+         "url": "https://docs.google.com/spreadsheets/d/1dwAEzGCzoMVRJibeyRHC4joW36rBFrzMa-lmu7hLxh8/edit"
+        },
+        {
+         "title": "Revenue Growth Accelerator",
+         "url": "revenue-growth-accelerator"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1apQbX4AUW-Os3UUhB7w4Gb69rnrQ5KmP/view",
+       "title": "Video: The three ways to grow revenue (4 minutes)"
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "Sales",
+         "url": "https://docs.google.com/presentation/d/1NsflxAsDhzMCvwRL5ssai4zLLK2woKl_In4ux2Vu5O0/edit"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-5-operations-systems",
+     "title": "Mastermind 5: Operations and systems",
+     "dek": "Get the work out of the owner's head and into a system.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/5-operations-systems.md"
+      },
+      {
+       "type": "file",
+       "id": "1Tyqpy4j1cU3uQghVVfT4seAKSHWR2usO",
+       "title": "Operations and Systems Mastermind",
+       "format": "pptx"
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "Operations and systems",
+         "url": "https://docs.google.com/presentation/d/1q_cwbdgyS8_vVea0HpDROiGxbNrsvRu4DWbACf2wIZ4/edit"
+        },
+        {
+         "title": "Systemisation script",
+         "url": "https://drive.google.com/file/d/1i2O9A8BDVEIXNrkgjskoz2hE6Acs9MVq/view"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-6-90-day-planning",
+     "title": "Mastermind 6: Audit review and 90-day planning",
+     "dek": "A 3-hour session. Everyone leaves with a finished plan.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/6-90-day-planning.md"
+      },
+      {
+       "type": "slides",
+       "id": "1jbA-WZEM1MFnpACNV0xn_pRgOQpsVA6ARePCF_-k5l4",
+       "title": "90 Day Planning Workshop",
+       "slides": 50
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Client Masterfile",
+         "url": "client-masterfile"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1aLVOinljw6vpIgHLI4mrXbKNbEmXG2KL/view",
+       "title": "Video: Next Ninety Day Plan (17 minutes)"
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "90-Day Planning",
+         "url": "https://docs.google.com/presentation/d/1Dt6cjgLe6a0HmqC-oZmGCI1PEjf3-haiZR5zjdKc_xw/edit"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-7-financials",
+     "title": "Mastermind 7: Financials",
+     "dek": "Help owners read their own numbers.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/7-financials.md"
+      },
+      {
+       "type": "slides",
+       "id": "1okPbIpoOfykAEWl0qWVRBVBlUHVXJPU6JGY_td-RIDQ",
+       "title": "Financials: Know Your Numbers",
+       "slides": 68
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Management Accounts Review",
+         "url": "management-accounts-review"
+        },
+        {
+         "title": "Cashflow Forecaster",
+         "url": "cashflow-forecaster"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1a_QRhW5kg59rkVZMOFsy9bjGdtVTjI5X/view",
+       "title": "Video: Finance Fundamentals (15 minutes)"
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "Know your numbers",
+         "url": "https://docs.google.com/presentation/d/1D1D5CwBFF46530cznz_oHMcP3_faW6UFWsdCKT5UoU0/edit"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-8-metrics-dashboards",
+     "title": "Mastermind 8: Metrics and dashboards",
+     "dek": "A few numbers for each person, tracked every week.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/8-metrics-dashboards.md"
+      },
+      {
+       "type": "slides",
+       "id": "12c533FfcXvXEJyNhvlXWleaLILns5P7luk-9O4oGVBU",
+       "title": "Critical Drivers & KPIs (notes)",
+       "slides": 15
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Critical Drivers",
+         "url": "critical-drivers"
+        },
+        {
+         "title": "Financial KPI Summary",
+         "url": "financial-kpi-summary"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "url": "https://drive.google.com/file/d/1c857I0QIdJgJzhw18svGSBNlNECTxfp6/view",
+       "title": "Video: Critical Drivers (18 minutes)"
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-9-innovation",
+     "title": "Mastermind 9: Innovation",
+     "dek": "Small, steady improvement in every part of the business.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/9-innovation.md"
+      },
+      {
+       "type": "slides",
+       "id": "13_SDLVZeCu-ILqTqYsUskf7uBJYdIiqsIwnkGXVzWuU",
+       "title": "Innovation (notes)",
+       "slides": 19
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-10-management-leadership",
+     "title": "Mastermind 10: Management and leadership",
+     "dek": "Move from managing the work to leading the people.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/10-management-leadership.md"
+      },
+      {
+       "type": "slides",
+       "id": "1sP8s1keQwLzCmxySCcavuqtH_jEL7DKsJY4NyyVh7Q0",
+       "title": "Leadership and Management",
+       "slides": 44
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Positional Contract",
+         "url": "https://drive.google.com/file/d/1wbgJIrS0Aah4jB2Jhqw5e9dD0RABOhCl/view"
+        }
+       ]
+      },
+      {
+       "type": "links",
+       "title": "Pam's notes",
+       "links": [
+        {
+         "title": "Leadership & Management",
+         "url": "https://docs.google.com/presentation/d/135I7heKYYjtgfWYwDzXAVCX9IxCyP79IrWH3VHOwG5Y/edit"
+        },
+        {
+         "title": "Pam's 2021 slides",
+         "url": "https://drive.google.com/file/d/14tQv4Nuc6H6t9nWWVyf1ByffWZMbZGzc/view"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-11-team-culture",
+     "title": "Mastermind 11: Team and culture",
+     "dek": "Hire well, train well, and build a team that trusts each other.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/11-team-culture.md"
+      },
+      {
+       "type": "slides",
+       "id": "1TCk5mDjLyS6BeIKtBRG-fkEiQ7giiVFRT3RGNQ19U8M",
+       "title": "Team and Culture (notes)",
+       "slides": 35
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Job Scorecard Template",
+         "url": "https://docs.google.com/document/d/1aOxvt9WuxVs3wFrG3jW9dO8JLrvVtrlua0WtXndY1NU/edit"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-12-90-day-planning",
+     "title": "Mastermind 12: Audit review and 90-day planning",
+     "dek": "The last session: show the progress, then plan the next quarter.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/12-90-day-planning.md"
+      },
+      {
+       "type": "links",
+       "title": "Tools for clients",
+       "links": [
+        {
+         "title": "Client Masterfile",
+         "url": "client-masterfile"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "mastermind-extra-sessions",
+     "title": "Mastermind: extra sessions",
+     "dek": "More topics from Pam's 12-month version.",
+     "updated": "2026-12-07",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "mastermind/extra-sessions.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "section": "Profit System",
    "area": 1,
    "pillar": "Vision",

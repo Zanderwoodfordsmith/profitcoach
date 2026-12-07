@@ -20,6 +20,7 @@ import {
   textForSection,
   upsertExperienceDraft,
 } from "@/lib/linkedinProfileOptimizer/draft";
+import { linkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 import {
   REWRITE_COOLDOWN_MS,
   type LinkedInImportProfile,
@@ -105,7 +106,7 @@ function messageUnder(blocks: BlueprintBlock[], heading: string): string {
  * Blueprint (voice, who they help, offer, proof).
  */
 export function LinkedInProfileSection() {
-  const { coachId, payload, knowledge, sample } = usePractice();
+  const { coachId, payload, knowledge, sample, setLinkedinProfile } = usePractice();
   // Writing from the Blueprint is BCA's job: coaches (and "View as coach") edit by hand.
   const canWrite = useShowAdminPreviewTabs(Boolean(coachId));
   const [loading, setLoading] = useState(true);
@@ -198,6 +199,12 @@ export function LinkedInProfileSection() {
     // oldWritten is read once, when the profile first loads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coachId, sample]);
+
+  // The page's status follows the profile as it's written and copied. Once it's up, it stays up.
+  useEffect(() => {
+    if (sample || loading) return;
+    setLinkedinProfile((was) => linkedInProfileState(draft, was === "up"));
+  }, [draft, loading, sample, setLinkedinProfile]);
 
   // A new draft of Ava's opens on her tab; once it's released (or gone) the page goes back to New.
   const avaId = avaItem?.id ?? null;

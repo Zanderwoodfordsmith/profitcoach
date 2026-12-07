@@ -1,3 +1,4 @@
+import { launchWaits } from "@/lib/launch/launchGroup";
 import { NextResponse } from "next/server";
 
 import { requireAdmin } from "@/lib/requireAdmin";
@@ -8,13 +9,14 @@ export const runtime = "nodejs";
 /**
  * Save BCA's next-step note and working order for a coach (Admin → Coaches →
  * Launch view, 28 Nov). Admin only. Send note and/or order (null clears it),
+ * move with check_on (whose move it is and the day it comes back to us, 7 Dec),
  * or orders: [{ coach_id, order }] to save a dragged order in one go.
  */
 export async function PATCH(request: Request) {
   const auth = await requireAdmin(request);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.error === "Server error." ? 500 : 401 });
 
-  const body = (await request.json().catch(() => null)) as { coach_id?: unknown; note?: unknown; order?: unknown; orders?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { coach_id?: unknown; note?: unknown; order?: unknown; move?: unknown; check_on?: unknown; orders?: unknown } | null;
 
   // Drag and drop: a whole new order at once.
   if (Array.isArray(body?.orders)) {
@@ -47,6 +49,17 @@ export async function PATCH(request: Request) {
     const n = body.order === null || body.order === "" ? null : Number(body.order);
     if (n !== null && (!Number.isInteger(n) || n < 1 || n > 999)) return NextResponse.json({ error: "Order is a whole number from 1." }, { status: 400 });
     update.launch_order = n;
+  }
+  if (body && "move" in body) {
+    const move = body.move;
+    if (move !== null && move !== "ours" && !launchWaits(move as string)) return NextResponse.json({ error: "Whose move is it?" }, { status: 400 });
+    const waits = launchWaits(move as string | null);
+    const day = typeof body.check_on === "string" ? body.check_on : "";
+    if (waits && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)))) {
+      return NextResponse.json({ error: "Pick the day it comes back to us." }, { status: 400 });
+    }
+    update.launch_move = move;
+    update.launch_check_on = waits ? day : null;
   }
   if (!Object.keys(update).length) return NextResponse.json({ error: "Nothing to save." }, { status: 400 });
 

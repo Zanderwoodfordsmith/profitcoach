@@ -22,7 +22,7 @@ export const BOARD_COLUMNS: { id: BoardColumnId; label: string; hint: string }[]
   { id: "bca_todo", label: "BCA to do", hint: "Not started: BCA fills it in first, usually from the Blueprint Call." },
   { id: "in_progress", label: "In progress", hint: "We have everything we need. Ready to write: run Ava. Draft to check: read Ava's draft. Check before sending: the coach signed it off." },
   { id: "coach_review", label: "Coach review", hint: "Written and waiting on the coach to sign it off." },
-  { id: "done", label: "Done", hint: "Signed off. A later change brings it back to review." },
+  { id: "done", label: "Done", hint: "Signed off, where a later change brings it back to review. Ideal Client is done once you release it." },
 ];
 
 /** Where an In progress page is, for BCA only. */
@@ -67,6 +67,8 @@ export type BoardCard = {
   /** Only on In progress: Ava ready, Ava done or To send. */
   tag: BoardTag | null;
   note: string;
+  /** The coach changed a page that stays Done, in the last two weeks: "Coach changed Pains, 5 Dec". */
+  changed?: string;
 };
 
 /** A page with nothing to track, set by hand (Lead lists). */
@@ -93,6 +95,11 @@ export function boardCard(page: BlueprintLink, row: PracticeKnowledgeRow, open: 
     .filter((item) => item.work.tracked);
   if (open > 0) {
     return { column: "in_progress", tag: "ava_done", note: open === 1 ? "1 thing from Ava to check" : `${open} things from Ava to check` };
+  }
+  if (page.slug === "linkedin" && row.linkedin_profile && !pageChoice(row.payload, page.slug)) {
+    return row.linkedin_profile === "written"
+      ? { column: "coach_review", tag: null, note: "Waiting for them to copy it to LinkedIn" }
+      : { column: "done", tag: null, note: row.linkedin_profile === "up" ? "On their LinkedIn" : "Copied to their LinkedIn" };
   }
   if (items.some((item) => item.work.status === "review" && item.work.owner === "bca")) {
     return { column: "in_progress", tag: "to_send", note: "Signed off by the coach: check it before it's sent" };

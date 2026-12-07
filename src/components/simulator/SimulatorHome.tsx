@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, Lightbulb, Loader2, Plus, Shuffle, Target, Trash2, Trophy } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, Lightbulb, Loader2, Plus, Shuffle, Target, Trash2, Trophy } from "lucide-react";
 
 import { figtree } from "@/fonts";
 import { CLIENTS, clientById } from "@/lib/simulator/clients";
@@ -56,7 +56,7 @@ type HomeData = {
   minutes: { used: number; limit: number | null };
   assessment: (SimAssessmentRow & { sessions: Summary[] }) | null;
   passMark: number;
-  assessmentSessions: number;
+  assessmentLevel: Difficulty;
 };
 
 /**
@@ -125,27 +125,18 @@ export function SimulatorHome() {
   const situation = situationById(situationId)!;
   const scored = useMemo(() => (data?.sessions ?? []).filter((s) => s.status === "scored"), [data]);
   const metClients = useMemo(() => new Set(scored.map((s) => s.client_id)), [scored]);
-  const assessment = data?.assessment ?? null;
-  const certOpen = assessment?.status === "in_progress";
-  const certDone = (assessment?.sessions ?? []).filter((s) => s.status === "scored");
-  const certUsed = new Set(certDone.map((s) => s.client_id));
-  const certNeedsHard = certOpen && certDone.length === (data?.assessmentSessions ?? 3) - 1 && !certDone.some((s) => s.difficulty === "hard");
   const minutesLeft = data?.minutes.limit ? Math.max(0, data.minutes.limit - data.minutes.used) : null;
 
-  // Certification is always a coaching session, no tips, and Hard when it's the last chance.
+  // Certification is always a coaching session on Medium, with no tips.
   const effectiveSituation = certifying ? "coaching" : situationId;
-  const effectiveDifficulty: Difficulty = certifying && certNeedsHard ? "hard" : difficulty;
+  const effectiveDifficulty: Difficulty = certifying ? (data?.assessmentLevel ?? "medium") : difficulty;
   const blocked = draft
     ? `Check ${client.firstName} and confirm them first.`
     : minutesLeft === 0
       ? "You've used this month's practice minutes. They reset on the 1st."
-      : certifying
-        ? certUsed.has(client.id)
-          ? `You've already done ${client.firstName}. Pick someone else.`
-          : null
-        : situation.needsPrevious && !metClients.has(client.id)
-          ? `Do a session with ${client.firstName} first.`
-          : null;
+      : !certifying && situation.needsPrevious && !metClients.has(client.id)
+        ? `Do a session with ${client.firstName} first.`
+        : null;
 
   function pick(id: string) {
     setSelectedId(id);
@@ -251,7 +242,7 @@ export function SimulatorHome() {
             {certifying ? (
               <span className="inline-flex items-center gap-2">
                 <Trophy className="h-4 w-4" aria-hidden />
-                Certification · session {Math.min(certDone.length + 1, data?.assessmentSessions ?? 3)} of {data?.assessmentSessions ?? 3}
+                Certification
               </span>
             ) : (
               "Client simulator"
@@ -277,7 +268,7 @@ export function SimulatorHome() {
           </div>
         </header>
 
-        <Cast index={index} onPick={(i) => pick(people[i].id)} onStep={go} used={certifying ? certUsed : null} people={people} />
+        <Cast index={index} onPick={(i) => pick(people[i].id)} onStep={go} people={people} />
 
         {/* Above the faces (z 10), so the session menu opens over them. */}
         <div className="relative z-[30] mt-2 border-t border-[var(--sim-cream-line)] pt-7">
@@ -351,26 +342,20 @@ export function SimulatorHome() {
             <div className="flex min-w-0 flex-col gap-4 lg:items-end">
               {certifying ? (
                 <p className="max-w-sm text-sm leading-relaxed text-[var(--sim-cream-soft)] lg:text-right">
-                  A coaching session, with no tips and no help mid-call. Pick a different client each time
-                  {certNeedsHard ? ". This one has to be on Hard." : ", and do at least one on Hard."}
+                  One coaching session on Medium, with no tips and no help mid-call. Pick any client.
                 </p>
               ) : (
                 <SituationMenu value={situationId} onChange={setSituationId} met={metClients} clientId={client.id} level={effectiveDifficulty} />
               )}
-              <div className="sim-seg" role="group" aria-label="Level">
-                {DIFFICULTIES.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    aria-pressed={effectiveDifficulty === d.id}
-                    disabled={Boolean(certifying && certNeedsHard && d.id !== "hard")}
-                    onClick={() => setDifficulty(d.id)}
-                    title={d.line}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
+              {!certifying ? (
+                <div className="sim-seg" role="group" aria-label="Level">
+                  {DIFFICULTIES.map((d) => (
+                    <button key={d.id} type="button" aria-pressed={effectiveDifficulty === d.id} onClick={() => setDifficulty(d.id)} title={d.line}>
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <div className="flex items-center gap-3 text-sm text-[var(--sim-cream-soft)]">
                 Voice speed
                 <div className="sim-seg" role="group" aria-label="Voice speed">
@@ -419,7 +404,6 @@ export function SimulatorHome() {
           <Certification
             data={data}
             prefix={prefix}
-            who={who}
             onBegin={() => void beginCertification()}
             onContinue={() => {
               setCertifying(true);
@@ -514,13 +498,11 @@ export function Cast({
   index,
   onPick,
   onStep,
-  used,
   people = CLIENTS,
 }: {
   index: number;
   onPick: (i: number) => void;
   onStep: (delta: number) => void;
-  used: Set<string> | null;
   /** The Call simulator passes its prospects. */
   people?: SimClient[];
 }) {
@@ -560,7 +542,6 @@ export function Cast({
         const x = offset === 0 ? 0 : Math.sign(offset) * (far === 1 ? 96 : 150);
         const scale = offset === 0 ? 1 : far === 1 ? 0.5 : 0.38;
         const hidden = far > 2;
-        const done = used?.has(c.id);
         return (
           <button
             key={c.id}
@@ -573,19 +554,14 @@ export function Cast({
             onClick={() => onPick(i)}
             style={{
               transform: `translate(-50%, -50%) translateX(${x}%) scale(${scale})`,
-              filter: offset === 0 ? "none" : `blur(${far === 1 ? 1.5 : 3}px)${done ? " grayscale(1)" : ""}`,
-              opacity: hidden ? 0 : offset === 0 ? (done ? 0.55 : 1) : far === 1 ? 0.7 : 0.38,
+              filter: offset === 0 ? "none" : `blur(${far === 1 ? 1.5 : 3}px)`,
+              opacity: hidden ? 0 : offset === 0 ? 1 : far === 1 ? 0.7 : 0.38,
               zIndex: 10 - far,
               pointerEvents: hidden ? "none" : "auto",
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={faceOf(c)} alt="" draggable={false} />
-            {done ? (
-              <span className="absolute inset-x-0 bottom-[12%] mx-auto flex w-max items-center gap-1 rounded-full bg-[var(--sim-cream)] px-2.5 py-1 text-xs font-semibold text-[var(--sim-navy)]">
-                <Check className="h-3.5 w-3.5" aria-hidden /> Done
-              </span>
-            ) : null}
           </button>
         );
       })}
@@ -802,20 +778,16 @@ export function Trend({ scores, range = [20, 40] }: { scores: number[]; range?: 
 function Certification({
   data,
   prefix,
-  who,
   onBegin,
   onContinue,
 }: {
   data: HomeData | null;
   prefix: string;
-  who: (id: string) => SimClient | null;
   onBegin: () => void;
   onContinue: () => void;
 }) {
   const a = data?.assessment ?? null;
-  const total = data?.assessmentSessions ?? 3;
   const pass = data?.passMark ?? 30;
-  const done = (a?.sessions ?? []).filter((s) => s.status === "scored");
   return (
     <section data-tour="clientsim-cert" className={cardClass("plain", "h-max p-6")}>
       <p className="flex items-center gap-2 text-kicker font-semibold uppercase text-[#0c5290]">
@@ -823,43 +795,21 @@ function Certification({
       </p>
       <h2 className="mt-2 text-subhead font-semibold tracking-tight text-slate-900">Show you can coach</h2>
       <p className="mt-2 text-read leading-relaxed text-slate-600">
-        {total} coaching sessions with three different clients, at least one on Hard. No tips and no help mid-call. You can pause if you need to. Average {pass} out of 50 to pass. A BCA coach checks every one.
+        One coaching session on Medium, with any client. No tips and no help mid-call. You can pause if you need to. Score {pass} out of 50 to pass. A BCA coach checks every one.
       </p>
       {a?.status === "in_progress" ? (
-        <>
-          <ol className="mt-4 space-y-2">
-            {Array.from({ length: total }, (_, i) => {
-              const s = done[i];
-              const c = s ? who(s.client_id) : null;
-              return (
-                <li key={i} className="flex items-center gap-3 text-sm">
-                  <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${s ? "bg-[#0c5290] text-white" : "bg-slate-100 text-slate-500"}`}>
-                    {s ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
-                  </span>
-                  {s ? (
-                    <Link href={`${prefix}/simulator/${s.id}`} className="text-slate-700 hover:underline">
-                      {c?.firstName} · {DIFFICULTIES.find((d) => d.id === s.difficulty)?.label} · {s.score}/50
-                    </Link>
-                  ) : (
-                    <span className="text-slate-500">To do</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          <button type="button" onClick={onContinue} className={buttonClass("main", "normal", "mt-5 w-full")}>
-            {done.length ? "Next session" : "Start the first session"}
-          </button>
-        </>
+        <button type="button" onClick={onContinue} className={buttonClass("main", "normal", "mt-5 w-full")}>
+          Start the session
+        </button>
       ) : a?.status === "submitted" ? (
         <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
-          Handed in with an average of <strong>{a.average}</strong> out of 50. A BCA coach is checking it now.
+          Handed in with a score of <strong>{a.average}</strong> out of 50. A BCA coach is checking it now.
         </p>
       ) : (
         <>
           {a?.status === "reviewed" ? (
             <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${a.passed ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
-              {a.passed ? "Passed" : "Not this time"} with an average of <strong>{a.average}</strong> out of 50.
+              {a.passed ? "Passed" : "Not this time"} with a score of <strong>{a.average}</strong> out of 50.
               {a.review_note ? <span className="mt-1 block text-slate-700">{a.review_note}</span> : null}
             </p>
           ) : null}

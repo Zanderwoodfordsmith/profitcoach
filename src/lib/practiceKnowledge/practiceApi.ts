@@ -25,6 +25,8 @@ export type PracticeLoad = {
   /** The signed-in person, which can differ from the blueprint coach. */
   viewer_id?: string;
   viewer_name?: string;
+  /** Where their new LinkedIn profile is; null until it's written. */
+  linkedin_profile?: PracticeKnowledgeRow["linkedin_profile"];
 };
 
 export type InterviewResponse = {

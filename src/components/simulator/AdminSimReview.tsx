@@ -78,7 +78,7 @@ export function AdminSimReview() {
         <ArrowLeft className="h-4 w-4" aria-hidden /> Client simulator
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">Certification review</h1>
-      <p className="mt-1 text-ui text-slate-600">Three coaching sessions per attempt. Change any score, add a note, then confirm the result.</p>
+      <p className="mt-1 text-ui text-slate-600">One coaching session on Medium per attempt. Change the score, add a note, then confirm the result.</p>
       {error ? <p className="mt-6 text-sm text-red-700">{error}</p> : null}
       {!data && !error ? (
         <p className="mt-8 flex items-center gap-2 text-sm text-slate-500">
@@ -187,7 +187,7 @@ function AttemptCard({ attempt, coach, onSaved }: { attempt: Attempt; coach?: Co
         </div>
         {attempt.average !== null ? (
           <p className={badgeClass(attempt.passed ? "green" : "amber")}>
-            Average {attempt.average} · {attempt.passed ? "Pass" : "Below the mark"}
+            Score {attempt.average} · {attempt.passed ? "Pass" : "Below the mark"}
           </p>
         ) : null}
       </div>

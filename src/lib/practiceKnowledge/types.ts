@@ -1,3 +1,4 @@
+import type { LinkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 /**
  * Practice Installation knowledge store.
  *
@@ -425,6 +426,8 @@ export type PracticeKnowledgeRow = {
   report_generated_at: string | null;
   /** Sections BCA wrote, keyed "page:section" (for example "market:avatar"). */
   built_sections: Record<string, BuiltSection>;
+  /** Not a column: where their new LinkedIn profile is, added by whoever shows page statuses. */
+  linkedin_profile?: LinkedInProfileState | null;
   created_at: string;
   updated_at: string;
 };

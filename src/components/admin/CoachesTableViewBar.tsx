@@ -103,7 +103,7 @@ function SortableViewTab({
     >
       {renamingViewId === view.id ? (
         <form
-          className="-mb-px flex items-center border-b-[3px] border-sky-600 pb-2"
+          className="flex items-center"
           onSubmit={(e) => {
             e.preventDefault();
             onSubmitRename(view.id);
@@ -139,12 +139,12 @@ function SortableViewTab({
           <button
             type="button"
             onClick={() => onSwitchView(view.id)}
-            className={`-mb-px inline-flex items-center gap-1.5 border-b-[3px] px-2 pb-2 text-sm font-medium transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
               canRename || canDelete ? "pr-6" : ""
             } ${
               active
-                ? "border-slate-800 text-slate-900"
-                : "border-transparent text-slate-500 hover:border-slate-200 hover:text-slate-800"
+                ? "border-sky-600 bg-sky-600 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
             title={
               isAllView
@@ -159,9 +159,9 @@ function SortableViewTab({
               aria-hidden
             />
             {isAllView ? null : view.isPrivate ? (
-              <Lock className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
+              <Lock className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
             ) : (
-              <Users className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
+              <Users className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
             )}
             <span className="max-w-[12rem] truncate">
               {isAllView ? DEFAULT_COACH_TABLE_VIEW_NAME : view.name}
@@ -264,7 +264,7 @@ export function CoachesTableViewBar({
 
   return (
     <nav
-      className="flex items-center gap-0 overflow-x-auto border-b border-slate-100 pb-0"
+      className="flex max-w-full items-center gap-1.5 overflow-x-auto"
       aria-label="Saved table views"
     >
       <DndContext
@@ -276,7 +276,7 @@ export function CoachesTableViewBar({
           items={sortableIds}
           strategy={horizontalListSortingStrategy}
         >
-          {views.map((view, index) => {
+          {views.map((view) => {
             const active = view.id === activeViewId;
             const isAllView = isDefaultCoachTableViewName(view.name);
             const canDelete = views.length > 1 && view.canEdit && !isAllView;
@@ -284,12 +284,6 @@ export function CoachesTableViewBar({
 
             return (
               <div key={view.id} className="flex shrink-0 items-stretch">
-                {index > 0 ? (
-                  <span
-                    className="mx-1 w-px self-stretch bg-slate-200"
-                    aria-hidden
-                  />
-                ) : null}
                 <SortableViewTab
                   view={view}
                   active={active}
@@ -320,15 +314,14 @@ export function CoachesTableViewBar({
 
       {builtInViews.map((view) => (
         <div key={view.key} className="flex shrink-0 items-stretch">
-          <span className="mx-1 w-px self-stretch bg-slate-200" aria-hidden />
           <button
             type="button"
             onClick={view.onSelect}
             aria-pressed={view.active}
-            className={`-mb-px inline-flex items-center gap-1.5 border-b-[3px] px-2 pb-2 text-sm font-medium transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
               view.active
-                ? "border-slate-800 text-slate-900"
-                : "border-transparent text-slate-500 hover:border-slate-200 hover:text-slate-800"
+                ? "border-sky-600 bg-sky-600 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
             title="Built in: everyone BCA is getting live, from paying to a first client"
           >
@@ -338,11 +331,9 @@ export function CoachesTableViewBar({
         </div>
       ))}
 
-      <span className="mx-2 w-px self-stretch bg-slate-200" aria-hidden />
-
       {addingView ? (
         <form
-          className="-mb-px flex items-center gap-2 border-b-[3px] border-transparent pb-2"
+          className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             submitNewView();
@@ -391,7 +382,7 @@ export function CoachesTableViewBar({
         <button
           type="button"
           onClick={() => setAddingView(true)}
-          className="-mb-px inline-flex items-center gap-1 border-b-[3px] border-transparent px-2 pb-2 text-sm font-medium text-slate-500 transition-colors hover:border-slate-200 hover:text-slate-800"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-white hover:text-slate-900"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
           View

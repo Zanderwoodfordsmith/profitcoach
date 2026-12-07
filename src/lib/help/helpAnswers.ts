@@ -1148,8 +1148,8 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "coaching",
     question: "How do I practise coaching with the client simulator?",
     answer:
-      "1. In the left sidebar, click Keep Clients, then [Client simulator](/coach/simulator).\n2. Pick an AI client from the faces. Or click Create your own to describe a client like yours, or Surprise me.\n3. Choose what to practise: a Coaching session, one of Session 1 to 4, or Tricky moments.\n4. Choose Easy, Medium or Hard, and click Start.\n5. Talk out loud, as you would on a real call.\n\nAfterwards you get a score out of 50 and a report, with moments from the call and your one thing to do better next time. Your sessions are saved under Your sessions.\n\nYou get 240 practice minutes a month. They reset on the 1st.\n\nShow you can coach, on the same page, is three sessions with at least one on Hard. Average 30 out of 50 and a BCA coach reviews them.",
-    aliases: ["client simulator", "practise coaching", "ai client", "coaching practice", "show you can coach", "practice minutes"],
+      "1. In the left sidebar, click Keep Clients, then [Client simulator](/coach/simulator).\n2. Pick an AI client from the faces. Or click Create your own to describe a client like yours, or Surprise me.\n3. Choose what to practise: a Coaching session, one of Session 1 to 4, or Tricky moments.\n4. Choose Easy, Medium or Hard, and click Start.\n5. Talk out loud, as you would on a real call.\n\nAfterwards you get a score out of 50 and a report, with moments from the call and your one thing to do better next time. Your sessions are saved under Your sessions.\n\nYou get 240 practice minutes a month. They reset on the 1st.\n\nTo get certified, press Start certification on the same page. It's one coaching session on Medium, with no tips. Score 30 out of 50 to pass. A BCA coach checks every one.",
+    aliases: ["client simulator", "practise coaching", "ai client", "coaching practice", "show you can coach", "certification", "get certified", "practice minutes"],
     sources: ["app"],
   },
   {

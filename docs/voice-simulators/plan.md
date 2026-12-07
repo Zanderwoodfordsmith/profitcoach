@@ -228,6 +228,8 @@ editor later.
 
 ### Certification
 
+- **Changed 7 December 2026: now one session on Medium with any client, 30 out
+  of 50 to pass.** The original plan was:
 - Three sessions instead of one Helen call: three different clients, at
   least one on Hard, no tips, no time outs.
 - The result is the **average**, and each session's report is kept.

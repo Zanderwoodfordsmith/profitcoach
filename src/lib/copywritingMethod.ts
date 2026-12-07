@@ -21,14 +21,14 @@ export function readCopywritingMethod(): string {
  * runs the method's checks (section 7) on it, then returns a fixed version in
  * the same format. One extra model call; most of the quality comes from here.
  */
-export function copyCheckPrompt(user: string, draft: string): string {
+export function copyCheckPrompt(user: string, draft: string, opts: { blanks?: boolean } = {}): string {
   return [
     user,
     `## Your first draft\n\n${draft.slice(0, 14_000)}`,
     [
       "## Check it, then fix it",
       "Run the checks in section 7 of the copywriting method on this draft, one by one, as a demanding editor would. Then rewrite anything that fails. Keep what already passes.",
-      "Facts stay exactly as they are in the inputs above: never add a number, client, result or year that is not there. Keep placeholders in square brackets.",
+      `Facts stay exactly as they are in the inputs above: never add a number, client, result or year that is not there.${opts.blanks === false ? " Nothing may be left in square brackets." : " Keep placeholders in square brackets."}`,
       "Return the improved version in exactly the same JSON format as before, and nothing else.",
     ].join("\n"),
   ].join("\n\n");

@@ -41,7 +41,7 @@ export const PAGE_STATUS_COPY: Record<PageStatusId, { label: string; title: stri
   done: {
     label: "Done",
     title: "This page is done.",
-    body: "Signed off. You can still edit. A later change brings it back to Review.",
+    body: "Nothing left to do here. You can still edit it. If you signed it off, a later change brings it back to Review.",
   },
 };
 
@@ -56,9 +56,13 @@ const PAGE_CHOICE_STATUS: Record<ManualStatus, PageStatusId> = {
 
 /**
  * Where one blueprint page stands, for the overview. A page with nothing to
- * track (the LinkedIn profile has its own editor) is BCA to do (Zander, 4 Nov).
+ * track is BCA to do (Zander, 4 Nov). The LinkedIn profile has its own editor:
+ * Review once it's written, Done once it's on their LinkedIn (7 Dec).
  */
 export function pageStatus(page: BlueprintLink, row: PracticeKnowledgeRow): PageStatusId | null {
+  if (page.slug === "linkedin" && row.linkedin_profile && !pageChoice(row.payload, page.slug)) {
+    return row.linkedin_profile === "written" ? "review" : "done";
+  }
   const visible = BLUEPRINT_SECTIONS.filter((ref) => ref.page.slug === page.slug && ref.section.face !== "stored");
   // On the coach's own pages, BCA's write-ups (short bio, how you sound) only
   // count once they are waiting on the coach.

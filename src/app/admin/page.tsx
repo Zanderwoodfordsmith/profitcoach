@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CoachesHubTabs } from "@/components/admin/CoachesHubTabs";
 import { BlueprintsBoard, LAUNCH_SORTS, type LaunchSort } from "@/components/admin/BlueprintsBoard";
+import { LaunchJobsBoard } from "@/components/admin/LaunchJobsBoard";
 import { LinkedInMark } from "@/components/icons/LinkedInMark";
 import { CoachesSaveViewButton } from "@/components/admin/CoachesSaveViewButton";
 import { CoachesTableViewBar } from "@/components/admin/CoachesTableViewBar";
@@ -52,6 +53,8 @@ import {
 } from "@/lib/admin/coachTableSort";
 import { CalendarSyncStatusNote } from "@/components/ghl/CalendarSyncStatusNote";
 import { StickyPageHeader } from "@/components/layout";
+import { TablePaginationFooter } from "@/components/table/TablePaginationFooter";
+import { usePagedRows } from "@/components/table/usePagedRows";
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
@@ -699,21 +702,22 @@ function isEarlyExitCoach(coach: Pick<CoachRow, "access_tier">): boolean {
   return normalizeCoachAccessTier(coach.access_tier) === "early_exit";
 }
 
+/** Solid colours only: the frozen Coach cell takes its row's colour, and the rest scrolls under it. */
 function coachTableRowClasses(coach: CoachRow, selected: boolean): string {
   const base = "border-t border-slate-100";
   // Programme shortfall shows in the Payments cell now, not as a yellow row (21 Nov).
   if (isDoNotContactCoach(coach)) {
     return selected
-      ? `${base} bg-rose-200/70 hover:bg-rose-200/80`
-      : `${base} bg-rose-100 hover:bg-rose-100/90`;
+      ? `${base} bg-rose-200`
+      : `${base} bg-rose-100`;
   }
   if (isEarlyExitCoach(coach)) {
     return selected
-      ? `${base} bg-orange-200/60 hover:bg-orange-200/70`
-      : `${base} bg-orange-50 hover:bg-orange-50/90`;
+      ? `${base} bg-orange-100`
+      : `${base} bg-orange-50`;
   }
-  if (selected) return `${base} hover:bg-slate-50 bg-sky-50/40`;
-  return `${base} hover:bg-slate-50`;
+  if (selected) return `${base} bg-sky-50 hover:bg-slate-50`;
+  return `${base} bg-white hover:bg-slate-50`;
 }
 
 function recurringPaymentStatusClasses(
@@ -803,14 +807,21 @@ export default function AdminPage() {
   // The Launch view, beside the saved table views (21 Nov). Since 3 Dec it's what Coaches
   // opens on; ?view=all opens the table (old ?view=launch links still work).
   const [launchView, setLaunchView] = useState(true);
+  // Launch Jobs (job 172): the same coaches as a board of jobs, ?view=jobs.
+  const [jobsView, setJobsView] = useState(false);
   useEffect(() => {
-    setLaunchView(new URLSearchParams(window.location.search).get("view") !== "all");
+    const view = new URLSearchParams(window.location.search).get("view");
+    setLaunchView(view !== "all");
+    setJobsView(view === "jobs");
   }, []);
   const showLaunch = useCallback(
-    (on: boolean) => {
+    (on: boolean, jobs = false) => {
       setLaunchView(on);
+      setJobsView(on && jobs);
       const url = new URL(window.location.href);
-      if (on) url.searchParams.delete("view");
+      url.searchParams.delete("card");
+      if (on && jobs) url.searchParams.set("view", "jobs");
+      else if (on) url.searchParams.delete("view");
       else url.searchParams.set("view", "all");
       router.replace(`${url.pathname}${url.search}`, { scroll: false });
     },
@@ -820,6 +831,7 @@ export default function AdminPage() {
   const [launchEveryone, setLaunchEveryone] = useState(false);
   const [launchSort, setLaunchSortState] = useState<LaunchSort>("order");
   const [launchAddSlot, setLaunchAddSlot] = useState<HTMLSpanElement | null>(null);
+  const [launchScoreSlot, setLaunchScoreSlot] = useState<HTMLSpanElement | null>(null);
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("admin-coaches-launch-sort");
@@ -868,7 +880,8 @@ export default function AdminPage() {
   >([...DEFAULT_COACH_TABLE_COLUMN_ORDER]);
   const blueprintCounts = useBlueprintCounts(columnVisibility.blueprint);
   const coachHealth = useCoachHealth(
-    columnVisibility.clientStatus ||
+    launchView ||
+      columnVisibility.clientStatus ||
       columnVisibility.fixFirst ||
       COACH_HEALTH_NUMBER_COLUMNS.some((col) => columnVisibility[col.key])
   );
@@ -1388,19 +1401,33 @@ export default function AdminPage() {
     () => new Set(selectedCoachIds),
     [selectedCoachIds]
   );
-  const filteredCoachIds = useMemo(
-    () => filteredCoaches.map((coach) => coach.id),
-    [filteredCoaches]
+  const paged = usePagedRows(
+    filteredCoaches,
+    "admin-coaches-page-size",
+    JSON.stringify([
+      normalizedCoachSearchTerm,
+      crmNameFilter,
+      lastLoginFilter,
+      recurringBillingFilter,
+      joinDateAfter,
+      joinDateBefore,
+      sorts,
+    ])
+  );
+  const pageCoaches = paged.pageRows;
+  const pageCoachIds = useMemo(
+    () => pageCoaches.map((coach) => coach.id),
+    [pageCoaches]
   );
   const selectedOnPageCount = useMemo(
-    () => filteredCoachIds.filter((id) => selectedCoachIdSet.has(id)).length,
-    [filteredCoachIds, selectedCoachIdSet]
+    () => pageCoachIds.filter((id) => selectedCoachIdSet.has(id)).length,
+    [pageCoachIds, selectedCoachIdSet]
   );
   const allPageSelected =
-    filteredCoachIds.length > 0 &&
-    selectedOnPageCount === filteredCoachIds.length;
+    pageCoachIds.length > 0 &&
+    selectedOnPageCount === pageCoachIds.length;
   const somePageSelected =
-    selectedOnPageCount > 0 && selectedOnPageCount < filteredCoachIds.length;
+    selectedOnPageCount > 0 && selectedOnPageCount < pageCoachIds.length;
   const selectedCoaches = useMemo(() => {
     const byId = new Map(coaches.map((coach) => [coach.id, coach]));
     return selectedCoachIds
@@ -1440,11 +1467,11 @@ export default function AdminPage() {
   function togglePageSelection() {
     if (allPageSelected) {
       setSelectedCoachIds((prev) =>
-        prev.filter((id) => !filteredCoachIds.includes(id))
+        prev.filter((id) => !pageCoachIds.includes(id))
       );
       return;
     }
-    setSelectedCoachIds((prev) => [...new Set([...prev, ...filteredCoachIds])]);
+    setSelectedCoachIds((prev) => [...new Set([...prev, ...pageCoachIds])]);
   }
 
   function handleExportCoachesCsv(
@@ -2291,7 +2318,8 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    // One screen high (7 Dec): only the rows scroll, so the toolbar, views and column headers stay put.
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <StickyPageHeader
         title="Coaches"
         tabs={<CoachesHubTabs />}
@@ -2315,7 +2343,7 @@ export default function AdminPage() {
       ) : null}
 
       {showAddCoach && (
-        <section className={cardClass("plain", "p-4")}>
+        <section className={cardClass("plain", "max-h-[60dvh] shrink-0 overflow-y-auto p-4")}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
@@ -2461,8 +2489,34 @@ export default function AdminPage() {
         </section>
       )}
 
-      {/* Search, tools and Add coach sit on the page, above the card (21 Nov); the Launch view uses the same row. */}
-        <div ref={toolbarRef}>
+      {/* The views, search, tools and Add coach share one row above the card (7 Dec), so more rows fit. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <CoachesTableViewBar
+            views={coachTableViews.views}
+            activeViewId={launchView ? null : coachTableViews.activeViewId}
+            currentUserId={coachTableViews.currentUserId}
+            onSwitchView={(viewId) => {
+              if (launchView) showLaunch(false);
+              void coachTableViews.switchView(viewId);
+            }}
+            builtInViews={[
+              { key: "launch", label: "Launch", active: launchView && !jobsView, onSelect: () => showLaunch(true) },
+              { key: "jobs", label: "Launch Jobs", active: jobsView, onSelect: () => showLaunch(true, true) },
+            ]}
+            onAddView={(name, isPrivate) => {
+              void coachTableViews.addViewFromCurrent(name, isPrivate);
+            }}
+            onRenameView={(viewId, name) => {
+              void coachTableViews.renameView(viewId, name);
+            }}
+            onDeleteView={(viewId) => {
+              void coachTableViews.deleteView(viewId);
+            }}
+            onReorderViews={(orderedViewIds) => {
+              void coachTableViews.reorderViews(orderedViewIds);
+            }}
+          />
+        <div ref={toolbarRef} className={jobsView ? "hidden" : "min-w-0 flex-1 basis-full lg:basis-[42rem]"}>
           <ProspectsPipelineToolbar
             search={coachSearchTerm}
             onSearchChange={setCoachSearchTerm}
@@ -2834,8 +2888,9 @@ export default function AdminPage() {
                 onImportViews={handleImportViews}
               />
               )}
+              {launchView ? <span ref={setLaunchScoreSlot} className="flex" /> : null}
               <p
-                className="text-xs text-slate-500 tabular-nums"
+                className={`text-xs text-slate-500 tabular-nums ${launchView ? "max-sm:hidden" : ""}`}
                 aria-live="polite"
               >
                 {loading
@@ -2863,47 +2918,28 @@ export default function AdminPage() {
             }
           />
         </div>
+      </div>
 
-      <section className={cardClass("plain")}>
-        <div className="border-b border-slate-100 px-4 pt-3">
-          <CoachesTableViewBar
-            views={coachTableViews.views}
-            activeViewId={launchView ? null : coachTableViews.activeViewId}
-            currentUserId={coachTableViews.currentUserId}
-            onSwitchView={(viewId) => {
-              if (launchView) showLaunch(false);
-              void coachTableViews.switchView(viewId);
-            }}
-            builtInViews={[{ key: "launch", label: "Launch", active: launchView, onSelect: () => showLaunch(true) }]}
-            onAddView={(name, isPrivate) => {
-              void coachTableViews.addViewFromCurrent(name, isPrivate);
-            }}
-            onRenameView={(viewId, name) => {
-              void coachTableViews.renameView(viewId, name);
-            }}
-            onDeleteView={(viewId) => {
-              void coachTableViews.deleteView(viewId);
-            }}
-            onReorderViews={(orderedViewIds) => {
-              void coachTableViews.reorderViews(orderedViewIds);
-            }}
-          />
-        </div>
-        {launchView ? (
+      <section className={cardClass("plain", "flex min-h-0 flex-1 flex-col overflow-hidden md:rounded-b-none md:border-b-0")}>
+        {jobsView ? (
+          <LaunchJobsBoard />
+        ) : launchView ? (
           <BlueprintsBoard
             embedded
             search={coachSearchTerm}
             everyone={launchEveryone}
             sort={launchSort}
             addSlot={launchAddSlot}
+            scoreSlot={launchScoreSlot}
+            health={coachHealth}
           />
         ) : (
         <>
-        <div className="overflow-x-auto">
+        <div ref={paged.scrollRef} className="min-h-0 flex-1 overflow-auto overscroll-contain">
         <table className="w-max min-w-max text-left text-sm">
-          <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="[&_th]:shadow-[inset_0_-1px_0_var(--color-slate-200)] text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="sticky top-0 z-10 w-8 bg-slate-50 py-2 pl-3 pr-1 text-center">
+              <th className="sticky top-0 z-10 w-8 bg-slate-50 py-2 pl-3 pr-1 text-center md:left-0 md:z-20">
                 <input
                   ref={selectAllHeaderRef}
                   type="checkbox"
@@ -2911,10 +2947,10 @@ export default function AdminPage() {
                   onChange={togglePageSelection}
                   disabled={filteredCoaches.length === 0}
                   className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
-                  aria-label="Select all coaches in current view"
+                  aria-label="Select all coaches on this page"
                 />
               </th>
-              <th className="sticky top-0 z-10 bg-slate-50 px-2 py-2">Coach</th>
+              <th className="sticky top-0 z-10 bg-slate-50 px-2 py-2 md:left-8 md:z-20 md:shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]!">Coach</th>
               {orderedColumnOptions
                 .filter(({ key }) => columnVisibility[key])
                 .map(({ key }) => (
@@ -2923,7 +2959,7 @@ export default function AdminPage() {
             </tr>
           </thead>
           <tbody>
-            {filteredCoaches.map((coach) => {
+            {pageCoaches.map((coach) => {
               const link = buildCoachLandingLink(coach.slug, origin) ?? "";
               const reportPreviewLink = origin
                 ? `${origin}/preview/report-design-system?preview=1&score=74&coach=${encodeURIComponent(
@@ -2945,7 +2981,7 @@ export default function AdminPage() {
                     selectedCoachIdSet.has(coach.id)
                   )}
                 >
-                  <td className="py-2 pl-3 pr-1 text-center align-middle">
+                  <td className="bg-inherit py-2 pl-3 pr-1 text-center align-middle md:sticky md:left-0 md:z-[1]">
                     <input
                       type="checkbox"
                       checked={selectedCoachIdSet.has(coach.id)}
@@ -2962,7 +2998,7 @@ export default function AdminPage() {
                       aria-label={`Select ${coach.full_name ?? coach.slug}`}
                     />
                   </td>
-                  <td className="w-max whitespace-nowrap px-2 py-1.5 align-middle">
+                  <td className="w-max whitespace-nowrap bg-inherit px-2 py-1.5 align-middle md:sticky md:left-8 md:z-[1] md:shadow-[inset_-1px_0_0_var(--color-slate-200)]">
                     {/* Same face + name as Launches (21 Nov). */}
                     <span className="flex items-center gap-2">
                       <CoachFace
@@ -3021,6 +3057,14 @@ export default function AdminPage() {
           </tbody>
         </table>
       </div>
+        {filteredCoaches.length > 0 ? (
+          <TablePaginationFooter
+            {...paged.footer}
+            noun="coaches"
+            ariaLabel="Coaches pages"
+            className="px-4 max-md:rounded-b-2xl"
+          />
+        ) : null}
         </>
         )}
       </section>

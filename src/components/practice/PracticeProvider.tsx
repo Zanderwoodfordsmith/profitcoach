@@ -7,8 +7,12 @@ import {
   useEffect,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
+
+import type { LinkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 
 import { BLUEPRINT_SECTIONS, buildOrder, sectionByKey, type FieldSpec } from "@/lib/practiceKnowledge/blueprint";
 import { isNewsletterLibraryKey } from "@/lib/practiceKnowledge/newsletters";
@@ -63,6 +67,9 @@ export type PracticeContextValue = {
   error: string | null;
   ttsOn: boolean;
   knowledge: PracticeKnowledgeRow | null;
+  /** Where the new LinkedIn profile is. Apart from knowledge, whose changes reload the LinkedIn editor. */
+  linkedinProfile: LinkedInProfileState | null;
+  setLinkedinProfile: Dispatch<SetStateAction<LinkedInProfileState | null>>;
   payload: PracticeKnowledgePayload | null;
   assets: Array<IntakeAssetRow & { signed_url?: string | null }>;
   session: IntakeSessionRow | null;
@@ -242,6 +249,8 @@ export function PracticeProvider({
   sample?: boolean;
 }) {
   const [knowledge, setKnowledge] = useState<PracticeKnowledgeRow | null>(null);
+  // Kept apart from knowledge, which every save replaces.
+  const [linkedinProfile, setLinkedinProfile] = useState<LinkedInProfileState | null>(null);
   const [draft, setDraft] = useState<PracticeKnowledgePayload | null>(null);
   const [assets, setAssets] = useState<Array<IntakeAssetRow & { signed_url?: string | null }>>([]);
   const [session, setSession] = useState<IntakeSessionRow | null>(null);
@@ -289,6 +298,7 @@ export function PracticeProvider({
       return;
     }
     setKnowledge(res.data.knowledge);
+    setLinkedinProfile(res.data.linkedin_profile ?? null);
     setDraft(res.data.knowledge.payload);
     setAssets(res.data.assets);
     setCoachName(res.data.coach_name ?? "");
@@ -360,6 +370,7 @@ export function PracticeProvider({
     void loadPractice(coachId).then((res) => {
       if (!res.ok || !res.data) return;
       setKnowledge(res.data.knowledge);
+      setLinkedinProfile(res.data.linkedin_profile ?? null);
       setDraft(res.data.knowledge.payload);
     });
   }, [coachId, sample]);
@@ -549,6 +560,8 @@ export function PracticeProvider({
     error,
     ttsOn,
     knowledge,
+    linkedinProfile,
+    setLinkedinProfile,
     payload,
     assets,
     session,
@@ -663,7 +676,7 @@ export function PracticeProvider({
         if (status === "done") stamps[ref.key] = at;
       }
       // Nothing on the page to carry it (Lead lists): the page keeps the status itself.
-      if (!anyTracked) current[pageChoiceKey(slug)] = `${status}|${at}`;
+      if (!anyTracked || slug === "linkedin") current[pageChoiceKey(slug)] = `${status}|${at}`;
       const side = coachId ? "admin" : "coach_edit";
       const next = mergePracticePayload(base, {
         review: {
@@ -693,7 +706,7 @@ export function PracticeProvider({
         changed = true;
       }
       // A page BCA set to Coach review by hand (Lead lists): signing off makes it Done.
-      const pageDone = !anyTracked && pageChoice(base, slug) === "review";
+      const pageDone = (!anyTracked || slug === "linkedin") && pageChoice(base, slug) === "review";
       if (!changed && !pageDone) return;
       const next = mergePracticePayload(base, {
         review: {

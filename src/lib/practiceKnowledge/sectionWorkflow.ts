@@ -8,6 +8,7 @@ import type { PracticeKnowledgePayload, PracticeKnowledgeRow } from "./types";
  * To do: someone still has to produce it.
  * Review: it exists, and this version has not been signed off.
  * Done: signed off against the current version. A later edit returns it to Review.
+ * Ideal Client is the exception: Done once it's released (RECOMMENDED_PAGES).
  */
 export type WorkflowStatus = "todo" | "review" | "done";
 /**
@@ -49,6 +50,13 @@ export type SectionWorkflow = {
 
 /** Written sections a coach can sign off, which then wait for BCA before they can be sent. */
 const BCA_GATE = new Set(["linkedin:rewrite", ...CAMPAIGN_HANDOFFS.map((h) => h.section)]);
+
+/**
+ * Pages that are BCA's recommendation (7 Dec): BCA's check before Release is
+ * the review, so what's on them is Done without the coach signing it off, and
+ * a later change doesn't reopen them.
+ */
+export const RECOMMENDED_PAGES = new Set(["market"]);
 
 /**
  * Who a section waits on while it is To do. Everything in About You waits on
@@ -213,6 +221,9 @@ function signed(
   const base = { tracked: true, revision, changed, changedFields: fieldsChanged };
   if (!revision) {
     return { status: "todo", owner: todoOwner(ref), ...base, changed: false, changedFields: [] };
+  }
+  if (RECOMMENDED_PAGES.has(ref.page.slug)) {
+    return { status: "done", owner: null, ...base, changed: false, changedFields: [] };
   }
   const implicit =
     ref.section.source === "from_you" && !coachAt && coachWrote(ref, row.payload);

@@ -2,9 +2,12 @@ import "server-only";
 
 import { launchViewStep, loadLaunchList, type GettingLiveStep, type LaunchListCoach } from "@/lib/gettingLive";
 import { openForCoaches } from "@/lib/launch/jobActivity";
+import type { LaunchMove } from "@/lib/launch/launchGroup";
 import { normalizeOptimizerDraft } from "@/lib/linkedinProfileOptimizer/draft";
+import { linkedInProfileState, type LinkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 import { pageScope } from "@/lib/launch/avaWork";
 import type { BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
+import { recentCoachEdits } from "@/lib/practiceKnowledge/coachEdits";
 import { boardCard, boardPages, type BoardCard } from "@/lib/practiceKnowledge/blueprintBoard";
 import { commentPage } from "@/lib/practiceKnowledge/pageChat";
 import { summariseThreads } from "@/lib/practiceKnowledge/sectionCommentTypes";
@@ -38,6 +41,10 @@ export type BoardCoach = {
   /** BCA's next step for this coach, and where they come in Zander's working order (Launch view, 28 Nov). */
   launch_note: string | null;
   launch_order: number | null;
+  /** Whose move BCA set, the day it comes back to us, and whether their Connect campaign is on with people in it (7 Dec). */
+  launch_move: LaunchMove | null;
+  launch_check_on: string | null;
+  connect_live: boolean;
   /** What's live of the agreed outputs (the Outputs columns on the Launch view, 28 Nov). */
   outputs: CoachOutputFacts;
   /** The Voice guide (BCA's, filed under About You): Ava's draft waiting, released, or not written (4 Dec). */
@@ -116,8 +123,34 @@ export async function loadBoardCoaches(
   if (error) throw new Error(error.message);
   const ids = (rows ?? []).map((r) => String((r as { coach_id: string }).coach_id));
 
+  // These only need the coach ids too, so they run alongside the counts below (7 Dec).
+  const peopleLoad = Promise.all([
+    ids.length
+      ? supabaseAdmin.from("profiles").select("id, full_name, first_name, last_name, avatar_url, access_removed_at, created_at, disco_community_joined_on").in("id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    ids.length
+      ? supabaseAdmin.from("coaches").select("id, slug, launch_note, launch_order, launch_move, launch_check_on, referral_off, connections_imported_at").in("id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    commentHeadsForCoaches(ids),
+    openForCoaches(ids),
+    launchLoad,
+    ids.length
+      ? supabaseAdmin.from("linkedin_outreach_accounts").select("coach_id, provider, status, ssi_score, ssi_fetched_at").in("coach_id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    // The LinkedIn profile lives in the LinkedIn editor, not in Blueprint sections: a release goes there (4 Dec).
+    ids.length
+      ? supabaseAdmin.from("coach_linkedin_profiles").select("coach_id, optimizer_draft").in("coach_id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    // "I've done it" on the coach's checklist, or BCA's Getting live tick: the new profile is on LinkedIn (7 Dec).
+    ids.length
+      ? supabaseAdmin.from("coach_getting_live").select("coach_id, ticks").in("coach_id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    recentCoachEdits(ids),
+  ]);
+  peopleLoad.catch(() => {}); // Awaited below; this only stops a stray warning if the counts fail first.
+
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [campaignRows, issueRows, postRows, calendarRows, listRows, planRows, connectionCounts, taggedRows] = await Promise.all([
+  const [campaignRows, issueRows, postRows, calendarRows, listRows, planRows, networkRows] = await Promise.all([
     ids.length
       ? supabaseAdmin.from("linkedin_campaigns").select("id, coach_id, name, status, source_playbook_id").in("coach_id", ids).in("status", ["running", "paused", "draft"])
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
@@ -147,37 +180,13 @@ export async function loadBoardCoaches(
           .in("status", ["open", "saved"])
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    Promise.all(
-      ids.map(async (id) => {
-        const { count } = await supabaseAdmin.from("coach_network_connections").select("coach_id", { count: "exact", head: true }).eq("coach_id", id);
-        return [id, count ?? null] as const;
-      })
-    ),
-    // Tagged people per coach: only rows with tags, then VIP and Referral counted by identity (a person can be on several lists).
-    Promise.all(
-      ids.map(async (id) => {
-        const keys = { vip: new Set<string>(), referral: new Set<string>() };
-        for (let from = 0; from < 20_000; from += 1000) {
-          const { data } = await supabaseAdmin
-            .from("coach_lead_list_items")
-            .select("identity_key, tags")
-            .eq("coach_id", id)
-            .not("tags", "eq", "{}")
-            .range(from, from + 999);
-          for (const r of (data ?? []) as { identity_key: string | null; tags: string[] | null }[]) {
-            const tags = (r.tags ?? []).map((t) => String(t).toLowerCase());
-            const key = r.identity_key ?? "";
-            if (tags.includes("vip")) keys.vip.add(key);
-            if (tags.includes("referral")) keys.referral.add(key);
-          }
-          if (!data || data.length < 1000) break;
-        }
-        return [id, { vip: keys.vip.size, referral: keys.referral.size }] as const;
-      })
-    ),
+    // Synced connections, and people tagged VIP and Referral, counted in the database in one call (7 Dec).
+    ids.length ? supabaseAdmin.rpc("launch_network_counts", { p_coach_ids: ids }) : Promise.resolve({ data: [], error: null }),
   ]);
-  const taggedOf = new Map(taggedRows);
-  const connectionsOf = new Map(connectionCounts);
+  if (networkRows.error) console.error("launch network counts:", networkRows.error.message);
+  const network = (networkRows.data ?? []) as { coach_id: string; connections: number; vip: number; referral: number }[];
+  const taggedOf = new Map(network.map((r) => [r.coach_id, { vip: r.vip, referral: r.referral }]));
+  const connectionsOf = new Map(network.map((r) => [r.coach_id, r.connections]));
   const listsOf = new Map<string, CoachOutputFacts["lists"]>();
   const countOfList = new Map<string, number>();
   for (const r of (listRows.data ?? []) as Record<string, unknown>[]) {
@@ -253,29 +262,15 @@ export async function loadBoardCoaches(
     campaignsOf.set(id, entry);
   }
 
-  const [profiles, slugs, heads, open, launchList, accounts, liProfiles] = await Promise.all([
-    ids.length
-      ? supabaseAdmin.from("profiles").select("id, full_name, first_name, last_name, avatar_url, access_removed_at, created_at, disco_community_joined_on").in("id", ids)
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    ids.length
-      ? supabaseAdmin.from("coaches").select("id, slug, launch_note, launch_order, referral_off, connections_imported_at").in("id", ids)
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    commentHeadsForCoaches(ids),
-    openForCoaches(ids),
-    launchLoad,
-    ids.length
-      ? supabaseAdmin.from("linkedin_outreach_accounts").select("coach_id, provider, status, ssi_score, ssi_fetched_at").in("coach_id", ids)
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    // The LinkedIn profile lives in the LinkedIn editor, not in Blueprint sections: a release goes there (4 Dec).
-    ids.length
-      ? supabaseAdmin.from("coach_linkedin_profiles").select("coach_id, optimizer_draft").in("coach_id", ids)
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-  ]);
-  const profileOf = new Map<string, "copied" | "written">();
+  const [profiles, slugs, heads, open, launchList, accounts, liProfiles, liveTicks, coachEdits] = await peopleLoad;
+  const profileUp = new Set(
+    ((liveTicks.data ?? []) as { coach_id: string; ticks: Record<string, { at?: string } | undefined> | null }[])
+      .filter((r) => r.ticks?.linkedin_updated?.at)
+      .map((r) => r.coach_id)
+  );
+  const profileOf = new Map<string, LinkedInProfileState | null>();
   for (const r of (liProfiles.data ?? []) as { coach_id: string; optimizer_draft: unknown }[]) {
-    const d = normalizeOptimizerDraft(r.optimizer_draft);
-    if (!d.headline && !d.about) continue;
-    profileOf.set(r.coach_id, d.copiedAt ? "copied" : "written");
+    profileOf.set(r.coach_id, linkedInProfileState(normalizeOptimizerDraft(r.optimizer_draft), profileUp.has(r.coach_id)));
   }
   const okAccounts = ((accounts.data ?? []) as Record<string, unknown>[]).filter((a) => a.provider === "LINKEDIN" && a.status === "OK");
   const connected = new Set(okAccounts.map((a) => String(a.coach_id)));
@@ -300,6 +295,8 @@ export async function loadBoardCoaches(
       {
         note: (c.launch_note as string | null) ?? null,
         order: c.launch_order == null ? null : Number(c.launch_order),
+        move: (c.launch_move as LaunchMove | null) ?? null,
+        checkOn: (c.launch_check_on as string | null) ?? null,
         referralOff: Boolean(c.referral_off),
         connectionsImportedAt: (c.connections_imported_at as string | null) ?? null,
       },
@@ -308,49 +305,50 @@ export async function loadBoardCoaches(
   const pages = boardPages();
 
   // Ideal client people by fit (3 Dec): counted on the Pool, which holds each person
-  // once and keeps where they came from, leaving out brought-in connections. Four
-  // counts per coach (reading every row took 90 seconds). Only coaches we're launching.
+  // once and keeps where they came from, leaving out brought-in connections. Connected
+  // owners are brought-in connections whose title holds an owner word, as the smart list
+  // matches them. One count in the database for every coach we're launching (7 Dec).
   const poolOf = new Map<string, string>();
   for (const r of (listRows.data ?? []) as Record<string, unknown>[]) {
     if (r.kind === "pool" && launchList?.has(String(r.coach_id))) poolOf.set(String(r.coach_id), String(r.id));
   }
-  await Promise.all(
-    [...poolOf].map(async ([id, poolId]) => {
-      const count = async (fit: "good" | "ok" | "bad" | null) => {
-        let q = supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("list_id", poolId).neq("source", "connections");
-        q = fit ? q.eq("fit", fit) : q.is("fit", null);
-        const { count: n } = await q;
-        return n ?? 0;
-      };
-      // Connected owners: brought-in connections whose title holds an owner word, as the smart list matches them.
-      const ownerTitles = OWNER_TITLES.map((t) => `job_title.ilike.%${t}%`).join(",");
-      const owners = async (fit: "good" | "ok" | "bad" | null) => {
-        let q = supabaseAdmin.from("coach_lead_list_items").select("id", { count: "exact", head: true }).eq("list_id", poolId).eq("source", "connections").or(ownerTitles);
-        q = fit ? q.eq("fit", fit) : q.is("fit", null);
-        const { count: n } = await q;
-        return n ?? 0;
-      };
-      const [good, ok, bad, unchecked, oGood, oOk, oBad, oUnchecked] = await Promise.all([
-        count("good"),
-        count("ok"),
-        count("bad"),
-        count(null),
-        owners("good"),
-        owners("ok"),
-        owners("bad"),
-        owners(null),
-      ]);
+  const poolCountsLoad = async () => {
+    if (!poolOf.size) return;
+    const { data, error: countError } = await supabaseAdmin.rpc("launch_pool_counts", {
+      p_list_ids: [...poolOf.values()],
+      p_owner_titles: OWNER_TITLES.map((t) => `%${t}%`),
+    });
+    if (countError) {
+      console.error("launch pool counts:", countError.message);
+      return;
+    }
+    const counts = (data ?? []) as { list_id: string; fit: string | null; people: number; owners: number }[];
+    for (const [id, poolId] of poolOf) {
       const entry = listsOf.get(id);
-      if (entry) {
-        entry.fit = { good, ok, bad, unchecked };
-        entry.owners = { good: oGood, ok: oOk, bad: oBad, unchecked: oUnchecked };
-      }
-    })
-  );
+      if (!entry) continue;
+      const of = (key: "people" | "owners", fit: string | null) => counts.find((c) => c.list_id === poolId && c.fit === fit)?.[key] ?? 0;
+      const byFit = (key: "people" | "owners") => ({ good: of(key, "good"), ok: of(key, "ok"), bad: of(key, "bad"), unchecked: of(key, null) });
+      entry.fit = byFit("people");
+      entry.owners = byFit("owners");
+    }
+  };
+
+  // Sending means a running Connect campaign with people in it (7 Dec): one was on with nobody in it. Launching coaches only.
+  const connectLive = new Set<string>();
+  await Promise.all([
+    poolCountsLoad(),
+    ...[...campaignsOf].map(async ([id, kinds]) => {
+      const running = kinds.connect.filter((c) => c.status === "running").map((c) => c.id);
+      if (!running.length || !launchList?.has(id)) return;
+      const { data } = await supabaseAdmin.from("linkedin_campaign_leads").select("id").in("campaign_id", running).limit(1);
+      if (data?.length) connectLive.add(id);
+    }),
+  ]);
 
   const coaches: BoardCoach[] = [];
   for (const raw of rows ?? []) {
-    const row = mapKnowledgeRow(raw as Record<string, unknown>);
+    const mapped = mapKnowledgeRow(raw as Record<string, unknown>);
+    const row = { ...mapped, linkedin_profile: profileOf.get(mapped.coach_id) ?? null };
     const person = people.get(row.coach_id) as
       | {
           full_name?: string | null;
@@ -386,13 +384,12 @@ export async function loadBoardCoaches(
     for (const page of pages) {
       cards[page.slug] = { ...boardCard(page, row, openOn(page.slug)), unread: unread[page.slug] ?? 0 };
     }
-    // A profile in the LinkedIn editor counts, unless Ava has a newer draft waiting.
-    const profile = profileOf.get(row.coach_id);
-    if (cards.linkedin && profile && cards.linkedin.tag !== "ava_done" && cards.linkedin.column !== "done") {
-      cards.linkedin =
-        profile === "copied"
-          ? { ...cards.linkedin, column: "done", tag: null, note: "Copied to their LinkedIn" }
-          : { ...cards.linkedin, column: "coach_review", tag: null, note: "Written: waiting for them to copy it to LinkedIn" };
+    for (const page of pages) {
+      const edit = coachEdits.get(`${row.coach_id}:${pageScope(page.slug)}`);
+      if (!edit || cards[page.slug].column !== "done") continue;
+      const day = new Date(edit.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      const changed = `Coach changed ${edit.what.join(", ")}, ${day}`;
+      cards[page.slug] = { ...cards[page.slug], changed, note: changed };
     }
     coaches.push({
       coach_id: row.coach_id,
@@ -411,6 +408,9 @@ export async function loadBoardCoaches(
       cards,
       launch_note: noteOf.get(row.coach_id)?.note ?? null,
       launch_order: noteOf.get(row.coach_id)?.order ?? null,
+      launch_move: noteOf.get(row.coach_id)?.move ?? null,
+      launch_check_on: noteOf.get(row.coach_id)?.checkOn ?? null,
+      connect_live: connectLive.has(row.coach_id),
       outputs: {
         campaigns: campaignsOf.get(row.coach_id) ?? { connect: [], vip: [], referral: [], interested: [], nurture: [] },
         newsletters_published: issuesOf.get(row.coach_id) ?? 0,

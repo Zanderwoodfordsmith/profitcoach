@@ -3,6 +3,7 @@ import type { FitLabel } from "@/lib/pool/fit";
 import { resolveReference } from "@/lib/agent/context";
 import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { sectionByKey } from "@/lib/practiceKnowledge/blueprint";
+import { RECOMMENDED_PAGES } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import { changesText, sectionPrompt, writeSectionBlocks } from "@/lib/practiceKnowledge/buildSection";
 import { ensureCoachLinkedIn } from "@/lib/practiceKnowledge/coachLinkedIn";
@@ -18,6 +19,7 @@ import {
   queueSupportReplyEmailNotify,
 } from "@/lib/support/notifyCoachOfReply";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { tellCoachAbout } from "@/lib/support/tellCoachAbout";
 
 import { inputPrint, storedAnswer, withOpenDrafts } from "./drafts";
 import { avaSectionsFor, avaWorkFor, fillableAnswer, missingLabel, scopeLabel, scopePage, type AvaMissing } from "./avaWork";
@@ -102,6 +104,11 @@ export type ActivityItem = {
     version?: number;
     /** What BCA asked Ava to change, for a redraft. */
     changes?: string;
+    /** The messages as they were before BCA's last comment, so the card can show what changed. */
+    was?: { key: string; label: string; body: string }[];
+    /** On a comment or Ava's answer: the Launch Jobs card it's on, and whether the words changed. */
+    job?: string;
+    changed?: boolean;
     /** Sections that failed, by title. */
     failed?: string[];
     answers?: AnswerFill[];
@@ -305,7 +312,11 @@ export async function runAva(coachId: string, jobKey: string, userId: string | n
 /** A new version of the open draft with BCA's changes, only for the sections they're about. */
 async function redraft(draft: ActivityItem, changes: string, keys: string[], userId: string | null): Promise<ActivityItem> {
   const current = draft.payload.sections ?? [];
-  const { sections: fresh, failed } = await draftSections(draft.coach_id, keys, { changes, base: current, scope: draft.job_key });
+  const { sections: fresh, failed } = await draftSections(draft.coach_id, keys, {
+    changes: `${changes.trim()}\n\nKeep every word these notes don't touch exactly as it is.`,
+    base: current,
+    scope: draft.job_key,
+  });
   if (!fresh.length) throw new Error("Ava couldn't make that change. Try again.");
   const byKey = new Map(fresh.map((s) => [s.key, s]));
   await resolve(draft.id, "replaced", userId);
@@ -345,7 +356,7 @@ export async function saveDraft(id: string, userId: string | null): Promise<Acti
     coachId: draft.coach_id,
     jobKey: draft.job_key,
     kind: "event",
-    body: `Saved ${sections.map((s) => s.title).join(", ")} to the Blueprint${draft.edited ? ", after changes" : ", as Ava wrote it"}. It's now with the coach to check.`,
+    body: `Saved ${sections.map((s) => s.title).join(", ")} to the Blueprint${draft.edited ? ", after changes" : ", as Ava wrote it"}. ${RECOMMENDED_PAGES.has(scopePage(draft.job_key) ?? "") ? "It's done, as our recommendation." : "It's now with the coach to check."}`,
     createdBy: userId,
   });
   await queueWhatNext(draft.coach_id, draft.job_key);
@@ -356,7 +367,7 @@ export async function saveDraft(id: string, userId: string | null): Promise<Acti
  * After a release, the message telling the coach what to do next, waiting
  * for BCA's Send (16 Nov). Only on pages the coach can see and check.
  */
-async function queueWhatNext(coachId: string, jobKey: string): Promise<void> {
+export async function queueWhatNext(coachId: string, jobKey: string): Promise<void> {
   const slug = scopePage(jobKey);
   if (!slug) return;
   const text = whatNextMessage(slug, await coachFirstName(coachId));
@@ -377,28 +388,61 @@ function rules(): string {
   return [voice && `# Your voice\n\n${voice}`, writing && `# Writing rules\n\n${writing}`].filter(Boolean).join("\n\n");
 }
 
-function draftText(draft: ActivityItem | null): string {
+function draftText(draft: Pick<ActivityItem, "payload"> | null): string {
   if (!draft) return "(No draft open.)";
   return (draft.payload.sections ?? [])
     .map((s) => `### ${s.title} [${s.key}]\n\n${blocksToMarkdown(s.blocks).slice(0, 6_000)}`)
     .join("\n\n");
 }
 
+/** How Ava takes a comment on a Launch Jobs card: as something to do (Zander, 7 Dec). Campaigns use it too (changeWords). */
+export const COMMENT_RULES = `How to take the comment:
+- It asks for a change, so make it. Never offer options, ask "want me to?", or say what you would do.
+- If they suggest something loosely, aren't sure of the word, or ask what you think, pick the best one yourself, make the change, and say what you picked.
+- "Why is this…?" or "this doesn't look right" means fix it.
+- It's often dictated, so words can be misheard: "message one" is Message 1. Work out what they mean from what's written.
+- Only leave the words alone when they need a fact nobody has given us, or the comment can't be about them. Then say in one line exactly what you need.`;
+
 /**
  * BCA writes to Ava in the Activity tab. She answers, changes the open draft,
  * or drafts a message to the coach, whichever the note asks for.
  */
-export async function talkToAva(coachId: string, jobKey: string, userId: string | null, text: string): Promise<void> {
+export async function talkToAva(
+  coachId: string,
+  jobKey: string,
+  userId: string | null,
+  text: string,
+  /** One job of the page (Launch Jobs, job 172): only these sections change, already released ones too. */
+  only?: string[],
+  /** The Launch Jobs card: a comment there is something to do, not a chat. */
+  job?: string
+): Promise<void> {
   const note = text.trim().slice(0, 4_000);
   if (!note) throw new Error("Write something first.");
-  await add({ coachId, jobKey, kind: "note", body: note, createdBy: userId });
+  const about = (changed: boolean): ActivityItem["payload"] => (job ? { job, changed } : {});
+  await add({ coachId, jobKey, kind: "note", body: note, payload: job ? { job } : {}, createdBy: userId });
 
-  const [row, history, draft, name] = await Promise.all([
+  const [row, history, openDraft, boxes, name] = await Promise.all([
     ensurePracticeKnowledge(coachId),
     listActivity(coachId, jobKey),
     openOf(coachId, jobKey, "draft"),
+    openOf(coachId, jobKey, "answers"),
     coachFirstName(coachId),
   ]);
+  const inJob = (key: string) => !only || only.includes(key);
+  // Nothing of this job is open, but it's been released: BCA is changing their mind, so the released words are the draft.
+  const released = only?.length && !(openDraft?.payload.sections ?? []).some((s) => inJob(s.key))
+    ? only
+        .filter((key) => row.built_sections[key])
+        .map((key) => ({
+          key,
+          title: sectionByKey(key)?.section.title ?? key,
+          blocks: row.built_sections[key].blocks,
+          drafted_at: row.built_sections[key].generated_at,
+        }))
+    : [];
+  const shown: DraftSection[] = released.length ? released : (openDraft?.payload.sections ?? []).filter((s) => inJob(s.key));
+  const draft = shown.length ? { payload: { sections: shown } } : null;
   const work = avaWorkFor(jobKey, row);
   const talk = history
     .filter((i) => i.kind === "note" || i.kind === "ava")
@@ -410,12 +454,13 @@ export async function talkToAva(coachId: string, jobKey: string, userId: string 
   const system = `You are Ava, BCA's assistant, working on one part of a Profit Coach's Blueprint. Only BCA staff read this chat; the coach never sees it.
 
 Reply with one JSON object:
-{"action": "answer" | "redraft" | "message", "reply": "...", "sections": ["page:id"], "message": "..."}
+{"action": "answer" | "redraft" | "boxes" | "message", "reply": "...", "sections": ["page:id"], "boxes": [{"path": "...", "value": "..."}], "message": "..."}
 
 - "redraft": BCA wants the open draft changed. List the section keys the change is about in "sections" (only keys from the open draft). "reply" says in one line what you're changing.
+- "boxes": BCA wants the open boxes changed (only when there are open boxes). Put each changed box in "boxes" with its path and its whole new value; leave the others out. Never add a fact that isn't in the boxes, the draft or BCA's note. "reply" says in one line what you changed.
 - "message": BCA wants you to message the coach. Put the message in "message", written to ${name}, under 80 words, one clear ask, no greeting fluff, no dashes as punctuation. "reply" says it's ready to check.
 - "answer": anything else. Answer in "reply", under 100 words.
-
+${job ? `\n${COMMENT_RULES}\nSo "redraft" (or "boxes") is the usual action here, and "answer" the rare one.\n` : ""}
 ${rules()}`;
 
   const user = `Working on: ${jobLabel(jobKey)}
@@ -424,32 +469,76 @@ Missing before Ava can write: ${work.missing.map((m) => missingLabel(m, jobKey))
 
 ## Open draft
 ${draftText(draft)}
-
+${boxes ? `\n## Open boxes\n${(boxes.payload.answers ?? []).map((a) => `- ${a.path} (${a.label}): ${a.value}`).join("\n")}\n` : ""}
 ## This chat so far
 ${talk}
 
 Reply to BCA's last message now. JSON only.`;
 
-  const { data } = await generateCampaignJson<{ action?: string; reply?: string; sections?: string[]; message?: string }>({
+  const { data } = await generateCampaignJson<{
+    action?: string;
+    reply?: string;
+    sections?: string[];
+    boxes?: { path?: string; value?: string }[];
+    message?: string;
+  }>({
     system,
     user,
-    maxTokens: 1200,
+    maxTokens: boxes ? 4000 : 1200,
   });
   const reply = data?.reply?.trim() || "Sorry, I didn't catch that. Try again?";
 
   if (data?.action === "redraft" && draft) {
     const keys = (data.sections ?? []).filter((k) => sectionKeys.includes(k));
-    await add({ coachId, jobKey, kind: "ava", body: reply, createdBy: null });
-    await redraft(draft, note, keys.length ? keys : sectionKeys, userId);
+    // On a Launch Jobs card she says it once it's done, so "changed" is never ahead of the words.
+    const say = () => add({ coachId, jobKey, kind: "ava", body: reply, payload: about(true), createdBy: null });
+    if (!job) await say();
+    const picked = keys.length ? keys : sectionKeys;
+    if (!released.length && openDraft) {
+      await redraft(openDraft, note, picked, userId);
+      if (job) await say();
+      return;
+    }
+    // A released section goes back to a draft for BCA; the coach keeps the old words until it's released again.
+    const { sections: fresh } = await draftSections(coachId, picked, {
+      changes: `${note}\n\nKeep every word these notes don't touch exactly as it is.`,
+      base: released,
+      scope: jobKey,
+    });
+    if (!fresh.length) throw new Error("Ava couldn't make that change. Try again.");
+    const others = openDraft?.payload.sections ?? [];
+    if (openDraft) await resolve(openDraft.id, "replaced", userId);
+    await add({
+      coachId,
+      jobKey,
+      kind: "draft",
+      payload: { sections: [...others, ...fresh], version: (openDraft?.payload.version ?? 0) + 1, changes: note },
+      status: "open",
+      edited: true,
+      createdBy: userId,
+    });
+    if (job) await say();
+    return;
+  }
+  if (data?.action === "boxes" && boxes) {
+    const next = new Map((data.boxes ?? []).filter((b) => b.path && b.value?.trim()).map((b) => [b.path!, b.value!.trim()]));
+    const answers = (boxes.payload.answers ?? []).map((a) => (next.has(a.path) ? { ...a, value: next.get(a.path)! } : a));
+    const { error } = await supabaseAdmin
+      .from("launch_job_activity")
+      .update({ payload: { ...boxes.payload, answers }, edited: true })
+      .eq("id", boxes.id)
+      .eq("status", "open");
+    if (error) throw new Error(error.message);
+    await add({ coachId, jobKey, kind: "ava", body: reply, payload: about(next.size > 0), createdBy: null });
     return;
   }
   if (data?.action === "message" && data.message?.trim()) {
-    await add({ coachId, jobKey, kind: "ava", body: reply, createdBy: null });
+    await add({ coachId, jobKey, kind: "ava", body: reply, payload: about(false), createdBy: null });
     await replaceOpen(coachId, jobKey, "message");
     await add({ coachId, jobKey, kind: "message", body: data.message.trim(), status: "open", createdBy: null });
     return;
   }
-  await add({ coachId, jobKey, kind: "ava", body: reply, createdBy: null });
+  await add({ coachId, jobKey, kind: "ava", body: reply, payload: about(false), createdBy: null });
 }
 
 // ---------------------------------------------------------------- the full Ava, working for BCA
@@ -693,12 +782,26 @@ JSON only.`,
 }
 
 /** BCA approved Ava's message: it goes into the job's chat as Ava, and to the coach's email like any reply. */
-export async function sendMessage(id: string, userId: string, body: string): Promise<ActivityItem> {
+export async function sendMessage(id: string, userId: string, body: string, campaignId?: string | null): Promise<ActivityItem> {
   const item = await getItem(id);
   if (item.kind !== "message" || item.status !== "open") throw new Error("This message isn't waiting any more.");
   const text = body.trim();
   if (!text) throw new Error("The message is empty.");
   const slug = scopePage(item.job_key);
+  const campaign = slug === "campaigns" ? await campaignToTellAbout(item.coach_id, campaignId ?? null) : null;
+  if (campaign) {
+    // It's about a campaign in Get Calls, so the chat is about that campaign, not the Blueprint page (Zander, 7 Dec).
+    const { reportId, emailed } = await tellCoachAbout({ coachId: item.coach_id, path: `/coach/campaigns/${campaign.id}`, name: campaign.name, userId, text });
+    await resolve(id, "sent", userId, { body: text, edited: item.edited || text !== item.body.trim() });
+    return add({
+      coachId: item.coach_id,
+      jobKey: item.job_key,
+      kind: "event",
+      body: `Went into a chat about "${campaign.name}"${emailed ? " and by email" : ""}.`,
+      payload: { campaign: campaign.id, chat: reportId } as ActivityItem["payload"],
+      createdBy: userId,
+    });
+  }
   if (slug) {
     // Into the page's chat as Ava, and by email so the coach knows (16 Nov).
     await addSectionComment({ coachId: item.coach_id, sectionKey: pageChatKey(slug), authorId: userId, side: "ava", body: text });
@@ -746,6 +849,22 @@ export async function sendMessage(id: string, userId: string, body: string): Pro
     body: `Ava's message went into the ${jobLabel(item.job_key)} chat${emailed ? " and by email" : ""}.`,
     createdBy: userId,
   });
+}
+
+/** The Connect campaign a message is about: the one BCA had on screen, else the newest. Null when they have none. */
+async function campaignToTellAbout(coachId: string, campaignId: string | null): Promise<{ id: string; name: string } | null> {
+  // Loaded here: boardData reads this file.
+  const { campaignKind } = await import("@/lib/practiceKnowledge/boardData");
+  const { data } = await supabaseAdmin
+    .from("linkedin_campaigns")
+    .select("id, name, source_playbook_id")
+    .eq("coach_id", coachId)
+    .eq("channel", "linkedin")
+    .neq("status", "archived")
+    .order("created_at", { ascending: false });
+  const mine = ((data ?? []) as { id: string; name: string | null; source_playbook_id: string | null }[]).filter((c) => campaignKind(c) === "connect");
+  const found = mine.find((c) => c.id === campaignId) ?? mine[0];
+  return found ? { id: found.id, name: found.name ?? "your Connect campaign" } : null;
 }
 
 /** The coach replied in the chat: Ava picks out the answers she asked for, for BCA to check. */
@@ -796,7 +915,7 @@ export async function saveAnswers(id: string, userId: string | null, edits?: Ans
     kind: "event",
     body:
       item.payload.by === "ava"
-        ? `Released ${answers.map((a) => a.label).join(", ")} to the coach to check${changed ? ", after changes" : ", as Ava wrote it"}.`
+        ? `Released ${answers.map((a) => a.label).join(", ")} to the coach${RECOMMENDED_PAGES.has(scopePage(item.job_key) ?? "") ? "" : " to check"}${changed ? ", after changes" : ", as Ava wrote it"}.`
         : `Put the coach's answers into the Blueprint: ${answers.map((a) => a.label).join(", ")}.`,
     createdBy: userId,
   });

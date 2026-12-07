@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { BOARD_COLUMNS, BOARD_TAGS, boardCard, type BoardColumnId } from "@/lib/practiceKnowledge/blueprintBoard";
 import type { BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
 import { pageStatus } from "@/lib/practiceKnowledge/pageStatus";
+import { practiceHeaders } from "@/lib/practiceKnowledge/practiceApi";
 import type { ManualStatus } from "@/lib/practiceKnowledge/sectionWorkflow";
 
 import { usePractice } from "./PracticeProvider";
@@ -37,25 +38,42 @@ const BCA_OPTIONS: { id: ManualStatus; label: string; column: BoardColumnId }[] 
  * set the page by hand, and gives the check before anything is sent.
  */
 export function PageStatusControl({ page }: { page: BlueprintLink }) {
-  const { knowledge, payload, viewer, setPageStatus, signOffPage, approvePageToSend } = usePractice();
+  const { knowledge, payload, viewer, coachId, linkedinProfile, setLinkedinProfile, setPageStatus, signOffPage, approvePageToSend } = usePractice();
   const [open, setOpen] = useState(false);
+  const [ticking, setTicking] = useState(false);
   if (!knowledge || !payload) return null;
-  const row = { ...knowledge, payload };
+  const row = { ...knowledge, payload, linkedin_profile: linkedinProfile };
+
+  /** The same tick as "Update your LinkedIn profile" in Get set up. */
+  async function profileIsUp() {
+    setTicking(true);
+    const headers = await practiceHeaders(coachId);
+    const res = headers
+      ? await fetch("/api/coach/practice/checklist", { method: "POST", headers, body: JSON.stringify({ step: "linkedin_updated" }) }).catch(() => null)
+      : null;
+    setTicking(false);
+    if (!res?.ok) return;
+    setLinkedinProfile("up");
+    // BCA set it to Coach review by hand: that's answered too.
+    signOffPage(page.slug);
+  }
 
   if (viewer === "coach") {
     const status = pageStatus(page, row);
     if (!status) return null;
+    const profileWaits = page.slug === "linkedin" && Boolean(linkedinProfile);
     return (
       <span className="inline-flex items-center gap-2">
         <PageStatusPill status={status} large />
         {status === "review" ? (
           <button
             type="button"
-            onClick={() => signOffPage(page.slug)}
+            disabled={ticking}
+            onClick={() => (profileWaits ? void profileIsUp() : signOffPage(page.slug))}
             className={buttonClass("main", "small")}
           >
             <Check className="h-4 w-4" aria-hidden />
-            Sign off this page
+            {profileWaits ? "It's on my LinkedIn" : "Sign off this page"}
           </button>
         ) : null}
       </span>

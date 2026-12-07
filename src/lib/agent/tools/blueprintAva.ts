@@ -373,7 +373,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
       if (Array.isArray(value) && Array.isArray(saved.value) && saved.value.length < value.length) {
         throw new AgentToolError(`${owner.field.label} holds at most ${saved.value.length} entries. Ask the coach which to drop, then save with replace: true.`);
       }
-      await patchPracticeKnowledge({ coachId: coach.id, payloadPatch: patch });
+      await patchPracticeKnowledge({ coachId: coach.id, payloadPatch: patch, byCoach: ctx.mode === "coach" });
       return { saved: true, section: owner.ref.key, field: owner.field.label, _note: `Saved to ${where(owner.ref)}` };
     },
   },
@@ -418,6 +418,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
       await saveBuiltSection({
         coachId: coach.id,
         key: ref.key,
+        byCoach: ctx.mode === "coach",
         section: {
           blocks,
           generated_at: existing?.generated_at ?? now,
@@ -471,6 +472,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
       await saveBuiltSection({
         coachId: coach.id,
         key: ref.key,
+        byCoach: ctx.mode === "coach",
         section: {
           blocks: previous.blocks,
           generated_at: previous.generated_at,
@@ -508,7 +510,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
         { [group]: { [key]: { value: "", source, updated_at: new Date().toISOString() } } },
         source
       );
-      await patchPracticeKnowledge({ coachId: coach.id, payloadPatch: patch });
+      await patchPracticeKnowledge({ coachId: coach.id, payloadPatch: patch, byCoach: ctx.mode === "coach" });
       return { cleared: true, section: owner.ref.key, field: owner.field.label, _note: `Cleared ${owner.field.label}` };
     },
   },

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAlertsWhatsAppAccount } from "@/lib/ava/alertsWhatsApp";
 import { getAvaSettings } from "@/lib/ava/settings";
+import { normalizeOptimizerDraft } from "@/lib/linkedinProfileOptimizer/draft";
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizeUnipileProvider } from "@/lib/unipile/providers";
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
     getAvaSettings(id),
     getAlertsWhatsAppAccount(),
     supabaseAdmin.from("profiles").select("phone").eq("id", id).maybeSingle(),
-    supabaseAdmin.from("coach_linkedin_profiles").select("optimizer_rewritten_at").eq("coach_id", id).maybeSingle(),
+    supabaseAdmin.from("coach_linkedin_profiles").select("optimizer_rewritten_at, optimizer_draft").eq("coach_id", id).maybeSingle(),
     supabaseAdmin.from("coach_getting_live").select("ticks").eq("coach_id", id).maybeSingle(),
     supabaseAdmin.from("coach_lead_lists").select("kind, item_count").eq("coach_id", id),
     supabaseAdmin.from("linkedin_campaigns").select("id", { count: "exact", head: true }).eq("coach_id", id).eq("status", "running"),
@@ -73,6 +74,9 @@ export async function GET(request: Request) {
   const prospectCount = pool
     ? Number(pool.item_count ?? 0)
     : lists.filter((row) => row.kind !== "blacklist").reduce((sum, row) => sum + Number(row.item_count ?? 0), 0);
+  // A profile BCA released goes straight into the LinkedIn editor, without a rewrite date (7 Dec).
+  const written = normalizeOptimizerDraft(draft.data?.optimizer_draft);
+  const releasedAt = written.headline || written.about ? (written.updatedAt ?? null) : null;
   const ticks = (live.data?.ticks ?? {}) as Record<string, { at?: string } | undefined>;
 
   const facts: ChecklistFacts = {
@@ -80,7 +84,7 @@ export async function GET(request: Request) {
     email: ok.some((p) => MAIL.has(p)),
     phone_app: onPhone,
     alerts,
-    linkedin_draft_at: (draft.data?.optimizer_rewritten_at as string | null) ?? null,
+    linkedin_draft_at: (draft.data?.optimizer_rewritten_at as string | null) ?? releasedAt,
     linkedin_updated_at: ticks.linkedin_updated?.at ?? null,
     prospects: prospectCount,
     prospects_reviewed_at: ticks.prospects_reviewed?.at ?? null,

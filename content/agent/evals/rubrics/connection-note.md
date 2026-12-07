@@ -21,8 +21,8 @@ The note on a connection request to a new owner (2nd or 3rd degree). It has 300 
 1: No hook, or a pitch.
 
 ### proof | weight 3 | Specific proof with a number and a timeframe
-5: A real result with a from, a to and a timeframe, tied to the hook (client proof best, career proof fine), plus the mechanism in a few words.
-3: Proof without numbers or without a timeframe, or numbers that do not connect to the hook.
+5: A real result with a from, a to and a timeframe, tied to the hook (client proof best, career proof fine), plus the mechanism in a few words: something the owner would want on its own and doesn't already have ("by winning bigger accounts").
+3: Proof without numbers or without a timeframe, or numbers that do not connect to the hook, or a mechanism that is obvious, repeats the result, or only makes sense in the coach's old job.
 1: No proof, or abstract claims ("I help businesses double profits").
 
 ### owner_language | weight 2 | Owner words, no coach-speak

@@ -6,6 +6,7 @@ import {
   findLibraryMatch,
   loadCoachLinkedInSummary,
 } from "@/lib/firstCampaign/loadCoachContext";
+import { templateFillIns } from "@/lib/campaigns/connectionNote";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 import { sectionByKey } from "./blueprint";
@@ -89,6 +90,14 @@ export async function sectionPrompt(
   return { row, system, user, maxTokens: SECTION_SKILLS[key].maxTokens ?? 4096 };
 }
 
+/** Campaigns the app sends word for word: nobody fills in a [blank] first. */
+const SENT_AS_WRITTEN = new Set(["campaigns:messaging", "campaigns:conversation"]);
+
+/** The [blanks] still in the messages of a section. */
+export function messageBlanks(blocks: BlueprintBlock[]): string[] {
+  return [...new Set(blocks.flatMap((b) => (b.type === "message" ? templateFillIns(b.body) : [])))];
+}
+
 /**
  * The model call and the fixes that follow it, without saving. The evals run
  * exactly this, so what they score is what a coach would get.
@@ -104,10 +113,25 @@ export async function writeSectionBlocks(
     const checked = await generateCampaignJson<{ blocks?: unknown }>({
       ...prompt,
       writing: true,
-      user: copyCheckPrompt(prompt.user, blocksToMarkdown(blocks)),
+      user: copyCheckPrompt(prompt.user, blocksToMarkdown(blocks), { blanks: !SENT_AS_WRITTEN.has(key) }),
     });
     const fixed = sanitizeBlocks(checked.data?.blocks);
     if (fixed.length) blocks = fixed;
+  }
+  // A blank left in a message would go out as it is, so it gets one more go without them.
+  const blanks = SENT_AS_WRITTEN.has(key) ? messageBlanks(blocks) : [];
+  if (blanks.length) {
+    const filled = await generateCampaignJson<{ blocks?: unknown }>({
+      ...prompt,
+      writing: true,
+      user: [
+        prompt.user,
+        `## Your draft\n\n${blocksToMarkdown(blocks).slice(0, 14_000)}`,
+        `## Take out the blanks\nThese messages are sent exactly as written, and they still have blanks in them: ${blanks.join(", ")}. Rewrite each line that has one using only what the record above says: another real result, or the same one said in words. Never make up a figure, and leave nothing in square brackets. Keep every other line word for word. Return the whole section in the same JSON format, and nothing else.`,
+      ].join("\n\n"),
+    });
+    const whole = sanitizeBlocks(filled.data?.blocks);
+    if (whole.length && messageBlanks(whole).length < blanks.length) blocks = whole;
   }
   return { blocks: blocks.length ? await fitConnectionNote(key, blocks) : blocks, error };
 }

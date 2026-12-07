@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,7 +14,7 @@ import {
 import { type AdminCoachLinkedInProfile } from "@/components/admin/AdminCoachLinkedInPanel";
 import { AdminCoachSources } from "@/components/admin/AdminCoachSources";
 import { AdminCoachAva } from "@/components/admin/AdminCoachAva";
-import { CoachGettingLive } from "@/components/admin/CoachGettingLive";
+import { CoachLaunchPage } from "@/components/admin/CoachLaunchPage";
 import { CoachesHubTabs } from "@/components/admin/CoachesHubTabs";
 import { CoachOverviewActivation } from "@/components/admin/CoachOverviewActivation";
 import { LinkedInMark } from "@/components/icons/LinkedInMark";
@@ -169,8 +169,9 @@ export default function AdminCoachDetailPage({
   const [coach, setCoach] = useState<CoachDetail | null>(null);
   const [payments, setPayments] = useState<CoachPayment[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>(() => (searchParams.get("tab") === "getting-live" ? "getting-live" : "overview"));
   const [allPayments, setAllPayments] = useState(false);
   const [editingAccess, setEditingAccess] = useState(false);
   const [accessDraft, setAccessDraft] = useState<{
@@ -209,7 +210,8 @@ export default function AdminCoachDetailPage({
     let cancelled = false;
 
     async function load() {
-      setLoading(true);
+      // Another job or tab on the same coach: what's on screen stays while it refreshes.
+      if (loadedRef.current !== coachRef) setLoading(true);
       setError(null);
 
       const {
@@ -238,6 +240,7 @@ export default function AdminCoachDetailPage({
       }
 
       const loadedCoach = body.coach ?? null;
+      loadedRef.current = coachRef;
       setCoach(loadedCoach);
       setPayments(body.payments ?? []);
       setLoading(false);
@@ -409,7 +412,9 @@ export default function AdminCoachDetailPage({
   // Back goes where the coach was opened from: Launches, the Getting live view on Coaches, or all coaches.
   const from = searchParams.get("from");
   const back =
-    from === "launches"
+    from === "jobs"
+      ? { href: "/admin?view=jobs", label: "Launch Jobs" }
+      : from === "launches"
       ? { href: "/admin?view=launch", label: "Launch" }
       : from === "getting-live"
         ? { href: "/admin?view=launch", label: "Launch" }
@@ -902,6 +907,7 @@ export default function AdminCoachDetailPage({
         } else {
           url.searchParams.set("tab", id);
         }
+        url.searchParams.delete("job");
         router.replace(`${url.pathname}${url.search}`, { scroll: false });
       }}
       className={`border-b-2 px-0 py-3 text-sm font-semibold tracking-tight transition ${
@@ -918,7 +924,7 @@ export default function AdminCoachDetailPage({
     <div className="flex flex-col gap-6">
       <StickyPageHeader title="Coaches" tabs={<CoachesHubTabs />} />
 
-      {loading ? (
+      {loading && activeTab !== "getting-live" ? (
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           Loading coach…
@@ -927,7 +933,7 @@ export default function AdminCoachDetailPage({
 
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
-      {!loading && coach ? (
+      {(!loading && coach) || activeTab === "getting-live" ? (
         <div className="space-y-4">
           {/* Like a project in Linear (Zander, 21 Nov): one slim row under the top bar,
               "Coaches › Name" then the coach's tabs. The big name block shows on Overview only. */}
@@ -937,11 +943,11 @@ export default function AdminCoachDetailPage({
                 Coaches
               </Link>
               <ChevronRight className="size-3.5 shrink-0 text-slate-300" aria-hidden />
-              {coach.avatar_url ? (
+              {coach?.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={coach.avatar_url} alt="" className="size-5 shrink-0 rounded-full object-cover" />
               ) : null}
-              <span className="truncate font-semibold text-slate-900">{displayName}</span>
+              <span className="truncate font-semibold text-slate-900">{coach ? displayName : ""}</span>
             </nav>
             <nav className="-mb-px flex flex-wrap gap-x-6 gap-y-1" aria-label="Coach sections">
               {tabButton("overview", "Overview")}
@@ -951,13 +957,13 @@ export default function AdminCoachDetailPage({
             </nav>
           </div>
 
-          {activeTab === "overview" ? overviewV2 : null}
+          {activeTab === "overview" && coach ? overviewV2 : null}
 
-          {activeTab === "getting-live" ? <CoachGettingLive coachId={coach.id} /> : null}
+          {activeTab === "getting-live" ? <CoachLaunchPage coachRef={coachRef} coachId={coach?.id ?? null} job={searchParams.get("job")} /> : null}
 
-          {activeTab === "sources" ? <AdminCoachSources coachSlug={coach.slug} /> : null}
+          {activeTab === "sources" && coach ? <AdminCoachSources coachSlug={coach.slug} /> : null}
 
-          {activeTab === "ava" ? (
+          {activeTab === "ava" && coach ? (
             <AdminCoachAva coachId={coach.id} coachSlug={coach.slug} coachName={coach.full_name?.trim() || coach.coach_business_name || "this coach"} />
           ) : null}
         </div>

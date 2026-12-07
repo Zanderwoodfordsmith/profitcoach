@@ -2,7 +2,7 @@ import { resolveReference } from "@/lib/agent/context";
 import { loadOptimizerRow, PART_TITLES, saveLinkedIn } from "@/lib/agent/tools/blueprint";
 import { buildSalesNavSearch } from "@/lib/agent/tools/prospects";
 import { emptyDraft } from "@/lib/linkedinProfileOptimizer/draft";
-import { loadProfileWriterInputs, rewriteProfilePart, WRITE_EVERY_PART } from "@/lib/linkedinProfileOptimizer/rewritePart";
+import { applyProfileVariant, loadProfileWriterInputs, rewriteProfilePart, WRITE_EVERY_PART } from "@/lib/linkedinProfileOptimizer/rewritePart";
 import type { ProfileSectionId } from "@/lib/linkedinProfileOptimizer/types";
 import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { loadCoachLinkedInSummary } from "@/lib/firstCampaign/loadCoachContext";
@@ -30,6 +30,7 @@ import { avaWorkFor, fillableAnswer, missingFor, pageScope } from "./avaWork";
 import { inputPrint, withOpenDrafts } from "./drafts";
 import { markListNewForCoach, noteCoachAboutProspects } from "./prospectsRelease";
 import { inBatches, judgeList, listBrief, listScore, MIN_CHECKED, proposeListFixes, QUALITY_SAMPLE, rankSearches, searchSample } from "./listQuality";
+import { trackedRun } from "./runs";
 import { whatNextMessage } from "./whatNext";
 import {
   add,
@@ -771,7 +772,9 @@ function linkedInPrint(row: PracticeKnowledgeRow): string {
  * LinkedIn page's "Write every part"), as a draft for BCA. Release puts it in
  * the coach's LinkedIn editor, where they copy it across.
  */
-export async function draftLinkedInProfile(coachId: string, userId: string | null): Promise<ActivityItem> {
+export async function draftLinkedInProfile(coachId: string, userId: string | null, changes?: string): Promise<ActivityItem> {
+  const previous = changes ? await openOf(coachId, LINKEDIN_SCOPE, "draft") : null;
+  const before = (previous?.payload.linkedinParts ?? {}) as Record<string, string>;
   const [loaded, row] = await Promise.all([
     loadProfileWriterInputs(coachId, {}),
     ensurePracticeKnowledge(coachId).then((raw) => withOpenDrafts(coachId, raw)),
@@ -780,10 +783,14 @@ export async function draftLinkedInProfile(coachId: string, userId: string | nul
   const inputs = { ...loaded, blueprint: blueprintContextFromRow(row) };
   if (!inputs.snapshot) throw new Error("Their LinkedIn isn't imported yet, so there's nothing to rewrite.");
   const snapshot = inputs.snapshot;
+  // BCA's notes on the last draft (job 172): only the parts they're about are written again, from the words as they are.
+  const rewrite = changes && Object.keys(before).length ? await partsNotesAreAbout(changes, before) : WRITE_EVERY_PART;
+  const current = WRITE_EVERY_PART.reduce((draft, part) => (before[part] ? applyProfileVariant(draft, part, before[part]) : draft), inputs.draft);
   const written = await Promise.all(
     WRITE_EVERY_PART.map(async (part) => {
-      const variants = await rewriteProfilePart({ ...inputs, snapshot }, { section: part, draft: inputs.draft }).catch(() => []);
-      return [part, (variants.find((v) => v.recommended) ?? variants[0])?.text?.trim() ?? ""] as const;
+      if (!rewrite.includes(part)) return [part, before[part] ?? ""] as const;
+      const variants = await rewriteProfilePart({ ...inputs, snapshot }, { section: part, draft: current, instruction: changes ?? null }).catch(() => []);
+      return [part, (variants.find((v) => v.recommended) ?? variants[0])?.text?.trim() || before[part] || ""] as const;
     })
   );
   const parts: Record<string, string> = {};
@@ -803,12 +810,25 @@ export async function draftLinkedInProfile(coachId: string, userId: string | nul
     payload: {
       sections: [{ key: "linkedin:rewrite", title: "Your LinkedIn profile", blocks, drafted_at: new Date().toISOString() }],
       linkedinParts: parts,
-      version: 1,
+      version: (previous?.payload.version ?? 0) + 1,
+      changes,
       inputs: linkedInPrint(row),
     },
     status: "open",
+    edited: Boolean(changes),
     createdBy: userId,
   });
+}
+
+/** The parts of the profile BCA's notes are about; every part when it isn't clear. */
+async function partsNotesAreAbout(notes: string, parts: Record<string, string>): Promise<ProfileSectionId[]> {
+  const { data } = await generateCampaignJson<{ parts?: string[] }>({
+    system: `BCA read a draft LinkedIn profile and sent notes. Say which parts have to change. Return JSON: {"parts": ["headline"]}. The parts: ${WRITE_EVERY_PART.join(", ")}.`,
+    user: `Notes:\n${notes}\n\nThe draft:\n${Object.entries(parts).map(([part, text]) => `### ${part}\n${text}`).join("\n\n")}\n\nJSON only.`,
+    maxTokens: 200,
+  });
+  const picked = WRITE_EVERY_PART.filter((part) => data?.parts?.includes(part));
+  return picked.length ? picked : WRITE_EVERY_PART;
 }
 
 /** Release: a LinkedIn profile goes into the LinkedIn editor, everything else into the Blueprint. */
@@ -956,12 +976,14 @@ async function advanceOnce(coachId: string, userId: string | null): Promise<stri
   const row = await withOpenDrafts(coachId, raw);
   const step = (id: string) => LAUNCH_CHAIN.find((s) => s.id === id)!;
   const runs: { label: string; run: () => Promise<unknown> }[] = [];
+  // Each shows as Working on the Launch Jobs board while she's on it (job 172).
+  const on = (s: ChainStep, work: () => Promise<unknown>) => () => trackedRun(coachId, s.scope, `Ava is on ${s.label}`, userId, work);
 
   // 1. The Ideal Client boxes, from Pam's notes. Once: what she couldn't fill waits for the coach.
   const idealClient = step("ideal-client");
   const triedBoxes = items.some((i) => i.status !== "open" && i.job_key === idealClient.scope && i.kind === "answers" && i.payload.by === "ava");
   if (!openOfKind(idealClient) && !triedBoxes && emptyBoxes("market", raw).length) {
-    runs.push({ label: idealClient.label, run: () => draftPageAnswers(coachId, "market", userId) });
+    runs.push({ label: idealClient.label, run: on(idealClient, () => draftPageAnswers(coachId, "market", userId)) });
   }
 
   // 2, 3 and 6. Written sections: the voice guide, the market, the campaigns.
@@ -974,31 +996,31 @@ async function advanceOnce(coachId: string, userId: string | null): Promise<stri
       // boxes were drafted) and can be written now. Never added to a draft BCA has edited.
       const more = existing.edited ? [] : writable(s.scope, base).filter((key) => s.sections!.includes(key) && !keys.includes(key));
       if (keys.length && (more.length || outOfDate(existing, inputPrint(base, { sections: keys })))) {
-        runs.push({ label: `${s.label} (${more.length ? "rest added" : "rewritten"})`, run: () => runAva(coachId, s.scope, userId, [...keys, ...more]) });
+        runs.push({ label: `${s.label} (${more.length ? "rest added" : "rewritten"})`, run: on(s, () => runAva(coachId, s.scope, userId, [...keys, ...more])) });
       }
       continue;
     }
     const keys = writable(s.scope, row).filter((key) => s.sections!.includes(key));
-    if (keys.length) runs.push({ label: s.label, run: () => runAva(coachId, s.scope, userId, keys) });
+    if (keys.length) runs.push({ label: s.label, run: on(s, () => runAva(coachId, s.scope, userId, keys)) });
   }
 
   // 4. The LinkedIn profile, once the voice guide and Ideal Client are drafted.
   const linkedin = step("linkedin");
   const liOpen = openOfKind(linkedin);
   if (liOpen) {
-    if (outOfDate(liOpen, linkedInPrint(row))) runs.push({ label: `${linkedin.label} (rewritten)`, run: () => draftLinkedInProfile(coachId, userId) });
+    if (outOfDate(liOpen, linkedInPrint(row))) runs.push({ label: `${linkedin.label} (rewritten)`, run: on(linkedin, () => draftLinkedInProfile(coachId, userId)) });
   } else if (!finished(linkedin) && linkedInReady(row)) {
     const optimizer = await loadOptimizerRow(coachId).catch(() => null);
-    if (optimizer?.snapshot && emptyDraft(optimizer.draft)) runs.push({ label: linkedin.label, run: () => draftLinkedInProfile(coachId, userId) });
+    if (optimizer?.snapshot && emptyDraft(optimizer.draft)) runs.push({ label: linkedin.label, run: on(linkedin, () => draftLinkedInProfile(coachId, userId)) });
   }
 
   // 5. The lead lists, once the list box is drafted.
   const lists = step("lists");
   const listOpen = openOfKind(lists);
   if (listOpen) {
-    if (outOfDate(listOpen, listPrint(row))) runs.push({ label: `${lists.label} (rewritten)`, run: () => draftProspectSearches(coachId, userId) });
+    if (outOfDate(listOpen, listPrint(row))) runs.push({ label: `${lists.label} (rewritten)`, run: on(lists, () => draftProspectSearches(coachId, userId)) });
   } else if (!finished(lists) && listBoxReady(row) && (await poolSize(coachId)) < LIST_TARGET.aim) {
-    runs.push({ label: lists.label, run: () => draftProspectSearches(coachId, userId) });
+    runs.push({ label: lists.label, run: on(lists, () => draftProspectSearches(coachId, userId)) });
   }
 
   const results = await Promise.allSettled(runs.map((r) => r.run()));

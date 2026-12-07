@@ -14,7 +14,9 @@ import { buildOrder, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
 import { draftSection, isBuildableSection } from "@/lib/practiceKnowledge/buildSection";
 import { linkedInNote } from "@/lib/practiceKnowledge/coachLinkedIn";
 import { BLUEPRINT_OUTPUTS } from "@/lib/practiceKnowledge/outputs";
-import { ensurePracticeKnowledge, saveBuiltSection } from "@/lib/practiceKnowledge/store";
+import { pageChoiceKey } from "@/lib/practiceKnowledge/sectionWorkflow";
+import { sourced } from "@/lib/practiceKnowledge/sourced";
+import { ensurePracticeKnowledge, patchPracticeKnowledge, saveBuiltSection } from "@/lib/practiceKnowledge/store";
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
 import { recordChatDraft } from "@/lib/launch/jobActivity";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -222,6 +224,22 @@ export async function saveLinkedIn(coachId: string, parts: Partial<Record<Profil
     .update({ optimizer_draft: next, updated_at: now })
     .eq("coach_id", coachId);
   if (error) throw new Error(error.message);
+  await reopenProfile(coachId);
+}
+
+/** The new version isn't on their LinkedIn yet: the old "I've done it" tick and any status BCA set by hand go (7 Dec). */
+async function reopenProfile(coachId: string) {
+  const { data: live } = await supabaseAdmin.from("coach_getting_live").select("ticks").eq("coach_id", coachId).maybeSingle();
+  const { linkedin_updated: ticked, ...ticks } = (live?.ticks ?? {}) as Record<string, unknown>;
+  if (ticked) {
+    const { error } = await supabaseAdmin.from("coach_getting_live").update({ ticks, updated_at: new Date().toISOString() }).eq("coach_id", coachId);
+    if (error) console.error("reopen profile:", error.message);
+  }
+  const row = await ensurePracticeKnowledge(coachId);
+  const { [pageChoiceKey("linkedin")]: chosen, ...statuses } = row.payload.review.section_status?.value ?? {};
+  if (chosen) {
+    await patchPracticeKnowledge({ coachId, payloadPatch: { review: { ...row.payload.review, section_status: sourced(statuses, "admin") } } });
+  }
 }
 
 async function saveSection(coachId: string, key: string, blocks: BlueprintBlock[]): Promise<boolean> {

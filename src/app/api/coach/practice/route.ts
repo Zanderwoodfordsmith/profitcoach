@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { normalizeOptimizerDraft } from "@/lib/linkedinProfileOptimizer/draft";
+import { linkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
 import {
   COACH_WRITABLE_STATUSES,
@@ -39,7 +41,7 @@ export async function GET(request: Request) {
   const a = await auth(request);
   if ("error" in a) return a.error;
   try {
-    const [knowledge, assets, decision, profile, caller, firstPaid, coachRow] = await Promise.all([
+    const [knowledge, assets, decision, profile, caller, firstPaid, coachRow, liProfile, live] = await Promise.all([
       hydratePracticeFromProfile(a.coachId),
       listIntakeAssets(a.coachId),
       getLatestDecisionRecord(a.coachId),
@@ -55,6 +57,8 @@ export async function GET(request: Request) {
         .limit(1)
         .maybeSingle(),
       supabaseAdmin.from("coaches").select("membership_started_at").eq("id", a.coachId).maybeSingle(),
+      supabaseAdmin.from("coach_linkedin_profiles").select("optimizer_draft").eq("coach_id", a.coachId).maybeSingle(),
+      supabaseAdmin.from("coach_getting_live").select("ticks").eq("coach_id", a.coachId).maybeSingle(),
     ]);
     // When they joined: the earliest we know of (first payment, membership start, account).
     const coach_joined_at =
@@ -73,6 +77,10 @@ export async function GET(request: Request) {
       coach_joined_at,
       viewer_id: a.callerId,
       viewer_name,
+      linkedin_profile: linkedInProfileState(
+        normalizeOptimizerDraft(liProfile.data?.optimizer_draft),
+        Boolean((live.data?.ticks as Record<string, { at?: string } | undefined> | null)?.linkedin_updated?.at)
+      ),
     });
   } catch (err) {
     console.error("practice GET:", err instanceof Error ? err.message : "failed");
@@ -107,6 +115,7 @@ export async function PATCH(request: Request) {
       status: status ?? undefined,
       formCompleted: rec.form_completed === true,
       coachReviewed: rec.coach_reviewed === true || status === "coach_reviewed",
+      byCoach: a.callerId === a.coachId,
     });
     if (rec.sync_brain === true || status === "coach_reviewed") {
       await syncPracticeToBrain(a.coachId);

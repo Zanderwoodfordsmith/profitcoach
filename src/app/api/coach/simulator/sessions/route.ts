@@ -6,7 +6,7 @@ import { resolveClient } from "@/lib/simulator/custom";
 import { difficultyById } from "@/lib/simulator/difficulty";
 import { clientFirstMessage, clientPrompt, type PreviousSession } from "@/lib/simulator/prompt";
 import {
-  ASSESSMENT_SESSIONS,
+  ASSESSMENT_LEVEL,
   MONTHLY_MINUTES,
   minutesThisMonth,
   assessmentSessions,
@@ -65,14 +65,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Start a certification attempt first." }, { status: 400 });
     }
     const done = (await assessmentSessions(assessment.id)).filter((s) => s.status === "scored");
-    if (done.length >= ASSESSMENT_SESSIONS) {
-      return NextResponse.json({ error: "All three sessions are done." }, { status: 400 });
+    if (done.length) {
+      return NextResponse.json({ error: "You've already done your certification session." }, { status: 400 });
     }
-    if (done.some((s) => s.client_id === client.id)) {
-      return NextResponse.json({ error: `You've already done ${client.firstName}. Pick a different client.` }, { status: 400 });
-    }
-    if (done.length === ASSESSMENT_SESSIONS - 1 && !done.some((s) => s.difficulty === "hard") && difficulty !== "hard") {
-      return NextResponse.json({ error: "One of the three sessions has to be on Hard." }, { status: 400 });
+    if (difficulty !== ASSESSMENT_LEVEL) {
+      return NextResponse.json({ error: "Certification is on Medium." }, { status: 400 });
     }
     assessmentId = assessment.id;
   }

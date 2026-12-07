@@ -1,3 +1,4 @@
+import { recordCoachEdits } from "./coachEdits";
 import { recordPageMoves } from "./pageMoves";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { loadCoachAiContextRow } from "@/lib/profitCoachAi/loadCoachPromptContext";
@@ -125,6 +126,8 @@ export async function patchPracticeKnowledge(opts: {
   coachReviewed?: boolean;
   adminReviewed?: boolean;
   report?: PracticeReportPayload | null;
+  /** The coach made this change themselves, not BCA: noted for BCA on pages that stay Done. */
+  byCoach?: boolean;
 }): Promise<PracticeKnowledgeRow> {
   const current = await ensurePracticeKnowledge(opts.coachId);
   if (linkedinMirrorOnly(opts) && sameCoachLinkedInUrl(
@@ -172,6 +175,7 @@ export async function patchPracticeKnowledge(opts: {
     throw new Error(error?.message ?? "Could not update practice knowledge.");
   }
   await recordPageMoves(opts.coachId, current, mapKnowledgeRow(data as Record<string, unknown>));
+  if (opts.byCoach) await recordCoachEdits(opts.coachId, current, mapKnowledgeRow(data as Record<string, unknown>));
 
   const prevUrl = textValue(current.payload.identity.linkedin_url);
   const nextUrl = textValue(payload.identity.linkedin_url);
@@ -255,6 +259,8 @@ export async function saveBuiltSection(opts: {
   coachId: string;
   key: string;
   section: BuiltSection | null;
+  /** The coach made this change themselves, not BCA. */
+  byCoach?: boolean;
 }): Promise<PracticeKnowledgeRow> {
   const current = await ensurePracticeKnowledge(opts.coachId);
   const next = { ...current.built_sections };
@@ -271,6 +277,7 @@ export async function saveBuiltSection(opts: {
   }
   const saved = mapKnowledgeRow(data as Record<string, unknown>);
   await recordPageMoves(opts.coachId, current, saved);
+  if (opts.byCoach) await recordCoachEdits(opts.coachId, current, saved);
   return saved;
 }
 

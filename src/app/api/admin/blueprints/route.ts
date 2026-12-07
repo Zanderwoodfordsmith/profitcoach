@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { loadLaunchList } from "@/lib/gettingLive";
 import { loadBoardCoaches } from "@/lib/practiceKnowledge/boardData";
-import { linkedInSetupState } from "@/lib/unipile/linkedinSetupState";
+import { salesNavigatorFor } from "@/lib/unipile/linkedinSetupState";
 import { requireAdmin } from "@/lib/requireAdmin";
 
 export const runtime = "nodejs";
@@ -21,16 +21,17 @@ export async function GET(request: Request) {
   try {
     const launchList = loadLaunchList().catch(() => null);
     // Sales Navigator is only known by asking Unipile (21 Nov): ask for the coaches we're launching as soon as we
-    // know who they are, alongside the Blueprints rather than after them (23 Nov). Only connected ones reach Unipile.
-    const salesNavLoad = launchList.then(
-      async (list) =>
-        new Map(await Promise.all([...(list?.keys() ?? [])].map(async (id) => [id, await linkedInSetupState(id).catch(() => null)] as const)))
-    );
+    // know who they are, alongside the Blueprints rather than after them (23 Nov). Those who have it are remembered (7 Dec).
+    const salesNavLoad = launchList
+      .then((list) => salesNavigatorFor([...(list?.keys() ?? [])]))
+      .catch((err) => {
+        console.error("admin blueprints, Sales Navigator:", err instanceof Error ? err.message : "failed");
+        return new Map<string, boolean | null>();
+      });
     const [{ coaches, pages }, salesNav] = await Promise.all([loadBoardCoaches({ launchList }), salesNavLoad]);
     const withSalesNav = coaches.map((coach) => {
       if (!coach.launching || !coach.linkedin_connected) return { ...coach, sales_navigator: null };
-      const state = salesNav.get(coach.coach_id) ?? null;
-      return { ...coach, sales_navigator: state === "ok" ? true : state === "sales_navigator" ? false : null };
+      return { ...coach, sales_navigator: salesNav.get(coach.coach_id) ?? null };
     });
     return NextResponse.json({ coaches: withSalesNav, pages: pages.map((p) => ({ slug: p.slug, title: p.title })) });
   } catch (err) {
