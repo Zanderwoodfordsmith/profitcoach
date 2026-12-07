@@ -50,6 +50,33 @@ export function unpackEmailBody(packed: string): {
   };
 }
 
+/**
+ * The same email as separate boxes for the builder. Unlike unpackEmailBody it
+ * keeps every space and blank line, so nothing moves while someone types.
+ * `previewLine` is carried through untouched: the builder has no box for it.
+ */
+export function splitEmailForEditing(packed: string): {
+  subject: string;
+  previewLine: string;
+  body: string;
+} {
+  const match = packed
+    .replace(/\r\n/g, "\n")
+    .match(/^Subject:[ \t]?([^\n]*)(?:\n(Preview:[^\n]*))?(?:\n\n?([\s\S]*))?$/);
+  if (!match) return { subject: "", previewLine: "", body: packed };
+  return { subject: match[1] ?? "", previewLine: match[2] ?? "", body: match[3] ?? "" };
+}
+
+export function joinEmailFromEditing(parts: {
+  subject: string;
+  previewLine: string;
+  body: string;
+}): string {
+  const subject = parts.subject.replace(/\s*\n\s*/g, " ");
+  if (!subject.trim() && !parts.previewLine && !parts.body.trim()) return "";
+  return `Subject: ${subject}${parts.previewLine ? `\n${parts.previewLine}` : ""}\n\n${parts.body}`;
+}
+
 export function waitStep(waitHours: number): Omit<PlaybookStep, "position"> {
   return { step_type: "wait", wait_hours: waitHours };
 }

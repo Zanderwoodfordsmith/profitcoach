@@ -16,7 +16,7 @@ import {
 import { CampaignsSubTabs } from "@/components/campaigns/CampaignsSubTabs";
 import { CoachWatchRulesPanel } from "@/components/campaigns/CoachWatchRulesPanel";
 import { LeadMagnetOverview } from "@/components/leadMagnets/LeadMagnetOverview";
-import { LeadMagnetPeople } from "@/components/leadMagnets/LeadMagnetPeople";
+import { LeadMagnetPeople, type PersonEmails } from "@/components/leadMagnets/LeadMagnetPeople";
 import { LeadMagnetShareModal } from "@/components/leadMagnets/LeadMagnetShareModal";
 import { LeadMagnetSettingsButton } from "@/components/leadMagnets/ScorecardEmailSenderPanel";
 import { PageHeaderUnderlineTabs } from "@/components/layout/PageHeaderUnderlineTabs";
@@ -45,7 +45,9 @@ import {
 import { prospectDetailHref } from "@/lib/prospects/prospectDetailHref";
 import { campaignNewStepSendFields, campaignStepHasCopy, defaultStepConfig, sequenceMessageSendMode, type CampaignStepType } from "@/lib/unipile/campaignStepTypes";
 import { mergeFieldPickerForMagnet } from "@/lib/unipile/mergeFields";
+import { formatUpcomingWhen, isOpenLeadStatus, peopleHeldByWait } from "@/lib/unipile/campaignLeadActivity";
 import { duplicateCampaignStep } from "@/lib/unipile/campaignStepDuplicate";
+import { applySavedSteps } from "@/lib/unipile/campaignStepSaved";
 import type { UnipileConnectProvider } from "@/lib/unipile/providers";
 
 type Account = {
@@ -128,6 +130,18 @@ type SequenceState = {
   def: LeadMagnetSequenceDef;
   campaignId: string;
   steps: SequenceStep[];
+  leads: SequenceLead[];
+};
+
+type SequenceLead = {
+  contact_id: string | null;
+  last_error: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  linkedin_url: string | null;
+  status: string;
+  current_step_position: number | null;
+  next_action_at: string | null;
 };
 
 async function authHeaders() {
@@ -269,6 +283,7 @@ export function LeadMagnetEditor() {
         def,
         campaignId: row.id,
         steps: (detail.steps ?? []) as SequenceStep[],
+        leads: (detail.leads ?? []) as SequenceLead[],
       });
     }
     setSequences(loaded);
@@ -300,7 +315,20 @@ export function LeadMagnetEditor() {
     };
   }, [load]);
 
-  async function saveSteps(
+  /** One save at a time, so an older one never lands last. */
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+
+  function saveSteps(
+    campaignId: string,
+    nextSteps: SequenceStep[],
+    options?: { releaseWaitPosition?: number }
+  ) {
+    const save = saveQueue.current.then(() => sendSteps(campaignId, nextSteps, options));
+    saveQueue.current = save.catch(() => undefined);
+    return save;
+  }
+
+  async function sendSteps(
     campaignId: string,
     nextSteps: SequenceStep[],
     options?: { releaseWaitPosition?: number }
@@ -333,13 +361,23 @@ export function LeadMagnetEditor() {
     );
   }
 
+  function applySaved(campaignId: string, sent: SequenceStep[], saved: SequenceStep[]) {
+    setSequences((current) =>
+      current.map((seq) =>
+        seq.campaignId === campaignId
+          ? { ...seq, steps: applySavedSteps(seq.steps, sent, saved) }
+          : seq
+      )
+    );
+  }
+
   async function commitSequence(campaignId: string) {
     const seq = sequencesRef.current.find((s) => s.campaignId === campaignId);
     if (!seq) return;
     setError(null);
     try {
       const saved = await saveSteps(campaignId, seq.steps);
-      updateSequence(campaignId, saved);
+      applySaved(campaignId, seq.steps, saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed.");
     }
@@ -375,7 +413,7 @@ export function LeadMagnetEditor() {
     ].map((s, i) => ({ ...s, position: i }));
     updateSequence(campaignId, next);
     void saveSteps(campaignId, next)
-      .then((saved) => updateSequence(campaignId, saved))
+      .then((saved) => applySaved(campaignId, next, saved))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Save failed.")
       );
@@ -410,7 +448,8 @@ export function LeadMagnetEditor() {
         ? { releaseWaitPosition: removed.position ?? index }
         : undefined
     )
-      .then((saved) => updateSequence(campaignId, saved))
+      // Deleting a wait moves the people in it, so fetch them again.
+      .then((saved) => (removed?.step_type === "wait" ? load() : applySaved(campaignId, next, saved)))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Save failed.")
       );
@@ -423,7 +462,7 @@ export function LeadMagnetEditor() {
     if (next === seq.steps) return;
     updateSequence(campaignId, next);
     void saveSteps(campaignId, next)
-      .then((saved) => updateSequence(campaignId, saved))
+      .then((saved) => applySaved(campaignId, next, saved))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Save failed.")
       );
@@ -432,7 +471,7 @@ export function LeadMagnetEditor() {
   function reorderSteps(campaignId: string, next: SequenceStep[]) {
     updateSequence(campaignId, next);
     void saveSteps(campaignId, next)
-      .then((saved) => updateSequence(campaignId, saved))
+      .then((saved) => applySaved(campaignId, next, saved))
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Save failed.")
       );
@@ -471,6 +510,45 @@ export function LeadMagnetEditor() {
       "",
       query ? `${url.pathname}?${query}` : url.pathname
     );
+  }
+
+  /** Where this person is in the magnet's follow-up emails. */
+  function emailsFor(contactId: string): PersonEmails | null {
+    const mine = sequences.flatMap((seq) => seq.leads.filter((l) => l.contact_id === contactId));
+    const open = mine.find((l) => isOpenLeadStatus(l.status) && l.status !== "paused");
+    if (open) {
+      const when = formatUpcomingWhen(open.next_action_at);
+      return { label: when ? `Next: ${when}` : "Getting emails", canStop: true };
+    }
+    const last = mine.find((l) => l.status === "paused") ?? mine[0];
+    if (!last) return null;
+    if (last.status === "paused") {
+      return { label: last.last_error?.includes("unsubscribed") ? "Unsubscribed" : "Paused", canStop: false };
+    }
+    if (last.status === "completed") return { label: "All sent", canStop: false };
+    if (last.status === "replied" || last.status === "interested") return { label: "Replied", canStop: false };
+    return { label: last.status === "failed" ? "Didn't send" : "Stopped", canStop: false };
+  }
+
+  async function stopEmails(contactId: string) {
+    setError(null);
+    try {
+      const headers = await authHeaders();
+      if (!headers) throw new Error("Sign in required.");
+      for (const seq of sequences) {
+        if (!seq.leads.some((l) => l.contact_id === contactId && isOpenLeadStatus(l.status))) continue;
+        const res = await fetch(`/api/coach/linkedin-outreach/campaigns/${encodeURIComponent(seq.campaignId)}`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ action: "remove_contact", contact_id: contactId }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(body.error || "Could not stop their emails.");
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not stop their emails.");
+    }
   }
 
   function openPeople(stage: MagnetStage | "all") {
@@ -656,6 +734,8 @@ export function LeadMagnetEditor() {
           loading={audienceLoading && rangeValid}
           stage={peopleStage}
           onStageChange={setPeopleStage}
+          emailsFor={loading ? null : emailsFor}
+          onStopEmails={stopEmails}
           prospectHref={(contactId) =>
             prospectDetailHref(contactId, prefix === "/admin")
           }
@@ -692,7 +772,15 @@ export function LeadMagnetEditor() {
                 magnet.id,
                 activeSequence.def.slot
               )}
-              peopleAtStep={() => EMPTY_STEP_PEOPLE}
+              peopleAtStep={(step, index) =>
+                step.step_type === "wait"
+                  ? peopleHeldByWait(
+                      activeSequence.leads,
+                      activeSequence.steps.map((s, i) => ({ ...s, position: s.position ?? i })),
+                      step.position ?? index
+                    )
+                  : EMPTY_STEP_PEOPLE
+              }
               abStats={null}
               accounts={accounts}
               connectingProvider={connectingProvider}
@@ -713,7 +801,7 @@ export function LeadMagnetEditor() {
               onReorderSteps={(next) =>
                 reorderSteps(activeSequence.campaignId, next)
               }
-              onOpenLeads={() => undefined}
+              onOpenLeads={() => openPeople("all")}
               campaigns={otherCampaigns.filter(
                 (c) => c.id !== activeSequence.campaignId
               )}

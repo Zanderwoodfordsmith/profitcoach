@@ -254,6 +254,34 @@ export function leadIsHeldByWait(input: {
   return (input.lead.current_step_position ?? 0) === nextAction.position;
 }
 
+/** Who is sitting in a wait, and when the first of them moves on. Shared by every sequence builder. */
+export function peopleHeldByWait(
+  leads: Array<
+    WaitOccupancyLead & {
+      first_name?: string | null;
+      last_name?: string | null;
+      linkedin_url?: string | null;
+    }
+  >,
+  steps: CampaignActivityStep[],
+  waitPosition: number
+): { here: number; wait: { names: string[]; nextLabel: string | null } } {
+  const held = leads.filter((lead) => leadIsHeldByWait({ lead, waitPosition, steps }));
+  const next = held
+    .map((lead) => lead.next_action_at)
+    .filter((iso): iso is string => Boolean(iso))
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
+  return {
+    here: held.length,
+    wait: {
+      names: held
+        .slice(0, 6)
+        .map((l) => [l.first_name, l.last_name].filter(Boolean).join(" ") || l.linkedin_url || "Unknown"),
+      nextLabel: formatUpcomingWhen(next ?? null),
+    },
+  };
+}
+
 /** True when this lead is still in a wait immediately before `actionPosition`. */
 export function leadIsHeldBeforeAction(input: {
   lead: WaitOccupancyLead;

@@ -318,6 +318,7 @@ export function MergeFieldComposer({
   limit,
   tabs,
   header,
+  singleLine = false,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -331,6 +332,8 @@ export function MergeFieldComposer({
   tabs?: ReactNode;
   /** Shown inside the box, above the text. */
   header?: ReactNode;
+  /** One line, no row of fields to insert (an email subject). Fields can still be dragged in. */
+  singleLine?: boolean;
 }) {
   const editorRef = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
@@ -506,7 +509,7 @@ export function MergeFieldComposer({
         <div
           ref={editorRef}
           role="textbox"
-          aria-multiline="true"
+          aria-multiline={!singleLine}
           aria-label={ariaLabel}
           aria-invalid={tooLong || undefined}
           aria-describedby={note ? `${noteId} ${noteId}-count` : undefined}
@@ -536,11 +539,12 @@ export function MergeFieldComposer({
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             event.preventDefault();
             event.stopPropagation();
+            if (singleLine) return;
             const el = editorRef.current;
             if (el) insertLineBreakInEditor(el);
             emit();
           }}
-          className={`min-h-[8.5rem] w-full whitespace-pre-wrap bg-white px-3 pt-2.5 text-read leading-relaxed text-slate-800 outline-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)] ${
+          className={`${singleLine ? "min-h-0" : "min-h-[8.5rem]"} w-full whitespace-pre-wrap bg-white px-3 pt-2.5 text-read leading-relaxed text-slate-800 outline-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)] ${
             note && !tooLong ? "pb-0" : "pb-2.5"
           }`}
         />
@@ -554,7 +558,7 @@ export function MergeFieldComposer({
             {note.max.toLocaleString("en-GB")} characters
           </p>
         ) : null}
-        <div
+        {singleLine ? null : <div
           className="flex items-stretch border-t border-slate-200 bg-slate-100"
           onPointerDown={() => {
             ignoreBlur.current = true;
@@ -607,7 +611,7 @@ export function MergeFieldComposer({
               />
             </button>
           </div>
-        </div>
+        </div>}
         {note && limit && tooLong ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-red-300 bg-red-100 px-3 py-2.5">
             <p className="min-w-0 flex-1 text-ui font-medium leading-snug text-red-900">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { TabOverflowMenu } from "@/components/table/TabOverflowMenu";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -107,7 +107,8 @@ import { startDragAutoScroll } from "@/lib/campaigns/dragAutoScroll";
 import type { InviteFunnelSlice } from "@/lib/unipile/campaignLeadActivity";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
-import { fieldClass } from "@/components/ui/Field";
+import { fieldClass, fieldLabelClass } from "@/components/ui/Field";
+import { joinEmailFromEditing, splitEmailForEditing } from "@/lib/unipile/playbookSteps";
 import { badgeClass } from "@/components/ui/Badge";
 
 export type SequenceAccount = {
@@ -434,6 +435,10 @@ function stepPreview(
     return "Different email for each BOSS level";
   }
   const first = step.variants?.[0]?.body ?? step.body ?? "";
+  if (step.step_type === "email") {
+    // The card shows the subject on its own line above this.
+    return splitEmailForEditing(first).body.trim() || "No copy yet";
+  }
   return first.trim() || "No copy yet";
 }
 
@@ -1377,7 +1382,43 @@ const CONNECTION_REQUEST_LIMIT = {
   noun: "a connection request",
 };
 
+/** The words of a step. An email gets its subject in a box of its own. */
+function StepCopyComposer({
+  email,
+  tabs,
+  ...props
+}: ComponentProps<typeof MergeFieldComposer> & { email: boolean }) {
+  if (!email) return <MergeFieldComposer tabs={tabs} {...props} />;
+  const parts = splitEmailForEditing(props.value);
+  return (
+    <div className="space-y-3">
+      <div>
+        {tabs ? null : <p className={`${fieldLabelClass} mb-1`}>Subject</p>}
+        <MergeFieldComposer
+          singleLine
+          tabs={tabs}
+          value={parts.subject}
+          ariaLabel="Subject"
+          placeholder="Subject"
+          picker={props.picker}
+          onChange={(subject) => props.onChange(joinEmailFromEditing({ ...parts, subject }))}
+          onCommit={props.onCommit}
+        />
+      </div>
+      <div>
+        <p className={`${fieldLabelClass} mb-1`}>Email</p>
+        <MergeFieldComposer
+          {...props}
+          value={parts.body}
+          onChange={(body) => props.onChange(joinEmailFromEditing({ ...parts, body }))}
+        />
+      </div>
+    </div>
+  );
+}
+
 function AbVariantPane({
+  email,
   variant,
   placeholder,
   picker,
@@ -1387,6 +1428,7 @@ function AbVariantPane({
   onChange,
   onCommit,
 }: {
+  email: boolean;
   variant: { key: string; label?: string; body: string };
   placeholder?: string;
   picker: MergeFieldPickerContext;
@@ -1398,7 +1440,8 @@ function AbVariantPane({
 }) {
   const name = variant.label?.trim() || `Version ${variant.key}`;
   return (
-    <MergeFieldComposer
+    <StepCopyComposer
+      email={email}
       value={variant.body}
       ariaLabel={name}
       placeholder={placeholder}
@@ -1819,8 +1862,7 @@ export function StepInlineEditor({
     <div className="space-y-4">
       {step.step_type === "email" ? (
         <p className="text-xs leading-relaxed text-slate-500">
-          Sends from your connected Gmail or Outlook. Start the first line with
-          Subject: …
+          Sends from your connected Gmail or Outlook.
         </p>
       ) : null}
       {levelBranch ? (
@@ -1848,6 +1890,7 @@ export function StepInlineEditor({
       {hasAb && activeVariant ? (
         <div>
           <AbVariantPane
+            email={step.step_type === "email"}
             variant={activeVariant}
             placeholder={messageCopyPlaceholder(
               step.config,
@@ -2068,6 +2111,7 @@ export function StepInlineEditor({
             />
           ) : null}
           <AbVariantPane
+            email={step.step_type === "email"}
             variant={activeVariant}
             placeholder={messageCopyPlaceholder(
               step.config,
@@ -2096,7 +2140,8 @@ export function StepInlineEditor({
           ) : abToggle ? (
             <div className="flex justify-end">{abToggle}</div>
           ) : null}
-          <MergeFieldComposer
+          <StepCopyComposer
+            email={step.step_type === "email"}
             value={step.body ?? ""}
             placeholder={messageCopyPlaceholder(step.config)}
             picker={picker}
@@ -2761,6 +2806,12 @@ export function CampaignSequenceBuilder({
                 step.variants
               );
               const preview = stepPreview(step, campaigns);
+              const subject =
+                step.step_type === "email" && !isLevelVariantSet(step.variants)
+                  ? splitEmailForEditing(
+                      step.variants?.[0]?.body ?? step.body ?? ""
+                    ).subject.trim()
+                  : "";
               const stepPosition = step.position ?? idx;
               return (
                 <div key={step.id || `${step.step_type}-${idx}`}>
@@ -2981,6 +3032,11 @@ export function CampaignSequenceBuilder({
                                   onClick={() => toggle(idx)}
                                   className="min-w-0 flex-1 text-left text-read leading-relaxed text-slate-700 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c5290]/40"
                                 >
+                                  {subject ? (
+                                    <span className="mb-0.5 block max-w-prose font-semibold text-slate-900">
+                                      <MergeFieldPreview text={subject} />
+                                    </span>
+                                  ) : null}
                                   <span className="line-clamp-3 max-w-prose">
                                     {step.step_type === "react" ||
                                     step.step_type === "visit" ||

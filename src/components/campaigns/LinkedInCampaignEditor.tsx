@@ -47,6 +47,7 @@ import {
   type CampaignStepType,
 } from "@/lib/unipile/campaignStepTypes";
 import { duplicateCampaignStep } from "@/lib/unipile/campaignStepDuplicate";
+import { applySavedSteps } from "@/lib/unipile/campaignStepSaved";
 import {
   isMailingProvider,
   normalizeUnipileProvider,
@@ -57,7 +58,7 @@ import {
   inviteFunnelSliceForLead,
   leadIsHeldBeforeAction,
   leadIsHeldByWait,
-  formatUpcomingWhen,
+  peopleHeldByWait,
   leadStatusLabel as activityLeadStatusLabel,
   type CampaignActivityJob,
   type InviteFunnelSlice,
@@ -774,7 +775,8 @@ export function LinkedInCampaignEditor({
         );
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || "Save failed.");
-        setSteps(body.steps ?? job.steps);
+        const saved = (body.steps ?? job.steps) as Step[];
+        setSteps((current) => applySavedSteps(current, job.steps, saved));
         if (job.options?.releaseWaitPosition != null) await load();
       }
     } catch (err) {
@@ -1042,22 +1044,7 @@ export function LinkedInCampaignEditor({
   function peopleAtStep(step: Step, index: number) {
     const pos = step.position ?? index;
     if (step.step_type === "wait") {
-      const held = leads.filter((l) =>
-        leadIsHeldByWait({ lead: l, waitPosition: pos, steps })
-      );
-      const nextTimes = held
-        .map((l) => l.next_action_at)
-        .filter((iso): iso is string => Boolean(iso))
-        .sort(
-          (a, b) => new Date(a).getTime() - new Date(b).getTime()
-        );
-      return {
-        here: held.length,
-        wait: {
-          names: held.slice(0, 6).map(leadName),
-          nextLabel: formatUpcomingWhen(nextTimes[0] ?? null),
-        },
-      };
+      return peopleHeldByWait(leads, steps, pos);
     }
     if (step.step_type !== "invite") return { here: 0 };
     const funnel = inviteFunnelCounts(leads, pos);

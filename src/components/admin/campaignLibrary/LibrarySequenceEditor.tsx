@@ -32,6 +32,7 @@ import {
 } from "@/lib/unipile/campaignStepTypes";
 import { mergeFieldPickerForLibraryKind } from "@/lib/unipile/mergeFields";
 import { duplicateCampaignStep } from "@/lib/unipile/campaignStepDuplicate";
+import { applySavedSteps } from "@/lib/unipile/campaignStepSaved";
 
 function asSettings(
   item: CampaignLibraryItemDetail
@@ -143,7 +144,15 @@ export function LibrarySequenceEditor({
     setSettings(asSettings(body.item));
   }
 
-  async function saveSteps(next: SequenceStep[]) {
+  /** One save at a time, so an older one never lands last. */
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  function saveSteps(next: SequenceStep[]) {
+    saveQueue.current = saveQueue.current.then(() => sendSteps(next));
+    return saveQueue.current;
+  }
+
+  async function sendSteps(next: SequenceStep[]) {
     setBusy(true);
     setError(null);
     try {
@@ -162,7 +171,11 @@ export function LibrarySequenceEditor({
         steps?: SequenceStep[];
       };
       if (!res.ok) throw new Error(body.error || "Could not save steps.");
-      const saved = (body.steps ?? next) as SequenceStep[];
+      const saved = applySavedSteps(
+        stepsRef.current,
+        next,
+        (body.steps ?? next) as SequenceStep[]
+      );
       stepsRef.current = saved;
       setSteps(saved);
     } catch (err) {

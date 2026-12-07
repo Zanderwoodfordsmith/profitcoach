@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T11:21:08.778Z",
+  "generatedAt": "2026-12-07T12:32:53.410Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "d755b49ffdb23334",
+      "hash": "e6c3b1fbf2d4b226",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one outreach campaign: switch it on or off, see how it is doing, manage its people, and write its steps.",
+      "summary": "Run, edit and watch one outreach campaign: turn it on or off, write its steps, add people and see how it is doing.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,21 +49,21 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top, goes back to the campaign list",
-        "**On/Off** switch next to the name (turns the campaign on or off)",
-        "**Edit campaign name** pencil next to the campaign name",
-        "**Save template** button, saves the steps and sending settings as your own template",
-        "**Duplicate** button, choose to copy Steps, People, or Steps and people (the copy starts switched off)",
-        "**Settings** button, opens the campaign settings, where you can archive, restore or delete it",
-        "**Set up steps** / **Review steps** button on Overview when nobody is added yet",
-        "**Add people** options on Overview: Already in the system, Add one person, Sales Navigator, Google Maps, Google Search, Upload CSV",
+        "**On/Off switch** next to the campaign name (turns the campaign on or off)",
+        "**Edit campaign name** pencil icon next to the name",
+        "**← Campaigns** link at the top to go back to the list",
+        "**Save template** button (saves steps and sending settings as your own template)",
+        "**Duplicate** button (pop-up to copy Steps, People, or Steps and people; the copy starts switched off)",
+        "**Settings** button (opens campaign settings, where you can archive or delete it)",
+        "**Set up steps** / **Review steps** button on an empty Overview",
+        "**Add people** options on an empty Overview: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
         "**By status** card on Overview with **View all** and **Add prospects**",
-        "**Conversion** and **Daily activity** cards on Overview",
-        "**Join a BCA group test** box (Show/Hide, **Join this test**, **Leave test**), not shown for email campaigns",
-        "**Before you launch** warning box, e.g. \"Fix 2 things before this can go live\" (Show/Hide)",
-        "**Choose a template** pop-up from the Steps tab (Your templates and BCA templates)"
+        "**Conversion** card and **Daily activity** chart on Overview",
+        "**Choose a template** pop-up from the Steps tab",
+        "**Before you launch** check bar (shows things to fix or likely to cost replies, with **Show** / **Hide**)",
+        "**Join a BCA group test** box with **Join this test** and **Leave test** (not shown for email campaigns)"
       ],
-      "notes": "The On switch only works once the right account is connected (LinkedIn, email or WhatsApp, depending on the campaign). Archived campaigns cannot be switched on and show no launch check or group test. A campaign made from a lead magnet opens on the Lead Magnets page instead. Admin-only launch bar is never shown to coaches."
+      "notes": "The switch can't be turned on until the right account is connected (LinkedIn, email or WhatsApp, matching the campaign). Archived campaigns can't be switched on. The admin launch bar and **Old card** link are admin-only; coaches never see them. Campaigns made from a lead magnet open on the Lead Magnets page instead."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -126,11 +126,11 @@
     {
       "path": "/coach/(get-calls)/lead-magnets/[magnetId]",
       "adminPath": "/admin/(get-calls)/lead-magnets/[magnetId]",
-      "hash": "155e47abc714712d",
+      "hash": "8e3262c3eb6144f9",
       "coachVisible": true,
       "title": "One lead magnet",
-      "where": "Get Calls → Lead Magnets → open a lead magnet (e.g. BOSS Score)",
-      "summary": "See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails sent afterwards.",
+      "where": "Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score)",
+      "summary": "See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails sent to them.",
       "tabs": [
         {
           "label": "Overview",
@@ -146,20 +146,20 @@
         }
       ],
       "controls": [
-        "**Settings** button at the top right: opens \"Lead magnet settings\" where you choose who emails people after they take one, **This app** or **My old CRM**",
-        "**Share** button: opens a pop-up with **Your public URL** (with **Save**) and the share settings",
-        "**Copy** next to the public link: copies the link",
-        "**Add a public link** link: shown when you have no public link yet; opens the Share pop-up",
-        "**Edit your page** button: BOSS Score only, opens your public page in edit mode",
-        "Date range drop-down (**Last 7 days**, **Last 14 days**, **Last 30 days**, **Last 90 days**, **All time**, **Custom range** with **From** and **To** dates): on Overview and People",
-        "Overview: **By stage** card (Opted in, Started, Completed) with **View all**, plus dials for Opted in (BOSS Score only) and Completed",
-        "People: stage filters **All**, **Opted in**, **Started**, **Completed**, a **Search name or email** box, and a table with Person, Stage, Score and When; click a row to open that person",
-        "Sequences: a tab for each follow-up sequence, where you add, edit, reorder, duplicate and delete steps",
-        "**Notify me when** panel in Sequences: **Add alert** with **Bell**, **Email** and **WhatsApp** switches per alert",
-        "**Connect your email** link in Settings: opens Settings → Integrations when emails would come from the support address",
-        "**Rename it** link in Settings: opens the call settings to rename the call the emails offer"
+        "**Settings** button at the top right: opens **Lead magnet settings**, where **Who emails people after they take one?** is set to **This app** or **My old CRM**, with **Connect your email** and **Rename it** links",
+        "**Share** button: opens a **Share** pop-up with **Your public URL** (save your slug) and the share settings",
+        "**Add a public link** link, shown when no public link exists yet",
+        "**Copy** button next to the public link",
+        "**Edit your page** button, BOSS Score only",
+        "Date range drop-down (Last 7, 14, 30 or 90 days, All time, Custom range) with **From** and **To** dates for a custom range, on Overview and People",
+        "**Views** count, BOSS Score only",
+        "Overview: **By stage** chart with **View all**, plus **Opted in** and **Completed** percentage dials",
+        "People: stage chips (**All**, Opted in, Started, Completed), **Search name or email** box, and a table of Person, Stage, Score, When and Emails",
+        "Stop emails button (mail icon) on a person's row in People, which asks you to confirm",
+        "Sequences: a tab for each follow-up sequence, with a step builder to add, edit, copy, reorder and delete steps",
+        "**Notify me when** panel with **Add alert** and **Bell**, **Email** and **WhatsApp** switches, in the Sequences side panel"
       ],
-      "notes": "Sequences only show once they are set up; otherwise a message says to refresh. The views count shows for BOSS Score only. If the lead magnet name in the link is wrong, the page says \"Lead magnet not found\" with a link back to lead magnets."
+      "notes": "The Sequences tab saves each change automatically. Follow-up emails go from the coach's connected email only if **This app** is chosen in Settings. If the lead magnet is not found, the page shows a link back to Lead Magnets."
     },
     {
       "path": "/coach/academy-experiences/[courseId]",

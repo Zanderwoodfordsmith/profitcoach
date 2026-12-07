@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { MailX, Search } from "lucide-react";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
 import { cardClass } from "@/components/ui/Card";
 import { badgeClass, type BadgeTone } from "@/components/ui/Badge";
@@ -27,12 +27,18 @@ const STAGE_TONE: Record<MagnetStage, BadgeTone> = {
 
 type StageFilter = MagnetStage | "all";
 
+/** Where someone is in the follow-up emails. `canStop` = more are still to go. */
+export type PersonEmails = { label: string; canStop: boolean };
+
 type Props = {
   people: MagnetAudiencePerson[];
   loading: boolean;
   stage: StageFilter;
   onStageChange: (stage: StageFilter) => void;
   prospectHref: (contactId: string) => string | null;
+  /** null while the sequences load. */
+  emailsFor: ((contactId: string) => PersonEmails | null) | null;
+  onStopEmails: (contactId: string) => Promise<void>;
 };
 
 function personName(person: MagnetAudiencePerson): string {
@@ -90,8 +96,21 @@ export function LeadMagnetPeople({
   stage,
   onStageChange,
   prospectHref,
+  emailsFor,
+  onStopEmails,
 }: Props) {
   const [query, setQuery] = useState("");
+  const [stopping, setStopping] = useState<string | null>(null);
+
+  async function stopEmails(contactId: string, name: string) {
+    if (!window.confirm(`Stop the follow-up emails to ${name}?`)) return;
+    setStopping(contactId);
+    try {
+      await onStopEmails(contactId);
+    } finally {
+      setStopping(null);
+    }
+  }
 
   const counts = useMemo(() => {
     const next: Record<MagnetStage, number> = {
@@ -179,12 +198,15 @@ export function LeadMagnetPeople({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[40rem]">
-            <div className="grid grid-cols-[minmax(0,1.6fr)_8.5rem_12rem_6.5rem] border-b border-slate-100 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-400">
-              <span>Person</span>
-              <span>Stage</span>
-              <span>Score</span>
-              <span className="text-right">When</span>
+          <div className="min-w-[55rem]">
+            <div className="flex border-b border-slate-100 text-xs font-medium uppercase tracking-wide text-slate-400">
+              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1.6fr)_8.5rem_12rem_6.5rem] px-4 py-2">
+                <span>Person</span>
+                <span>Stage</span>
+                <span>Score</span>
+                <span className="text-right">When</span>
+              </div>
+              <span className="w-64 shrink-0 px-4 py-2">Emails</span>
             </div>
             <ul>
               {visible.map((person) => {
@@ -221,17 +243,35 @@ export function LeadMagnetPeople({
                   </>
                 );
                 const rowClass =
-                  "grid grid-cols-[minmax(0,1.6fr)_8.5rem_12rem_6.5rem] items-center border-b border-slate-50 px-4 py-2.5 text-sm";
+                  "grid min-w-0 flex-1 grid-cols-[minmax(0,1.6fr)_8.5rem_12rem_6.5rem] items-center px-4 py-2.5 text-sm";
+                const emails = emailsFor?.(person.id) ?? null;
 
                 return (
-                  <li key={person.id}>
+                  <li key={person.id} className="flex items-stretch border-b border-slate-50 hover:bg-slate-50/80">
                     {href ? (
-                      <Link href={href} className={`${rowClass} hover:bg-slate-50/80`}>
+                      <Link href={href} className={rowClass}>
                         {body}
                       </Link>
                     ) : (
                       <div className={rowClass}>{body}</div>
                     )}
+                    <div className="flex w-64 shrink-0 items-center justify-between gap-2 px-4 text-sm">
+                      <span className={`truncate ${emails?.canStop ? "text-slate-700" : "text-slate-400"}`}>
+                        {emails?.label ?? (emailsFor ? "None" : "")}
+                      </span>
+                      {emails?.canStop ? (
+                        <button
+                          type="button"
+                          title="Stop their emails"
+                          aria-label={`Stop emails to ${name}`}
+                          disabled={stopping === person.id}
+                          onClick={() => void stopEmails(person.id, name)}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                        >
+                          <MailX className="h-4 w-4" aria-hidden />
+                        </button>
+                      ) : null}
+                    </div>
                   </li>
                 );
               })}
