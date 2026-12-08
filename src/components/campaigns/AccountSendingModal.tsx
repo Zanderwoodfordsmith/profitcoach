@@ -12,7 +12,6 @@ import type { AvailabilityRuleRow } from "@/lib/booking/computeBookingSlots";
 import {
   ACCEPT_RATE_PAUSE_HINT,
   ACCEPT_RATE_WARN,
-  SSI_LOW_WARMUP_THRESHOLD,
   WEEKLY_INVITE_MAX,
   WEEKLY_INVITE_MIN,
 } from "@/lib/unipile/accountSendSafety";
@@ -329,9 +328,8 @@ export function AccountSendingModal({
                     <SettingsInfoTip label="About safety warm-up">
                       Gradually ramps connection requests over 4 weeks so a new
                       or cold LinkedIn account is less likely to get restricted.
-                      Week 1 uses 30% of your weekly target (20% if SSI is under{" "}
-                      {SSI_LOW_WARMUP_THRESHOLD}), week 2 uses 60%, week 3 uses
-                      90%, then full volume from week 4. Turn it off to send at
+                      Week 1 uses 30% of your weekly target, week 2 uses 60%,
+                      week 3 uses 90%, then full volume from week 4. Turn it off to send at
                       your full weekly target right away.
                     </SettingsInfoTip>
                   </div>
@@ -424,7 +422,7 @@ export function AccountSendingModal({
                             {account.ssi_score != null
                               ? ` based on your SSI score of ${Math.round(account.ssi_score)}`
                               : ""}
-                            . SSI under 70 suggests 100; 70+ can go up to 200.
+                            . SSI under 70 is 100 a week; 70 or more is 200.
                           </SettingsInfoTip>
                         </span>
                       }

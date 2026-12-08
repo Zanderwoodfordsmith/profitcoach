@@ -1,5 +1,6 @@
 "use client";
 
+import { SupportBroadcast } from "@/components/support/SupportBroadcast";
 import { SupportReaction } from "./SupportReaction";
 import {
   useEffect,
@@ -956,6 +957,25 @@ export function SupportChatThread({
 
             const reply = item.reply;
             const staff = isSupportStaffAuthor(reply.author);
+            if (reply.broadcast && perspective === "admin") {
+              const sender = authorDisplayName(reply.author) || "BCA";
+              const media = parseSupportReplyMedia(reply.media);
+              return (
+                <SupportBroadcast
+                  key={reply.id}
+                  body={reply.body}
+                  senderName={firstName(sender) || sender}
+                  createdAt={reply.created_at}
+                >
+                  <SupportMessageBody body={reply.body} className={cards ? CARDS_BODY_CLASS : undefined} />
+                  {media.length > 0 ? (
+                    <div className="mt-2">
+                      <CommunityPostMediaGallery items={media} variant="compact" transcripts />
+                    </div>
+                  ) : null}
+                </SupportBroadcast>
+              );
+            }
             const mine = viewerId != null && reply.created_by === viewerId;
             const outbound =
               perspective === "admin" ? staff || mine : mine && !staff;

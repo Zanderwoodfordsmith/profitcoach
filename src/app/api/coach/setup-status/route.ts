@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { thankForAboutYou } from "@/lib/launch/aboutYouDone";
 import { aboutYouProgress } from "@/lib/practiceKnowledge/aboutYouProgress";
 import { findPracticeKnowledge } from "@/lib/practiceKnowledge/store";
 import { linkedInSetupState } from "@/lib/unipile/linkedinSetupState";
@@ -21,5 +22,6 @@ export async function GET(request: Request) {
       return "ok" as const;
     }),
   ]);
-  return NextResponse.json({ aboutYou, linkedin });
+  const thanks = aboutYou.state === "done" && (await thankForAboutYou(auth.coachId).catch(() => false));
+  return NextResponse.json({ aboutYou, linkedin, thanks });
 }

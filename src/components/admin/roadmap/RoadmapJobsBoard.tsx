@@ -38,6 +38,7 @@ import {
   Tag,
   Trash2,
   X,
+  Timer,
   Zap,
   Sparkles,
 } from "lucide-react";
@@ -199,6 +200,15 @@ function UrgentFlag({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return (
     <span title="Urgent" className="inline-flex shrink-0">
       <Flag className={`${className} fill-rose-500 text-rose-500`} aria-label="Urgent" />
+    </span>
+  );
+}
+
+/** Green timer for jobs Claude can finish in under 15 minutes. */
+function QuickWinIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <span title="Quick win: under 15 minutes" className="inline-flex shrink-0">
+      <Timer className={`${className} text-emerald-600`} aria-label="Quick win" />
     </span>
   );
 }
@@ -1649,6 +1659,7 @@ function CleanJobCard({
           </p>
           <span className="flex shrink-0 items-center gap-1.5">
             {job.urgent ? <UrgentFlag /> : null}
+            {job.quick_win ? <QuickWinIcon /> : null}
             <ScoreBarsPair impact={job.impact} ease={job.ease} impactNames={ROADMAP_IMPACT_LEVELS} easeNames={ROADMAP_EASE_LEVELS} />
           </span>
         </div>
@@ -1765,6 +1776,7 @@ function JobCard({
         </p>
         <span className="flex shrink-0 items-center gap-1.5">
           {job.urgent ? <UrgentFlag /> : null}
+          {job.quick_win ? <QuickWinIcon /> : null}
           {job.blocked_by ? (
             <span title={`Blocked by: ${job.blocked_by}`}>
               <OctagonAlert className="h-3.5 w-3.5 text-rose-500" />
@@ -2118,6 +2130,20 @@ function JobPageView({
                       aria-hidden
                     />
                     {job.urgent ? "Urgent" : null}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={job.quick_win}
+                    onClick={() => void onPatch(job.id, { quickWin: !job.quick_win })}
+                    title={job.quick_win ? "Quick win: click to clear" : "Mark as a quick win (under 15 minutes)"}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition ${
+                      job.quick_win
+                        ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                        : "text-slate-400 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-600"
+                    }`}
+                  >
+                    <Timer className="h-4 w-4" aria-hidden />
+                    {job.quick_win ? "Quick win" : null}
                   </button>
                   <StatusDropdown
                     value={job.status}
@@ -3168,6 +3194,7 @@ function GraphChip({
         />
       ) : null}
       {job.urgent ? <UrgentFlag className="h-3 w-3" /> : null}
+      {job.quick_win ? <QuickWinIcon className="h-3 w-3" /> : null}
       <span className="truncate">{job.title}</span>
     </div>
   );
@@ -3506,6 +3533,7 @@ function RoadmapListTable({
                                   <JobNumber n={job.job_number} />
                                 </span>
                                 {job.urgent ? <UrgentFlag /> : null}
+                                {job.quick_win ? <QuickWinIcon /> : null}
                                 <span className="truncate font-medium text-slate-900">
                                   {job.title}
                                 </span>

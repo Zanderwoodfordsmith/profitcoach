@@ -14,6 +14,9 @@ import type {
 } from "./types";
 import type { BuildJob } from "./buildJobs";
 
+/** The Blueprint page has newly saved answers, typed or Ava's: the setup bar checks About You again. */
+export const PRACTICE_SAVED_EVENT = "pc:practice-saved";
+
 export type PracticeLoad = {
   knowledge: PracticeKnowledgeRow;
   assets: Array<IntakeAssetRow & { signed_url?: string | null }>;

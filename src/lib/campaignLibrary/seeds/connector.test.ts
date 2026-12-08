@@ -6,7 +6,6 @@ describe("connector library template", () => {
   it("stores the Connection sequence: blank invite, then four short messages", () => {
     assert.equal(CONNECTOR_LIBRARY_SEED.kind, "connector");
     assert.equal(CONNECTOR_LIBRARY_SEED.name, "Connection");
-    assert.equal(CONNECTOR_LIBRARY_SEED.settings?.daily_invite_limit, 9);
     assert.equal(CONNECTOR_LIBRARY_SEED.settings?.stop_on_reply, true);
 
     const steps = connectorLibrarySteps();

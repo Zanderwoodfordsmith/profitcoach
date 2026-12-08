@@ -43,4 +43,8 @@ test("the live line says only what the app can see", () => {
   assert.deepEqual(launchFacts({ ...ready, sales_navigator: null }, []), []);
   assert.deepEqual(launchFacts({ ...ready, linkedin_connected: false, sales_navigator: null }, []), ["LinkedIn not connected"]);
   assert.deepEqual(launchFacts({ ...ready, launching: false, linkedin_connected: false }, []), []);
+  const answered = { ...ready, about_you_done_at: "2026-11-26T17:59:25Z" };
+  assert.deepEqual(launchFacts(answered, []), ["About You done 26 Nov"]);
+  assert.deepEqual(launchFacts(answered, ["Profile"]), ["Check: Profile"]);
+  assert.deepEqual(launchFacts({ ...answered, connect_live: true }, []), []);
 });

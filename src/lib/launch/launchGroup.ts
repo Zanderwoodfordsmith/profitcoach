@@ -61,11 +61,15 @@ export function groupCoaches<T extends LaunchGroupInput>(list: T[], today: strin
  * `toCheck` names the pages with Ava's work waiting; the To check column has the count.
  */
 export function launchFacts(
-  c: { launching: boolean; linkedin_connected: boolean; sales_navigator?: boolean | null },
+  c: { launching: boolean; linkedin_connected: boolean; sales_navigator?: boolean | null; about_you_done_at?: string | null; connect_live?: boolean },
   toCheck: string[]
 ): string[] {
   if (!c.launching) return [];
   const facts: string[] = [];
+  // Until there's work of Ava's to check or they're sending: they've done their part and are waiting on us.
+  if (c.about_you_done_at && !c.connect_live && !toCheck.length) {
+    facts.push(`About You done ${new Date(c.about_you_done_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" })}`);
+  }
   if (!c.linkedin_connected) facts.push("LinkedIn not connected");
   else if (c.sales_navigator === false) facts.push("No Sales Navigator yet");
   if (toCheck.length) facts.push(`Check: ${toCheck.join(", ")}`);

@@ -1,18 +1,15 @@
 import { addCampaignPeopleToPool, type CampaignPersonForPool } from "@/lib/leadLists/audienceLists";
 import { createDefaultPoolTableViewSettings } from "@/lib/pool/poolTableViews";
 import { createPoolTableViewForOwner } from "@/lib/pool/poolTableViewsServer";
-import { OWNER_TITLES, SMART_LIST_TEMPLATES } from "@/lib/pool/smartListRules";
+import { SMART_LIST_TEMPLATES } from "@/lib/pool/smartListRules";
 import { defaultPoolGrouping } from "@/lib/pool/poolPeople";
-import { buildSalesNavSearchUrl } from "@/lib/salesNavigator/buildSalesNavSearchUrl";
-import { startSalesNavImport } from "@/lib/salesNavigator/startImport";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { ownSalesNavAccount } from "@/lib/unipile/linkedinSearchAccount";
 
 /**
  * Prospects set up at launch (job 320, 28 Nov): every coach gets the
  * ready-made smart lists (Connections, Connected owners, VIP, Introducers) and
- * their LinkedIn connections imported once; with their own Sales Navigator,
- * also their connected owners with headcount (3 Dec). Nothing is sent and
+ * their LinkedIn connections imported once. Connected owners is only ever the
+ * smart list, never an import of its own (Zander, 7 Dec). Nothing is sent and
  * nobody is tagged. Safe to run again: it adds only what's missing.
  */
 
@@ -113,64 +110,10 @@ export async function importConnectionsOnce(coachId: string): Promise<number | n
   return added;
 }
 
-/** The Sales Navigator list of the coach's own connections who own or run a firm. */
-export const FIRST_DEGREE_OWNERS_LIST = "Connected owners (Sales Navigator)";
-
-/**
- * Their 1st-degree connections who own or run a firm of 1 to 200 staff, through
- * Sales Navigator (3 Dec). The plain connections sync has only a name and a
- * headline; this brings each firm's headcount, industry and location, filled
- * into the people already in Contacts. Only on the coach's own Sales
- * Navigator: 1st degree on a borrowed account would be someone else's network.
- * Once per coach, and never while another import is running (a new import
- * would replace it). Returns "started", or why not.
- */
-export async function importFirstDegreeOwnersOnce(coachId: string): Promise<string> {
-  const { data: list } = await supabaseAdmin
-    .from("coach_lead_lists")
-    .select("id")
-    .eq("coach_id", coachId)
-    .eq("name", FIRST_DEGREE_OWNERS_LIST)
-    .limit(1)
-    .maybeSingle();
-  if (list) {
-    // Done once it finished; one replaced by a newer import (BCA's "Import it") starts again into the same list.
-    const { data: last } = await supabaseAdmin
-      .from("sales_nav_import_runs")
-      .select("status")
-      .eq("coach_id", coachId)
-      .eq("save_list_id", list.id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!last || last.status !== "failed") return "already done";
-  }
-  if (!(await ownSalesNavAccount(coachId))) return "no Sales Navigator of their own";
-  const { count: running } = await supabaseAdmin
-    .from("sales_nav_import_runs")
-    .select("id", { count: "exact", head: true })
-    .eq("coach_id", coachId)
-    .in("status", ["pending", "running"]);
-  if (running) return "another import is running: next time";
-  const salesNavUrl = buildSalesNavSearchUrl({
-    titleKeywords: OWNER_TITLES.map((term) => ({ term, mode: "include" as const })),
-    companyKeywords: [],
-    teamSizes: ["1-10", "11-50", "51-200"],
-    degrees: ["1"],
-  });
-  await startSalesNavImport(
-    coachId,
-    { salesNavUrl, name: FIRST_DEGREE_OWNERS_LIST, saveListName: FIRST_DEGREE_OWNERS_LIST, saveListId: list?.id as string | undefined },
-    { allowBca: false }
-  );
-  return "started";
-}
-
 export async function ensureProspectsSetup(
   coachId: string
-): Promise<{ lists: string[]; connectionsAdded: number | null; firstDegree: string }> {
+): Promise<{ lists: string[]; connectionsAdded: number | null }> {
   const lists = await ensureTemplateSmartLists(coachId);
   const connectionsAdded = await importConnectionsOnce(coachId);
-  const firstDegree = await importFirstDegreeOwnersOnce(coachId).catch((err) => `failed: ${err instanceof Error ? err.message : "unknown"}`);
-  return { lists, connectionsAdded, firstDegree };
+  return { lists, connectionsAdded };
 }

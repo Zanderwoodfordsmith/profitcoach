@@ -21,8 +21,11 @@ import {
   composeSupportCopilotUserMessage,
   dedupeSupportThread,
   sanitizeSupportSuggestion,
+  supportNudgeRules,
   type SupportCopilotMessage,
 } from "@/lib/support/supportCopilot";
+import { launchThread } from "@/lib/launch/threads";
+import { followUpFor, type SupportTask } from "@/lib/support/followUps";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type Person = {
@@ -48,6 +51,8 @@ export async function buildSupportReplyPrompt(input: {
   ticketId: string;
   hint: string;
   sendAsId: string;
+  /** A nudge is about the conversation itself, so messages sent to every coach are left out. */
+  skipBroadcasts?: boolean;
 }): Promise<
   | { ok: true; system: string; user: string }
   | { ok: false; status: number; error: string }
@@ -79,7 +84,7 @@ export async function buildSupportReplyPrompt(input: {
     await Promise.all([
       supabaseAdmin
         .from("community_feedback_replies")
-        .select(`created_at, created_by, body, media, author:profiles!created_by (${PERSON_SELECT})`)
+        .select(`created_at, created_by, body, media, broadcast, author:profiles!created_by (${PERSON_SELECT})`)
         .eq("report_id", ticketId)
         .order("created_at", { ascending: true })
         .limit(300),
@@ -118,7 +123,8 @@ export async function buildSupportReplyPrompt(input: {
     console.warn("support reply prompt notes:", notesRes.error.message);
   }
 
-  const thread: SupportCopilotMessage[] = (repliesRes.data ?? []).map((row) => {
+  const threadRows = (repliesRes.data ?? []).filter((row) => !(input.skipBroadcasts && row.broadcast));
+  const thread: SupportCopilotMessage[] = threadRows.map((row) => {
     const author = one(row.author as Person | Person[] | null);
     const isStaff =
       author?.role === "admin" && (row.created_by as string) !== memberId;
@@ -227,17 +233,26 @@ export type DraftedReply = {
 export async function draftSupportReplyWithConfidence(input: {
   ticketId: string;
   sendAsId: string;
+  /** The coach has been quiet this many days: write a nudge instead of an answer. */
+  nudgeDays?: number | null;
 }): Promise<DraftedReply> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) throw new Error("Reply suggestions are not configured.");
 
-  const prompt = await buildSupportReplyPrompt({ ...input, hint: "" });
+  const prompt = await buildSupportReplyPrompt({
+    ticketId: input.ticketId,
+    sendAsId: input.sendAsId,
+    hint: "",
+    skipBroadcasts: Boolean(input.nudgeDays),
+  });
   if (!prompt.ok) throw new Error(prompt.error);
 
   const response = await new Anthropic({ apiKey }).messages.create({
     model: DEFAULT_ANTHROPIC_MODEL,
     max_tokens: 2000,
-    system: `${prompt.system}\n\n${CONFIDENCE_RULES}`,
+    system: [prompt.system, CONFIDENCE_RULES, input.nudgeDays ? supportNudgeRules(input.nudgeDays) : ""]
+      .filter(Boolean)
+      .join("\n\n"),
     messages: [{ role: "user", content: prompt.user }],
     output_config: { format: SUGGESTION_FORMAT },
   });
@@ -301,14 +316,18 @@ type SuggestionRow = {
 /** A draft stuck this long (a crash, a timeout) can be tried again. */
 const RETRY_AFTER_MS = 5 * 60 * 1000;
 
-/** The message this ticket's draft should answer, or null if it needs none. */
+/**
+ * The message this ticket's draft is for, or null if it needs none: the coach's
+ * message to answer, or BCA's own once the coach has been quiet long enough to nudge.
+ */
 async function targetFor(ticketId: string): Promise<{
   basedOnAt: string;
   sendAsId: string;
+  nudgeDays: number | null;
 } | null> {
   const { data: ticket, error } = await supabaseAdmin
     .from("community_feedback_reports")
-    .select("status, source, created_at, created_by, assigned_to")
+    .select("status, source, created_at, created_by, created_by_admin, opening_broadcast, assigned_to, whatsapp_admin_id, topic")
     .eq("id", ticketId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -319,6 +338,7 @@ async function targetFor(ticketId: string): Promise<{
       .from("community_feedback_replies")
       .select("created_at, created_by, author:profiles!created_by (role)")
       .eq("report_id", ticketId)
+      .eq("broadcast", false) // a broadcast doesn't answer the coach
       .order("created_at", { ascending: true })
       .limit(300),
     ticket.created_by
@@ -333,26 +353,74 @@ async function targetFor(ticketId: string): Promise<{
   // BCA's own notes to itself (Zander's feature requests) don't need answering.
   if (owner.data?.role === "admin") return null;
 
-  const basedOnAt = suggestionTargetAt({
+  const messages = (replies.data ?? []).map((row) => ({
+    created_at: row.created_at as string,
+    created_by: row.created_by as string | null,
+    author_role:
+      one(row.author as { role: string | null } | { role: string | null }[] | null)?.role ?? null,
+  }));
+  const answerAt = suggestionTargetAt({
     ticket: {
       status: ticket.status as string,
       source: ticket.source as string | null,
       created_at: ticket.created_at as string,
       created_by: ticket.created_by as string | null,
     },
-    replies: (replies.data ?? []).map((row) => ({
-      created_at: row.created_at as string,
-      created_by: row.created_by as string | null,
-      author_role:
-        one(row.author as { role: string | null } | { role: string | null }[] | null)
-          ?.role ?? null,
-    })),
+    replies: messages,
   });
+  // Opened by BCA with nothing back yet: that first message isn't a question to answer.
+  const openedByBca = ticket.source === "admin_created" || Boolean(ticket.created_by_admin);
+  const answer = messages.length === 0 && openedByBca ? null : answerAt;
+  const nudge = answer ? null : await nudgeFor(ticketId, ticket, messages, openedByBca);
+  const basedOnAt = answer ?? nudge?.basedOnAt;
   if (!basedOnAt) return null;
   return {
     basedOnAt,
-    sendAsId: (ticket.assigned_to as string | null) ?? DEFAULT_SUPPORT_ASSIGNEE_ID,
+    nudgeDays: nudge?.days ?? null,
+    // A WhatsApp chat is answered by whoever's phone it's on.
+    sendAsId:
+      (ticket.whatsapp_admin_id as string | null) ??
+      (ticket.assigned_to as string | null) ??
+      DEFAULT_SUPPORT_ASSIGNEE_ID,
   };
+}
+
+/** BCA wrote last and the coach has gone quiet: the same five-day rule as the inbox's Follow up today. */
+async function nudgeFor(
+  ticketId: string,
+  ticket: Record<string, unknown>,
+  messages: Array<{ created_at: string; created_by: string | null; author_role: string | null }>,
+  openedByBca: boolean
+): Promise<{ basedOnAt: string; days: number } | null> {
+  // Launch threads are pinned channels, not conversations to chase.
+  if ((ticket.status !== "waiting_reply" && ticket.status !== "open") || launchThread(ticket.topic as string | null)) return null;
+  const bcaSinceCoach: string[] = [];
+  let coachWrote = false;
+  for (const m of [...messages].reverse()) {
+    if (m.author_role !== "admin" || m.created_by === ticket.created_by) {
+      coachWrote = true;
+      break;
+    }
+    bcaSinceCoach.push(m.created_at);
+  }
+  if (!coachWrote && openedByBca && !ticket.opening_broadcast) bcaSinceCoach.push(ticket.created_at as string);
+  const basedOnAt = bcaSinceCoach[0];
+  if (!basedOnAt) return null;
+
+  const { data: tasks, error } = await supabaseAdmin
+    .from("support_tasks")
+    .select("id, report_id, body, due_on")
+    .eq("report_id", ticketId)
+    .eq("state", "added")
+    .is("done_at", null);
+  if (error) throw new Error(error.message);
+  const followUp = followUpFor({
+    tasks: (tasks ?? []) as SupportTask[],
+    waitingOnCoach: true,
+    lastActivityAt: basedOnAt,
+    bcaSinceCoach,
+  });
+  return followUp?.kind === "quiet" && followUp.nudge ? { basedOnAt, days: followUp.days } : null;
 }
 
 function toSuggestion(row: SuggestionRow): SupportReplySuggestion | null {
@@ -420,6 +488,7 @@ export async function ensureSupportReplySuggestion(
     const draft = await draftSupportReplyWithConfidence({
       ticketId,
       sendAsId: target.sendAsId,
+      nudgeDays: target.nudgeDays,
     });
     const { data: saved, error: saveError } = await supabaseAdmin
       .from("support_reply_suggestions")
@@ -506,7 +575,10 @@ const BACKGROUND_WINDOW_MS = 48 * 60 * 60 * 1000;
 /** Each draft takes a while; this keeps one run inside the time limit. */
 const BACKGROUND_BATCH = 4;
 
-/** For the cron: draft for chats waiting on BCA, a few at a time. */
+/** Coaches go quiet by the day, so the every-minute cron only looks for nudges this often. */
+const NUDGE_CHECK_EVERY_MINUTES = 30;
+
+/** For the cron: draft for chats waiting on BCA, and nudges for quiet coaches, a few at a time. */
 export async function draftDueSupportReplies(): Promise<{
   checked: number;
   drafted: number;
@@ -522,6 +594,17 @@ export async function draftDueSupportReplies(): Promise<{
   if (error) throw new Error(error.message);
 
   const ids = (tickets ?? []).map((t) => t.id as string);
+  if (new Date().getUTCMinutes() % NUDGE_CHECK_EVERY_MINUTES === 0) {
+    const { data: waiting, error: waitingError } = await supabaseAdmin
+      .from("community_feedback_reports")
+      .select("id")
+      .in("status", ["waiting_reply", "open"])
+      .lt("updated_at", since)
+      .order("updated_at", { ascending: false })
+      .limit(40);
+    if (waitingError) throw new Error(waitingError.message);
+    ids.push(...(waiting ?? []).map((t) => t.id as string));
+  }
   const { data: alreadyDone, error: doneError } = await supabaseAdmin
     .from("support_reply_suggestions")
     .select("report_id, based_on_at")

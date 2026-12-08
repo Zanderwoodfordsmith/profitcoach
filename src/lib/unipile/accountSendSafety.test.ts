@@ -14,6 +14,7 @@ import {
   warmupMultiplier,
   warmupWeekIndex,
   weekdayWeightsForRules,
+  weeklyTargetForSsi,
   weekJitterPct,
 } from "@/lib/unipile/accountSendSafety";
 import { DEFAULT_CAMPAIGN_SEND_RULES } from "@/lib/unipile/campaignSendWindow";
@@ -26,6 +27,13 @@ describe("accountSendSafety", () => {
     assert.equal(recommendedWeeklyInvites(90), 200);
   });
 
+  it("moves the weekly target with SSI, but not a number the coach picked", () => {
+    assert.equal(weeklyTargetForSsi(100, 70), 200);
+    assert.equal(weeklyTargetForSsi(200, 69), 100);
+    assert.equal(weeklyTargetForSsi(100, 56), 100);
+    assert.equal(weeklyTargetForSsi(98, 71), 98);
+  });
+
   it("clamps weekly target", () => {
     assert.equal(clampWeeklyInviteTarget(10), 20);
     assert.equal(clampWeeklyInviteTarget(250), 200);
@@ -33,11 +41,10 @@ describe("accountSendSafety", () => {
   });
 
   it("applies warm-up weeks", () => {
-    assert.equal(warmupMultiplier(1, null), 0.2);
-    assert.equal(warmupMultiplier(1, 50), 0.3);
-    assert.equal(warmupMultiplier(2, 50), 0.6);
-    assert.equal(warmupMultiplier(3, 50), 0.9);
-    assert.equal(warmupMultiplier(4, 50), 1);
+    assert.equal(warmupMultiplier(1), 0.3);
+    assert.equal(warmupMultiplier(2), 0.6);
+    assert.equal(warmupMultiplier(3), 0.9);
+    assert.equal(warmupMultiplier(4), 1);
   });
 
   it("computes effective weekly cap with warm-up", () => {

@@ -31,7 +31,7 @@ export const TRIBE_LIBRARY_SEED: CampaignLibrarySeed = {
   description:
     "For one group that recognises itself: a place, a role or a moment (women founders, Midlands MDs, founders raising money). Short invite note with no link, their problem in their words, one proof, a no-pressure offer. Fill every [bracket] before launch.",
   status: "published",
-  settings: { daily_invite_limit: 9, stop_on_reply: true },
+  settings: { stop_on_reply: true },
   steps: spaced([
     inviteStep(INVITE),
     waitStep(24),

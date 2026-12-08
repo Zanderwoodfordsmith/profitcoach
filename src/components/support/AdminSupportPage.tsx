@@ -1,31 +1,26 @@
 "use client";
 
 import {
-  ArrowDownAZ,
   ArrowLeft,
-  ArrowUpDown,
   BadgeCheck,
   Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
   ClipboardList,
-  Clock,
   ExternalLink,
   Link2,
   ListFilter,
   Mail,
+  MessagesSquare,
   Phone,
   Plus,
   Search,
   Trash2,
   TriangleAlert,
-  UserPlus,
   UserRound,
   Users,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -36,7 +31,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import {
   DashboardPageSection,
@@ -50,7 +44,6 @@ import {
 import { AdminTicketReplies } from "@/components/support/AdminTicketReplies";
 import { JobStatusChip, JobStatusCircle } from "@/components/jobs/jobParts";
 import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock } from "@/components/support/AdminSupportDock";
-import { EditableTicketTitle } from "@/components/support/EditableTicketTitle";
 import type { SupportThreadLayout } from "@/components/support/SupportChatBubbles";
 import { useMatchesBreakpoint } from "@/hooks/useBreakpoint";
 import { useScreenRecorder } from "@/contexts/ScreenRecorderContext";
@@ -66,11 +59,15 @@ import {
   SupportCreateTicketComposer,
   type SupportCreateTicketResult,
 } from "@/components/support/SupportCreateTicketComposer";
+import { followUpFor, type SupportFollowUp, type SupportTask } from "@/lib/support/followUps";
+import { loadOpenSupportTasks } from "@/lib/support/tasks";
 import { SupportMailboxConnect } from "@/components/support/SupportMailboxConnect";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { SupportWhatsAppConnect } from "@/components/support/SupportWhatsAppConnect";
 import {
   DEFAULT_SUPPORT_ASSIGNEE_ID,
   isSupportAssignable,
+  isSupportMessageSender,
   type SupportAssignee,
   type SupportAssigneeFilter,
   type SupportStatusFilter,
@@ -84,32 +81,8 @@ import {
 import { supportNotifyDefaultOn } from "@/lib/support/notifyDefaults";
 import {
   LAUNCH_PHASES,
-  LAUNCH_THREADS,
   launchThread,
-  type LaunchThread,
 } from "@/lib/launch/threads";
-import {
-  BlueprintCommentsBlock,
-  ChannelCard,
-  ChannelGroupLabel,
-  JobBrief,
-  JobChecklist,
-  JobCircle,
-  MessageStatusCircle,
-  ThreadActivityInline,
-  ThreadWelcome,
-  threadRowClass,
-  useBlueprintComments,
-  useBlueprintPageChats,
-  useChannelActivity,
-  useLaunchProgress,
-  withBlueprintActivity,
-} from "@/components/messages/channelParts";
-import { adminSectionHref } from "@/lib/practiceKnowledge/blueprintGrid";
-import { BLUEPRINT_GROUPS, type BlueprintLink } from "@/lib/practiceKnowledge/blueprint";
-import { ChannelPageChat } from "@/components/messages/ChannelPageChat";
-import { PageIcon } from "@/components/practice/pageIcons";
-import type { LaunchProgress } from "@/lib/launch/progress";
 import {
   SUPPORT_SOURCE_LABELS,
   SUPPORT_STATUS_ADMIN_LABELS,
@@ -122,7 +95,6 @@ import {
   formatSupportTicketId,
   normalizeSupportTicketType,
   supportTicketScore,
-  type SupportReply,
   type SupportTicket,
   type SupportTicketAuthor,
   type SupportTicketSource,
@@ -133,7 +105,6 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { isSupabaseAbortError } from "@/lib/supabaseErrorMessage";
 import { getSessionUser } from "@/lib/supabaseAccessToken";
 import { buttonClass } from "@/components/ui/Button";
-import { badgeClass } from "@/components/ui/Badge";
 import { fieldClass } from "@/components/ui/Field";
 import { HelpCentre } from "@/components/support/HelpCentre";
 import { SupportDashboard } from "@/components/support/SupportDashboard";
@@ -163,6 +134,12 @@ type AdminTicketRow = {
   created_by_admin?: string | null;
   opening_seen_at?: string | null;
   opening_seen_reaction?: string | null;
+  /** WhatsApp chats: whose phone it's on. */
+  whatsapp_admin_id?: string | null;
+  /** The first message was a broadcast to lots of coaches. */
+  opening_broadcast?: boolean;
+  /** A task is due, or the coach has gone quiet: the chat goes to the top. */
+  followUp?: SupportFollowUp | null;
   /**
    * BCA has nothing to answer (5 Nov): it ticked the coach's last message
    * "Seen", or BCA wrote the chat's first message and nothing has come since.
@@ -183,7 +160,7 @@ type AdminTicketRow = {
   lastMessage: { firstName: string; body: string } | null;
   /** Replies on the thread; null for resolved tickets (not loaded). */
   replyCount: number | null;
-  /** Pinned launch thread key (Channels), null for a one-off message. */
+  /** Pinned launch thread key, null for a one-off message. */
   topic: string | null;
 };
 
@@ -196,34 +173,7 @@ type CoachOption = {
   access_removed_at?: string | null;
 };
 
-/** Join date and whether they're a current member, for the channel list. */
-type CoachMembership = { joinedAt: string | null; current: boolean };
-
-type ChannelSort = "latest" | "az" | "joined";
-
-const CHANNEL_SORT_OPTIONS: { id: ChannelSort; label: string; hint: string; icon: LucideIcon }[] = [
-  { id: "latest", label: "Latest", hint: "Waiting on us first, then latest message", icon: Clock },
-  { id: "az", label: "A to Z", hint: "By name", icon: ArrowDownAZ },
-  { id: "joined", label: "Newest", hint: "Newest coaches first, by join date", icon: UserPlus },
-];
-
-const CHANNEL_SORT_STORAGE_KEY = "admin-support-channel-sort";
-
-type GroupMode = "tickets" | "people" | "channels";
-
-/** A coach's channel: every ticket they have, like a Slack channel per person. */
-type ChannelGroup = {
-  key: string;
-  label: string;
-  profileId: string | null;
-  avatarUrl: string | null;
-  /** Newest first (the feed shows them oldest first, like a chat). */
-  tickets: AdminTicketRow[];
-  needsReply: number;
-  /** Latest activity; null for a coach who hasn't written yet. */
-  latestAt: string | null;
-  joinedAt: string | null;
-};
+type GroupMode = "tickets" | "people";
 
 type PersonGroup = {
   key: string;
@@ -236,10 +186,10 @@ type PersonGroup = {
   latestAt: string;
 };
 
-const ASSIGNEE_FILTERS: { id: SupportAssigneeFilter; label: string }[] = [
-  { id: "anyone", label: "Anyone" },
-  { id: "zander", label: "Zander" },
+/** The faces in the inbox's top row: click one for their tickets, again for everyone's. */
+const ASSIGNEE_FILTERS: { id: Exclude<SupportAssigneeFilter, "anyone">; label: string }[] = [
   { id: "pam", label: "Pam" },
+  { id: "zander", label: "Zander" },
 ];
 
 /** The status filter; each single status shows its job circle and colour. */
@@ -257,14 +207,6 @@ const STATUS_FILTER_OPTIONS: {
   { id: "all", label: "All statuses" },
 ];
 
-function queueSegmentClass(active: boolean) {
-  return `flex-1 whitespace-nowrap rounded-md px-1.5 py-1.5 text-xs font-semibold transition-colors ${
-    active
-      ? "bg-sky-700 text-white shadow-sm"
-      : "text-slate-500 hover:bg-white hover:text-slate-800"
-  }`;
-}
-
 function normalizeProfile(
   row: SupportAssignee | SupportAssignee[] | null
 ): SupportAssignee | null {
@@ -277,8 +219,9 @@ function assigneePickerOptions(
   assignees: SupportAssignee[],
   current: SupportAssignee | null | undefined
 ): SupportAssignee[] {
-  if (!current || assignees.some((a) => a.id === current.id)) return assignees;
-  return [current, ...assignees];
+  const options = assignees.filter(isSupportAssignable);
+  if (!current || options.some((a) => a.id === current.id)) return options;
+  return [current, ...options];
 }
 
 function assigneeShortName(assignee: SupportAssignee): string {
@@ -294,6 +237,27 @@ function ticketAuthorLabel(row: AdminTicketRow): string {
   if (row.submitter_name?.trim()) return row.submitter_name.trim();
   if (row.contact_email?.trim()) return row.contact_email.trim();
   return "Unknown";
+}
+
+/** WhatsApp chats all start out named "WhatsApp": show the coach's name instead, unless someone renamed it. */
+function ticketTitle(row: AdminTicketRow): string {
+  const title = row.title?.trim() ?? "";
+  return row.source === "whatsapp" && (!title || /^WhatsApp( with \S+)?$/.test(title)) ? ticketAuthorLabel(row) : title;
+}
+
+/** The WhatsApp icon, then the face of whoever's phone the chat is on. */
+function WhatsAppPhoneMark({ owner }: { owner: SupportAssignee | null }) {
+  const label = owner ? `On WhatsApp with ${assigneeShortName(owner)}` : "WhatsApp";
+  return (
+    <span title={label} className="flex shrink-0 items-center gap-1">
+      <WhatsAppIcon className="h-3.5 w-3.5 text-[#25d366]" />
+      {owner?.avatar_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={owner.avatar_url} alt="" referrerPolicy="no-referrer" className="h-[1.125rem] w-[1.125rem] rounded-full object-cover" />
+      ) : null}
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 function firstToken(value: string): string {
@@ -442,14 +406,24 @@ function inboxAgeBand(iso: string, now = new Date()): string {
   return "Older";
 }
 
+const FOLLOW_UP_BAND = "Follow up today";
 const WAITING_ON_REPLY_BAND = "Needs coach";
 const IN_PROGRESS_BAND = "In progress";
+const DONE_BAND = "Done";
 
-/** Open list order: needs our reply (by age), then In progress, then Needs coach. */
+const FOLLOW_UP_RANK = 1.5;
+
+/**
+ * Open list order: needs our reply (by age), In progress, Follow up today, Needs coach, then Done (only inside
+ * one coach). Follow up only lifts chats out of Needs coach or Done: a coach waiting on us keeps their place.
+ */
 function openListRank(
-  row: Pick<AdminTicketRow, "status" | "lastUnrepliedMemberAt" | "lastActivityAt" | "reopened_at" | "nothingToAnswer">
+  row: Pick<AdminTicketRow, "status" | "lastUnrepliedMemberAt" | "lastActivityAt" | "reopened_at" | "nothingToAnswer" | "followUp">
 ): number {
-  if (!ticketNeedsStaffReply(row)) return 2;
+  if (!ticketNeedsStaffReply(row)) {
+    if (row.followUp) return FOLLOW_UP_RANK;
+    return row.status === "resolved" ? 3 : 2;
+  }
   return row.status === "in_progress" ? 1 : 0;
 }
 
@@ -484,12 +458,14 @@ function shownTicketStatus(
 function inboxListBand(
   row: Pick<
     AdminTicketRow,
-    "status" | "created_at" | "lastUnrepliedMemberAt" | "lastActivityAt" | "reopened_at" | "nothingToAnswer"
+    "status" | "created_at" | "lastUnrepliedMemberAt" | "lastActivityAt" | "reopened_at" | "nothingToAnswer" | "followUp"
   >,
   statusFilter: SupportStatusFilter
 ): string {
   if (statusFilter === "open") {
     const rank = openListRank(row);
+    if (rank === FOLLOW_UP_RANK) return FOLLOW_UP_BAND;
+    if (rank === 3) return DONE_BAND;
     if (rank === 2) return WAITING_ON_REPLY_BAND;
     if (rank === 1) return IN_PROGRESS_BAND;
   }
@@ -506,6 +482,7 @@ function personListBand(
 ): string {
   if (statusFilter === "open") {
     const rank = Math.min(...group.tickets.map(openListRank));
+    if (rank === FOLLOW_UP_RANK) return FOLLOW_UP_BAND;
     if (rank === 2) return WAITING_ON_REPLY_BAND;
     if (rank === 1) return IN_PROGRESS_BAND;
   }
@@ -603,6 +580,7 @@ async function loadTicketReplyActivity(
       `
       )
       .in("report_id", chunk)
+      .eq("broadcast", false) // a broadcast is never the chat's latest message
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -630,7 +608,7 @@ async function loadTicketReplyActivity(
   return byTicket;
 }
 
-/** Foldable status group in the Open list: In progress (light blue) or Needs coach (grey). */
+/** Foldable status group in the Open list: In progress (light blue), Needs coach or Done (grey). */
 function StatusSectionHeader({
   band,
   count,
@@ -658,7 +636,7 @@ function StatusSectionHeader({
         }`}
       >
         <JobStatusCircle
-          status={inProgress ? "in_progress" : "needs_you"}
+          status={inProgress ? "in_progress" : band === DONE_BAND ? "done" : "needs_you"}
           audience="admin"
           className="h-3 w-3 shrink-0"
         />
@@ -714,37 +692,23 @@ export function AdminSupportPage() {
     useState<SupportAssigneeFilter>("anyone");
   const [statusFilter, setStatusFilter] =
     useState<SupportStatusFilter>("open");
-  // ?channel=<coach id>[&thread=<key>]: open straight onto a coach's channel (from the launch board).
-  const linkedChannel = searchParams.get("channel");
-  const linkedThread = searchParams.get("thread");
-  const [groupMode, setGroupMode] = useState<GroupMode>(linkedChannel ? "channels" : "tickets");
+  const [groupMode, setGroupMode] = useState<GroupMode>("tickets");
   const desktop = useMatchesBreakpoint("lg");
   const dock = useAdminSupportDock();
-  // V2 (picked 11 Nov) on wide screens, for tickets. Phones and Channels keep the stacked layout.
-  const v2 = desktop === true && groupMode !== "channels" && Boolean(dock);
-  const [coachMembership, setCoachMembership] = useState<
-    Record<string, CoachMembership>
-  >({});
-  const [channelSort, setChannelSort] = useState<ChannelSort>("latest");
-  useEffect(() => {
-    const saved = window.localStorage.getItem(CHANNEL_SORT_STORAGE_KEY);
-    if (saved === "latest" || saved === "az" || saved === "joined") setChannelSort(saved);
-  }, []);
+  // V2 (picked 11 Nov) on wide screens. Phones keep the stacked layout.
+  const v2 = desktop === true && Boolean(dock);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedChannelKey, setSelectedChannelKey] = useState<string | null>(
-    null
-  );
-  /** A pinned thread with nothing in it yet, opened in Channels. */
-  const [pendingThreadKey, setPendingThreadKey] = useState<string | null>(null);
-  /** A Blueprint page chat opened from the channel (job 26): the chat itself lives on the page. */
-  const [pageChatSlug, setPageChatSlug] = useState<string | null>(null);
-  const createdPinnedIdRef = useRef<string | null>(null);
-  // Phones show one pane at a time in Channels: the coach list, or their channel.
-  const [phoneChannelOpen, setPhoneChannelOpen] = useState(false);
   const [selectedPersonKey, setSelectedPersonKey] = useState<string | null>(
     null
   );
   const [searchQuery, setSearchQuery] = useState("");
+  /** The list and filters to go back to when leaving a coach. */
+  const coachReturnRef = useRef<{
+    groupMode: GroupMode;
+    statusFilter: SupportStatusFilter;
+    assigneeFilter: SupportAssigneeFilter;
+    searchQuery: string;
+  } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
@@ -756,6 +720,7 @@ export function AdminSupportPage() {
   );
   const [waitingSectionOpen, setWaitingSectionOpen] = useState(true);
   const [inProgressSectionOpen, setInProgressSectionOpen] = useState(true);
+  const [doneSectionOpen, setDoneSectionOpen] = useState(true);
   /** report_id → user ids @mentioned in any internal note */
   const [mentionsByTicket, setMentionsByTicket] = useState<
     Record<string, string[]>
@@ -784,47 +749,19 @@ export function AdminSupportPage() {
       .order("first_name", { ascending: true });
 
     const admins = (adminProfiles ?? []) as SupportAssignee[];
-    setAssignees(admins.filter(isSupportAssignable));
+    setAssignees(admins.filter(isSupportMessageSender));
     const pam = admins.find(
       (a) => (a.first_name ?? "").toLowerCase() === "pam"
     );
     setPamAssigneeId(pam?.id ?? null);
 
-    const [{ data: coachProfiles }, { data: coachRows }] = await Promise.all([
-      supabaseClient
-        .from("profiles")
-        .select("id, full_name, first_name, last_name, role, access_removed_at")
-        .in("role", ["coach", "admin"])
-        .order("full_name", { ascending: true })
-        .limit(500),
-      supabaseClient
-        .from("coaches")
-        .select("id, membership_status, record_kind, created_at")
-        .limit(1000),
-    ]);
+    const { data: coachProfiles } = await supabaseClient
+      .from("profiles")
+      .select("id, full_name, first_name, last_name, role, access_removed_at")
+      .in("role", ["coach", "admin"])
+      .order("full_name", { ascending: true })
+      .limit(500);
     setCoaches((coachProfiles ?? []) as CoachOption[]);
-    // Real join dates (first payment etc.) come from the server; created_at is the import date.
-    const {
-      data: { session },
-    } = await supabaseClient.auth.getSession();
-    const joinedRes = session?.access_token
-      ? await fetch("/api/admin/support/coach-joined", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        }).catch(() => null)
-      : null;
-    const joined = ((await joinedRes?.json().catch(() => null)) as {
-      joined?: Record<string, string>;
-    } | null)?.joined ?? {};
-    const membership: Record<string, CoachMembership> = {};
-    for (const row of coachRows ?? []) {
-      membership[row.id] = {
-        joinedAt: joined[row.id] ?? row.created_at ?? null,
-        current:
-          ["active", "past_due", "trialing"].includes(row.membership_status ?? "") &&
-          row.record_kind !== "historical",
-      };
-    }
-    setCoachMembership(membership);
   }, []);
 
   const loadAttention = useCallback(async () => {
@@ -886,6 +823,8 @@ export function AdminSupportPage() {
           created_by_admin,
           opening_seen_at,
           opening_seen_reaction,
+          whatsapp_admin_id,
+          opening_broadcast,
           author:profiles!created_by ( id, full_name, first_name, last_name, avatar_url, role, phone ),
           opener:profiles!created_by_admin ( id, full_name, first_name, last_name, avatar_url, role ),
           assignee:profiles!assigned_to ( id, full_name, first_name, last_name, avatar_url, role )
@@ -934,8 +873,16 @@ export function AdminSupportPage() {
       member_notify_email: row.member_notify_email !== false,
     }));
 
+    const tasksByTicket = new Map<string, SupportTask[]>();
+    const openTasks = await loadOpenSupportTasks().catch((err) => {
+      console.warn("support tasks:", err);
+      return [] as SupportTask[];
+    });
+    for (const task of openTasks) {
+      tasksByTicket.set(task.report_id, [...(tasksByTicket.get(task.report_id) ?? []), task]);
+    }
     const openIds = mappedBase
-      .filter((row) => row.status !== "resolved")
+      .filter((row) => row.status !== "resolved" || tasksByTicket.has(row.id))
       .map((row) => row.id);
     const replyLists = await loadTicketReplyActivity(openIds);
     if (generation !== loadGenerationRef.current) return;
@@ -946,7 +893,7 @@ export function AdminSupportPage() {
         replyLists.get(row.id) ?? []
       );
       const latest = replyLists.get(row.id)?.[0];
-      return {
+      const next: AdminTicketRow = {
         ...row,
         nothingToAnswer: latest
           ? !latest.staff && latest.seen
@@ -957,6 +904,18 @@ export function AdminSupportPage() {
         replyCount:
           row.status === "resolved" ? null : (replyLists.get(row.id)?.length ?? 0),
       };
+      const list = replyLists.get(row.id) ?? [];
+      const lastCoachIndex = list.findIndex((r) => !r.staff);
+      next.followUp = followUpFor({
+        tasks: tasksByTicket.get(row.id) ?? [],
+        waitingOnCoach: shownTicketStatus(next) === "waiting_reply" && !launchThread(row.topic),
+        lastActivityAt: next.lastActivityAt,
+        bcaSinceCoach: [
+          ...(lastCoachIndex < 0 ? list : list.slice(0, lastCoachIndex)).map((r) => r.created_at),
+          ...(lastCoachIndex < 0 && supportChatOpenedByBca(row) && !row.opening_broadcast ? [row.created_at] : []),
+        ],
+      });
+      return next;
     });
 
     setRows(mapped);
@@ -991,6 +950,7 @@ export function AdminSupportPage() {
         { event: "INSERT", schema: "public", table: "community_feedback_replies" },
         refresh
       )
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_tasks" }, refresh)
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         // On a reconnect (e.g. after the laptop sleeps), catch up on what we missed.
@@ -1026,29 +986,39 @@ export function AdminSupportPage() {
     });
   }, [selectedId]);
 
+  /** Inside one coach (By coach, or All chats on a ticket): every filter stays within them, and Done shows at the bottom. */
+  const inCoach = groupMode === "people" && selectedPersonKey !== null;
+  const listStatus: SupportStatusFilter = inCoach && statusFilter === "all" ? "open" : statusFilter;
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const next = rows.filter((row) => {
+      if (inCoach && ticketPersonKey(row) !== selectedPersonKey) return false;
       const mentioned = mentionsByTicket[row.id] ?? [];
+      // Every WhatsApp chat starts assigned to Zander, so until someone reassigns it, it's whoever's phone it's on.
+      const ownerId =
+        row.assigned_to === DEFAULT_SUPPORT_ASSIGNEE_ID && row.whatsapp_admin_id
+          ? row.whatsapp_admin_id
+          : row.assigned_to;
 
       if (assigneeFilter === "zander") {
         const forZander =
-          row.assigned_to === DEFAULT_SUPPORT_ASSIGNEE_ID ||
+          ownerId === DEFAULT_SUPPORT_ASSIGNEE_ID ||
           mentioned.includes(DEFAULT_SUPPORT_ASSIGNEE_ID);
         if (!forZander) return false;
       } else if (assigneeFilter === "pam") {
         if (pamAssigneeId == null) return false;
         const forPam =
-          row.assigned_to === pamAssigneeId ||
+          ownerId === pamAssigneeId ||
           mentioned.includes(pamAssigneeId);
         if (!forPam) return false;
       }
 
-      if (statusFilter === "open" && row.status === "resolved") return false;
-      if (statusFilter !== "open" && statusFilter !== "all") {
+      if (listStatus === "open" && row.status === "resolved" && !row.followUp && !inCoach) return false;
+      if (listStatus !== "open" && listStatus !== "all") {
         // As the row shows it: BCA to do with our reply last reads as Needs coach.
         const shown = shownTicketStatus(row);
-        if ((statusFilter === "bca_todo" ? "open" : statusFilter) !== shown) return false;
+        if ((listStatus === "bca_todo" ? "open" : listStatus) !== shown) return false;
       }
 
       if (!q) return true;
@@ -1069,14 +1039,14 @@ export function AdminSupportPage() {
       return hay.includes(q);
     });
 
-    if (statusFilter !== "open") return next;
+    if (listStatus !== "open") return next;
 
     return [...next].sort((a, b) => {
       const aRank = openListRank(a);
       const bRank = openListRank(b);
       if (aRank !== bRank) return aRank - bRank;
-      const aWaiting = aRank === 2;
-      const bWaiting = bRank === 2;
+      const aWaiting = aRank >= FOLLOW_UP_RANK;
+      const bWaiting = bRank >= FOLLOW_UP_RANK;
       const aAt = aWaiting
         ? a.lastActivityAt || a.created_at
         : a.lastUnrepliedMemberAt || a.created_at;
@@ -1089,10 +1059,12 @@ export function AdminSupportPage() {
   }, [
     rows,
     assigneeFilter,
-    statusFilter,
+    listStatus,
     pamAssigneeId,
     searchQuery,
     mentionsByTicket,
+    inCoach,
+    selectedPersonKey,
   ]);
 
   const personGroups = useMemo((): PersonGroup[] => {
@@ -1100,7 +1072,7 @@ export function AdminSupportPage() {
     for (const row of filteredRows) {
       const key = ticketPersonKey(row);
       const sortAt =
-        statusFilter === "open"
+        listStatus === "open"
           ? ticketNeedsStaffReply(row)
             ? row.lastUnrepliedMemberAt || row.created_at
             : row.lastActivityAt || row.created_at
@@ -1129,199 +1101,70 @@ export function AdminSupportPage() {
       }
     }
     return Array.from(map.values()).sort((a, b) => {
-      if (statusFilter === "open") {
+      if (listStatus === "open") {
         const aRank = Math.min(...a.tickets.map(openListRank));
         const bRank = Math.min(...b.tickets.map(openListRank));
         if (aRank !== bRank) return aRank - bRank;
       }
       return a.latestAt < b.latestAt ? 1 : -1;
     });
-  }, [filteredRows, statusFilter]);
-
-  // Channels ignore the status and category filters: a channel is the whole history.
-  // Current members who haven't written yet get an empty channel too.
-  const channelGroups = useMemo((): ChannelGroup[] => {
-    const q = searchQuery.trim().toLowerCase();
-    const map = new Map<string, ChannelGroup>();
-    for (const row of rows) {
-      const key = ticketPersonKey(row);
-      const at = row.lastActivityAt || row.created_at;
-      const needs = row.status !== "resolved" && ticketNeedsStaffReply(row);
-      const existing = map.get(key);
-      if (existing) {
-        existing.tickets.push(row);
-        if (needs) existing.needsReply += 1;
-        if (!existing.latestAt || at > existing.latestAt) existing.latestAt = at;
-        if (!existing.avatarUrl) existing.avatarUrl = ticketAuthorAvatarUrl(row);
-      } else {
-        map.set(key, {
-          key,
-          label: ticketAuthorLabel(row),
-          profileId: row.created_by,
-          avatarUrl: ticketAuthorAvatarUrl(row),
-          tickets: [row],
-          needsReply: needs ? 1 : 0,
-          latestAt: at,
-          joinedAt: row.created_by ? coachMembership[row.created_by]?.joinedAt ?? null : null,
-        });
-      }
-    }
-    for (const coach of coaches) {
-      const key = `profile:${coach.id}`;
-      if (map.has(key) || coach.role !== "coach" || coach.access_removed_at) continue;
-      if (!coachMembership[coach.id]?.current) continue;
-      map.set(key, {
-        key,
-        label:
-          coach.full_name?.trim() ||
-          [coach.first_name, coach.last_name].filter(Boolean).join(" ").trim() ||
-          "Coach",
-        profileId: coach.id,
-        avatarUrl: null,
-        tickets: [],
-        needsReply: 0,
-        latestAt: null,
-        joinedAt: coachMembership[coach.id]?.joinedAt ?? null,
-      });
-    }
-    const byName = (a: ChannelGroup, b: ChannelGroup) =>
-      a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
-    const newestFirst = (a: string | null, b: string | null) =>
-      a === b ? 0 : !a ? 1 : !b ? -1 : a < b ? 1 : -1;
-    return Array.from(map.values())
-      .filter((group) => !q || group.label.toLowerCase().includes(q))
-      .sort((a, b) => {
-        if (channelSort === "az") return byName(a, b);
-        if (channelSort === "joined") return newestFirst(a.joinedAt, b.joinedAt) || byName(a, b);
-        // Latest: anyone waiting on us first, then the most recent conversation.
-        if ((a.needsReply > 0) !== (b.needsReply > 0)) return a.needsReply > 0 ? -1 : 1;
-        return newestFirst(a.latestAt, b.latestAt) || byName(a, b);
-      });
-  }, [rows, coaches, coachMembership, searchQuery, channelSort]);
-
-  const selectedChannel =
-    channelGroups.find((g) => g.key === selectedChannelKey) ?? null;
-
-  const linkHandledRef = useRef(false);
-  useEffect(() => {
-    if (!linkedChannel || linkHandledRef.current || loading) return;
-    const key = `profile:${linkedChannel}`;
-    if (!channelGroups.some((g) => g.key === key)) return;
-    linkHandledRef.current = true;
-    setSelectedChannelKey(key);
-    setPhoneChannelOpen(true);
-    if (!launchThread(linkedThread)) return;
-    // Jobs done on a Blueprint page talk in that page's chat.
-    const linkedPage = launchThread(linkedThread)?.blueprintPage;
-    if (linkedPage) {
-      setPageChatSlug(linkedPage);
-      return;
-    }
-    const row = rows.find((r) => r.created_by === linkedChannel && r.topic === linkedThread);
-    if (row) setSelectedId(row.id);
-    else setPendingThreadKey(linkedThread);
-  }, [linkedChannel, linkedThread, loading, channelGroups, rows]);
+  }, [filteredRows, listStatus]);
 
   // ?ticket=<id>: open that ticket (links from the Dashboard tab).
   const linkedTicket = searchParams.get("ticket");
   const openedLinkedTicketRef = useRef<string | null>(null);
+  // The list still has the old filters when the link picks its ticket: don't pick another one over it.
+  const justLinkedRef = useRef(false);
   useEffect(() => {
     if (!linkedTicket || loading || openedLinkedTicketRef.current === linkedTicket) return;
     const row = rows.find((r) => r.id === linkedTicket);
     if (!row) return;
     openedLinkedTicketRef.current = linkedTicket;
+    justLinkedRef.current = true;
     setGroupMode("tickets");
+    setSelectedPersonKey(null);
     setAssigneeFilter("anyone");
     setStatusFilter(row.status === "resolved" ? "all" : "open");
     setSearchQuery("");
     setSelectedId(linkedTicket);
   }, [linkedTicket, loading, rows]);
-  const blueprintByThread = useBlueprintComments(
-    groupMode === "channels" ? selectedChannel?.profileId ?? null : null,
-    threadRefreshKey,
-    (ref, key, coachId) => adminSectionHref(ref.page, key, coachId, true)
-  );
-  const pageChats = useBlueprintPageChats(
-    groupMode === "channels" ? selectedChannel?.profileId ?? null : null,
-    threadRefreshKey
-  );
-  const launchProgress = useLaunchProgress(
-    groupMode === "channels" ? selectedChannel?.profileId ?? null : null,
-    threadRefreshKey
-  );
 
-
-  useEffect(() => {
-    if (groupMode !== "channels" || loading) return;
-    if (selectedChannelKey && channelGroups.some((g) => g.key === selectedChannelKey)) return;
-    setSelectedChannelKey(channelGroups[0]?.key ?? null);
-  }, [groupMode, loading, channelGroups, selectedChannelKey]);
-
-  const listTickets = useMemo(() => {
-    if (groupMode === "channels") {
-      const tickets = selectedChannel?.tickets ?? [];
-      // Open the oldest thread still waiting on us, else the newest.
-      const waiting = tickets
-        .filter((t) => t.status !== "resolved" && ticketNeedsStaffReply(t))
-        .sort((a, b) => (a.lastUnrepliedMemberAt < b.lastUnrepliedMemberAt ? -1 : 1));
-      return waiting.length
-        ? [...waiting, ...tickets.filter((t) => !waiting.includes(t))]
-        : tickets;
-    }
-    if (groupMode !== "people" || !selectedPersonKey) return filteredRows;
-    return (
-      personGroups.find((g) => g.key === selectedPersonKey)?.tickets ?? []
-    );
-  }, [groupMode, selectedChannel, selectedPersonKey, filteredRows, personGroups]);
+  // Already cut down to the coach when one is open.
+  const listTickets = filteredRows;
 
   const waitingTicketCount = useMemo(() => {
-    if (statusFilter !== "open") return 0;
-    return listTickets.filter((row) => !ticketNeedsStaffReply(row)).length;
-  }, [listTickets, statusFilter]);
+    if (listStatus !== "open") return 0;
+    return listTickets.filter((row) => openListRank(row) === 2).length;
+  }, [listTickets, listStatus]);
 
   const waitingPersonCount = useMemo(() => {
-    if (statusFilter !== "open") return 0;
+    if (listStatus !== "open") return 0;
     return personGroups.filter(
-      (group) => !group.tickets.some((ticket) => ticketNeedsStaffReply(ticket))
+      (group) => Math.min(...group.tickets.map(openListRank)) >= 2
     ).length;
-  }, [personGroups, statusFilter]);
+  }, [personGroups, listStatus]);
 
   const inProgressTicketCount = useMemo(() => {
-    if (statusFilter !== "open") return 0;
+    if (listStatus !== "open") return 0;
     return listTickets.filter((row) => openListRank(row) === 1).length;
-  }, [listTickets, statusFilter]);
+  }, [listTickets, listStatus]);
+
+  const doneTicketCount = useMemo(
+    () => listTickets.filter((row) => openListRank(row) === 3).length,
+    [listTickets]
+  );
 
   const inProgressPersonCount = useMemo(() => {
-    if (statusFilter !== "open") return 0;
+    if (listStatus !== "open") return 0;
     return personGroups.filter(
       (group) => Math.min(...group.tickets.map(openListRank)) === 1
     ).length;
-  }, [personGroups, statusFilter]);
+  }, [personGroups, listStatus]);
 
   const selected = useMemo(
     () => listTickets.find((r) => r.id === selectedId) ?? null,
     [listTickets, selectedId]
   );
-  const adminJobBrief = (thread: LaunchThread | null) =>
-    thread?.phase && selectedChannel?.profileId ? (
-      <JobBrief
-        thread={thread}
-        job={launchProgress[thread.key]}
-        audience="admin"
-        coachFirstName={selectedChannel.label.split(" ")[0]}
-        blueprintHref={
-          thread.blueprintPage
-            ? `/admin/blueprint/coach/${thread.blueprintPage}?coach=${encodeURIComponent(selectedChannel.profileId)}`
-            : null
-        }
-        seenKey={`admin:${selectedChannel.profileId}:${thread.key}`}
-      />
-    ) : null;
-  const openJobThread =
-    groupMode === "channels"
-      ? launchThread(selected?.topic) ?? launchThread(pendingThreadKey)
-      : null;
-
   // Coming back with a screen recording: open the ticket (or new ticket) it's for.
   const recordingKey = useScreenRecorder()?.ready?.target.key ?? null;
   useEffect(() => {
@@ -1339,16 +1182,15 @@ export function AdminSupportPage() {
   }, [recordingKey, listTickets]);
 
   useEffect(() => {
-    // Channels opens on the coach's thread list; a thread opens only when clicked.
-    if (groupMode === "channels") {
-      if (selectedId && !listTickets.some((r) => r.id === selectedId)) setSelectedId(null);
+    if (justLinkedRef.current) {
+      justLinkedRef.current = false;
       return;
     }
     if (groupMode === "people" && !selectedPersonKey) {
       setSelectedId(null);
       return;
     }
-    if (groupMode === "people" && listTickets.length === 0) {
+    if (inCoach && !rows.some((r) => ticketPersonKey(r) === selectedPersonKey)) {
       // This coach has no tickets left (e.g. the last one was deleted):
       // go back to the By coach list instead of an empty one.
       setSelectedPersonKey(null);
@@ -1362,11 +1204,35 @@ export function AdminSupportPage() {
     if (!selectedId || !listTickets.some((r) => r.id === selectedId)) {
       setSelectedId(listTickets[0].id);
     }
-  }, [groupMode, selectedPersonKey, listTickets, selectedId]);
+  }, [groupMode, inCoach, rows, selectedPersonKey, listTickets, selectedId]);
 
-  useEffect(() => {
+  function openCoach(key: string, ticketId: string | null) {
+    coachReturnRef.current = { groupMode, statusFilter, assigneeFilter, searchQuery };
+    setSelectedPersonKey(key);
+    setSelectedId(ticketId);
+    setCreateOpen(false);
+  }
+
+  /** From a ticket: everything with that coach, on either phone, whatever the status. */
+  function openAllChats(row: AdminTicketRow) {
+    openCoach(ticketPersonKey(row), row.id);
+    setGroupMode("people");
+    setStatusFilter("open");
+    setAssigneeFilter("anyone");
+    setSearchQuery("");
+  }
+
+  /** Back to the list you came from, as you had it filtered, or to the view picked in the switch. */
+  function leaveCoach(mode?: GroupMode) {
+    const back = coachReturnRef.current;
+    coachReturnRef.current = null;
     setSelectedPersonKey(null);
-  }, [assigneeFilter, statusFilter, groupMode, searchQuery]);
+    setGroupMode(mode ?? back?.groupMode ?? "people");
+    if (!back) return;
+    setStatusFilter(back.statusFilter);
+    setAssigneeFilter(back.assigneeFilter);
+    setSearchQuery(back.searchQuery);
+  }
 
   useEffect(() => {
     if (!selectedId) {
@@ -1487,7 +1353,7 @@ export function AdminSupportPage() {
   }
 
   async function deleteRow(row: AdminTicketRow) {
-    const label = row.title?.trim() || formatSupportTicketId(row.ticket_number);
+    const label = ticketTitle(row) || formatSupportTicketId(row.ticket_number);
     if (!window.confirm(`Delete "${label}"? This can't be undone.`)) return;
     setSavingId(row.id);
     // Trash linked Gmail first (while we still have the ticket ids), so sync
@@ -1523,63 +1389,13 @@ export function AdminSupportPage() {
     notifySupportCountsChanged();
   }
 
-  /** Make the pinned thread for this coach, then open it to write the first message. */
-  /**
-   * Make the ticket behind a pinned thread the first time someone writes in it
-   * (or asks Ava for a draft). The thread opens properly once the send lands.
-   */
-  async function createPinnedThread(): Promise<string | null> {
-    const thread = launchThread(pendingThreadKey);
-    const coachId = selectedChannel?.profileId;
-    if (!thread || !coachId) return null;
-    const { data, error: insertError } = await supabaseClient
-      .from("community_feedback_reports")
-      .insert({
-        created_by: coachId,
-        created_by_admin: adminUserId,
-        source: "admin_created",
-        assigned_to: DEFAULT_SUPPORT_ASSIGNEE_ID,
-        type: thread.type,
-        title: thread.label,
-        details: thread.hint,
-        status: "waiting_reply",
-        topic: thread.key,
-      })
-      .select("id")
-      .single();
-    // Someone started it a moment ago: use that one instead.
-    const id =
-      data?.id ??
-      (insertError?.code === "23505"
-        ? (
-            await supabaseClient
-              .from("community_feedback_reports")
-              .select("id")
-              .eq("created_by", coachId)
-              .eq("topic", thread.key)
-              .maybeSingle()
-          ).data?.id
-        : null);
-    if (!id) setError(insertError?.message ?? "Could not start the thread.");
-    createdPinnedIdRef.current = id ?? null;
-    return id ?? null;
-  }
-
-  /** After the first send or note in a new pinned thread, open it as a normal thread. */
-  async function openCreatedPinnedThread() {
-    const id = createdPinnedIdRef.current;
-    if (!id) return;
-    createdPinnedIdRef.current = null;
-    await loadTickets();
-    setPendingThreadKey(null);
-    setSelectedId(id);
-  }
-
-
   const showPeopleList = groupMode === "people" && !selectedPersonKey;
-  const selectedPerson = selectedPersonKey
-    ? personGroups.find((g) => g.key === selectedPersonKey) ?? null
-    : null;
+  const coachRow = inCoach ? rows.find((r) => ticketPersonKey(r) === selectedPersonKey) : undefined;
+  const coachLabel = coachRow ? ticketAuthorLabel(coachRow) : null;
+  const selectedKey = selected ? ticketPersonKey(selected) : null;
+  /** How many chats the open ticket's coach has in all; 0 when already looking at them, or there's only this one. */
+  const allChatsTotal = selectedKey && !inCoach ? rows.filter((r) => ticketPersonKey(r) === selectedKey).length : 0;
+  const allChatsCount = allChatsTotal > 1 ? allChatsTotal : 0;
   const saving = selected ? savingId === selected.id : false;
   const score = selected ? supportTicketScore(selected) : null;
   // Back from the coach's page: the chat that went with you opens here again, in the middle.
@@ -1591,12 +1407,17 @@ export function AdminSupportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on arrival only
   }, []);
 
+  function whatsAppOwner(row: AdminTicketRow): SupportAssignee | null {
+    return assignees.find((a) => a.id === row.whatsapp_admin_id) ?? null;
+  }
+
   /** V2: open the page the chat is about, the chat moving to the right beside it. */
   function openChatPage(row: AdminTicketRow, to: string) {
     if (!dock) return;
     dock.show({
       id: row.id,
-      title: row.title?.trim() || ticketAuthorLabel(row),
+      title: ticketTitle(row) || ticketAuthorLabel(row),
+      icon: row.source === "whatsapp" ? <WhatsAppPhoneMark owner={whatsAppOwner(row)} /> : undefined,
       status: shownTicketStatus(row),
       link: adminChatLinkFor(row),
       onStatus: (status) => updateRow(row.id, { status }),
@@ -1903,6 +1724,12 @@ export function AdminSupportPage() {
           </div>
           {row.created_by ? (
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+              {allChatsCount ? (
+                <button type="button" onClick={() => openAllChats(row)} title={`Every chat with ${ticketAuthorLabel(row)}`} className={quietLink}>
+                  <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
+                  All chats ({allChatsCount})
+                </button>
+              ) : null}
               <a href={`/admin/coaches/${encodeURIComponent(row.created_by)}`} target="_blank" rel="noopener noreferrer" className={quietLink}>
                 <UserRound className="h-3.5 w-3.5" aria-hidden />
                 Profile
@@ -2045,6 +1872,7 @@ export function AdminSupportPage() {
         canEmailNotify={Boolean(row.created_by || row.contact_email?.trim())}
         emailNotifyDefault={supportNotifyDefaultOn(row.source, row.member_notify_email)}
         sendAsOptions={assignees}
+        whatsAppOwnerId={row.whatsapp_admin_id ?? null}
         supportCallContact={
           supportCallContact ?? ticketSupportCallContact(row)
         }
@@ -2053,12 +1881,6 @@ export function AdminSupportPage() {
           void updateRow(row.id, { status })
         }
         messageLayout={layout}
-        header={groupMode === "channels" ? adminJobBrief(launchThread(row.topic)) ?? undefined : undefined}
-        extraReplies={
-          groupMode === "channels" && launchThread(row.topic)
-            ? blueprintByThread[row.topic!]
-            : undefined
-        }
         openingMessage={launchThread(row.topic) ? {
           pinned: true,
           authorLabel: "BCA",
@@ -2089,6 +1911,7 @@ export function AdminSupportPage() {
           seenAt: row.opening_seen_at ?? null,
           seenReaction: row.opening_seen_reaction ?? null,
           byBca: supportChatOpenedByBca(row),
+          broadcast: Boolean(row.opening_broadcast),
         }}
         onStatusTouched={() => {
           void loadTickets();
@@ -2097,6 +1920,7 @@ export function AdminSupportPage() {
         onInternalNoteSaved={() => {
           void loadAttention();
         }}
+        onTasksChanged={() => void loadTickets({ silent: true })}
         threadRefreshKey={threadRefreshKey}
       />
     );
@@ -2271,37 +2095,25 @@ export function AdminSupportPage() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
           <div
             className={`grid h-full min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
-              groupMode === "channels"
-                ? // 20rem, like the ticket list at lg, so the top row fits and the view switch stays put.
-                  "lg:grid-cols-[minmax(13rem,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(13rem,20rem)_minmax(0,1fr)_18rem]"
-                : v2
-                  ? // V2: the list and the details the same width either side, the chat about chat-box width between.
-                    "lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(16rem,28%)_minmax(0,1fr)_minmax(16rem,28%)]"
+              v2
+                  ? // V2: the list and the details about the same width either side (the list never under 20rem, so its top row fits), the chat about chat-box width between.
+                    "lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(20rem,28%)_minmax(0,1fr)_minmax(16rem,28%)]"
                   : "lg:grid-cols-[minmax(0,28%)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26%)_minmax(0,1fr)_minmax(0,22%)]"
             }`}
           >
             {/* Left: queue */}
             <aside
-              className={`flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-slate-200 lg:border-b-0 lg:border-r ${
-                groupMode !== "channels"
-                  ? "max-lg:max-h-[42vh]"
-                  : phoneChannelOpen
-                    ? "bg-slate-300/70 max-lg:hidden"
-                    : "bg-slate-300/70 max-lg:border-b-0"
-              }`}
+              className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-slate-200 max-lg:max-h-[42vh] lg:border-b-0 lg:border-r"
             >
               <QueueToolbar
                 groupMode={groupMode}
-                onGroupMode={setGroupMode}
-                statusFilter={statusFilter}
+                onGroupMode={(mode) => (inCoach ? leaveCoach(mode) : setGroupMode(mode))}
+                statusFilter={listStatus}
+                inCoach={inCoach}
                 onStatusFilter={setStatusFilter}
+                assignees={assignees}
                 assigneeFilter={assigneeFilter}
                 onAssigneeFilter={setAssigneeFilter}
-                channelSort={channelSort}
-                onChannelSort={(sort) => {
-                  setChannelSort(sort);
-                  window.localStorage.setItem(CHANNEL_SORT_STORAGE_KEY, sort);
-                }}
                 searchQuery={searchQuery}
                 onSearchQuery={setSearchQuery}
                 onNewTicket={() => setCreateOpen(true)}
@@ -2317,21 +2129,7 @@ export function AdminSupportPage() {
                 </p>
               ) : null}
 
-              {groupMode === "channels" ? (
-                <ChannelList
-                  groups={channelGroups}
-                  sort={channelSort}
-                  loading={loading}
-                  selectedKey={selectedChannel?.key ?? null}
-                  onSelect={(key) => {
-                    setSelectedChannelKey(key);
-                    setPendingThreadKey(null);
-                    setPageChatSlug(null);
-                    setSelectedId(null);
-                    setPhoneChannelOpen(true);
-                  }}
-                />
-              ) : showPeopleList ? (
+              {showPeopleList ? (
                 <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
                   {loading && personGroups.length === 0 ? (
                     <li className="px-4 py-8 text-sm text-slate-500">
@@ -2343,10 +2141,10 @@ export function AdminSupportPage() {
                     </li>
                   ) : (
                     personGroups.map((group, index) => {
-                      const ageBand = personListBand(group, statusFilter);
+                      const ageBand = personListBand(group, listStatus);
                       const prevBand =
                         index > 0
-                          ? personListBand(personGroups[index - 1], statusFilter)
+                          ? personListBand(personGroups[index - 1], listStatus)
                           : null;
                       const showBandHeader = ageBand !== prevBand;
                       const isWaiting = ageBand === WAITING_ON_REPLY_BAND;
@@ -2384,9 +2182,7 @@ export function AdminSupportPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setSelectedPersonKey(group.key);
-                                setSelectedId(group.tickets[0]?.id ?? null);
-                                setCreateOpen(false);
+                                openCoach(group.key, group.tickets[0]?.id ?? null);
                               }}
                               className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left ${
                                 isWaiting
@@ -2429,18 +2225,16 @@ export function AdminSupportPage() {
                 </ul>
               ) : (
                 <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
-                  {groupMode === "people" && selectedPerson ? (
+                  {coachLabel ? (
                     <li className="sticky top-0 z-[2] border-b border-slate-100 bg-slate-50 px-2 py-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedPersonKey(null);
-                          setSelectedId(null);
-                        }}
+                        onClick={() => leaveCoach()}
+                        title="Back to the list"
                         className={buttonClass("quiet", "small")}
                       >
                         <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                        {selectedPerson.label}
+                        {coachLabel}
                       </button>
                     </li>
                   ) : null}
@@ -2459,23 +2253,25 @@ export function AdminSupportPage() {
                       const attention = attentionByTicket[row.id];
                       const badgeCount = supportAttentionBadgeCount(attention);
                       const isNew = Boolean(attention);
-                      const ageBand = inboxListBand(row, statusFilter);
+                      const ageBand = inboxListBand(row, listStatus);
                       const prevBand =
                         index > 0
-                          ? inboxListBand(listTickets[index - 1], statusFilter)
+                          ? inboxListBand(listTickets[index - 1], listStatus)
                           : null;
                       const showBandHeader = ageBand !== prevBand;
-                      const isWaiting = ageBand === WAITING_ON_REPLY_BAND;
+                      const isDone = ageBand === DONE_BAND;
+                      // Nothing for BCA to do: drawn fainter.
+                      const isWaiting = ageBand === WAITING_ON_REPLY_BAND || isDone;
                       const preview = ticketListPreview(row);
                       const listAt =
-                        statusFilter === "open"
+                        listStatus === "open"
                           ? ticketNeedsStaffReply(row)
                             ? row.lastUnrepliedMemberAt || row.created_at
                             : row.lastActivityAt || row.created_at
                           : row.created_at;
                       const isInProgress = ageBand === IN_PROGRESS_BAND;
                       const folded =
-                        (isWaiting && !waitingSectionOpen) ||
+                        (isWaiting && !(isDone ? doneSectionOpen : waitingSectionOpen)) ||
                         (isInProgress && !inProgressSectionOpen);
                       if (folded && !showBandHeader) {
                         return null;
@@ -2486,10 +2282,12 @@ export function AdminSupportPage() {
                             isWaiting || isInProgress ? (
                               <StatusSectionHeader
                                 band={ageBand}
-                                count={isWaiting ? waitingTicketCount : inProgressTicketCount}
-                                open={isWaiting ? waitingSectionOpen : inProgressSectionOpen}
+                                count={isDone ? doneTicketCount : isWaiting ? waitingTicketCount : inProgressTicketCount}
+                                open={!folded}
                                 onToggle={() =>
-                                  isWaiting
+                                  isDone
+                                    ? setDoneSectionOpen((open) => !open)
+                                    : isWaiting
                                     ? setWaitingSectionOpen((open) => !open)
                                     : setInProgressSectionOpen((open) => !open)
                                 }
@@ -2528,6 +2326,9 @@ export function AdminSupportPage() {
                               />
                               <span className="min-w-0 flex-1">
                                 <span className="flex items-center gap-1.5">
+                                  {row.source === "whatsapp" ? (
+                                    <WhatsAppPhoneMark owner={whatsAppOwner(row)} />
+                                  ) : null}
                                   <span
                                     className={`min-w-0 flex-1 truncate text-sm ${
                                       isNew
@@ -2535,7 +2336,7 @@ export function AdminSupportPage() {
                                         : "font-medium text-slate-800"
                                     }`}
                                   >
-                                    {row.title?.trim() ||
+                                    {ticketTitle(row) ||
                                       formatSupportTicketId(row.ticket_number)}
                                   </span>
                                   {attention?.mention ? (
@@ -2555,13 +2356,22 @@ export function AdminSupportPage() {
                                   <JobStatusChip status={SUPPORT_STATUS_JOB[shownTicketStatus(row)]} audience="admin" />
                                 </span>
                                 <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-xs text-slate-500">
-                                  <span className="max-w-[40%] shrink truncate font-medium text-slate-600">
-                                    {preview.name}
-                                  </span>
-                                  <span className="min-w-0 flex-1 truncate">
-                                    {previewText(preview.text, 96) ||
-                                      SUPPORT_TYPE_LABELS[row.type]}
-                                  </span>
+                                  {/* A new message from the coach shows before something Ava thinks we promised. */}
+                                  {row.followUp && !(row.followUp.kind === "suggested" && badgeCount > 0) ? (
+                                    <span className="min-w-0 flex-1 truncate font-medium text-amber-700">
+                                      {row.followUp.text}
+                                    </span>
+                                  ) : (
+                                    <>
+                                      <span className="max-w-[40%] shrink truncate font-medium text-slate-600">
+                                        {preview.name}
+                                      </span>
+                                      <span className="min-w-0 flex-1 truncate">
+                                        {previewText(preview.text, 96) ||
+                                          SUPPORT_TYPE_LABELS[row.type]}
+                                      </span>
+                                    </>
+                                  )}
                                   <span className="shrink-0 text-caption tabular-nums text-slate-400">
                                     {formatSupportRelativeCompact(listAt)}
                                   </span>
@@ -2590,42 +2400,6 @@ export function AdminSupportPage() {
                   onCreated={onTicketCreated}
                 />
               </section>
-            ) : groupMode === "channels" && !selected && !pendingThreadKey && pageChatSlug && selectedChannel?.profileId ? (
-              <ChannelPageChat
-                key={`${selectedChannel.profileId}:${pageChatSlug}`}
-                coachId={selectedChannel.profileId}
-                slug={pageChatSlug}
-                channelLabel={selectedChannel.label}
-                className={`max-lg:min-h-[min(70dvh,36rem)] ${phoneChannelOpen ? "" : "max-lg:hidden"}`}
-                onBack={() => {
-                  setPageChatSlug(null);
-                  setThreadRefreshKey((n) => n + 1);
-                }}
-              />
-            ) : groupMode === "channels" && !selected && !pendingThreadKey ? (
-              <ChannelFeed
-                channel={selectedChannel}
-                blueprintByThread={blueprintByThread}
-                pageChats={pageChats}
-                onSelectPageChat={(slug) => {
-                  setPendingThreadKey(null);
-                  setSelectedId(null);
-                  setPageChatSlug(slug);
-                }}
-                progress={launchProgress}
-                className={phoneChannelOpen ? "" : "max-lg:hidden"}
-                onPhoneBack={() => setPhoneChannelOpen(false)}
-                attentionByTicket={attentionByTicket}
-                refreshKey={threadRefreshKey}
-                onSelect={(id) => {
-                  setPendingThreadKey(null);
-                  setSelectedId(id);
-                }}
-                onSelectEmptyThread={(key) => {
-                  setPendingThreadKey(key);
-                  setSelectedId(null);
-                }}
-              />
             ) : v2 ? (
             // V2: the chat in the middle, drawn as coaches see it. Its page pill moves it to the right beside that page.
             <section className="bp-doc bp-clean-side bp-chat-side flex min-h-0 min-w-0 flex-col">
@@ -2642,7 +2416,8 @@ export function AdminSupportPage() {
                   return (
                     <AdminChatPanel
                       key={selected.id}
-                      title={selected.title?.trim() || ticketAuthorLabel(selected)}
+                      title={ticketTitle(selected) || ticketAuthorLabel(selected)}
+                      icon={selected.source === "whatsapp" ? <WhatsAppPhoneMark owner={whatsAppOwner(selected)} /> : undefined}
                       status={status}
                       onStatus={(next) => void updateRow(selected.id, { status: next })}
                       link={link ? <AdminChatLinkPill link={link} onOpen={() => openChatPage(selected, link.to)} /> : null}
@@ -2660,76 +2435,7 @@ export function AdminSupportPage() {
               )}
             </section>
             ) : (
-            <section
-              className={`flex min-h-0 min-w-0 flex-col overflow-hidden max-lg:min-h-[min(70dvh,36rem)] ${
-                groupMode === "channels" && !phoneChannelOpen ? "max-lg:hidden" : ""
-              }`}
-            >
-              {groupMode === "channels" && selectedChannel ? (
-                <ChannelThreadHeader
-                  channelLabel={selectedChannel.label}
-                  thread={selected ? launchThread(selected.topic) : launchThread(pendingThreadKey)}
-                  title={selected?.title?.trim() || "(No subject)"}
-                  rename={
-                    selected
-                      ? { value: selected.title ?? "", onSave: (next) => void updateRow(selected.id, { title: next }) }
-                      : undefined
-                  }
-                  onBack={() => {
-                    setSelectedId(null);
-                    setPendingThreadKey(null);
-                  }}
-                >
-                  {selected ? (
-                    <>
-                      <select
-                        value={selected.assigned_to ?? ""}
-                        disabled={saving}
-                        onChange={(e) =>
-                          void updateRow(selected.id, {
-                            assigned_to: e.target.value || null,
-                          })
-                        }
-                        className={fieldClass("select", "small", "w-auto! max-w-[7.5rem]")}
-                        aria-label="Assignee"
-                      >
-                        <option value="">Anyone</option>
-                        {assigneePickerOptions(assignees, selected.assignee).map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {assigneeShortName(a)}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={shownTicketStatus(selected)}
-                        disabled={saving}
-                        onChange={(e) =>
-                          void updateRow(selected.id, {
-                            status: e.target.value as SupportTicketStatus,
-                          })
-                        }
-                        className={fieldClass("select", "small", "w-auto!")}
-                        aria-label="Status"
-                      >
-                        {(Object.keys(SUPPORT_STATUS_ADMIN_LABELS) as SupportTicketStatus[]).map((s) => (
-                          <option key={s} value={s}>
-                            {SUPPORT_STATUS_ADMIN_LABELS[s]}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void deleteRow(selected)}
-                        className="rounded-md p-1.5 text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                        aria-label="Delete thread"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </>
-                  ) : null}
-                </ChannelThreadHeader>
-              ) : null}
+            <section className="flex min-h-0 min-w-0 flex-col overflow-hidden max-lg:min-h-[min(70dvh,36rem)]">
               {showPeopleList ? (
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
                   <Users className="h-8 w-8 text-slate-400" aria-hidden />
@@ -2740,51 +2446,21 @@ export function AdminSupportPage() {
                     Open someone to see their tickets, then reply in the thread.
                   </p>
                 </div>
-              ) : groupMode === "channels" && pendingThreadKey && selectedChannel ? (
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <AdminTicketReplies
-                    key={`${selectedChannel.key}:${pendingThreadKey}`}
-                    reportId=""
-                    createReport={createPinnedThread}
-                    reportStatus="waiting_reply"
-                    variant="inbox"
-                    canEmailNotify={Boolean(selectedChannel.profileId)}
-                    emailNotifyDefault={false}
-                    sendAsOptions={assignees}
-                    messageLayout="slack"
-                    header={
-                      launchThread(pendingThreadKey)?.phase ? (
-                        <>
-                          {adminJobBrief(launchThread(pendingThreadKey))}
-                          <BlueprintCommentsBlock comments={blueprintByThread[pendingThreadKey] ?? []} audience="admin" />
-                        </>
-                      ) : (
-                        <ThreadWelcome
-                          thread={launchThread(pendingThreadKey)}
-                          comments={blueprintByThread[pendingThreadKey] ?? []}
-                          coachLabel={selectedChannel.label}
-                        />
-                      )
-                    }
-                    onStatusTouched={() => {
-                      void openCreatedPinnedThread();
-                      notifySupportCountsChanged();
-                    }}
-                    onInternalNoteSaved={() => {
-                      void openCreatedPinnedThread();
-                      void loadAttention();
-                    }}
-                  />
-                </div>
               ) : selected ? (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <div
-                    className={`flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 xl:hidden ${
-                      groupMode === "channels" ? "hidden!" : ""
-                    }`}
-                  >
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 xl:hidden">
                     {selected.created_by ? (
                       <span className="inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                        {allChatsCount ? (
+                          <button
+                            type="button"
+                            onClick={() => openAllChats(selected)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
+                          >
+                            <MessagesSquare className="h-3 w-3" aria-hidden />
+                            All chats ({allChatsCount})
+                          </button>
+                        ) : null}
                         <a
                           href={`/admin/coaches/${encodeURIComponent(selected.created_by)}`}
                           target="_blank"
@@ -2864,144 +2540,21 @@ export function AdminSupportPage() {
                   </div>
 
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    {ticketThread(selected, groupMode === "channels" ? "slack" : "bubbles")}
+                    {ticketThread(selected, "bubbles")}
                   </div>
                 </div>
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-white px-6 text-center">
                   <p className="text-sm font-medium text-slate-900">
-                    {groupMode === "channels" ? "No message selected" : "No ticket selected"}
+                    No ticket selected
                   </p>
                   <p className="max-w-sm text-xs text-slate-600">
-                    {groupMode === "channels"
-                      ? "Pick a message in the channel to open its thread."
-                      : "Pick a ticket from the queue to read and reply."}
+                    Pick a ticket from the queue to read and reply.
                   </p>
                 </div>
               )}
             </section>
             )}
-
-            {groupMode === "channels" && selectedChannel ? (
-              <aside className="hidden min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain border-l border-slate-200 bg-white xl:flex">
-                {openJobThread && openJobThread.phase !== null ? (
-                  <section className="space-y-4 border-b border-slate-200 p-5">
-                    <div>
-                      <p className="text-kicker font-semibold uppercase tracking-wide text-slate-400">The job</p>
-                      <h3 className="mt-1 text-base font-semibold text-slate-900">{openJobThread.label}</h3>
-                    </div>
-                    <JobChecklist job={launchProgress[openJobThread.key]} audience="admin" />
-                  </section>
-                ) : null}
-                {selected ? (
-                  <section className="space-y-3 border-b border-slate-200 p-5">
-                    <h3 className="text-kicker font-semibold uppercase tracking-wide text-slate-400">
-                      This thread
-                    </h3>
-                    {selected.page_path ? <SupportSentFrom path={selected.page_path} /> : null}
-                    <label className="flex items-center gap-3">
-                      <span className="w-16 shrink-0 text-xs font-medium text-slate-600">Assigned</span>
-                      <select
-                        value={selected.assigned_to ?? ""}
-                        disabled={saving}
-                        onChange={(e) => void updateRow(selected.id, { assigned_to: e.target.value || null })}
-                        className={fieldClass("select", "small", "min-w-0 flex-1")}
-                      >
-                        <option value="">Anyone</option>
-                        {assigneePickerOptions(assignees, selected.assignee).map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {assigneeShortName(a)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="flex items-center gap-3">
-                      <span className="w-16 shrink-0 text-xs font-medium text-slate-600">Status</span>
-                      <select
-                        value={shownTicketStatus(selected)}
-                        disabled={saving}
-                        onChange={(e) => void updateRow(selected.id, { status: e.target.value as SupportTicketStatus })}
-                        className={fieldClass("select", "small", "min-w-0 flex-1")}
-                      >
-                        {(Object.keys(SUPPORT_STATUS_ADMIN_LABELS) as SupportTicketStatus[]).map((st) => (
-                          <option key={st} value={st}>
-                            {SUPPORT_STATUS_ADMIN_LABELS[st]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {selected.created_by ? (
-                      <SupportChatPagePicker key={selected.id} reportId={selected.id} value={selected.context_path ?? null} />
-                    ) : null}
-                    {(() => {
-                      const contact = supportCallContact ?? ticketSupportCallContact(selected);
-                      return (
-                        <SupportTicketBookCall
-                          key={`${selected.id}:${pamAssigneeId ?? ""}`}
-                          ticketId={selected.id}
-                          defaultHost={defaultSupportHost(selected.assigned_to, pamAssigneeId)}
-                          guestLabel={
-                            [contact.firstName, contact.lastName].filter(Boolean).join(" ").trim() ||
-                            ticketAuthorLabel(selected)
-                          }
-                          guestEmail={contact.email?.trim() || null}
-                          onOpenSettings={() => selectTopTab("settings")}
-                          onBooked={() => {
-                            setThreadRefreshKey((n) => n + 1);
-                            void loadAttention();
-                          }}
-                        />
-                      );
-                    })()}
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void deleteRow(selected)}
-                      className="inline-flex items-center gap-1.5 pt-1 text-xs font-medium text-rose-700 hover:underline disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                      Delete thread
-                    </button>
-                  </section>
-                ) : null}
-                <section className="space-y-3 p-5">
-                  <h3 className="text-kicker font-semibold uppercase tracking-wide text-slate-400">
-                    {selectedChannel.label}
-                  </h3>
-                  {selectedChannel.joinedAt ? (
-                    <p className="text-sm text-slate-700">
-                      Joined {formatJoinDay(selectedChannel.joinedAt)}{" "}
-                      {new Date(selectedChannel.joinedAt).getFullYear()}
-                    </p>
-                  ) : null}
-                  {selectedChannel.profileId ? (
-                    <>
-                      <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-sky-200 bg-sky-50">
-                        <a
-                          href={`/admin/coaches/${encodeURIComponent(selectedChannel.profileId)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap border-r border-sky-200 px-2 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
-                        >
-                          <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                          Profile
-                        </a>
-                        <a
-                          href={`/admin/blueprint/coach?coach=${encodeURIComponent(selectedChannel.profileId)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
-                        >
-                          <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                          Blueprint
-                        </a>
-                      </div>
-                      <SupportTicketCoachPayments coachId={selectedChannel.profileId} />
-                    </>
-                  ) : null}
-                </section>
-              </aside>
-            ) : null}
 
             {/* Right: ticket details */}
             {v2 ? (
@@ -3010,9 +2563,7 @@ export function AdminSupportPage() {
               </aside>
             ) : (
             <aside
-              className={`hidden min-h-0 min-w-0 flex-col overflow-hidden border-t border-slate-200 bg-slate-50 xl:border-l xl:border-t-0 ${
-                groupMode === "channels" ? "" : "xl:flex"
-              }`}
+              className="hidden min-h-0 min-w-0 flex-col overflow-hidden border-t border-slate-200 bg-slate-50 xl:flex xl:border-l xl:border-t-0"
             >
               {(createOpen ? null : ticketDetails) ?? (
                 <div className="flex flex-1 items-center justify-center px-6 py-10 text-center text-sm text-slate-400">
@@ -3036,32 +2587,33 @@ const queueIconButtonClass = (on: boolean) =>
   }`;
 
 /**
- * The inbox's one top row (23 Nov): the view switch, then search, filter and
- * New ticket as small icons. Search opens in place; the filter menu holds
- * status (with each status's circle) and who, or the sort in Channels. A
- * filter that's on shows as a chip underneath so nothing looks missing.
+ * The inbox's one top row (23 Nov): the view switch, Pam's and Zander's faces
+ * to filter by who, then search, filter and New ticket as small icons. Search
+ * opens in place; the filter menu holds status, and one that's on shows as a
+ * chip underneath so nothing looks missing.
  */
 function QueueToolbar({
   groupMode,
   onGroupMode,
+  inCoach,
   statusFilter,
   onStatusFilter,
+  assignees,
   assigneeFilter,
   onAssigneeFilter,
-  channelSort,
-  onChannelSort,
   searchQuery,
   onSearchQuery,
   onNewTicket,
 }: {
   groupMode: GroupMode;
   onGroupMode: (mode: GroupMode) => void;
+  /** One coach is open: the plain view already includes Done, so it reads All statuses. */
+  inCoach: boolean;
   statusFilter: SupportStatusFilter;
   onStatusFilter: (filter: SupportStatusFilter) => void;
+  assignees: SupportAssignee[];
   assigneeFilter: SupportAssigneeFilter;
   onAssigneeFilter: (filter: SupportAssigneeFilter) => void;
-  channelSort: ChannelSort;
-  onChannelSort: (sort: ChannelSort) => void;
   searchQuery: string;
   onSearchQuery: (query: string) => void;
   onNewTicket: () => void;
@@ -3071,7 +2623,6 @@ function QueueToolbar({
   const [menuAt, setMenuAt] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
   const menuOpen = menuAt !== null;
   const menuRef = useRef<HTMLDivElement>(null);
-  const channels = groupMode === "channels";
 
   const toggleMenu = (button: HTMLElement) => {
     if (menuOpen) {
@@ -3115,8 +2666,6 @@ function QueueToolbar({
   };
 
   const status = STATUS_FILTER_OPTIONS.find((o) => o.id === statusFilter);
-  const assignee = ASSIGNEE_FILTERS.find((f) => f.id === assigneeFilter);
-  const showChips = !channels && (statusFilter !== "open" || assigneeFilter !== "anyone");
   const menuItemClass =
     "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-slate-800 hover:bg-slate-100";
   const menuHeadingClass = "px-2.5 pb-1 pt-1.5 text-caption font-semibold text-slate-500";
@@ -3126,7 +2675,7 @@ function QueueToolbar({
   return (
     <div className="shrink-0 border-b border-slate-100">
       <div className="flex items-center gap-0.5 px-2.5 py-2">
-        {searching ? (
+        {searching || searchQuery ? (
           <>
             <div className="relative min-w-0 flex-1">
               <Search
@@ -3137,7 +2686,7 @@ function QueueToolbar({
                 type="text"
                 autoFocus
                 enterKeyHint="search"
-                aria-label={channels ? "Search coaches" : "Search tickets"}
+                aria-label="Search tickets"
                 value={searchQuery}
                 onChange={(e) => onSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -3146,7 +2695,7 @@ function QueueToolbar({
                 onBlur={() => {
                   if (!searchQuery.trim()) setSearching(false);
                 }}
-                placeholder={channels ? "Search coaches…" : "Search tickets…"}
+                placeholder="Search tickets…"
                 className={fieldClass("input", "small", "pl-8")}
               />
             </div>
@@ -3163,7 +2712,7 @@ function QueueToolbar({
         ) : (
           <>
             <div
-              className="mr-1.5 inline-flex min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+              className="inline-flex min-w-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5"
               role="group"
               aria-label="Show"
             >
@@ -3171,7 +2720,6 @@ function QueueToolbar({
                 [
                   ["tickets", "Tickets"],
                   ["people", "By coach"],
-                  ["channels", "Channels"],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -3179,8 +2727,7 @@ function QueueToolbar({
                   type="button"
                   aria-pressed={groupMode === mode}
                   onClick={() => onGroupMode(mode)}
-                  // Sized by the label (not equal thirds) so all three fit a 20rem column.
-                  className={`min-w-0 flex-auto truncate rounded-md px-1.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-w-0 flex-auto truncate rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                     groupMode === mode
                       ? "bg-sky-700 text-white shadow-sm"
                       : "text-slate-500 hover:bg-white hover:text-slate-800"
@@ -3190,9 +2737,43 @@ function QueueToolbar({
                 </button>
               ))}
             </div>
+            <div className="ml-1 mr-auto flex shrink-0 items-center" role="group" aria-label="Assigned to">
+              {ASSIGNEE_FILTERS.map(({ id, label }) => {
+                const on = assigneeFilter === id;
+                const photo = assignees.find((a) => a.first_name?.trim().toLowerCase() === id)?.avatar_url;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-label={`${label}'s tickets`}
+                    aria-pressed={on}
+                    title={on ? "Show everyone's tickets" : `Only ${label}'s tickets`}
+                    onClick={() => onAssigneeFilter(on ? "anyone" : id)}
+                    className="inline-flex h-8 w-7 items-center justify-center rounded-full"
+                  >
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-caption font-semibold text-slate-600 transition ${
+                        on
+                          ? "ring-2 ring-sky-600 ring-offset-1"
+                          : assigneeFilter === "anyone"
+                            ? "hover:ring-2 hover:ring-slate-300"
+                            : "opacity-40 hover:opacity-100"
+                      }`}
+                    >
+                      {photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={photo} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                      ) : (
+                        label[0]
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
-              aria-label={channels ? "Search coaches" : "Search tickets"}
+              aria-label="Search tickets"
               title="Search"
               onClick={() => setSearching(true)}
               className={queueIconButtonClass(false)}
@@ -3202,18 +2783,14 @@ function QueueToolbar({
             <div className="relative shrink-0" ref={menuRef}>
               <button
                 type="button"
-                aria-label={channels ? "Sort coaches" : "Filter tickets"}
-                title={channels ? "Sort" : "Filter"}
+                aria-label="Filter tickets"
+                title="Filter"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={(e) => toggleMenu(e.currentTarget)}
                 className={queueIconButtonClass(menuOpen)}
               >
-                {channels ? (
-                  <ArrowUpDown className="h-4 w-4" aria-hidden />
-                ) : (
-                  <ListFilter className="h-4 w-4" aria-hidden />
-                )}
+                <ListFilter className="h-4 w-4" aria-hidden />
               </button>
               {menuAt ? (
                 <div
@@ -3221,85 +2798,30 @@ function QueueToolbar({
                   style={menuAt}
                   className="fixed z-[100] w-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10"
                 >
-                  {channels ? (
-                    <>
-                      <p className={menuHeadingClass}>Sort coaches</p>
-                      {CHANNEL_SORT_OPTIONS.map((option) => {
-                        const Icon = option.icon;
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={channelSort === option.id}
-                            title={option.hint}
-                            onClick={() => {
-                              onChannelSort(option.id);
-                              setMenuAt(null);
-                            }}
-                            className={menuItemClass}
-                          >
-                            <Icon className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
-                            <span className="flex-1 whitespace-nowrap">{option.label}</span>
-                            {channelSort === option.id ? (
-                              <Check className="h-3.5 w-3.5 text-slate-500" strokeWidth={2.5} aria-hidden />
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </>
-                  ) : (
-                    <>
-                      <p className={menuHeadingClass}>Status</p>
-                      {STATUS_FILTER_OPTIONS.map((option) => (
-                        <button
-                          key={option.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={statusFilter === option.id}
-                          onClick={() => {
-                            onStatusFilter(option.id);
-                            setMenuAt(null);
-                          }}
-                          className={menuItemClass}
-                        >
-                          {option.status ? (
-                            <JobStatusCircle status={SUPPORT_STATUS_JOB[option.status]} audience="admin" />
-                          ) : (
-                            <span className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                          )}
-                          <span className="flex-1 whitespace-nowrap">{option.label}</span>
-                          {statusFilter === option.id ? (
-                            <Check className="h-3.5 w-3.5 text-slate-500" strokeWidth={2.5} aria-hidden />
-                          ) : null}
-                        </button>
-                      ))}
-                      <div className="my-1 h-px bg-slate-100" aria-hidden />
-                      <p className={menuHeadingClass}>Assigned to</p>
-                      <div className="px-1.5 pb-1">
-                        <div
-                          className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-0.5"
-                          role="group"
-                          aria-label="Assigned to"
-                        >
-                          {ASSIGNEE_FILTERS.map((filter) => (
-                            <button
-                              key={filter.id}
-                              type="button"
-                              aria-pressed={assigneeFilter === filter.id}
-                              onClick={() => {
-                                onAssigneeFilter(filter.id);
-                                setMenuAt(null);
-                              }}
-                              className={queueSegmentClass(assigneeFilter === filter.id)}
-                            >
-                              {filter.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
+                  <p className={menuHeadingClass}>Status</p>
+                  {STATUS_FILTER_OPTIONS.filter((option) => !inCoach || option.id !== "all").map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={statusFilter === option.id}
+                      onClick={() => {
+                        onStatusFilter(option.id);
+                        setMenuAt(null);
+                      }}
+                      className={menuItemClass}
+                    >
+                      {option.status ? (
+                        <JobStatusCircle status={SUPPORT_STATUS_JOB[option.status]} audience="admin" />
+                      ) : (
+                        <span className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      )}
+                      <span className="flex-1 whitespace-nowrap">{inCoach && option.id === "open" ? "All statuses" : option.label}</span>
+                      {statusFilter === option.id ? (
+                        <Check className="h-3.5 w-3.5 text-slate-500" strokeWidth={2.5} aria-hidden />
+                      ) : null}
+                    </button>
+                  ))}
                 </div>
               ) : null}
             </div>
@@ -3315,401 +2837,23 @@ function QueueToolbar({
           </>
         )}
       </div>
-      {showChips ? (
-        <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2">
-          {statusFilter !== "open" && status ? (
-            <button
-              type="button"
-              onClick={() => onStatusFilter("open")}
-              aria-label={`Clear filter: ${status.label}`}
-              title="Clear"
-              className={chipClass}
-            >
-              {status.status ? (
-                <JobStatusCircle status={SUPPORT_STATUS_JOB[status.status]} audience="admin" className="h-3 w-3" />
-              ) : null}
-              {status.label}
-              <X className="h-3 w-3 text-slate-400" aria-hidden />
-            </button>
-          ) : null}
-          {assigneeFilter !== "anyone" && assignee ? (
-            <button
-              type="button"
-              onClick={() => onAssigneeFilter("anyone")}
-              aria-label={`Clear filter: ${assignee.label}`}
-              title="Clear"
-              className={chipClass}
-            >
-              <UserRound className="h-3 w-3 text-slate-500" aria-hidden />
-              {assignee.label}
-              <X className="h-3 w-3 text-slate-400" aria-hidden />
-            </button>
-          ) : null}
+      {statusFilter !== "open" && status ? (
+        <div className="flex px-2.5 pb-2">
+          <button
+            type="button"
+            onClick={() => onStatusFilter("open")}
+            aria-label={`Clear filter: ${status.label}`}
+            title="Clear"
+            className={chipClass}
+          >
+            {status.status ? (
+              <JobStatusCircle status={SUPPORT_STATUS_JOB[status.status]} audience="admin" className="h-3 w-3" />
+            ) : null}
+            {status.label}
+            <X className="h-3 w-3 text-slate-400" aria-hidden />
+          </button>
         </div>
       ) : null}
     </div>
   );
 }
-
-/** Channels: one name per coach, always visible, like Slack's channel list. */
-function ChannelList({
-  groups,
-  sort,
-  loading,
-  selectedKey,
-  onSelect,
-}: {
-  groups: ChannelGroup[];
-  sort: ChannelSort;
-  loading: boolean;
-  selectedKey: string | null;
-  onSelect: (key: string) => void;
-}) {
-  if (loading && groups.length === 0) {
-    return <p className="px-4 py-8 text-sm text-slate-500">Loading channels…</p>;
-  }
-  if (groups.length === 0) {
-    return <p className="px-4 py-8 text-sm text-slate-500">No coaches match.</p>;
-  }
-  const thisYear = new Date().getFullYear();
-  return (
-    <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1.5">
-      {groups.map((group, index) => {
-        const active = group.key === selectedKey;
-        const waiting = group.needsReply > 0;
-        // Newest: a small year line where earlier years start; this year has none.
-        const year = sort === "joined" && group.joinedAt ? new Date(group.joinedAt).getFullYear() : null;
-        const prevJoined = index > 0 ? groups[index - 1].joinedAt : null;
-        const prevYear = prevJoined ? new Date(prevJoined).getFullYear() : thisYear;
-        return (
-          <Fragment key={group.key}>
-          {year && year !== thisYear && year !== prevYear ? (
-            <li className="flex items-center gap-2 px-2.5 pb-1 pt-3" aria-hidden>
-              <span className="text-caption font-semibold tabular-nums text-slate-400">{year}</span>
-              <span className="h-px flex-1 bg-slate-200" />
-            </li>
-          ) : null}
-          <li>
-            <button
-              type="button"
-              onClick={() => onSelect(group.key)}
-              aria-current={active ? "true" : undefined}
-              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm ${
-                active
-                  ? "bg-sky-700 text-white"
-                  : waiting
-                    ? "font-semibold text-slate-900 hover:bg-slate-400/40"
-                    : "text-slate-700 hover:bg-slate-400/40"
-              }`}
-            >
-              <span className="truncate">{group.label}</span>
-              {waiting ? (
-                <span
-                  className={`inline-flex min-w-[1.15rem] shrink-0 ${sort === "joined" ? "" : "ml-auto"} items-center justify-center rounded-full px-1 text-caption font-semibold ${
-                    active ? "bg-white text-sky-800" : "bg-sky-600 text-white"
-                  }`}
-                  title="Messages waiting on us"
-                >
-                  {group.needsReply}
-                </span>
-              ) : null}
-              {sort === "joined" && group.joinedAt ? (
-                <span
-                  className={`ml-auto shrink-0 pl-2 text-caption tabular-nums ${
-                    active ? "text-white/70" : "text-slate-400"
-                  }`}
-                >
-                  {formatJoinDay(group.joinedAt)}
-                </span>
-              ) : null}
-            </button>
-          </li>
-          </Fragment>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** "28 Oct": the year shows as a line above instead. */
-function formatJoinDay(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  // en-GB says "Sept"; keep every month to three letters.
-  return `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" }).slice(0, 3)}`;
-}
-
-
-
-
-
-
-
-
-
-/**
- * One coach's channel, like their old Slack channel: Help & support, then the
- * chat on each Blueprint page (job 26, the same list the coach sees in My
- * Blueprint → Messages), then one-off messages in date order. Each is one
- * clean line with reply faces and a count; clicking one opens it in its place.
- */
-function ChannelFeed({
-  channel,
-  className = "",
-  onPhoneBack,
-  blueprintByThread,
-  pageChats,
-  onSelectPageChat,
-  progress,
-  attentionByTicket,
-  refreshKey,
-  onSelect,
-  onSelectEmptyThread,
-}: {
-  channel: ChannelGroup | null;
-  className?: string;
-  onPhoneBack: () => void;
-  blueprintByThread: Record<string, SupportReply[]>;
-  pageChats: ReturnType<typeof useBlueprintPageChats>;
-  onSelectPageChat: (slug: string) => void;
-  progress: LaunchProgress;
-  attentionByTicket: SupportAttentionMap;
-  refreshKey: number;
-  onSelect: (id: string) => void;
-  onSelectEmptyThread: (key: string) => void;
-}) {
-  const tickets = channel?.tickets ?? [];
-  const activity = useChannelActivity(
-    tickets.map((t) => t.id).sort(),
-    `${refreshKey}:${tickets.map((t) => t.lastActivityAt).join("|")}`
-  );
-
-  if (!channel) {
-    return (
-      <section className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 px-6 text-center ${className}`}>
-        <Users className="h-8 w-8 text-slate-400" aria-hidden />
-        <p className="text-sm font-medium text-slate-900">Choose a coach</p>
-      </section>
-    );
-  }
-
-  const pinnedByKey = new Map<string, AdminTicketRow>();
-  for (const t of tickets) if (launchThread(t.topic)) pinnedByKey.set(t.topic!, t);
-  // Only Help & support is pinned now; any older job thread shows with the one-offs.
-  const oneOffs = tickets
-    .filter((t) => !launchThread(t.topic) || launchThread(t.topic)!.phase !== null)
-    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
-
-  const pinnedRow = (thread: LaunchThread) => {
-    const row = pinnedByKey.get(thread.key);
-    const needsReply = Boolean(row && row.status !== "resolved" && ticketNeedsStaffReply(row));
-    const unread = row ? supportAttentionBadgeCount(attentionByTicket[row.id]) : 0;
-    return (
-      <li key={thread.key}>
-        <button
-          type="button"
-          onClick={() => (row ? onSelect(row.id) : onSelectEmptyThread(thread.key))}
-          className={`${threadRowClass("center")} ${progress[thread.key]?.done ? "bg-slate-50" : ""}`}
-        >
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400">
-            {thread.phase === null ? (
-              <ClipboardList className="h-3.5 w-3.5" aria-hidden />
-            ) : (
-              <JobCircle job={progress[thread.key]} />
-            )}
-          </span>
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span
-              className={`truncate text-sm font-semibold ${
-                progress[thread.key]?.done ? "text-slate-500" : "text-slate-900"
-              }`}
-            >
-              {thread.label}
-            </span>
-            <ThreadFlags unread={unread} needsReply={needsReply} />
-            <ThreadActivityInline
-              activity={withBlueprintActivity(row ? activity[row.id] : undefined, blueprintByThread[thread.key])}
-              started={Boolean(row)}
-            />
-          </span>
-        </button>
-      </li>
-    );
-  };
-
-  const pageRow = (page: BlueprintLink) => {
-    const chat = pageChats[page.slug];
-    return (
-      <li key={page.slug}>
-        <button type="button" onClick={() => onSelectPageChat(page.slug)} className={threadRowClass("center")}>
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400">
-            <PageIcon slug={page.slug} className="h-4 w-4" />
-          </span>
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="truncate text-sm font-semibold text-slate-900">{page.title}</span>
-            <ThreadFlags unread={chat?.unread ?? 0} needsReply={false} />
-            <ThreadActivityInline activity={chat} started />
-          </span>
-        </button>
-      </li>
-    );
-  };
-
-  return (
-    <section
-      className={`flex min-h-0 min-w-0 flex-col overflow-hidden bg-white max-lg:min-h-[min(60dvh,32rem)] ${className}`}
-      aria-label={`${channel.label}'s channel`}
-    >
-      <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-slate-200 bg-white px-4">
-        <button
-          type="button"
-          onClick={onPhoneBack}
-          className="-ml-2 rounded-md p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
-          aria-label="All coaches"
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </button>
-        <p className="min-w-0 flex-1 truncate text-base font-semibold text-slate-900">
-          {channel.label}
-        </p>
-        {channel.profileId ? (
-          <a
-            href={`/admin/coaches/${encodeURIComponent(channel.profileId)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
-          >
-            <UserRound className="h-3 w-3" aria-hidden />
-            Profile
-          </a>
-        ) : null}
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white">
-        <div className="w-full max-w-3xl space-y-6 px-3 py-6 sm:px-6">
-          {channel.profileId ? (
-            <>
-              <ChannelCard>{LAUNCH_THREADS.filter((t) => t.phase === null).map(pinnedRow)}</ChannelCard>
-              {BLUEPRINT_GROUPS.map((group) => {
-                const pages = group.pages.filter((page) => page.slug !== "blueprint");
-                if (!pages.length) return null;
-                return (
-                  <section key={group.label}>
-                    <ChannelGroupLabel label={group.label} />
-                    <ChannelCard>{pages.map(pageRow)}</ChannelCard>
-                  </section>
-                );
-              })}
-            </>
-          ) : null}
-          <section>
-          <ChannelGroupLabel label="Messages" />
-          <ChannelCard>
-          {oneOffs.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-slate-400">No other messages yet.</li>
-          ) : (
-            oneOffs.map((row) => {
-              const needsReply = row.status !== "resolved" && ticketNeedsStaffReply(row);
-              const unread = supportAttentionBadgeCount(attentionByTicket[row.id]);
-              const title = row.title?.trim() || previewText(row.details, 120);
-              return (
-                <li key={row.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(row.id)}
-                    className={`${threadRowClass("center")} ${row.status === "resolved" ? "bg-slate-50" : ""}`}
-                  >
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                      <MessageStatusCircle status={row.status} audience="admin" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <span
-                        className={`truncate text-sm font-semibold ${
-                          row.status === "resolved" ? "text-slate-500" : "text-slate-900"
-                        }`}
-                      >
-                        {title}
-                      </span>
-                      <ThreadFlags unread={unread} needsReply={needsReply} />
-                      <ThreadActivityInline activity={activity[row.id]} started />
-                    </span>
-                  </button>
-                </li>
-              );
-            })
-          )}
-          </ChannelCard>
-          </section>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ThreadFlags({ unread, needsReply }: { unread: number; needsReply: boolean }) {
-  if (!unread && !needsReply) return null;
-  return (
-    <span className="flex shrink-0 items-center gap-1.5">
-      {needsReply ? <span className={badgeClass("amber")}>Needs reply</span> : null}
-      {unread > 0 ? (
-        <span className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-sky-600 px-1 text-caption font-semibold text-white">
-          {unread}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * Top of an open thread in Channels, like Linear: back to the coach's channel,
- * then the thread's name. Admin controls sit on the right.
- */
-function ChannelThreadHeader({
-  channelLabel,
-  thread,
-  title,
-  rename,
-  onBack,
-  children,
-}: {
-  channelLabel: string;
-  thread: LaunchThread | null;
-  title: string;
-  /** Click the name to rename the ticket; launch threads keep their fixed names. */
-  rename?: { value: string; onSave: (next: string | null) => void };
-  onBack: () => void;
-  children?: ReactNode;
-}) {
-  const phase = thread?.phase ? LAUNCH_PHASES.find((p) => p.key === thread.phase)?.label : null;
-  return (
-    <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-slate-200 px-3 py-1.5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex min-w-0 shrink items-center gap-1 rounded-md px-1.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-      >
-        <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="truncate">{channelLabel}</span>
-      </button>
-      <span className="select-none text-slate-300" aria-hidden>
-        /
-      </span>
-      {rename && !thread ? (
-        <EditableTicketTitle
-          value={rename.value}
-          display={title}
-          onSave={rename.onSave}
-          className="-ml-1.5 text-sm font-semibold text-slate-900"
-        />
-      ) : (
-        <span className="min-w-0 truncate text-sm font-semibold text-slate-900">
-          {thread?.label ?? title}
-        </span>
-      )}
-      {phase ? (
-        <span className="hidden shrink-0 text-xs text-slate-400 sm:inline">{phase}</span>
-      ) : null}
-      <span className="ml-auto flex shrink-0 items-center gap-2 xl:hidden">{children}</span>
-    </header>
-  );
-}
-

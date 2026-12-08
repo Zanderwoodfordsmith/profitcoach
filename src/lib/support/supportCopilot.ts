@@ -30,11 +30,29 @@ export const SUPPORT_COPILOT_ROUTER_FALLBACK =
 /** Locked in code so a bad Knowledge-tab edit cannot drop these. */
 export const SUPPORT_COPILOT_OUTPUT_CONTRACT = `Output
 - Return the reply body only. No preamble, no labels, no code fences, no quotes around the whole message.
+- You are SENDER_NAME. Write as "I", and never mention SENDER_NAME as someone else. Other BCA staff are "Zander" or "Pam" by name.
 - No greeting and no sign-off: the chat shows both names, and email adds "Hi <first name>," and the sender's name itself.
 - Plain text with blank lines between paragraphs. Markdown links are allowed: [label](url). No headings, no bold.
 - Never use the em dash character.
 - Never include a password.
 - Never claim something is fixed or changed unless STAFF_HINT or NOTES say so. Use a [placeholder] for anything staff must fill in.`;
+
+/** Added when the coach has gone quiet and BCA wrote last: a nudge, not an answer (7 Dec). */
+export function supportNudgeRules(days: number): string {
+  return `This one is a nudge, not an answer
+
+The member has not replied to our last message for ${days} days. Write a short follow-up that makes it easy for them to reply.
+- Two or three short sentences. First say what it is about and why it is worth doing for them, so it makes sense without scrolling up. Then ask. Pick up the exact thing we last asked or offered, in fresh words.
+- The last sentence must be one easy question, such as mornings or afternoons, this week or next. Never name a day or time that is not in the THREAD.
+- Warm and light, the way SENDER_NAME writes in the THREAD. No guilt.
+- Do not mention our earlier message, its date, or time passing. Never "a few days have passed", "we sent you", "just checking in", "following up", "bumping this", "a quick note to say", "still happy to", "the offer still stands" or "did you see my message". Start with the subject itself.
+- Use only what is in the THREAD or NOTES. Never invent news, a deadline, or times someone is free. Where people were, trips, weather and illness in the THREAD are out of date: leave them out.
+
+"confidence" for a nudge (use this instead of the rules above). A nudge needs no new information.
+- "high": we asked or offered something, they have not answered, and this asks again.
+- "medium": as above, but staff should check something first, such as whether it was sorted on a call.
+- "low": anywhere in the THREAD they complained, took a break, talked of leaving or raised money, so a person should decide; or there is nothing to chase. Only when our last messages asked and offered nothing, make "reason" say the chat can be marked Done.`;
+}
 
 function capText(raw: string, max: number): string {
   if (raw.length <= max) return raw;

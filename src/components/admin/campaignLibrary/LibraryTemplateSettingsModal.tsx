@@ -7,7 +7,6 @@ import { WeeklyHoursEditor } from "@/components/booking/WeeklyHoursEditor";
 import { CampaignLimitSlider } from "@/components/campaigns/CampaignLimitSlider";
 import type { CampaignLibraryTemplateSettings } from "@/lib/campaignLibrary/types";
 import {
-  DAILY_INVITE_LIMIT_MAX,
   DAILY_MESSAGE_LIMIT_MAX,
   DAILY_REACT_LIMIT_MAX,
 } from "@/lib/unipile/campaignSendWindow";
@@ -72,13 +71,6 @@ export function LibraryTemplateSettingsModal({
           </button>
         </div>
         <div className="space-y-6 px-5 py-5">
-          <CampaignLimitSlider
-            label="Daily invites"
-            value={settings.daily_invite_limit}
-            max={DAILY_INVITE_LIMIT_MAX}
-            onChange={(daily_invite_limit) => onChange({ daily_invite_limit })}
-            onCommit={(daily_invite_limit) => onChange({ daily_invite_limit })}
-          />
           <CampaignLimitSlider
             label="Daily messages"
             value={settings.daily_message_limit}

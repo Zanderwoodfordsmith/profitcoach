@@ -29,6 +29,8 @@ export type AdminChatLink = { to: string; label: string; newTab: boolean };
 export type AdminDockEntry = {
   id: string;
   title: string;
+  /** Before the name, in place of the chat icon (WhatsApp and whose phone). */
+  icon?: ReactNode;
   status: SupportTicketStatus;
   link: AdminChatLink | null;
   onStatus: (status: SupportTicketStatus) => void | Promise<void>;
@@ -158,6 +160,7 @@ export function AdminSupportDockProvider({ children }: { children: ReactNode }) 
             <AdminChatPanel
               key={entry.id}
               title={entry.title}
+              icon={entry.icon}
               status={status}
               onStatus={(next) => {
                 setHeld({ id: entry.id, status: next });
@@ -203,9 +206,12 @@ export function AdminChatPanel({
   link,
   onClose,
   rename,
+  icon,
   children,
 }: {
   title: string;
+  /** Before the name, in place of the chat icon (WhatsApp and whose phone). */
+  icon?: ReactNode;
   status: SupportTicketStatus;
   onStatus: (status: SupportTicketStatus) => void;
   link: ReactNode;
@@ -217,7 +223,7 @@ export function AdminChatPanel({
   return (
     <div className="bp-side-panel ava-ui relative flex h-full min-h-0 flex-col overflow-hidden">
       <div className="bp-side-head relative z-[2] flex h-12 shrink-0 items-center gap-2 border-b px-4">
-        <MessageSquare className="h-4 w-4 shrink-0 text-[var(--ava-muted)]" aria-hidden />
+        {icon ?? <MessageSquare className="h-4 w-4 shrink-0 text-[var(--ava-muted)]" aria-hidden />}
         {rename ? (
           <EditableTicketTitle
             value={rename.value}

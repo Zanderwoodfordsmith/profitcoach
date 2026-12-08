@@ -26,6 +26,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ListFilter, Lock, Plus } from "lucide-react";
 import { TabOverflowMenu } from "@/components/table/TabOverflowMenu";
+import { useSideWheel } from "@/components/table/useSideWheel";
 import { fieldClass } from "@/components/ui/Field";
 import {
   DEFAULT_PROSPECT_TABLE_VIEW_NAME,
@@ -238,6 +239,8 @@ export function ProspectsTableViewBar({
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const tabsRef = useRef<HTMLElement>(null);
+  useSideWheel(tabsRef);
   const addInputRef = useRef<HTMLInputElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
@@ -319,6 +322,7 @@ export function ProspectsTableViewBar({
 
   return (
     <nav
+      ref={tabsRef}
       className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto pt-1"
       aria-label="Saved prospect views"
     >

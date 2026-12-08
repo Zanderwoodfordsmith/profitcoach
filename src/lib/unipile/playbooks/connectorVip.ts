@@ -43,11 +43,11 @@ The problem usually isn't the effort. The team and the systems haven't kept up w
 
 const OBSERVATION = `{{market_observation}} Is that true for you, or is it different your end?`;
 
-const FIVE_NUMBERS = `{{first_name}}, something worth knowing. Five numbers sit behind profit: leads, conversion, average spend, how often customers come back, and margin. Lift each by 10% and profit grows by around 61%, because they multiply. Which of the five has the most room in your business right now?`;
+const JOBS_SHEET = `{{first_name}}, I've got a simple sheet that sorts your week into £10, £100 and £1,000 jobs, so you can see what to hand over first. It takes about 5 minutes. Want a copy?`;
 
 const SCORE = `{{first_name}}, would it help to see where your business is strongest and weakest? The BOSS Score takes 3 minutes and shows the one thing holding it back. Want me to send it over?`;
 
-const LAST = `I'll leave it there, {{first_name}}. If the business ever needs you more than you'd like, I'm easy to find. Either way, good luck with the rest of the year.`;
+const LAST = `No rush on any of this, {{first_name}}. If the business ever needs you more than you'd like, just message me here. I'll send you anything useful I come across in the meantime.`;
 
 /** Note with your result, then five short messages over about four weeks. */
 export const VIP_GET_INTEREST_PLAYBOOK: OutreachPlaybook = {
@@ -55,10 +55,9 @@ export const VIP_GET_INTEREST_PLAYBOOK: OutreachPlaybook = {
   name: "Connector",
   channel: "linkedin",
   description:
-    "Connection note with your own result, then five short messages over about four weeks: thanks with two outcomes, a common pain, the five profit numbers, the BOSS Score, and a polite close. Write who you work with, your result and what you hear from owners before it can start.",
+    "Connection note with your own result, then five short messages over about four weeks: thanks with two outcomes, a common pain, a simple sheet to sort their week, the BOSS Score, and a close that leaves the door open. Write who you work with, your result and what you hear from owners before it can start.",
   northStar: "interested_reply",
   seedDefault: false,
-  dailyInviteLimit: 9,
   steps: spaced([
     inviteStep(NOTE_A, [
       { key: "A", label: "Grow profit", body: NOTE_A },
@@ -69,7 +68,7 @@ export const VIP_GET_INTEREST_PLAYBOOK: OutreachPlaybook = {
     waitStep(24),
     messageStep(OBSERVATION),
     waitStep(48),
-    messageStep(FIVE_NUMBERS),
+    messageStep(JOBS_SHEET),
     waitStep(96),
     messageStep(SCORE),
     waitStep(336),

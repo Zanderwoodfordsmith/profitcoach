@@ -18,7 +18,8 @@ export type SupportTicketSource =
   | "lesson_private"
   | "public_form"
   | "admin_created"
-  | "email_inbox";
+  | "email_inbox"
+  | "whatsapp";
 
 export type SupportTicketAuthor = {
   id: string;
@@ -76,6 +77,8 @@ export type SupportReply = {
   via_whatsapp?: boolean;
   /** Whose WhatsApp it was on (BCA first name, e.g. "Pam"). */
   whatsapp_with?: string | null;
+  /** BCA sent the same words to lots of coaches: folded to one line. */
+  broadcast?: boolean;
   /** The coach read BCA's WhatsApp message (Unipile read receipt). */
   whatsapp_read_at?: string | null;
   /** Written somewhere else (a Blueprint section) and shown in this thread. Read-only here. */
@@ -112,6 +115,7 @@ export const SUPPORT_REPLY_LIST_SELECT = `
   via_email,
   via_whatsapp,
   whatsapp_with,
+  broadcast,
   whatsapp_read_at,
   as_ava,
   seen_at,
@@ -136,6 +140,7 @@ export function mapSupportReplyRow(
     via_email?: boolean | null;
     via_whatsapp?: boolean | null;
     whatsapp_with?: string | null;
+    broadcast?: boolean | null;
     whatsapp_read_at?: string | null;
     as_ava?: boolean | null;
     seen_at?: string | null;
@@ -157,6 +162,7 @@ export function mapSupportReplyRow(
     via_email: Boolean(raw.via_email),
     via_whatsapp: Boolean(raw.via_whatsapp),
     whatsapp_with: raw.whatsapp_with ?? null,
+    broadcast: Boolean(raw.broadcast),
     whatsapp_read_at: raw.whatsapp_read_at ?? null,
     as_ava: Boolean(raw.as_ava),
     seen_at: raw.seen_at ?? null,
@@ -301,6 +307,7 @@ export const SUPPORT_SOURCE_LABELS: Record<SupportTicketSource, string> = {
   public_form: "Public form",
   admin_created: "Created by team",
   email_inbox: "Support email",
+  whatsapp: "WhatsApp",
 };
 
 export const SUPPORT_STATUS_USER_LABELS: Record<SupportTicketStatus, string> = {

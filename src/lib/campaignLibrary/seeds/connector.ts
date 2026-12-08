@@ -23,15 +23,13 @@ Growth tends to break it. Steady tends to hide it.
 
 If you had to guess, where's yours?`;
 
-const MSG4 = `Hi {{first_name}}, a quick bit of maths I share with owners.
+const MSG4 = `{{first_name}}, I've got a simple sheet that sorts your week into £10, £100 and £1,000 jobs, so you can see what to hand over first.
 
-Five numbers sit behind revenue: leads, conversion, average sale, how often people buy, and margin. Improve each by 10% and the result grows by about 61%, because they multiply.
+It takes about 5 minutes. Want a copy?`;
 
-Which of the five has the most room in yours?`;
+const MSG5 = `No rush on any of this, {{first_name}}. If the business ever needs you more than you'd like, just message me here.
 
-const MSG5 = `I'll leave it there, {{first_name}}. If the business ever starts needing you more than you'd like, I'm easy to find.
-
-Either way, good luck with the rest of the year.`;
+I'll send you anything useful I come across in the meantime.`;
 
 export const CONNECTOR_LIBRARY_SEED: CampaignLibrarySeed = {
   sourceKey: "connector",
@@ -40,9 +38,9 @@ export const CONNECTOR_LIBRARY_SEED: CampaignLibrarySeed = {
   name: "Connection",
   previousNames: ["Connector"],
   description:
-    "Blank invite, then short messages with one question each: observation (control) vs growth/keep, the weakest link, the five levers, then a warm close. No links. Move quiet people into Ongoing nurture.",
+    "Blank invite, then short messages with one question each: observation (control) vs growth/keep, the weakest link, a simple sheet to sort their week, then a close that leaves the door open. No links. Move quiet people into Ongoing nurture.",
   status: "published",
-  settings: { daily_invite_limit: 9, stop_on_reply: true },
+  settings: { stop_on_reply: true },
   steps: spaced([
     inviteStep(""),
     waitStep(24),

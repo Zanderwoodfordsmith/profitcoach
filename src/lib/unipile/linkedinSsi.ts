@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { weeklyTargetForSsi } from "@/lib/unipile/accountSendSafety";
 import { fetchOwnLinkedInSsi } from "@/lib/unipile/client";
 import { getOkLinkedInAccount } from "@/lib/unipile/outreachAccounts";
 
@@ -315,7 +316,7 @@ export async function loadCoachOwnLinkedInSsi(
   const { data: cached } = await supabaseAdmin
     .from("linkedin_outreach_accounts")
     .select(
-      "id, unipile_account_id, ssi_score, ssi_industry_top, ssi_network_top, ssi_pillars, ssi_fetched_at, ssi_error"
+      "id, unipile_account_id, weekly_invite_target, ssi_score, ssi_industry_top, ssi_network_top, ssi_pillars, ssi_fetched_at, ssi_error"
     )
     .eq("id", account.id)
     .eq("coach_id", coachId)
@@ -392,6 +393,14 @@ export async function loadCoachOwnLinkedInSsi(
     .from("linkedin_outreach_accounts")
     .update({
       ssi_score: parsed.score,
+      ...(cached
+        ? {
+            weekly_invite_target: weeklyTargetForSsi(
+              Number(cached.weekly_invite_target),
+              parsed.score
+            ),
+          }
+        : {}),
       ssi_industry_top: parsed.industryTop,
       ssi_network_top: parsed.networkTop,
       ssi_pillars: pillarsToCache(parsed.pillars),

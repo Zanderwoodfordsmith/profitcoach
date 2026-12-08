@@ -36,7 +36,7 @@ export {
 export const ROADMAP_IMAGES_BUCKET = "roadmap-images";
 
 const JOB_COLUMNS =
-  "id, job_number, title, notes, done_when, urgent, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error";
+  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error";
 
 function sanitizeChecklist(value: unknown): RoadmapChecklistItem[] {
   if (!Array.isArray(value)) return [];
@@ -213,6 +213,7 @@ export type UpdateRoadmapJobInput = {
   notes?: string | null;
   doneWhen?: string | null;
   urgent?: boolean;
+  quickWin?: boolean;
   area?: string;
   project?: string | null;
   status?: RoadmapStatus;
@@ -239,6 +240,7 @@ export async function updateRoadmapJob(
   }
   if (patch.notes !== undefined) update.notes = patch.notes?.trim() || null;
   if (typeof patch.urgent === "boolean") update.urgent = patch.urgent;
+  if (typeof patch.quickWin === "boolean") update.quick_win = patch.quickWin;
   if (patch.doneWhen !== undefined) {
     update.done_when = patch.doneWhen?.trim().slice(0, 2000) || null;
   }

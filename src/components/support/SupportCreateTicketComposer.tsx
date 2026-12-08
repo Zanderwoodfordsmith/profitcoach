@@ -29,6 +29,7 @@ import { notifySupportCountsChanged } from "@/components/layout/useNewFeedbackCo
 import {
   DEFAULT_SUPPORT_ASSIGNEE_ID,
   assigneeDisplayName,
+  isSupportAssignable,
   isSupportMessageSender,
   type SupportAssignee,
 } from "@/lib/support/assignees";
@@ -1003,7 +1004,7 @@ export function SupportCreateTicketComposer({
               onChange={(e) => setAssignedTo(e.target.value)}
               className={fieldClass("select", "normal", "mt-1.5")}
             >
-              {assigneeOptions!.map((a) => (
+              {assigneeOptions!.filter(isSupportAssignable).map((a) => (
                 <option key={a.id} value={a.id}>
                   {assigneeDisplayName(a)}
                 </option>

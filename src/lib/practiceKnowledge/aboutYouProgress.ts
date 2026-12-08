@@ -9,6 +9,22 @@ export type AboutYouProgress = {
   open: { path: string; sectionKey: string; section: string; ask: string }[];
 };
 
+/** The working days we give ourselves to message a coach who has finished About You (Zander, 7 Dec). */
+export const ABOUT_YOU_REPLY_DAYS = 2;
+
+/** Still inside those working days: finished on a Friday, that's up to the end of Tuesday. */
+export function withinReplyDays(doneAt: string, now: Date): boolean {
+  const day = new Date(`${doneAt.slice(0, 10)}T00:00:00Z`);
+  const today = now.toISOString().slice(0, 10);
+  let working = 0;
+  while (day.toISOString().slice(0, 10) < today) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    if (day.getUTCDay() % 6 !== 0) working += 1;
+    if (working > ABOUT_YOU_REPLY_DAYS) return false;
+  }
+  return true;
+}
+
 /**
  * How far the coach is with About You, for the top bar (20 Nov). Done means
  * every required question is answered; the optional ones (favourite film,

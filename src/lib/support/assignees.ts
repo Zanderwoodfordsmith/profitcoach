@@ -49,12 +49,11 @@ export function isDeltaIqContractor(
   return hay.includes("delta iq") || hay.replace(/\s/g, "").includes("deltaiq");
 }
 
-/** Profiles that may appear in support assignee pickers. */
+/** Who tickets can be assigned to: Pam and Zander only (7 Dec), not every admin. */
 export function isSupportAssignable(
   assignee: SupportAssignee | null | undefined
 ): boolean {
-  if (!assignee) return false;
-  return !isDeltaIqContractor(assignee);
+  return ["pam", "zander"].includes(assignee?.first_name?.trim().toLowerCase() ?? "");
 }
 
 /** Profiles that should appear as “send as” authors on support replies. */

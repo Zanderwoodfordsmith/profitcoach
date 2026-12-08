@@ -6,8 +6,9 @@
  * coach's profile phone. Everything else (family, friends, prospects, groups,
  * each other) is skipped before anything is stored.
  *
- * Coach messages land in that coach's Support chat: the chat BCA last sent a
- * WhatsApp from (within a week), else the coach's "WhatsApp" chat.
+ * Coach messages land in a Support chat for that coach and that phone: the chat
+ * BCA last sent a WhatsApp from on it (within a week), else the coach's
+ * "WhatsApp with Pam" chat. Zander's and Pam's chats with a coach never mix (7 Dec).
  */
 import { phoneMatchKey } from "@/lib/messaging/knownContacts";
 import {
@@ -19,6 +20,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { DEFAULT_SUPPORT_ASSIGNEE_ID } from "@/lib/support/assignees";
 import { coachLastReadAfterWhatsAppSeen, supportChatOpenedByBca } from "@/lib/support/tickets";
 import { supportComposerFallbackBody } from "@/lib/support/supportTicketMedia";
+import { couldBeBlast, undoBlastStatus } from "@/lib/support/whatsappBlasts";
 import { transcribeAudio } from "@/lib/support/voiceTranscript";
 import {
   SUPPORT_MAX_VIDEO_BYTES,
@@ -428,21 +430,28 @@ async function firstNameOf(profileId: string): Promise<string> {
   return name;
 }
 
-/** Which Support chat a new WhatsApp message from or to this coach belongs in. */
+/** Which Support chat a new WhatsApp message between this phone and this coach belongs in. */
 async function reportForMessage(input: {
+  line: SupportWhatsAppLine;
   coachId: string;
 }): Promise<string | null> {
-  const { data: chatRows } = await supabaseAdmin
+  const { data: last } = await supabaseAdmin
     .from("support_whatsapp_chats")
-    .select("last_report_id, last_sent_at")
+    .select("last_report_id, last_sent_at, report:community_feedback_reports!last_report_id(whatsapp_admin_id)")
+    .eq("line_id", input.line.id)
     .eq("coach_id", input.coachId)
-    .not("last_report_id", "is", null)
-    .order("last_sent_at", { ascending: false, nullsFirst: false })
-    .limit(1);
-  const last = chatRows?.[0];
+    .maybeSingle();
+  const lastReport = (Array.isArray(last?.report) ? last.report[0] : last?.report) as
+    | { whatsapp_admin_id: string | null }
+    | null
+    | undefined;
+  const othersChat = Boolean(
+    lastReport?.whatsapp_admin_id && lastReport.whatsapp_admin_id !== input.line.admin_id
+  );
   if (
     last?.last_report_id &&
     last.last_sent_at &&
+    !othersChat &&
     Date.now() - Date.parse(String(last.last_sent_at)) < FOLLOW_LAST_SENT_MS
   ) {
     return last.last_report_id as string;
@@ -452,6 +461,7 @@ async function reportForMessage(input: {
     .select("id")
     .eq("created_by", input.coachId)
     .eq("source", "whatsapp")
+    .eq("whatsapp_admin_id", input.line.admin_id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -563,8 +573,16 @@ async function ingestCoachMessage(input: {
 
   const authorId = msg.isSender ? line.admin_id : coachId;
   const withName = await firstNameOf(line.admin_id);
-  let reportId = await reportForMessage({ coachId });
+  let reportId = await reportForMessage({ line, coachId });
   const media = msg.files.length ? await importWhatsAppFiles(msg, authorId) : [];
+  // The same message to lots of coaches is an announcement: it mustn't change the chat's status.
+  const maybeBlast = msg.isSender && couldBeBlast(msg.text);
+  const undoIfBlast = async (id: string, statusBefore: string | null) => {
+    if (!maybeBlast) return;
+    await undoBlastStatus({ adminId: line.admin_id, reportId: id, text: bodyOf(msg, media), statusBefore }).catch(
+      (err) => console.warn("support whatsapp blast:", err)
+    );
+  };
 
   if (!reportId) {
     const { data: created, error } = await supabaseAdmin
@@ -575,7 +593,8 @@ async function ingestCoachMessage(input: {
         source: "whatsapp",
         assigned_to: DEFAULT_SUPPORT_ASSIGNEE_ID,
         type: "question",
-        title: "WhatsApp",
+        title: `WhatsApp with ${withName}`,
+        whatsapp_admin_id: line.admin_id,
         details: bodyOf(msg, media),
         ...(media.length ? { media } : {}),
         status: msg.isSender ? "waiting_reply" : "open",
@@ -591,9 +610,13 @@ async function ingestCoachMessage(input: {
     }
     reportId = created.id as string;
     await rememberChat({ line, coachId, chatId });
+    await undoIfBlast(reportId, null);
     return "chat_started";
   }
 
+  const { data: before } = maybeBlast
+    ? await supabaseAdmin.from("community_feedback_reports").select("status").eq("id", reportId).maybeSingle()
+    : { data: null };
   const { error } = await supabaseAdmin.from("community_feedback_replies").insert({
     report_id: reportId,
     created_by: authorId,
@@ -622,6 +645,7 @@ async function ingestCoachMessage(input: {
       .eq("id", reportId);
   }
   await rememberChat({ line, coachId, chatId });
+  if (before?.status) await undoIfBlast(reportId, before.status as string);
   return "reply_added";
 }
 
@@ -727,17 +751,26 @@ export async function syncSupportWhatsAppLine(
   let chats = 0;
   let messages = 0;
   const touchedReports = new Set<string>();
+  // Out of time or a failed page: leave last_synced_at alone so the next pass picks up the rest.
+  let unfinished = false;
+  const outOfTime = () => Boolean(opts.deadlineAt && Date.now() > opts.deadlineAt);
 
-  for (let page = 0; page < 10; page += 1) {
-    if (opts.deadlineAt && Date.now() > opts.deadlineAt) break;
+  for (let page = 0; page < 10 && !unfinished; page += 1) {
     const listed = await listUnipileChats({
       account_id: line.unipile_account_id,
       limit: 100,
       cursor,
       after: opts.sinceIso,
     });
-    if (!listed.ok) break;
+    if (!listed.ok) {
+      unfinished = true;
+      break;
+    }
     for (const chat of listed.data?.items ?? []) {
+      if (outOfTime()) {
+        unfinished = true;
+        break;
+      }
       const coachId = coachIdForChat(chat, index);
       if (!coachId) continue; // personal chat: never read its messages
       const chatId = String(chat.id || "").trim();
@@ -759,18 +792,33 @@ export async function syncSupportWhatsAppLine(
         .filter((m): m is IncomingMessage => Boolean(m))
         .filter((m) => m.createdAt >= opts.sinceIso)
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      // One look-up per chat for what's already in, so a resumed import moves on quickly.
+      const { data: seenRows } = items.length
+        ? await supabaseAdmin
+            .from("community_feedback_replies")
+            .select("whatsapp_message_id")
+            .in("whatsapp_message_id", items.map((m) => m.id))
+        : { data: [] };
+      const seen = new Set((seenRows ?? []).map((row) => row.whatsapp_message_id as string));
       for (const msg of items) {
+        if (seen.has(msg.id)) continue;
+        if (outOfTime()) {
+          unfinished = true;
+          break;
+        }
         const result = await ingestCoachMessage({ line, coachId, chatId, msg });
         if (result === "reply_added" || result === "chat_started") messages += 1;
       }
       if (firstImport && items.length) {
-        const reportId = await reportForMessage({ coachId });
+        const reportId = await reportForMessage({ line, coachId });
         if (reportId) touchedReports.add(reportId);
       }
     }
     cursor = listed.data?.cursor ?? null;
     if (!cursor) break;
   }
+
+  if (unfinished) return { chats, messages };
 
   // History, not new work: chats gone quiet for 3+ days start as Done.
   for (const reportId of touchedReports) {
@@ -956,12 +1004,21 @@ export async function supportWhatsAppRoute(input: {
 }): Promise<SupportWhatsAppRoute> {
   const { data: report } = await supabaseAdmin
     .from("community_feedback_reports")
-    .select("created_by")
+    .select("created_by, whatsapp_admin_id")
     .eq("id", input.reportId)
     .maybeSingle();
   const coachId = (report?.created_by as string | null) ?? null;
   if (!coachId) return { ok: false, reason: "This chat has no coach." };
-  return supportWhatsAppRouteForCoach({ coachId, adminId: input.adminId });
+  const route = await supportWhatsAppRouteForCoach({ coachId, adminId: input.adminId });
+  // A WhatsApp chat only goes out from the phone it's on.
+  const ownerId = (report?.whatsapp_admin_id as string | null) ?? null;
+  if (!ownerId || !route.ok) return route;
+  const owner = await firstNameOf(ownerId);
+  if (input.adminId !== ownerId) {
+    return { ok: false, reason: `This chat is on ${owner}'s phone. Send as ${owner} to reply on WhatsApp.` };
+  }
+  if (route.line.admin_id !== ownerId) return { ok: false, reason: `${owner}'s WhatsApp needs relinking.` };
+  return route;
 }
 
 /** Which phone a WhatsApp message to this coach would go from (New ticket, before the ticket exists). */

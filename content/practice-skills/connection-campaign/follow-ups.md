@@ -46,15 +46,13 @@ Under 300 characters. One problem owners like them describe, then ask if it's tr
 
 > {first_name}, most scaffolding owners I speak to say the same thing: there's plenty of work, but the profit doesn't show it. Is that true for you, or is it different your end?
 
-## Message 3: one useful insight (2 days)
+## Message 3: a useful sheet (2 days)
 
-Under 300 characters. One idea with a number, tied to the proof or the Profit System, and one question.
+Under 300 characters. Offer the Time Value Tracker as a yes or no. Use these words as they are. Send the sheet only after they say yes.
 
-> {first_name}, a bit of maths I share with owners. Five numbers sit behind profit: leads, conversion, average job, how often clients come back, and margin. Lift each by 10% and profit grows by about 61%, because they multiply. Which of the five has the most room in yours?
+> {first_name}, I've got a simple sheet that sorts your week into £10, £100 and £1,000 jobs, so you can see what to hand over first. It takes about 5 minutes. Want a copy?
 
-Always "profit grows by about 61%", never revenue: margin is one of the five.
-
-Other insights that work: every business has one constraint holding it at its level, and most owners are guessing which one it is; the owner's job changes as the business grows (doer, manager, leader).
+Never the five numbers and 61% maths here: it reads as a lecture (7 Dec 2026, Zander).
 
 ## Message 4: the easy next step (4 days)
 
@@ -64,9 +62,9 @@ Under 300 characters. Offer the BOSS Score as a yes or no. Send the link only af
 
 ## Message 5: the close (2 weeks)
 
-Under 300 characters. Make "not now" easy to say. Then move them into Ongoing nurture.
+Under 300 characters. Make "not now" easy to say and leave the door open, because we may message them again. Never "I'll leave it there" or "I'm easy to find": both sound like goodbye (7 Dec 2026, Zander). Then move them into Ongoing nurture.
 
-> I'll leave it there, {first_name}. If the business ever needs you more than you'd like, I'm easy to find. Either way, good luck with the rest of the year.
+> No rush on any of this, {first_name}. If the business ever needs you more than you'd like, just message me here. I'll send you anything useful I come across in the meantime.
 
 ## Never
 

@@ -21,11 +21,10 @@ import {
   updateCampaign,
 } from "@/lib/unipile/campaigns";
 import {
-  DAILY_INVITE_LIMIT_MAX,
   DAILY_MESSAGE_LIMIT_MAX,
 } from "@/lib/unipile/campaignSendWindow";
 import { loadCoachLinkedInSendSettings } from "@/lib/unipile/accountSendPlan";
-import { recommendedWeeklyInvites } from "@/lib/unipile/accountSendSafety";
+import { effectiveWeeklyCap, recommendedWeeklyInvites } from "@/lib/unipile/accountSendSafety";
 
 import type { AgentMode, AgentToolContext, AgentToolDef, AgentToolInput, GateDecision } from "../types";
 import { AgentToolError, coachOf, isUuid, num, plural, str } from "./util";
@@ -37,7 +36,6 @@ export type CampaignRow = {
   name: string;
   status: string;
   channel: string | null;
-  daily_invite_limit: number | null;
   daily_message_limit: number | null;
   outreach_priority: number | null;
   outreach_weight: number | null;
@@ -50,7 +48,7 @@ export async function loadCampaignRow(coachId: string, campaignId: string, mode:
   const { data, error } = await supabaseAdmin
     .from("linkedin_campaigns")
     .select(
-      "id, name, status, channel, daily_invite_limit, daily_message_limit, outreach_priority, outreach_weight, outreach_account_id, hidden_from_coach"
+      "id, name, status, channel, daily_message_limit, outreach_priority, outreach_weight, outreach_account_id, hidden_from_coach"
     )
     .eq("id", campaignId)
     .eq("coach_id", coachId)
@@ -78,7 +76,6 @@ function stepPreview(step: Record<string, unknown>) {
 type SettingsPatch = {
   name?: string;
   priority?: CampaignPriorityLevel;
-  daily_invite_limit?: number;
   daily_message_limit?: number;
 };
 
@@ -90,8 +87,6 @@ function settingsPatchFrom(input: AgentToolInput): SettingsPatch {
   if ((CAMPAIGN_PRIORITY_LEVELS as readonly string[]).includes(priority)) {
     patch.priority = priority as CampaignPriorityLevel;
   }
-  const invites = num(input, "daily_invite_limit");
-  if (invites != null) patch.daily_invite_limit = Math.round(invites);
   const messages = num(input, "daily_message_limit");
   if (messages != null) patch.daily_message_limit = Math.round(messages);
   return patch;
@@ -101,22 +96,15 @@ async function settingsGate(input: AgentToolInput, ctx: AgentToolContext): Promi
   const coach = coachOf(ctx);
   const row = await loadCampaignRow(coach.id, str(input, "campaign_id"), ctx.mode);
   const patch = settingsPatchFrom(input);
-  if (!Object.keys(patch).length) return { error: "Nothing to change. Pass a name, priority or daily limit." };
-  if (patch.daily_invite_limit != null && (patch.daily_invite_limit < 1 || patch.daily_invite_limit > DAILY_INVITE_LIMIT_MAX)) {
-    return { error: `Daily invites must be between 1 and ${DAILY_INVITE_LIMIT_MAX}.` };
-  }
+  if (!Object.keys(patch).length) return { error: "Nothing to change. Pass a name, priority or daily message limit." };
   if (patch.daily_message_limit != null && (patch.daily_message_limit < 1 || patch.daily_message_limit > DAILY_MESSAGE_LIMIT_MAX)) {
     return { error: `Daily messages must be between 1 and ${DAILY_MESSAGE_LIMIT_MAX}.` };
   }
-  const changesVolume =
-    patch.priority != null || patch.daily_invite_limit != null || patch.daily_message_limit != null;
+  const changesVolume = patch.priority != null || patch.daily_message_limit != null;
   if (row.status !== "running" || !changesVolume) return { confirm: false };
 
   const details = [{ label: "Campaign", value: `${row.name} (running)` }];
   if (patch.priority) details.push({ label: "Priority", value: `${priorityOf(row)} → ${patch.priority}` });
-  if (patch.daily_invite_limit != null) {
-    details.push({ label: "Invites a day", value: `${row.daily_invite_limit ?? 20} → ${patch.daily_invite_limit}` });
-  }
   if (patch.daily_message_limit != null) {
     details.push({ label: "Messages a day", value: `${row.daily_message_limit ?? 20} → ${patch.daily_message_limit}` });
   }
@@ -153,7 +141,18 @@ async function statusGate(input: AgentToolInput, ctx: AgentToolContext): Promise
     title: `Turn on ${row.name} for ${coach.name}`,
     details: [
       { label: "People", value: `${plural(people ?? 0, "person", "people")}, ${(queued ?? 0).toLocaleString("en-GB")} waiting to start` },
-      { label: "Invites a day", value: String(row.daily_invite_limit ?? 20) },
+      ...(account
+        ? [
+            {
+              label: "Invites this week",
+              value: `Up to ${effectiveWeeklyCap({
+                weeklyTarget: account.weekly_invite_target,
+                warmupStartedAt: account.warmup_started_at,
+                warmupEnabled: account.warmup_enabled !== false,
+              })}, across all their campaigns`,
+            },
+          ]
+        : []),
       { label: "Priority", value: priorityOf(row) },
     ],
     warning: isEmail
@@ -180,7 +179,6 @@ export const campaignTools: AgentToolDef[] = [
           status: c.status,
           channel: c.channel ?? "linkedin",
           priority: priorityOf(c),
-          daily_invites: c.daily_invite_limit,
           daily_messages: c.daily_message_limit ?? null,
           people: c.lead_count,
           progress: {
@@ -223,7 +221,6 @@ export const campaignTools: AgentToolDef[] = [
         status: campaign.status,
         channel: campaign.channel ?? "linkedin",
         priority: priorityOf(campaign as CampaignRow),
-        daily_invites: campaign.daily_invite_limit,
         daily_messages: campaign.daily_message_limit,
         linkedin_account: campaign.outreach_account_id
           ? "attached"
@@ -299,14 +296,13 @@ export const campaignTools: AgentToolDef[] = [
     label: "Updating the campaign",
     needsCoach: true,
     description:
-      "Rename a campaign or change its volume: priority (low, medium, high) and daily invite and message limits. Asks for confirmation when the campaign is running and volume changes.",
+      "Rename a campaign or change its volume: priority (low, medium, high) and the daily message limit. Invites are set on the LinkedIn account, not per campaign. Asks for confirmation when the campaign is running and volume changes.",
     input_schema: {
       type: "object",
       properties: {
         campaign_id: { type: "string" },
         name: { type: "string" },
         priority: { type: "string", enum: [...CAMPAIGN_PRIORITY_LEVELS] },
-        daily_invite_limit: { type: "number" },
         daily_message_limit: { type: "number" },
       },
       required: ["campaign_id"],
@@ -319,7 +315,6 @@ export const campaignTools: AgentToolDef[] = [
       const update: Record<string, unknown> = {};
       if (patch.name) update.name = patch.name;
       if (patch.priority) Object.assign(update, campaignPriorityValues(patch.priority));
-      if (patch.daily_invite_limit != null) update.daily_invite_limit = patch.daily_invite_limit;
       if (patch.daily_message_limit != null) update.daily_message_limit = patch.daily_message_limit;
       const saved = await updateCampaign(coach.id, row.id, update);
       if (!saved) throw new AgentToolError("Campaign not found.");
@@ -327,7 +322,6 @@ export const campaignTools: AgentToolDef[] = [
         campaign_id: row.id,
         name: saved.name,
         priority: priorityOf(saved as CampaignRow),
-        daily_invites: saved.daily_invite_limit,
         daily_messages: saved.daily_message_limit,
       };
     },
@@ -371,7 +365,7 @@ export const campaignTools: AgentToolDef[] = [
     label: "Checking sending limits",
     needsCoach: true,
     description:
-      "The LinkedIn account's weekly connection-request target, daily messages, SSI score and the recommended weekly invites. The account total caps every campaign.",
+      "The LinkedIn account's weekly connection-request target, daily messages, SSI score and the recommended weekly invites: 100 under SSI 70, 200 from 70, with a warm-up of 30%, 60%, 90%, then 100%. This is the only limit on invites, shared by all their campaigns.",
     input_schema: { type: "object", properties: {} },
     run: async (_input, ctx) => {
       const coach = coachOf(ctx);

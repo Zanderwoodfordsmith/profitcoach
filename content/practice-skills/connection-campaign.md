@@ -15,7 +15,7 @@ BCA's recommendation as of 29 October 2026. It joins what worked in each source;
 | Connection request | Day 0 | Proof note (note.md). No commercial achievement in the record? The campaign waits ("Is there enough to send?" in note.md). |
 | Message 1 | 5 minutes after they accept, while they are still on LinkedIn | The ad shape: what they want as 1️⃣ 2️⃣, proof, one line on the real problem, "✅ Is this of interest?" |
 | Message 2 | 1 day | One problem owners like them describe, in their words. Is that true for them? |
-| Message 3 | 2 days | One useful insight with a number, and one question. |
+| Message 3 | 2 days | Offer the simple sheet that sorts their week into £10, £100 and £1,000 jobs. Yes or no. |
 | Message 4 | 4 days | Offer the BOSS Score as a yes or no. Send the link only after a yes. |
 | Message 5 | 2 weeks | A polite close that leaves the door open. Then move them into Ongoing nurture. |
 

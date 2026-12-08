@@ -48,6 +48,8 @@ export type BoardCoach = {
   launch_move: LaunchMove | null;
   launch_check_on: string | null;
   connect_live: boolean;
+  /** When they first finished About You (7 Dec). */
+  about_you_done_at: string | null;
   /** What's live of the agreed outputs (the Outputs columns on the Launch view, 28 Nov). */
   outputs: CoachOutputFacts;
   /** The Voice guide (BCA's, filed under About You): Ava's draft waiting, released, or not written (4 Dec). */
@@ -152,7 +154,7 @@ export async function loadBoardCoaches(
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     // "I've done it" on the coach's checklist, or BCA's Getting live tick: the new profile is on LinkedIn (7 Dec).
     ids.length
-      ? supabaseAdmin.from("coach_getting_live").select("coach_id, ticks").in("coach_id", ids)
+      ? supabaseAdmin.from("coach_getting_live").select("coach_id, ticks, about_you_done_at").in("coach_id", ids)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     recentCoachEdits(ids),
   ]);
@@ -272,6 +274,7 @@ export async function loadBoardCoaches(
   }
 
   const [profiles, slugs, heads, open, launchList, accounts, liProfiles, liveTicks, coachEdits] = await peopleLoad;
+  const aboutDoneOf = new Map(((liveTicks.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.coach_id), (r.about_you_done_at as string | null) ?? null]));
   const profileUp = new Set(
     ((liveTicks.data ?? []) as { coach_id: string; ticks: Record<string, { at?: string } | undefined> | null }[])
       .filter((r) => r.ticks?.linkedin_updated?.at)
@@ -422,6 +425,7 @@ export async function loadBoardCoaches(
       launch_move: noteOf.get(row.coach_id)?.move ?? null,
       launch_check_on: noteOf.get(row.coach_id)?.checkOn ?? null,
       connect_live: connectLive.has(row.coach_id),
+      about_you_done_at: aboutDoneOf.get(row.coach_id) ?? null,
       outputs: {
         campaigns: campaignsOf.get(row.coach_id) ?? { connect: [], vip: [], referral: [], interested: [], nurture: [] },
         newsletters_published: issuesOf.get(row.coach_id) ?? 0,

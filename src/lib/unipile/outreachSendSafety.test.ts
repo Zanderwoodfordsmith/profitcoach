@@ -77,9 +77,9 @@ describe("outreachSendSafety", () => {
     assert.equal(result.ok, true);
   });
 
-  it("blocks invites at the campaign daily invite limit", () => {
+  it("blocks invites at the campaign daily invite limit when there is no account plan", () => {
     const result = evaluateOutreachSendSafety(
-      base({ campaignInvitesToday: 9, campaignInviteLimit: 9 })
+      base({ plan: null, campaignInvitesToday: 9, campaignInviteLimit: 9 })
     );
     assert.equal(result.ok, false);
     if (result.ok) return;
@@ -102,7 +102,7 @@ describe("outreachSendSafety", () => {
     );
   });
 
-  it("blocks when the tighter campaign cap is below the account quota", () => {
+  it("lets the account quota decide invites, not a lower campaign number", () => {
     const result = evaluateOutreachSendSafety(
       base({
         plan: {
@@ -117,9 +117,7 @@ describe("outreachSendSafety", () => {
         campaignInviteLimit: 9,
       })
     );
-    assert.equal(result.ok, false);
-    if (result.ok) return;
-    assert.equal(result.reason, "Campaign daily invite limit reached; deferred.");
+    assert.equal(result.ok, true);
   });
 
   it("blocks at the account quota even if the campaign still has room", () => {

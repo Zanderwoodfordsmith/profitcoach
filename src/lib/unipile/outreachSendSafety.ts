@@ -199,8 +199,11 @@ export function evaluateOutreachSendSafety(
     }
   }
 
+  // Invite volume is set on the account (SSI and warm-up). The campaign's own
+  // number only counts when there is no account plan to go by.
   if (
     input.kind === "invite" &&
+    !input.plan &&
     input.campaignInvitesToday >= input.campaignInviteLimit
   ) {
     return {

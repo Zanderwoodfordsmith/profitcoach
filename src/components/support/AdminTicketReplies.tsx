@@ -1,5 +1,9 @@
 "use client";
 
+import { SupportBroadcast } from "@/components/support/SupportBroadcast";
+import { SupportTaskComposer, SupportTaskList } from "@/components/support/SupportTasks";
+import { addSupportTask } from "@/lib/support/tasks";
+import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 import { SupportReaction } from "@/components/support/SupportReaction";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { JobStatusCircle } from "@/components/jobs/jobParts";
@@ -10,6 +14,7 @@ import {
   ChevronDown,
   Clock,
   Eye,
+  CircleCheck,
   FileText,
   Image as ImageIcon,
   Mail,
@@ -133,7 +138,7 @@ import { commentWhen, firstName } from "@/components/practice/comments/SectionCo
 import { fieldClass } from "@/components/ui/Field";
 import { stripGreetingAndSignOff } from "@/lib/support/greetingSignOff";
 
-type ComposerMode = "reply" | "note";
+type ComposerMode = "reply" | "note" | "task";
 
 type ScheduledSupportReply = {
   id: string;
@@ -228,6 +233,8 @@ export type AdminTicketOpening = {
   seenReaction?: string | null;
   /** BCA wrote it (New ticket), so the tick is the coach's to give, not ours. */
   byBca?: boolean;
+  /** BCA sent the same words to lots of coaches: folded to one line. */
+  broadcast?: boolean;
 };
 
 type AdminTicketRepliesProps = {
@@ -246,10 +253,14 @@ type AdminTicketRepliesProps = {
   emailNotifyDefault?: boolean;
   /** Staff profiles the admin can send as (Zander, Pam, …). */
   sendAsOptions?: SupportAssignee[];
+  /** A WhatsApp chat: whose phone it's on, so replies start as them. */
+  whatsAppOwnerId?: string | null;
   /** Prefill name/email/phone on support-call booking links from templates. */
   supportCallContact?: SupportCallContactPrefill | null;
   /** Fired after an internal note is saved (for inbox attention refresh). */
   onInternalNoteSaved?: () => void;
+  /** A task was added, moved or ticked: the inbox order may change. */
+  onTasksChanged?: () => void;
   /** Bump to reload the thread after a support call is booked. */
   threadRefreshKey?: number;
   /**
@@ -275,8 +286,10 @@ export function AdminTicketReplies({
   canEmailNotify = false,
   emailNotifyDefault = false,
   sendAsOptions = [],
+  whatsAppOwnerId = null,
   supportCallContact = null,
   onInternalNoteSaved,
+  onTasksChanged,
   messageLayout = "bubbles",
   extraReplies,
   createReport,
@@ -290,6 +303,7 @@ export function AdminTicketReplies({
   const [draft, setDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const [composerMode, setComposerMode] = useState<ComposerMode>("reply");
+  const [tasksVersion, setTasksVersion] = useState(0);
   const [pendingImages, setPendingImages] = useState<PendingCommentImage[]>([]);
   const [pendingVoice, setPendingVoice] = useState<PendingSupportVoice | null>(
     null
@@ -410,9 +424,10 @@ export function AdminTicketReplies({
   useEffect(() => {
     if (!reportId || autoWhatsAppForRef.current === reportId) return;
     const last = replies[replies.length - 1];
-    if (!last || last.report_id !== reportId || !whatsAppRoute) return;
+    // Wait for a phone that can send: a chat on Pam's phone can't until "send as" has moved to Pam.
+    if (!last || last.report_id !== reportId || !whatsAppRoute?.available) return;
     autoWhatsAppForRef.current = reportId;
-    if (last.via_whatsapp && whatsAppRoute.available) {
+    if (last.via_whatsapp) {
       setWhatsAppNotify(true);
       setEmailNotify(false);
     }
@@ -725,6 +740,13 @@ export function AdminTicketReplies({
     setSendAsId(preferred);
   }, [userId, sendAsPeople, sendAsId]);
 
+  // A chat on Pam's phone can only be answered from it: start as Pam there, as yourself elsewhere.
+  const ownerCanSend = sendAsPeople.some((a) => a.id === whatsAppOwnerId);
+  useEffect(() => {
+    if (!userId) return;
+    setSendAsId(ownerCanSend ? whatsAppOwnerId : userId);
+  }, [reportId, userId, whatsAppOwnerId, ownerCanSend]);
+
   function ownDraftText(text: string): string {
     return text === suggestionBodyRef.current ? "" : text;
   }
@@ -913,7 +935,7 @@ export function AdminTicketReplies({
     setEmojiOpen(false);
     setTemplatesOpen(false);
     setNotifyNote(null);
-    if (mode === "note") {
+    if (mode !== "reply") {
       clearPendingCommentImages(pendingImages);
       setPendingImages([]);
       revokePendingSupportVoice(pendingVoice);
@@ -1570,6 +1592,26 @@ export function AdminTicketReplies({
     }
   }
 
+  async function saveTask(body: string, dueOn: string) {
+    if (busy || !userId) return;
+    const targetId = await ensureReportId();
+    if (!targetId) return;
+    setBusyKind("note");
+    setError(null);
+    try {
+      await addSupportTask({ reportId: targetId, createdBy: userId, body, dueOn });
+      setTasksVersion((n) => n + 1);
+      setComposerMode("reply");
+      setComposerOpen(false);
+      setComposerExpanded(false);
+      onTasksChanged?.();
+    } catch {
+      setError("Could not save the task. Try again.");
+    } finally {
+      setBusyKind(null);
+    }
+  }
+
   function submitComposer() {
     if (composerMode === "note") {
       void sendInternalNote();
@@ -1614,6 +1656,18 @@ export function AdminTicketReplies({
         <Eye className="h-3 w-3" strokeWidth={2} aria-hidden />
         Internal note
       </button>
+      {variant === "inbox" ? (
+        <button
+          type="button"
+          onClick={() => switchComposerMode("task")}
+          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 ${
+            composerMode === "task" ? "bg-sky-700 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <CircleCheck className="h-3 w-3" strokeWidth={2} aria-hidden />
+          Task
+        </button>
+      ) : null}
     </div>
   );
 
@@ -1910,6 +1964,19 @@ export function AdminTicketReplies({
             </button>
             <button
               type="button"
+              title="Add a task"
+              onClick={() => {
+                switchComposerMode("task");
+                setComposerOpen(true);
+                setSendAsMenuOpen(false);
+              }}
+              className="flex shrink-0 items-center justify-center border-l border-slate-200 px-3 py-2 text-slate-500 hover:bg-slate-50"
+              aria-label="Add a task"
+            >
+              <CircleCheck className="h-4 w-4" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 switchComposerMode("reply");
                 setComposerOpen(true);
@@ -1959,6 +2026,12 @@ export function AdminTicketReplies({
             </div>
           </div>
 
+          {composerMode === "task" ? (
+            <div className="p-3">
+              <SupportTaskComposer key={reportId} busy={busy} onSave={(body, dueOn) => void saveTask(body, dueOn)} />
+              {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
+            </div>
+          ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
             {composerMode === "reply" && pendingImages.length > 0 ? (
               <CommentImagePreviews
@@ -2308,6 +2381,7 @@ export function AdminTicketReplies({
             ) : null}
             {error ? <p className="text-xs text-rose-600">{error}</p> : null}
           </div>
+          )}
         </div>
       )}
       {!composerOpen && (error || notifyNote) ? (
@@ -2569,10 +2643,27 @@ export function AdminTicketReplies({
 
     const slack = messageLayout === "slack";
     const cards = messageLayout === "cards";
+    const openingBroadcast = openingMessage?.broadcast ? (
+      <SupportBroadcast
+        key={reportId}
+        body={openingMessage.body}
+        senderName={firstName(openingMessage.authorLabel) || openingMessage.authorLabel}
+        createdAt={openingMessage.createdAt}
+      >
+        <SupportMessageBody body={openingMessage.body} />
+        {openingMedia.length > 0 ? (
+          <div className="mt-2">
+            <CommunityPostMediaGallery items={openingMedia} variant="compact" transcripts />
+          </div>
+        ) : null}
+      </SupportBroadcast>
+    ) : null;
     // Cards: the opening message is the first card, as the coach's chat shows it.
     const cardsOpening = cards && openingMessage ? (
       openingMessage.pinned ? (
         <p className="px-2 pb-2 pt-3 text-sm text-slate-500">{openingMessage.body}</p>
+      ) : openingMessage.broadcast ? (
+        openingBroadcast
       ) : (
         <div className="group/msg mb-1">
           <article className={SUPPORT_CHAT_ROW_CLASS}>
@@ -2631,6 +2722,8 @@ export function AdminTicketReplies({
     const slackOpening = slack && openingMessage ? (
       openingMessage.pinned ? (
         <p className="px-2 pb-1 pt-4 text-sm text-slate-500">{openingMessage.body}</p>
+      ) : openingMessage.broadcast ? (
+        openingBroadcast
       ) : (
         <div className="flex gap-3 px-2 pb-1 pt-4">
           <SupportChatAvatar
@@ -2716,6 +2809,15 @@ export function AdminTicketReplies({
             </SupportOpeningBody>
             {openingTick}
           </div>
+        ) : null}
+
+        {reportId ? (
+          <SupportTaskList
+            reportId={reportId}
+            userId={userId}
+            refreshKey={tasksVersion + threadRefreshKey}
+            onChanged={() => onTasksChanged?.()}
+          />
         ) : null}
 
         <div

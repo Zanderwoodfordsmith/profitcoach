@@ -36,6 +36,7 @@ import {
   generatePracticeReport,
   loadInterview,
   loadPractice,
+  PRACTICE_SAVED_EVENT,
   practiceHeaders,
   savePractice,
   seedPracticeLinkedIn,
@@ -307,6 +308,10 @@ export function PracticeProvider({
     void load();
     if (!sample) void ttsAvailable(coachId).then(setTtsOn);
   }, [load, coachId, sample]);
+
+  useEffect(() => {
+    if (knowledge && !sample) window.dispatchEvent(new Event(PRACTICE_SAVED_EVENT));
+  }, [knowledge, sample]);
 
   function setAssistantOpen(open: boolean) {
     if (open) requestAvaOpen();

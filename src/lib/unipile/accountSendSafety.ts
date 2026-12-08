@@ -21,7 +21,6 @@ export const WEEKLY_INVITE_MIN = 20;
 export const WEEKLY_INVITE_MAX = 200;
 export const WEEKLY_INVITE_DEFAULT = 100;
 export const SSI_HIGH_THRESHOLD = 70;
-export const SSI_LOW_WARMUP_THRESHOLD = 40;
 export const ACCEPT_RATE_WARN = 0.3;
 export const ACCEPT_RATE_PAUSE_HINT = 0.15;
 export const ACCEPT_RATE_MIN_SAMPLE = 20;
@@ -62,6 +61,15 @@ export function recommendedWeeklyInvites(ssiScore: number | null | undefined): n
   return ssiScore >= SSI_HIGH_THRESHOLD ? WEEKLY_INVITE_MAX : WEEKLY_INVITE_DEFAULT;
 }
 
+/**
+ * The weekly target follows SSI: 100 under 70, 200 from 70. A number the coach
+ * picked themselves (anything but 100 or 200) is left alone.
+ */
+export function weeklyTargetForSsi(current: number, ssiScore: number): number {
+  const standard = current === WEEKLY_INVITE_DEFAULT || current === WEEKLY_INVITE_MAX;
+  return standard ? recommendedWeeklyInvites(ssiScore) : current;
+}
+
 export function warmupWeekIndex(
   warmupStartedAt: string | Date | null | undefined,
   now = new Date()
@@ -76,16 +84,8 @@ export function warmupWeekIndex(
 }
 
 /** Share of weekly target during warm-up (1-indexed week). */
-export function warmupMultiplier(
-  weekIndex: number,
-  ssiScore: number | null | undefined
-): number {
-  if (weekIndex <= 1) {
-    if (ssiScore == null || !Number.isFinite(ssiScore) || ssiScore < SSI_LOW_WARMUP_THRESHOLD) {
-      return 0.2;
-    }
-    return 0.3;
-  }
+export function warmupMultiplier(weekIndex: number): number {
+  if (weekIndex <= 1) return 0.3;
   if (weekIndex === 2) return 0.6;
   if (weekIndex === 3) return 0.9;
   return 1;
@@ -103,7 +103,7 @@ export function effectiveWeeklyCap(input: {
     return target;
   }
   const week = warmupWeekIndex(input.warmupStartedAt ?? null, input.now);
-  const mult = warmupMultiplier(week, input.ssiScore);
+  const mult = warmupMultiplier(week);
   return Math.max(WEEKLY_INVITE_MIN, Math.round(target * mult));
 }
 

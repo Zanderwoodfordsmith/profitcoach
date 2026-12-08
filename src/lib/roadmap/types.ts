@@ -193,6 +193,8 @@ export type RoadmapJob = {
   project: string | null;
   /** Waiting costs money or risk: jumps the queue whatever its scores. */
   urgent: boolean;
+  /** Claude can build and check it in under 15 minutes, nothing waiting on Zander first. */
+  quick_win: boolean;
   /** 1-5, null until scored. See ROADMAP_IMPACT_HINT. */
   impact: number | null;
   /** 1-5, null until scored. See ROADMAP_EASE_HINT. */

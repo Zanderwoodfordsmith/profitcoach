@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, UserRound, X } from "lucide-react";
+import { Check, Loader2, UserRound, X } from "lucide-react";
 
 import { LinkedInSolidIcon } from "@/components/icons/LinkedInSolidIcon";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
+import { PRACTICE_SAVED_EVENT } from "@/lib/practiceKnowledge/practiceApi";
 
 import type { PageTourStep } from "./pageTours";
 import { startCustomTour } from "./SectionTour";
@@ -73,6 +74,10 @@ function questionSteps(open: OpenQuestion[]): PageTourStep[] {
   }));
 }
 
+/** Once About You is finished (7 Dec). The 2 working days are ABOUT_YOU_REPLY_DAYS. */
+const THANKS_TEXT = "Thanks, we've got everything we need from About You. We'll message you within 2 working days with what's next.";
+const thanksKey = (coachId: string | null) => `pc-about-you-thanks-closed:${coachId ?? "self"}`;
+
 const hiddenKey = (coachId: string | null, need: Need) => `pc-setup-bar-hidden:${coachId ?? "self"}:${need}`;
 
 /**
@@ -98,14 +103,26 @@ export function CoachSetupBar({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
+  const [thanks, setThanks] = useState(false);
+  const aboutState = useRef<AboutYou["state"] | null>(null);
 
   const check = useCallback(async () => {
     const headers = await getCoachAuthHeaders(coachId);
     if (!headers) return;
     const res = await fetch("/api/coach/setup-status", { headers }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { aboutYou?: AboutYou; linkedin?: LinkedInState } | null;
+    const body = (await res?.json().catch(() => null)) as { aboutYou?: AboutYou; linkedin?: LinkedInState; thanks?: boolean } | null;
     if (!body?.aboutYou || !body.linkedin) return;
     const next = pickNeed(body.aboutYou, body.linkedin);
+    // Finished just now: thank them first. On later visits anything still to do comes first.
+    const justFinished = aboutState.current !== null && aboutState.current !== "done" && body.aboutYou.state === "done";
+    aboutState.current = body.aboutYou.state;
+    let closed = false;
+    try {
+      closed = localStorage.getItem(thanksKey(coachId)) === "1";
+    } catch {
+      // Private window: it can show again.
+    }
+    setThanks(Boolean(body.thanks) && !closed && (justFinished || !next));
     setNeed(next);
     setLeft(body.aboutYou.left);
     setOpen(body.aboutYou.open ?? []);
@@ -120,6 +137,42 @@ export function CoachSetupBar({
     void check();
   }, [check]);
 
+  // Answers saved on the Blueprint page: count again until About You is done.
+  useEffect(() => {
+    const onSaved = () => {
+      if (aboutState.current && aboutState.current !== "done") void check();
+    };
+    window.addEventListener(PRACTICE_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(PRACTICE_SAVED_EVENT, onSaved);
+  }, [check]);
+
+  const bar = `relative flex shrink-0 items-center gap-3 border-b border-sky-700 bg-sky-600 py-1.5 text-sm text-white max-md:flex-wrap max-md:items-start max-md:gap-y-2.5 max-md:py-3 md:justify-center ${bleedInset} ${flushBelow ? "-mb-4" : ""}`;
+  const closeButton =
+    "shrink-0 rounded-md p-1 text-white/80 hover:bg-white/15 hover:text-white absolute right-2 md:top-1/2 md:-translate-y-1/2 max-md:top-2";
+
+  if (thanks) {
+    return (
+      <div className={bar} role="status">
+        <Check className="h-4 w-4 shrink-0 text-white max-md:mt-0.5" aria-hidden />
+        <p className="min-w-0 max-md:flex-1 max-md:pr-7 md:pr-8">{THANKS_TEXT}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setThanks(false);
+            try {
+              localStorage.setItem(thanksKey(coachId), "1");
+            } catch {
+              // Private window: it just comes back next page load.
+            }
+          }}
+          aria-label="Close"
+          className={closeButton}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
   if (!need || hidden) return null;
   const copy = copyFor(need, left);
   const aboutYou = need === "about_start" || need === "about_finish";
@@ -157,7 +210,7 @@ export function CoachSetupBar({
     "inline-flex shrink-0 items-center gap-1.5 rounded-md bg-white px-3 py-1 font-medium text-sky-700 hover:bg-sky-50 disabled:opacity-60";
 
   return (
-    <div className={`relative flex shrink-0 items-center gap-3 border-b border-sky-700 bg-sky-600 py-1.5 text-sm text-white max-md:flex-wrap max-md:items-start max-md:gap-y-2.5 max-md:py-3 md:justify-center ${bleedInset} ${flushBelow ? "-mb-4" : ""}`}>
+    <div className={bar}>
       {/* Desktop: icon, text and button sit together in the middle; X stays at the right edge. */}
       <div className="max-md:contents md:flex md:min-w-0 md:items-center md:gap-3 md:px-8">
       {aboutYou ? (
@@ -206,7 +259,7 @@ export function CoachSetupBar({
         type="button"
         onClick={close}
         aria-label="Hide for now"
-        className="shrink-0 rounded-md p-1 text-white/80 hover:bg-white/15 hover:text-white absolute right-2 md:top-1/2 md:-translate-y-1/2 max-md:top-2"
+        className={closeButton}
       >
         <X className="h-4 w-4" />
       </button>

@@ -1,5 +1,6 @@
 import { recordCoachEdits } from "./coachEdits";
 import { recordPageMoves } from "./pageMoves";
+import { noteAboutYouDone } from "@/lib/launch/aboutYouDone";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { loadCoachAiContextRow } from "@/lib/profitCoachAi/loadCoachPromptContext";
 import { sanitizeBuiltSections } from "./blocks";
@@ -176,6 +177,7 @@ export async function patchPracticeKnowledge(opts: {
   }
   await recordPageMoves(opts.coachId, current, mapKnowledgeRow(data as Record<string, unknown>));
   if (opts.byCoach) await recordCoachEdits(opts.coachId, current, mapKnowledgeRow(data as Record<string, unknown>));
+  await noteAboutYouDone(opts.coachId, current, mapKnowledgeRow(data as Record<string, unknown>));
 
   const prevUrl = textValue(current.payload.identity.linkedin_url);
   const nextUrl = textValue(payload.identity.linkedin_url);
