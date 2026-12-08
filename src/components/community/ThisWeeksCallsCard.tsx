@@ -70,8 +70,8 @@ type CallItem = {
 export function ThisWeeksCallsCard() {
   const pathname = usePathname();
   const calendarHref = pathname.startsWith("/admin")
-    ? "/admin/community/calendar"
-    : "/coach/community/calendar";
+    ? "/admin/community/calls"
+    : "/coach/community/calls";
 
   const tz = useMemo(() => defaultCommunityCalendarTimezone(), []);
 

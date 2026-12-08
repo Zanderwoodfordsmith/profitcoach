@@ -81,10 +81,10 @@ export const SECTION_GUIDES: SectionGuide[] = [
         href: `${prefix}/academy/classroom`,
       },
       {
-        label: "Calendar",
+        label: "Calls",
         detail: "Live calls with the team and other coaches, plus recordings of past ones. Come with a question, leave with an answer.",
-        anchor: headerTab("Calendar"),
-        href: `${prefix}/community/calendar`,
+        anchor: headerTab("Calls"),
+        href: `${prefix}/community/calls`,
       },
       {
         label: "Resources",

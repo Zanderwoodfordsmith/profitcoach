@@ -1,4 +1,5 @@
 import { inCheckOrder, LAUNCH_JOB_COLUMNS, launchJobSpec, LAUNCH_JOBS, nextToCheck, type LaunchJob, type LaunchJobCoach, type LaunchJobId } from "@/lib/launch/jobs";
+import { GETTING_LIVE_STEPS, type GettingLiveStepKey } from "@/lib/gettingLiveSteps";
 import type { ActivityItem, DraftSection } from "@/lib/launch/jobActivity";
 import type { JobDetail } from "@/lib/launch/jobsServer";
 import { BCA_RULES_FILE, loadBcaRules, RULE_PARTS, withRule, type RulePart } from "@/lib/practiceKnowledge/bcaRules";
@@ -7,7 +8,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 import { launchCardHref, launchCardOnScreen } from "../launchScreen";
 import type { AgentMode, AgentToolContext, AgentToolDef } from "../types";
-import { AgentToolError, isUuid, str } from "./util";
+import { AgentToolError, bool, isUuid, str, strList } from "./util";
 
 /**
  * Ava runs launches with BCA (7 Dec): every coach's launch at once, the next
@@ -145,6 +146,16 @@ async function advance(coachId: string, userId: string): Promise<void> {
   await advanceCoach(coachId, userId);
 }
 
+/** Steps BCA can tick by hand. Campaign live is only ever what the app sees running. */
+const HAND_STEPS = GETTING_LIVE_STEPS.filter((s) => s.key !== "campaign_live").map((s) => s.key);
+
+function handSteps(input: Record<string, unknown>, key: "tick" | "untick"): GettingLiveStepKey[] {
+  const asked = strList(input, key);
+  const wrong = asked.filter((s) => !HAND_STEPS.some((k) => k === s));
+  if (wrong.length) throw new AgentToolError(`Can't ${key} ${wrong.join(", ")}. Steps: ${HAND_STEPS.join(", ")}. Campaign live ticks itself when a campaign is running.`);
+  return asked as GettingLiveStepKey[];
+}
+
 const CARD_PROPERTIES = {
   coach_id: { type: "string", description: "From launch_board, or the working state" },
   job: { type: "string", enum: JOB_IDS },
@@ -175,6 +186,58 @@ export const launchTools: AgentToolDef[] = [
           // One line a card: every coach has to fit in what Ava can read at once.
           not_finished: c.jobs.filter((j) => j.column !== "done").map((j) => `${j.id}: ${columnLabel(j)}${j.blocked ? " (something else first)" : ""}. ${j.error ? `Last try failed: ${j.error}` : j.note}`),
         })),
+      };
+    },
+  },
+  {
+    name: "launch_checklist",
+    label: "Looking at their launch steps",
+    modes: BCA_ONLY,
+    description:
+      "Admin only. One coach's launch steps (About You, Blueprint call, LinkedIn profile, prospect list, campaign, coach agrees, first reply and so on): what's done, and whether the app saw it or BCA ticked it. Can also put a coach on the launch list, and tick or untick steps by hand, when BCA asks. With only a coach_id it just reads. Ticking never releases, sends or switches anything on.",
+    input_schema: {
+      type: "object",
+      properties: {
+        coach_id: { type: "string", description: "From launch_board, or find_coach for someone not on the list" },
+        add_to_list: { type: "boolean", description: "true puts them on the launch list" },
+        tick: { type: "array", items: { type: "string", enum: HAND_STEPS }, description: "Steps BCA says are done" },
+        untick: { type: "array", items: { type: "string", enum: HAND_STEPS }, description: "Hand ticks to take off" },
+      },
+      required: ["coach_id"],
+    },
+    run: async (input, ctx) => {
+      const coachId = str(input, "coach_id");
+      if (!isUuid(coachId)) throw new AgentToolError("Use a coach_id from launch_board or find_coach.");
+      const tick = handSteps(input, "tick");
+      const untick = handSteps(input, "untick");
+      const add = bool(input, "add_to_list") === true;
+      const { data: person, error } = await supabaseAdmin.from("profiles").select("full_name, role, access_removed_at").eq("id", coachId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (person?.role !== "coach" || person.access_removed_at) throw new AgentToolError("That isn't a current coach.");
+      const name = String(person.full_name ?? "That coach");
+
+      const { loadGettingLive, saveGettingLive } = await import("@/lib/gettingLive");
+      const load = async () => (await loadGettingLive({ coachId })).rows.find((r) => r.coach_id === coachId);
+      let row = await load();
+      if (!row && !add) {
+        if (tick.length || untick.length) throw new AgentToolError(`${name} isn't on the launch list. Add them first, if BCA wants that.`);
+        return { coach: name, on_launch_list: false };
+      }
+      const changes = [...(add && !row ? [{ add: true }] : []), ...tick.map((step) => ({ tick: { step, on: true } })), ...untick.map((step) => ({ tick: { step, on: false } }))];
+      // One at a time: each save reads the ticks already there.
+      for (const change of changes) {
+        const saved = await saveGettingLive({ coach_id: coachId, ...change }, ctx.actorUserId);
+        if (saved !== "ok") throw new Error("Launch steps can't be saved right now.");
+      }
+      if (changes.length) {
+        reloadBoard().catch(() => {});
+        row = await load();
+      }
+      return {
+        coach: name,
+        on_launch_list: Boolean(row),
+        steps: (row?.steps ?? []).map((s) => ({ step: s.key, label: s.label, done: s.done, ...(s.source ? { ticked_by: s.source === "app" ? "the app" : "BCA" } : {}), ...(s.detail ? { detail: s.detail.slice(0, 200) } : {}) })),
+        ...(changes.length ? { ok: true, _note: `Updated ${name}'s launch` } : {}),
       };
     },
   },

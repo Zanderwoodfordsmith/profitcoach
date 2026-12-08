@@ -26,7 +26,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/blueprint/coach": MapIcon,
   "/conversations": UserPlus,
   "/clients": Handshake,
-  "/community/calendar": CalendarDays,
+  "/community/calls": CalendarDays,
   "/settings": Settings,
   "/account": Settings,
   "/support": LifeBuoy,

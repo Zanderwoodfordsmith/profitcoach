@@ -448,8 +448,8 @@ export function DashboardSidebar({
       >
         {/* Align thick logo pillars (not the thin swoosh tip) with nav icons. */}
         <div
-          className={`shrink-0 pb-4 pt-1.5 ${
-            collapsed ? "flex justify-center px-1.5" : "pl-[9px] pr-4"
+          className={`shrink-0 pb-3 ${
+            collapsed ? "flex justify-center px-1.5 pt-2.5" : "pl-[9px] pr-4"
           }`}
         >
           <Link

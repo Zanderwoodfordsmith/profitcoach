@@ -10,6 +10,7 @@ import { SearchTopBarTrigger } from "@/components/search/SearchTopBarTrigger";
 import { BlueprintVersionSwitch } from "@/components/practice/BlueprintVersionSwitch";
 import { AvaChatsVersionSwitch } from "@/components/admin/ava/AvaChatsVersionSwitch";
 import { TodayVersionSwitch } from "@/components/today/TodayVersionSwitch";
+import { ClientsVersionSwitch } from "@/components/clients/ClientsVersionSwitch";
 import { BcaChatTopBarButton } from "@/components/support/BcaChatTopBarButton";
 import { useDashboardProfile } from "./useDashboardProfile";
 import { profileInitialsFromName } from "@/lib/communityProfile";
@@ -34,7 +35,7 @@ export function DashboardChromeActions({
 
   return (
     <div
-      className={`flex max-w-full items-center justify-end gap-1 sm:gap-2 ${className}`}
+      className={`flex max-w-full items-center justify-end gap-1 ${className}`}
     >
       {/* Admins only, also while viewing as a coach, so a real coach's timeline can be checked. */}
       {profile?.role === "admin" ? (
@@ -42,6 +43,7 @@ export function DashboardChromeActions({
           <BlueprintVersionSwitch />
           <AvaChatsVersionSwitch />
           <TodayVersionSwitch />
+          <ClientsVersionSwitch />
         </Suspense>
       ) : null}
       {/* Phones open search from the photo sheet, which leaves room for the page tabs. */}

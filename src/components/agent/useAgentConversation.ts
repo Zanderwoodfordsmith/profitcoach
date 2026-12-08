@@ -25,6 +25,7 @@ export function useAgentConversation({
   screenPath,
   defaultCoach,
   onWrote,
+  onTool,
   onShow,
   onGo,
   spoken,
@@ -35,6 +36,8 @@ export function useAgentConversation({
   defaultCoach: AgentCoach | null;
   /** Something changed in the app (a tool wrote, or a card was confirmed). */
   onWrote?: () => void;
+  /** One tool finished, while she may still be working on the rest. */
+  onTool?: (name: string) => void;
   /** Ava wants a Blueprint page or section on screen. Without it, she leaves a link instead. */
   onShow?: (show: AgentShow) => void;
   /** Ava is taking the person to a page (the link stays in the chat too). */
@@ -152,8 +155,11 @@ export function useAgentConversation({
             if (!line) continue;
             try {
               const event = JSON.parse(line) as AgentStreamEvent;
-              if (event.type === "tool_end" && event.ok) wrote = true;
               apply(event);
+              if (event.type === "tool_end" && event.ok) {
+                wrote = true;
+                onTool?.(event.name);
+              }
             } catch {
               // Ignore a malformed line rather than dropping the turn.
             }
@@ -166,7 +172,7 @@ export function useAgentConversation({
         if (wrote) onWrote?.();
       }
     },
-    [apply, authHeaders, onWrote, screenPath, spoken]
+    [apply, authHeaders, onTool, onWrote, screenPath, spoken]
   );
 
   const send = useCallback(
@@ -209,23 +215,26 @@ export function useAgentConversation({
           return;
         }
         update(body.action);
-        if (decision === "confirm") onWrote?.();
+        if (decision === "confirm") {
+          onWrote?.();
+          onTool?.(action.tool);
+        }
         // Let Ava carry on from the result.
         await runTurn({ actionId: body.action.id }, chatId);
       } finally {
         setDeciding(null);
       }
     },
-    [authHeaders, chatId, deciding, onWrote, runTurn, streaming]
+    [authHeaders, chatId, deciding, onTool, onWrote, runTurn, streaming]
   );
 
   const openChat = useCallback(
-    async (id: string) => {
+    async (id: string, opts?: { quiet?: boolean }) => {
       const headers = await authHeaders();
       if (!headers) return false;
       const res = await fetch(`/api/agent/chats/${id}`, { headers });
       if (!res.ok) {
-        setError("Could not open that conversation.");
+        if (!opts?.quiet) setError("Could not open that conversation.");
         return false;
       }
       const body = (await res.json()) as {

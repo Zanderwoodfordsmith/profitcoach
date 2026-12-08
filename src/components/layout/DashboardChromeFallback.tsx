@@ -22,9 +22,9 @@ export function DashboardChromeFallback({
 
   return (
     <div
-      className={`sticky top-0 z-30 border-b border-slate-200/90 bg-white pb-1 pt-2 shadow-sm ${bleed}`}
+      className={`sticky top-0 z-30 border-b border-slate-200/90 bg-white shadow-sm ${bleed}`}
     >
-      <div className="flex justify-end">
+      <div className="flex min-h-13 items-center justify-end">
         <DashboardChromeActions />
       </div>
     </div>

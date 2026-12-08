@@ -1,6 +1,7 @@
 "use client";
 
 import { CampaignGroupTestPanel } from "@/components/campaigns/CampaignGroupTestPanel";
+import { useAvaChanges } from "@/components/ava/avaPageLink";
 import { CampaignLaunchCheck } from "@/components/campaigns/CampaignLaunchCheck";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -47,7 +48,7 @@ import {
   type CampaignStepType,
 } from "@/lib/unipile/campaignStepTypes";
 import { duplicateCampaignStep } from "@/lib/unipile/campaignStepDuplicate";
-import { applySavedSteps } from "@/lib/unipile/campaignStepSaved";
+import { applySavedSteps, keepUnsavedSteps } from "@/lib/unipile/campaignStepSaved";
 import {
   isMailingProvider,
   normalizeUnipileProvider,
@@ -740,6 +741,32 @@ export function LinkedInCampaignEditor({
     steps: Step[];
     options?: { releaseWaitPosition?: number };
   } | null>(null);
+  const saveStepsCount = useRef(0);
+  /** Steps typed in since the last save, by place. */
+  const editedSteps = useRef(new Set<number>());
+
+  // Ava changed something from her panel: show it here, without a refresh.
+  useAvaChanges(async () => {
+    if (!campaignId) return;
+    for (;;) {
+      while (saveStepsInFlight.current) await new Promise((done) => window.setTimeout(done, 150));
+      const saves = saveStepsCount.current;
+      const payload = await fetchHubQuery(
+        campaignCoreQueryKey(campaignId, impersonatingCoachId),
+        () => loadCampaignCorePayload(campaignId, impersonatingCoachId),
+        { force: true }
+      );
+      // A save went out while this was loading: read it again.
+      if (saves !== saveStepsCount.current) continue;
+      const next = keepUnsavedSteps(stepsRef.current, asSteps(payload.steps), editedSteps.current);
+      stepsRef.current = next;
+      // Settings being changed in their window stay as typed.
+      applyCore({ ...payload, steps: next, ...(settingsOpen ? { campaign: null } : {}) } as CampaignDetailCorePayload);
+      if (editedSteps.current.size) void saveSteps(next);
+      break;
+    }
+    await loadExtras({ force: true });
+  });
 
   async function saveSteps(
     nextSteps?: Step[],
@@ -752,12 +779,16 @@ export function LinkedInCampaignEditor({
     };
     if (saveStepsInFlight.current) return;
     saveStepsInFlight.current = true;
+    saveStepsCount.current++;
+    let sending = new Set<number>();
     setBusy(true);
     setError(null);
     try {
       while (saveStepsPending.current) {
         const job = saveStepsPending.current;
         saveStepsPending.current = null;
+        sending = editedSteps.current;
+        editedSteps.current = new Set();
         const headers = await authHeaders(impersonatingCoachId);
         if (!headers) throw new Error("Sign in required.");
         const res = await fetch(
@@ -780,6 +811,7 @@ export function LinkedInCampaignEditor({
         if (job.options?.releaseWaitPosition != null) await load();
       }
     } catch (err) {
+      for (const index of sending) editedSteps.current.add(index);
       setError(err instanceof Error ? err.message : "Save failed.");
     } finally {
       saveStepsInFlight.current = false;
@@ -957,6 +989,7 @@ export function LinkedInCampaignEditor({
       i === index ? { ...s, ...patch } : s
     );
     stepsRef.current = next;
+    editedSteps.current.add(index);
     setSteps(next);
   }
 

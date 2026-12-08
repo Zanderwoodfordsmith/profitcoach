@@ -11,27 +11,29 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Menu, MoreHorizontal } from "lucide-react";
+import { Menu, MoreHorizontal, type LucideIcon } from "lucide-react";
 import { NavHoverHints } from "@/components/layout/NavHoverHints";
 import {
   planOverflowNav,
   type OverflowNavPlan,
 } from "@/lib/layout/overflowNav";
 
-/** Matches admin Coaches hub tabs (Coaches / Client success / Revenue). px-0.5 gives each tab 2px either side. */
+/** Matches admin Coaches hub tabs (Coaches / Client success / Revenue). px-2.5 and py-3 keep the words in the middle of the open tab's tint. */
 const tabBase =
-  "-mb-px flex-none whitespace-nowrap border-b-[3px] px-0.5 pb-2 text-sm font-semibold leading-tight transition-colors sm:text-base";
-const tabActive = "border-sky-600 text-sky-700";
+  "-mb-px flex-none whitespace-nowrap border-b-[3px] px-2.5 py-3 text-sm font-semibold leading-tight transition-colors sm:text-base";
+const tabActive = "rounded-t-md border-sky-600 bg-sky-50 text-sky-700";
 const tabInactive =
   "border-transparent text-slate-500 hover:border-slate-200 hover:text-slate-800";
 
 const tabSubtleBase =
-  "-mb-px min-w-max shrink-0 whitespace-nowrap border-b-[3px] px-0.5 pb-2 text-sm font-medium leading-tight transition-colors";
-const tabSubtleActive = "border-slate-400 text-slate-600";
+  "-mb-px min-w-max shrink-0 whitespace-nowrap border-b-[3px] px-2.5 py-3 text-sm font-medium leading-tight transition-colors";
+const tabSubtleActive = "rounded-t-md border-slate-400 bg-sky-50 text-slate-600";
 const tabSubtleInactive =
   "border-transparent text-slate-400 hover:border-slate-200 hover:text-slate-600";
 
-const TAB_GAP_PX = 16;
+const TAB_GAP_PX = 0;
+/** What an icon adds to a tab: h-4 plus gap-1.5. */
+const TAB_ICON_PX = 22;
 
 export type PageHeaderUnderlineTabLinkItem = {
   kind: "link";
@@ -46,6 +48,8 @@ export type PageHeaderUnderlineTabLinkItem = {
   variant?: "default" | "subtle";
   /** One plain line shown in a card when the pointer rests on the tab. */
   description?: string;
+  /** Shown before the label, on every tab or none: only when they all fit. */
+  icon?: LucideIcon;
 };
 
 export type PageHeaderUnderlineTabButtonItem = {
@@ -56,6 +60,7 @@ export type PageHeaderUnderlineTabButtonItem = {
   onClick: () => void;
   variant?: "default" | "subtle";
   description?: string;
+  icon?: LucideIcon;
 };
 
 export type PageHeaderUnderlineTabItem =
@@ -86,6 +91,17 @@ function tabKey(item: PageHeaderUnderlineTabItem, index: number): string {
     return `${item.href}::${typeof item.label === "string" ? item.label : index}`;
   }
   return item.id;
+}
+
+function TabLabel({ item, showIcon }: { item: PageHeaderUnderlineTabItem; showIcon: boolean }) {
+  const Icon = item.icon;
+  if (!Icon || !showIcon) return <>{item.label}</>;
+  return (
+    <span className="flex items-center gap-1.5">
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      {item.label}
+    </span>
+  );
 }
 
 function OverflowMenu({
@@ -215,7 +231,7 @@ function OverflowMenu({
   );
 }
 
-function TabItem({ item }: { item: PageHeaderUnderlineTabItem }) {
+function TabItem({ item, showIcon }: { item: PageHeaderUnderlineTabItem; showIcon: boolean }) {
   const cls = tabClassName(item);
   const hint = item.description
     ? {
@@ -238,7 +254,7 @@ function TabItem({ item }: { item: PageHeaderUnderlineTabItem }) {
         data-tab-label={typeof item.label === "string" ? item.label : undefined}
         {...hint}
       >
-        {item.label}
+        <TabLabel item={item} showIcon={showIcon} />
       </Link>
     );
   }
@@ -252,7 +268,7 @@ function TabItem({ item }: { item: PageHeaderUnderlineTabItem }) {
       data-tab-id={item.id}
       {...hint}
     >
-      {item.label}
+      <TabLabel item={item} showIcon={showIcon} />
     </button>
   );
 }
@@ -290,6 +306,7 @@ export function PageHeaderUnderlineTabs({
     visibleIndices: items.map((_, i) => i),
     overflowIndices: [],
   }));
+  const [showIcons, setShowIcons] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useLayoutEffect(() => {
@@ -299,9 +316,16 @@ export function PageHeaderUnderlineTabs({
       const current = itemsRef.current;
       itemMeasureRefs.current = itemMeasureRefs.current.slice(0, current.length);
       const available = nav.clientWidth;
-      const itemWidths = current.map((_, i) =>
+      const widthsWithIcons = current.map((_, i) =>
         Math.ceil(itemMeasureRefs.current[i]?.getBoundingClientRect().width ?? 0)
       );
+      // Words matter more than icons: drop every icon before any tab goes in the menu.
+      const iconsFit =
+        widthsWithIcons.reduce((sum, width) => sum + width, 0) + TAB_GAP_PX * (current.length - 1) <= available;
+      setShowIcons(iconsFit);
+      const itemWidths = iconsFit
+        ? widthsWithIcons
+        : widthsWithIcons.map((width, i) => (current[i]?.icon ? width - TAB_ICON_PX : width));
       const moreWidth = Math.ceil(
         moreMeasureRef.current?.getBoundingClientRect().width ?? 36
       );
@@ -344,7 +368,7 @@ export function PageHeaderUnderlineTabs({
   const showOverflow = plan.mode !== "all" && overflowItems.length > 0;
 
   const navClass = [
-    "relative flex min-w-0 flex-1 flex-nowrap items-end justify-start gap-x-4 overflow-hidden",
+    "relative flex min-w-0 flex-1 flex-nowrap items-end justify-start overflow-hidden",
     placement === "content" ? "mt-2.5 w-full" : "",
     className,
   ]
@@ -361,7 +385,7 @@ export function PageHeaderUnderlineTabs({
         aria-hidden
         className="pointer-events-none invisible absolute left-0 top-0 -z-10"
       >
-        <div className="flex w-max flex-nowrap items-end gap-x-4">
+        <div className="flex w-max flex-nowrap items-end">
           {items.map((item, index) => (
             <span
               key={`measure-${tabKey(item, index)}`}
@@ -370,7 +394,7 @@ export function PageHeaderUnderlineTabs({
               }}
               className={tabClassName(item)}
             >
-              {item.label}
+              <TabLabel item={item} showIcon />
             </span>
           ))}
           <span ref={moreMeasureRef} className={tabBase}>
@@ -384,7 +408,7 @@ export function PageHeaderUnderlineTabs({
         : plan.visibleIndices.map((index) => {
             const item = items[index];
             if (!item) return null;
-            return <TabItem key={tabKey(item, index)} item={item} />;
+            return <TabItem key={tabKey(item, index)} item={item} showIcon={showIcons} />;
           })}
 
       {showOverflow ? (

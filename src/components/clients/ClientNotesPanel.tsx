@@ -12,11 +12,14 @@ import { fieldClass } from "@/components/ui/Field";
 type Props = {
   contactId: string;
   impersonateCoachId?: string | null;
+  /** Open with the Log session form showing. */
+  startLogging?: boolean;
 };
 
 export function ClientNotesPanel({
   contactId,
   impersonateCoachId = null,
+  startLogging = false,
 }: Props) {
   const [active, setActive] = useState<ClientSessionRow | null>(null);
   const [notes, setNotes] = useState("");
@@ -113,6 +116,7 @@ export function ClientNotesPanel({
           impersonateCoachId={impersonateCoachId}
           onOpenNotes={setActive}
           showLogButton
+          startLogging={startLogging && reloadKey === 0}
         />
       </div>
       <section className={cardClass("plain", "p-4")}>

@@ -8,6 +8,7 @@ import {
   tryInsertContactStripping,
   tryUpdateContactStripping,
 } from "@/lib/contactSchemaSafeInsert";
+import { keepContactPhotoFromUrl } from "@/lib/contacts/contactPhoto";
 import {
   normalizeProspectLabel,
   normalizeProspectPersonName,
@@ -125,6 +126,7 @@ export async function upsertClientFromLinkedIn(
   if (existingId) {
     const { error } = await tryUpdateContactStripping(existingId, patch);
     if (error) throw new Error(error.message || "Unable to update client.");
+    await keepContactPhotoFromUrl({ contactId: existingId, coachId, url: photoUrl });
     return { contactId: existingId, created: false, linkedinUrl, snapshot };
   }
 
@@ -136,5 +138,6 @@ export async function upsertClientFromLinkedIn(
     throw new Error(error?.message || "Unable to create client.");
   }
 
+  await keepContactPhotoFromUrl({ contactId: data.id, coachId, url: photoUrl });
   return { contactId: data.id, created: true, linkedinUrl, snapshot };
 }

@@ -66,7 +66,7 @@ export const CHAT_PAGES: ChatPage[] = [
   { path: "/coach/clients", group: "The app", name: "Clients", button: "Open Clients", about: "the coach's clients, keeping clients" },
   { path: "/coach/academy/classroom", group: "The app", name: "Classroom", button: "Open Classroom", about: "Academy lessons and courses" },
   { path: "/coach/community", group: "The app", name: "Community", button: "Open Community", about: "community posts and members" },
-  { path: "/coach/community/calendar", group: "The app", name: "Calendar", button: "Open Calendar", about: "support calls and community events" },
+  { path: "/coach/community/calls", group: "The app", name: "Academy Calls", button: "Open Academy Calls", about: "support calls and community events" },
 ];
 
 /** The listed page for a saved link, or null. */

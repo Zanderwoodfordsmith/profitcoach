@@ -41,8 +41,8 @@ test("content holds back an open coach, not one who can't market openly", () => 
   assert.equal(share(facts({}, { content: { newsletters: 3, posts: 90 } }), "posts"), 1);
 });
 
-test("prospects fill up to 200 good fit, and are in once Connect is sending", () => {
-  const fit = { good: 50, ok: 900, bad: 0, unchecked: 0 };
+test("prospects fill up to 1,000 good fit, and are in once Connect is sending", () => {
+  const fit = { good: 250, ok: 900, bad: 0, unchecked: 0 };
   assert.equal(share(facts({ connect_live: false }, { lists: { fit } }), "prospects"), 0.25);
   assert.equal(share(facts({ connect_live: true }, { lists: { fit } }), "prospects"), 1);
 });

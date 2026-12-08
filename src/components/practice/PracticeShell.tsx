@@ -533,7 +533,7 @@ export function PracticeShell({
       className={`bp-doc app-canvas-bg print:bg-white ${
         embedded
           ? "flex h-full min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-none [contain:paint] lg:flex-row lg:items-stretch lg:overflow-hidden"
-          : "-mx-4 -mt-4 -mb-6 flex min-h-[calc(100dvh-3.5rem)] flex-col md:-mx-8 lg:flex-row lg:items-stretch"
+          : "-mx-4 -mt-4 -mb-6 flex min-h-[calc(100dvh-3.25rem)] flex-col md:-mx-8 lg:flex-row lg:items-stretch"
       }`}
       style={{ "--practice-nav-w": `${navWidth}px` } as CSSProperties}
     >
@@ -595,7 +595,7 @@ export function PracticeShell({
         className={`relative hidden shrink-0 border-[var(--app-subnav-rule)] bg-[var(--app-subnav-bg)] lg:block lg:border-r ${
           embedded
             ? "lg:h-full lg:min-h-0"
-            : "lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:max-h-[calc(100dvh-3.5rem)] lg:self-start"
+            : "lg:sticky lg:top-13 lg:h-[calc(100dvh-3.25rem)] lg:max-h-[calc(100dvh-3.25rem)] lg:self-start"
         } ${
           showNav ? "lg:w-[var(--practice-nav-w)]" : "w-14"
         }`}
@@ -715,7 +715,7 @@ export function PracticeShell({
             className={`bp-no-print hidden shrink-0 flex-col overflow-hidden border-l border-slate-200 lg:flex ${clean ? "bp-clean-side" : ""} ${side === "comments" ? "bp-chat-side" : ""} ${clean && side === "comments" ? "basis-[25rem] grow-[1000] max-w-[32rem]" : "w-[23rem]"} ${
               embedded
                 ? "lg:h-full lg:min-h-0"
-                : "lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:max-h-[calc(100dvh-3.5rem)] lg:self-start"
+                : "lg:sticky lg:top-13 lg:h-[calc(100dvh-3.25rem)] lg:max-h-[calc(100dvh-3.25rem)] lg:self-start"
             }`}
           >
             <SidePanel mode={side} sectionKey={discussing} page={page} onClose={shutSide} />

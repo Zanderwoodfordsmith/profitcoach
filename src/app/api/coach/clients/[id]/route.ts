@@ -3,6 +3,7 @@ import {
   clientRosterToContactPatch,
   parseClientRosterPatch,
 } from "@/lib/clientRoster/fields";
+import { loadRosterClients, loadRosterCoaches } from "@/lib/clientRoster/load";
 import { tryUpdateContactStripping } from "@/lib/contactSchemaSafeInsert";
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -15,6 +16,43 @@ function authStatus(error: string | null | undefined): number {
   }
   if (error === "Invalid access token.") return 401;
   return 403;
+}
+
+/**
+ * GET — one client for their page. A coach sees their own clients; an admin
+ * sees anyone's, with the coach they belong to so the page can act for them.
+ */
+export async function GET(request: Request, context: RouteContext) {
+  const authCheck = await requireCoachRequest(request, { allowAdminSelf: true });
+  if (authCheck.error || !authCheck.userId) {
+    return NextResponse.json(
+      { error: authCheck.error ?? "Unauthorized" },
+      { status: authStatus(authCheck.error) }
+    );
+  }
+
+  const { id: contactId } = await context.params;
+  if (!contactId?.trim()) {
+    return NextResponse.json({ error: "Missing client id." }, { status: 400 });
+  }
+
+  const { clients, error } = await loadRosterClients({
+    contactId,
+    ...(authCheck.callerIsAdmin ? {} : { coachId: authCheck.userId }),
+  });
+  if (error) {
+    console.error("coach/clients/[id] GET:", error);
+    return NextResponse.json({ error: "Could not load this client." }, { status: 500 });
+  }
+  const client = clients[0];
+  if (!client) {
+    return NextResponse.json({ error: "Client not found." }, { status: 404 });
+  }
+  const [coach] =
+    authCheck.callerIsAdmin && client.coach_id
+      ? await loadRosterCoaches([client.coach_id])
+      : [];
+  return NextResponse.json({ client, coach: coach ?? null });
 }
 
 export async function PATCH(request: Request, context: RouteContext) {

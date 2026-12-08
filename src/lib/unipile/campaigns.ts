@@ -83,7 +83,7 @@ export type CampaignStepInput = {
 };
 
 const CAMPAIGN_LIST_SELECT =
-  "id, name, status, channel, source_playbook_id, daily_invite_limit, daily_message_limit, daily_react_limit, min_action_delay_seconds, timezone, send_rules, outreach_account_id, outreach_priority, outreach_weight, list_order, stats, hidden_from_coach, created_at, updated_at";
+  "id, name, status, channel, source_playbook_id, daily_invite_limit, daily_message_limit, daily_react_limit, min_action_delay_seconds, timezone, send_rules, outreach_account_id, outreach_priority, outreach_weight, list_order, stats, hidden_from_coach, bca_new, created_at, updated_at";
 
 type CampaignListRow = {
   id: string;
@@ -104,6 +104,8 @@ type CampaignListRow = {
   stats?: unknown;
   /** BCA is still checking it: the coach does not see it. */
   hidden_from_coach?: boolean;
+  /** BCA added it and the coach hasn't opened it yet. */
+  bca_new?: boolean;
   created_at?: string;
   updated_at: string;
 };
@@ -287,6 +289,12 @@ export async function campaignIsHidden(campaignId: string): Promise<boolean> {
   return Boolean(data?.hidden_from_coach);
 }
 
+/** The coach opened a campaign BCA added: it stops showing New. */
+export async function markCampaignSeen(coachId: string, campaignId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("linkedin_campaigns").update({ bca_new: false }).eq("id", campaignId).eq("coach_id", coachId);
+  if (error) throw new Error(error.message);
+}
+
 const CAMPAIGN_JOBS_SELECT =
   "id, lead_id, step_id, status, scheduled_for, last_error, updated_at";
 
@@ -446,7 +454,7 @@ export async function createCampaign(
       outreach_account_id: input.outreach_account_id ?? null,
       outreach_priority: priority.outreach_priority,
       outreach_weight: priority.outreach_weight,
-      ...(input.hidden ? { hidden_from_coach: true } : {}),
+      ...(input.hidden ? { hidden_from_coach: true, bca_new: true } : {}),
     })
     .select("*")
     .single();

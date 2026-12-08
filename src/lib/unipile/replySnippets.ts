@@ -74,11 +74,11 @@ export const REPLY_PLAYBOOK_SNIPPETS: ReplyPlaybookSnippet[] = [
     when: "Shows interest — after call attempt",
     channel: "linkedin",
     body: `Hi {{first_name}},
-I saw your message about {{their_reply}}. I called a couple of times and left you a message.
+Thanks for your message. I called a couple of times and left you a message.
 This is something I help my clients with regularly. Would you be opposed to a short call?`,
     emailBody: `Hi {{first_name}},
 
-I saw your message about {{their_reply}}. I called a couple of times and left you a message.
+Thanks for your message. I called a couple of times and left you a message.
 
 This is something I help my clients with regularly. Would you be opposed to a short call this week?
 
@@ -91,14 +91,14 @@ Best,
     when: "Interest — softer open",
     channel: "linkedin",
     body: `Hi {{first_name}},
-I saw your message about {{their_reply}}. Is it just something specific at the moment, or is it how it always is?`,
+Thanks for your message. Is it just something specific at the moment, or is it how it always is?`,
   },
   {
     id: "interest-whatsapp-call",
     group: "interest",
     when: "Shows interest — WhatsApp after call",
     channel: "whatsapp",
-    body: `Hi {{first_name}} — saw your note about {{their_reply}}. Tried you a couple of times and left a voicemail. Happy to jump on a short call when suits?`,
+    body: `Hi {{first_name}}, thanks for your message. I tried you a couple of times and left a voicemail. When suits for a short call?`,
   },
 
   // ── Response types (Playbook 2) ─────────────────────────────────────
@@ -231,7 +231,7 @@ Here's the link again:
     when: "Day 1 after interest — personalised nudge",
     channel: "linkedin",
     body: `Hi {{first_name}},
-Following up on {{their_reply}} — still keen to explore this when you have a moment. Happy to work around your diary.`,
+Thanks again for your message. I'd like to hear more about it. Is this week or next better for a short call?`,
   },
   {
     id: "followup-day2",
@@ -239,7 +239,7 @@ Following up on {{their_reply}} — still keen to explore this when you have a m
     when: "Day 2 after interest",
     channel: "linkedin",
     body: `Hi {{first_name}},
-Quick nudge on this. Still happy to jump on a short call about {{their_reply}} if useful.`,
+I'm still happy to have a short call if it's useful. Would mornings or afternoons suit you better?`,
   },
   {
     id: "followup-day3",
@@ -247,7 +247,7 @@ Quick nudge on this. Still happy to jump on a short call about {{their_reply}} i
     when: "Day 3 — message only (no call)",
     channel: "linkedin",
     body: `Hi {{first_name}},
-No rush — just leaving this here in case timing opens up around {{their_reply}}.`,
+No rush on this. Message me here when you have a bit more time and we'll find a slot.`,
   },
   {
     id: "followup-day4",
@@ -255,7 +255,7 @@ No rush — just leaving this here in case timing opens up around {{their_reply}
     when: "Day 4 — last same-week call attempt",
     channel: "linkedin",
     body: `Hi {{first_name}},
-Tried you again today. If a quick chat on {{their_reply}} would help, shout when's good.`,
+I tried you again today. If a quick chat would help, when's a good time to ring?`,
   },
   {
     id: "final-ping-pong",

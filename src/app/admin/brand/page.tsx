@@ -818,7 +818,7 @@ function BrandPageInner() {
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`border-b-2 pb-1.5 text-sm font-semibold transition ${
+                className={`border-b-2 pb-3 text-sm font-semibold transition ${
                   tab === t.key
                     ? "border-[#0c5290] text-[#0c5290]"
                     : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"

@@ -15,6 +15,7 @@ import {
   enqueuePendingJobsForCampaign,
   getCampaign,
   getCampaignJobs,
+  markCampaignSeen,
   moveCampaignLeads,
   pauseCampaignLeads,
   replaceCampaignSteps,
@@ -109,6 +110,11 @@ export async function PATCH(request: Request, ctx: Ctx) {
   try {
     if (!auth.bca && (await campaignIsHidden(id))) {
       return NextResponse.json({ error: "Not found." }, { status: 404 });
+    }
+    // The coach opened a campaign BCA added: it stops showing New. BCA viewing as the coach leaves it.
+    if (body.seen === true) {
+      if (!auth.bca) await markCampaignSeen(auth.coachId, id);
+      return NextResponse.json({ ok: true });
     }
     if (Array.isArray(body.steps)) {
       const owned = await campaignOwnedByCoach(auth.coachId, id);

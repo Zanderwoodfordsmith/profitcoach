@@ -1052,7 +1052,7 @@ export function CommunityFeed() {
   const communityBasePath = pathname.startsWith("/admin")
     ? "/admin/community"
     : "/coach/community";
-  const communityCalendarHref = `${communityBasePath}/calendar`;
+  const communityCalendarHref = `${communityBasePath}/calls`;
   const viewerTimezone = useMemo(() => defaultCommunityCalendarTimezone(), []);
   const nextEventWhen = useMemo(() => {
     if (!calendarNextOccurrence) return null;
@@ -1285,7 +1285,7 @@ export function CommunityFeed() {
     const base = pathname.startsWith("/admin")
       ? "/admin/community"
       : "/coach/community";
-    router.replace(`${base}/calendar`);
+    router.replace(`${base}/calls`);
   }, [pathname, router, searchParams]);
 
   useEffect(() => {

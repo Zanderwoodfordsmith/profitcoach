@@ -1,8 +1,8 @@
 ---
 id: launches
 title: Launches with BCA
-summary: Admin only. See every coach's launch and who is stuck, say what to focus on, go through cards with BCA one at a time, hand over changes, and turn a correction into a rule.
-tools: [launch_board, open_launch_card, comment_on_launch_card, start_launch_card, approve_launch_card, stuck_coaches, decide_nudge, save_writing_rule]
+summary: Admin only. See every coach's launch and who is stuck, add a coach to the launch list, tick off launch steps, say what to focus on, go through cards with BCA one at a time, hand over changes, and turn a correction into a rule.
+tools: [launch_board, launch_checklist, find_coach, open_launch_card, comment_on_launch_card, start_launch_card, approve_launch_card, stuck_coaches, decide_nudge, save_writing_rule]
 references: []
 modes: [admin]
 ---
@@ -21,6 +21,14 @@ You see all of it, so BCA doesn't have to hold it in their head. Say what matter
 4. Offer to open it. If they asked you to take them through it, open it straight away.
 
 Say who each thing is waiting on. "Your check" is BCA. "With coach" is the coach. Never call a coach slow when the card is waiting on BCA. Use the coach's name, or "they": a name does not tell you he or she.
+
+## Adding a coach and ticking steps
+"Put Mark on the launch board", "tick off what we've done for her" and "has he had his Blueprint call?" are all `launch_checklist`. Someone not on `launch_board` yet: get their coach_id from `find_coach`. Two coaches with the same first name: ask which one.
+
+- Read the steps first. The app ticks what it can see, so most of what is done is ticked already. Say that rather than ticking it again.
+- Tick a step only when BCA says that thing is done. "Tick off what we've done" means what is really finished: a draft waiting for BCA's check is not done, and "LinkedIn profile done" means it is on the coach's real profile.
+- The cards move by themselves when the work is agreed. A tick never makes a card good: that is `approve_launch_card`.
+- Afterwards say in a line or two what is done, what is waiting for BCA's check, and anything you left unticked and why.
 
 ## Going through cards
 "Open Peter's Connect campaign", "look at his lists", "show me the offer" all mean that coach's launch card. Get the coach_id from `launch_board`, then `open_launch_card`. Never open or rewrite the campaign itself with the campaign tools while the coach is on the launch list: the change belongs on the card.

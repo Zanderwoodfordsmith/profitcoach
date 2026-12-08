@@ -13,7 +13,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 
 import type { AvaStarterSpec } from "./AvaChat";
 import { useAvaTalk } from "./useAvaTalk";
-import { avaPageHandlers, bumpAvaTurns, requestAvaOpen, useAvaPageContext } from "./avaPageLink";
+import { avaPageHandlers, avaUsedTool, bumpAvaTurns, requestAvaOpen, useAvaPageContext } from "./avaPageLink";
 
 /**
  * The app's one Ava conversation (4 Nov: the Blueprint too): who she is
@@ -64,6 +64,24 @@ const STARTERS = [
 
 /** In the admin section Ava works for BCA across every coach (7 Dec), so she offers that first. */
 const BCA_STARTERS = ["What should I focus on today?", "Take me through the next launch", "Who is waiting on us, and who are we waiting on?", "Which coaches are stuck?"];
+
+/** The chat open in this tab, so a refresh comes back to it. Only its id is kept. */
+const OPEN_CHAT_KEY = "ava-open-chat";
+function keptChat(): string | null {
+  try {
+    return window.sessionStorage.getItem(OPEN_CHAT_KEY);
+  } catch {
+    return null;
+  }
+}
+function keepChat(id: string | null): void {
+  try {
+    if (id) window.sessionStorage.setItem(OPEN_CHAT_KEY, id);
+    else window.sessionStorage.removeItem(OPEN_CHAT_KEY);
+  } catch {
+    /* private window */
+  }
+}
 
 /** Pages whose address says which card is open, after the ?. */
 const CARD_PAGES = /^\/admin(\/coaches\/[^/]+)?$/;
@@ -143,6 +161,7 @@ function useAvaSessionState(active: boolean) {
     onGo: goTo,
     defaultCoach: agent?.coach ?? null,
     onWrote: refresh,
+    onTool: avaUsedTool,
     // On the Blueprint she moves the document; elsewhere she leaves a link.
     onShow: page ? showOnPage : undefined,
   });
@@ -156,7 +175,7 @@ function useAvaSessionState(active: boolean) {
 
   // BCA opened another coach's Blueprint: a chat about the last coach stays in History, a new one starts.
   // Only on moving to another coach, so an older chat opened from History stays open.
-  const { chatId, coach: chatCoach, newChat } = convo;
+  const { chatId, coach: chatCoach, newChat, openChat } = convo;
   const pageCoachId = page?.coach?.id ?? null;
   const lastPageCoach = useRef(pageCoachId);
   useEffect(() => {
@@ -165,13 +184,24 @@ function useAvaSessionState(active: boolean) {
     if (agent?.mode === "admin" && pageCoachId && chatId && chatCoach && chatCoach.id !== pageCoachId) newChat();
   }, [agent?.mode, pageCoachId, chatId, chatCoach, newChat]);
 
+  // Keep which chat is open; a new chat (not the empty start of a page load) forgets it.
+  const hadChat = useRef(false);
+  useEffect(() => {
+    if (chatId || hadChat.current) keepChat(chatId);
+    hadChat.current = Boolean(chatId);
+  }, [chatId]);
+  const resumed = useRef<Promise<unknown> | null>(null);
+
   useEffect(() => {
     if (!active) return;
     let live = true;
     void (async () => {
       const headers = await authHeaders();
       if (!headers) return;
-      const res = await fetch("/api/agent/status", { headers }).catch(() => null);
+      // After a refresh: the chat that was open comes back before she shows, so it never flashes a new one.
+      const kept = keptChat();
+      resumed.current ??= kept ? openChat(kept, { quiet: true }).catch(() => false) : Promise.resolve();
+      const [res] = await Promise.all([fetch("/api/agent/status", { headers }).catch(() => null), resumed.current]);
       const body = res?.ok
         ? ((await res.json().catch(() => null)) as {
             enabled?: boolean;
@@ -184,7 +214,7 @@ function useAvaSessionState(active: boolean) {
     return () => {
       live = false;
     };
-  }, [active, authHeaders]);
+  }, [active, authHeaders, openChat]);
 
   const historyCoachId = agent?.mode === "admin" ? (page?.coach?.id ?? null) : null;
   const bcaChatsOnly = Boolean(page?.bcaChatsOnly);

@@ -817,11 +817,11 @@ export function CoachingNotes({
   }
   return (
     <>
-      <div aria-hidden onClick={onClose} className="fixed inset-x-0 bottom-0 top-[57px] z-40 bg-slate-900/10" />
+      <div aria-hidden onClick={onClose} className="fixed inset-x-0 bottom-0 top-[53px] z-40 bg-slate-900/10" />
       <aside
         role="dialog"
         aria-label="Tips"
-        className="fixed bottom-0 right-0 top-[57px] z-50 flex w-[min(28rem,100vw)] flex-col border-l border-slate-200 bg-white shadow-[-12px_0_30px_-18px_rgba(15,23,42,0.35)]"
+        className="fixed bottom-0 right-0 top-[53px] z-50 flex w-[min(28rem,100vw)] flex-col border-l border-slate-200 bg-white shadow-[-12px_0_30px_-18px_rgba(15,23,42,0.35)]"
       >
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-5">
           <div>

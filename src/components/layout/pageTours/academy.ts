@@ -23,7 +23,7 @@ export const ACADEMY_TOURS: Record<string, PageTourStep[]> = {
     {
       selector: '[data-tour="community-next-call"]',
       title: "The next live call",
-      body: "The next call with the team shows here. Tap it to see the details on the Calendar.",
+      body: "The next call with the team shows here. Tap it to see the details in Calls.",
       fallback: '[data-tour="community-week-calls"]',
       fallbackBody: "When a live call is coming up, it shows at the top of the feed. This week's calls are listed on the right.",
     },
@@ -89,7 +89,7 @@ export const ACADEMY_TOURS: Record<string, PageTourStep[]> = {
     },
   ],
 
-  "academy/Calendar": [
+  "academy/Calls": [
     {
       selector: '[data-tour="calendar-grid"]',
       title: "Every live call",

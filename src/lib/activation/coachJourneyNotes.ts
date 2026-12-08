@@ -23,15 +23,21 @@ We promise coaches they're live within 30 days. Our goal is 14, and we aim for 7
 
 What every coach gets live is in the [Customer Activation Ramp brief](/admin/roadmap) on the board.
 
+## The three calls (agreed 8 Dec)
+
+Pam runs three one-to-one calls: **Kick-off** (45 minutes), **Launch** (45, two weeks later) and **Check-in** (30, a month after they go live). The SOPs say how to run each one and what happens between them. The Timeline has the picture for coaches, and the Workflow shows who does what. The rule: every call ends with something done, never something to wait for.
+
+Why a month for the Check-in: warm-up sends about 30, 60, 90, then 100 invites a week. Two weeks in, only about 90 have gone out, too few to judge. A month in, it's about 280.
+
 ## The feeling we want
 
-"Everything is taken care of." The coach does about an hour of work plus one check session. We do the rest, and they can see us doing it.
+"Everything is taken care of." The coach does about an hour of work plus three short calls: Kick-off, Launch and Check-in. We do the rest, and they can see us doing it.
 
 ## What we're building on
 
 1. **Confidence is the product** (Josh McKiterick). The first 30 days aim at two things only: your practice is live, and conversations are happening. We keep the Classroom and Vault out of a new coach's way until they're live.
 2. **Belong, believe, breakthrough** (Josh). Belong: the community Intros and Wins channels. Believe: show them coaches like them who got there. Breakthrough: the first interested reply.
-3. **A win in the first 24 to 72 hours** (Hormozi, Josh's $100 wallet story). Our version: on the kickoff call, Ava shows how many owners near them match, with real names.
+3. **A win in the first 24 to 72 hours** (Hormozi, Josh's $100 wallet story). Our version: they leave the Kick-off call with one market chosen, and see real owners who match, by name, in the days after.
 4. **Triggers, not calendars** (Wes Bush, Lincoln Murphy). Each message follows something the coach did or didn't do.
 5. **Show the work** (Buell and Norton). People value the same result more when they see it being made. The build tracker shows what Ava found and wrote.
 6. **Start the tracker ahead** (Nunes and Drèze). Paid, account and Blueprint start ticked.
@@ -51,10 +57,9 @@ What every coach gets live is in the [Customer Activation Ramp brief](/admin/roa
 
 ## Open questions
 
-- **Kickoff (job 174):** one-to-one, or a weekly group kickoff like Jay Wright's (15 to 30 people, no one-to-ones in the first 30 days)?
 - **Founding-client offer:** the first 2 or 3 clients at a lower price for a case study. Yes or no, and what discount?
 - **When to show coaches the tracker.** It's admin only now. The build tracker on their Home is the likely first coach-facing piece.
-- **Account manager.** At about 30 new coaches a month, the kickoff and the check calls move from Zander to someone else.
+- **Account manager.** At about 30 new coaches a month, Pam can't run three calls each. The Kick-off call could become a weekly group call like Jay Wright's (15 to 30 people).
 
 ## Sources
 

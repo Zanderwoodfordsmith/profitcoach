@@ -44,8 +44,6 @@ export type JourneyMoment = {
   lanes: Partial<Record<JourneyLane, LaneStep>>;
   /** Why this moment exists, and where the idea comes from. */
   why?: string;
-  /** Short label when this is the phase's big milestone (shown on the journey picture). */
-  milestone?: string;
 };
 
 export const JOURNEY_LANES: { id: JourneyLane; label: string; hint: string }[] = [
@@ -69,9 +67,9 @@ export const MOMENT_KIND_LABEL: Record<MomentKind, string> = {
 
 export const JOURNEY_PHASES: JourneyPhase[] = [
   { id: "welcome", name: "Welcome", when: "First hour", goal: "They feel they made a good decision and know their three jobs." },
-  { id: "setup", name: "Set up", when: "Days 0 to 3", goal: "About You done, LinkedIn and Sales Navigator connected, kickoff held." },
-  { id: "build", name: "Build", when: "Days 3 to 14", goal: "Everything drafted, checked by the coach once, ready to go." },
-  { id: "launch", name: "Launch", when: "Day 14 (we promise 30)", goal: "Connect, VIP and Interested on, then posts and newsletter 1 out." },
+  { id: "setup", name: "Set up", when: "Days 0 to 3", goal: "About You done, LinkedIn and Sales Navigator connected, Kick-off call held." },
+  { id: "build", name: "Build", when: "Days 3 to 17", goal: "Everything written, checked by us, agreed by the coach in Support." },
+  { id: "launch", name: "Launch", when: "Day 17 (we promise 30)", goal: "Connect, VIP and Interested on and newsletter 1 out, then posts." },
   { id: "warmup", name: "Warm-up", when: "Launch to L+30", goal: "First interested replies, answered within hours." },
   { id: "conversations", name: "Conversations", when: "L+30 to L+60", goal: "First booked Constraint Call." },
   { id: "client", name: "First client", when: "L+60 to L+90", goal: "First paying client." },
@@ -83,7 +81,6 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   // Welcome
   {
     id: "paid",
-    milestone: "They join",
     phase: "welcome",
     title: "They join",
     trigger: "Payment goes through",
@@ -91,12 +88,12 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
     kind: "event",
     feel: "I made a good decision.",
     lanes: {
-      coach: { text: "Reads the welcome and books their kickoff call.", status: "partly" },
+      coach: { text: "Reads the welcome and books their Kick-off call.", status: "partly" },
       ava: {
         text: "Welcome from Zander that fits one phone screen: what we build for them, when, and their three jobs.",
         channel: "WhatsApp and Email",
         message:
-          "Welcome to BCA, {first}. Over the next 14 days we build your practice for you: your LinkedIn profile, your lists of owners, your campaigns, newsletters and posts. Your part today takes about 45 minutes. Book your kickoff call, talk to Ava about you, and connect LinkedIn. The links are on your Home. Zander, BCA",
+          "Welcome to BCA, {first}. Over the next 14 days we build your practice for you: your LinkedIn profile, your lists of owners, your campaigns, newsletters and posts. Your part today takes about 45 minutes. Book your Kick-off call, talk to Ava about you, and connect LinkedIn. The links are on your Home. Zander, BCA",
         status: "partly",
       },
       bca: { text: "New coach shows on Launches. Nothing to do yet.", status: "live" },
@@ -143,27 +140,26 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   },
   {
     id: "kickoff",
-    milestone: "Kickoff call",
     phase: "setup",
-    title: "Kickoff call",
-    trigger: "Booked from the welcome",
+    title: "Kick-off call",
+    trigger: "About You done, booked from the welcome",
     target: "Within 72 hours",
     kind: "event",
     feel: "These people are serious. I know what happens and when.",
     lanes: {
-      coach: { text: "Joins the call. Connects LinkedIn, calendar and Sales Navigator during it.", channel: "Call", status: "partly" },
+      coach: { text: "45 minutes. Picks one market, gets clear on that owner and chooses the first newsletter.", channel: "Call", status: "partly" },
       ava: {
         text: "After the call: a short summary with dates, what we do next, and what we need from them.",
         channel: "WhatsApp and Email",
         status: "build",
       },
       bca: {
-        text: "Runs the call: dates and when results come (under-promise: warm-up is slow), confirm market and offer, connect everything together, show Home. The wow: Ava shows how many owners near them match, with real names.",
+        text: "Pam starts Ava before the call, so there's an Ideal Client to change together. Runs it from the SOPs, and books the Launch call for two weeks later before hanging up.",
         status: "partly",
       },
       system: { text: "Live owner count from Sales Navigator as soon as LinkedIn connects.", status: "partly" },
     },
-    why: "A mismanaged kickoff is the top onboarding mistake (ZenPilot). Josh: no teaching on calls; orient, set the quest, show the road. Job 174 decides one-to-one or a weekly group kickoff (Jay Wright runs 15 to 30 at once).",
+    why: "A mismanaged kickoff is the top onboarding mistake (ZenPilot). Josh: no teaching on calls; orient, set the quest, show the road. One-to-one with Pam, agreed 8 Dec (job 174).",
   },
   {
     id: "keys-done",
@@ -180,7 +176,7 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
         message: "That's everything we need, {first}. Your build starts now. You'll see each piece appear on your Home as we finish it.",
         status: "build",
       },
-      system: { text: "Starts Ava's launch chain by itself.", status: "live" },
+      system: { text: "Puts them on the launch list and alerts BCA, who press Start Ava. Starting by itself isn't built.", status: "partly" },
     },
   },
   {
@@ -246,7 +242,6 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   },
   {
     id: "profile",
-    milestone: "Profile live",
     phase: "build",
     title: "Profile ready",
     trigger: "Profile released",
@@ -263,55 +258,50 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   {
     id: "check",
     phase: "build",
-    title: "Check session",
-    trigger: "Everything released",
+    title: "Ready to switch on",
+    trigger: "List imported, messages agreed",
     target: "Day 8",
     kind: "event",
     feel: "It sounds like me. I'm ready.",
     lanes: {
-      coach: {
-        text: "One sitting, about 45 minutes: the prospect lists, the connection note, VIP notes, newsletter 1, the first 4 weeks of posts. Asks for changes in the page chat.",
-        status: "partly",
-      },
-      ava: { text: "Walks them through each piece in order, one at a time.", channel: "App", status: "build" },
-      bca: { text: "Makes changes within one working day.", status: "partly" },
+      coach: { text: "Copies their new profile to LinkedIn. Agrees the messages in Support.", status: "partly" },
+      bca: { text: "Pam or Zander checks the lists have at least 300 good people together (the goal is 1,000) and adds them to the campaign, switched off.", status: "partly" },
     },
-    why: "One check for the coach, a run of switch-ons for us. Every action we give them gets finished (Josh: \"catch the goanna\").",
+    why: "Every call ends with something done, so the coach has one small job between calls (Josh: \"catch the goanna\").",
   },
   {
     id: "check-late",
     phase: "build",
-    title: "Not checked",
-    trigger: "Check session not done",
-    target: "Day 10",
+    title: "Not ready",
+    trigger: "List or messages not ready the day before the Launch call",
+    target: "Day 16",
     kind: "check",
-    feel: "They're making it easy for me.",
+    feel: "They're on it.",
     lanes: {
-      ava: { text: "Offers a 15-minute launch call to do it together.", channel: "WhatsApp", status: "partly" },
-      bca: { text: "Runs the launch call when booked.", channel: "Call", status: "partly" },
+      ava: { text: "Says what's missing and how long it takes.", channel: "WhatsApp", status: "build" },
+      bca: { text: "Fixes it or moves the call by a day or two. Never runs it with nothing to switch on.", channel: "Call", status: "partly" },
     },
   },
 
   // Launch
   {
     id: "live",
-    milestone: "You're live",
     phase: "launch",
     title: "You're live",
-    trigger: "Coach signs off, BCA presses go",
-    target: "Day 14",
+    trigger: "Launch call: the coach switches Connect on",
+    target: "Day 17",
     kind: "event",
     feel: "I'm live. This is real.",
     lanes: {
-      coach: { text: "Posts a hello in the community Intros channel.", status: "live" },
+      coach: { text: "45-minute call: switches Connect on, tests their alerts, gets their newsletter and messages one VIP. Afterwards, posts a hello in the community Intros channel.", channel: "Call", status: "partly" },
       ava: {
         text: "Celebrates, says what happens next and that the first weeks are quiet on purpose. Turns on reply alerts.",
         channel: "WhatsApp and App",
         message:
-          "You're live, {first}. Your campaigns are sending and your first newsletter is out. The first few weeks send fewer invites while LinkedIn gets used to your account, so a quiet start is normal. Replies usually start in week one or two. I'll tell you the moment someone's interested.",
+          "You're live, {first}. Your invites are going out. The first few weeks send fewer invites while LinkedIn gets used to your account, so a quiet start is normal. Replies usually start in week one or two. I'll tell you the moment someone's interested.",
         status: "build",
       },
-      bca: { text: "Presses go on Connect, VIP and Interested.", status: "partly" },
+      bca: { text: "Pam runs the call from the SOPs and books the Check-in call.", status: "partly" },
       system: { text: "Connect, VIP and Interested on; posts scheduled; launch date saved.", status: "partly" },
     },
     why: "A peak moment (peak-end rule). Launch date is the first invite or send (job 314).",
@@ -355,7 +345,6 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   },
   {
     id: "first-reply",
-    milestone: "First reply",
     phase: "warmup",
     title: "First interested reply",
     trigger: "Someone says yes, or finishes the BOSS Score",
@@ -402,19 +391,19 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   {
     id: "day30",
     phase: "warmup",
-    title: "Day 30 check-in",
-    trigger: "30 days after joining",
-    target: "Day 30",
+    title: "Check-in call",
+    trigger: "30 days after they go live",
+    target: "L+30",
     kind: "rhythm",
     feel: "Better than before I joined.",
     lanes: {
-      coach: { text: "Answers two quick questions.", status: "build" },
+      coach: { text: "30-minute call: looks at the results, changes one thing, asks their questions, chooses what's next.", channel: "Call", status: "partly" },
       ava: {
         text: "\"How's it going, 1 to 10?\" and \"Compare the last 30 days with the 30 before you joined.\"",
         channel: "WhatsApp",
         status: "build",
       },
-      bca: { text: "6 or below gets a call from Zander.", status: "build" },
+      bca: { text: "Pam runs the call from the SOPs. If it isn't working, Zander hears that day, with the numbers.", status: "partly" },
     },
     why: "Josh's reflection question: most say 100 to 200% better, which reminds them life before was worse. The playbook also asks 1 to 10 on day 7.",
   },
@@ -422,7 +411,6 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   // Conversations
   {
     id: "booked",
-    milestone: "First call",
     phase: "conversations",
     title: "First booked call",
     trigger: "A Constraint Call is booked",
@@ -502,7 +490,6 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   },
   {
     id: "first-client",
-    milestone: "First client",
     phase: "client",
     title: "First client",
     trigger: "A contact becomes a client",
@@ -532,7 +519,6 @@ export const JOURNEY_MOMENTS: JourneyMoment[] = [
   // Own it
   {
     id: "review",
-    milestone: "Results review",
     phase: "own",
     title: "Results review",
     trigger: "About day 100",

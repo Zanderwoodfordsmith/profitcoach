@@ -57,8 +57,8 @@ function memberDestinations(prefix: "/coach" | "/admin"): NotFoundDestination[] 
       listed: true,
     },
     {
-      href: `${prefix}/community/calendar`,
-      label: "Calendar",
+      href: `${prefix}/community/calls`,
+      label: "Academy Calls",
       description: "Live calls, trainings and recordings",
       keywords: ["calendar", "event", "events", "live", "recording", "recordings"],
       listed: false,

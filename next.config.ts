@@ -151,6 +151,8 @@ const nextConfig: NextConfig = {
           permanent: false,
         },
         { source: `/${side}/campaigns/magnets/:id`, destination: `/${side}/lead-magnets/:id`, permanent: false },
+        // 8 Dec: the Academy's Calendar tab is called Calls.
+        { source: `/${side}/community/calendar`, destination: `/${side}/community/calls`, permanent: false },
       ]),
       {
         // The Profile Optimizer now lives in the Blueprint's LinkedIn page.

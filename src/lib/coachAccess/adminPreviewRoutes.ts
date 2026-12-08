@@ -7,6 +7,13 @@
 const CLIENT_WORKSPACE_PATH =
   /^\/coach\/clients\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|\?|$)/i;
 
+/**
+ * The client page (job 87, released with job 60). While this is false coaches
+ * keep the old Clients list, which edits in the row. Set it to true and they get
+ * the new list and can open each client's page.
+ */
+export const CLIENT_PAGE_RELEASED: boolean = false;
+
 export type AdminPreviewCoachRoute = {
   /** Exact prefix match via startsWith, unless `match` is set. */
   prefix?: string;
@@ -25,7 +32,7 @@ export const ADMIN_PREVIEW_COACH_ROUTES: AdminPreviewCoachRoute[] = [
   { prefix: "/coach/proposals", fallback: "/coach/scripts" },
   { prefix: "/coach/welcome-packs", fallback: "/coach/clients" },
   {
-    match: (pathname) => CLIENT_WORKSPACE_PATH.test(pathname),
+    match: (pathname) => !CLIENT_PAGE_RELEASED && CLIENT_WORKSPACE_PATH.test(pathname),
     fallback: "/coach/clients",
   },
 ];

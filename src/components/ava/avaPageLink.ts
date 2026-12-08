@@ -1,8 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { AgentShow } from "@/lib/agent/types";
+import { invalidateHubQueries } from "@/lib/getClients/hubQueryCache";
 
 /**
  * What the page under Ava tells her (4 Nov: one Ava, opened from the top bar,
@@ -103,6 +104,43 @@ export function bumpAvaTurns(): void {
 }
 export function useAvaTurns(): number {
   return use(turns, 0);
+}
+
+/** Tools that only look. Any other may have changed what's on the page. */
+const LOOKS = /^(list|get|find|search|read|preview|check|build|link|page|switch)_|_options$/;
+const changes = store(0);
+
+/** Ava finished one tool, or a card was confirmed: pages that show what she changed load it again. */
+export function avaUsedTool(name: string): void {
+  if (LOOKS.test(name)) return;
+  invalidateHubQueries("gc:");
+  set(changes, changes.value + 1);
+}
+/**
+ * Show Ava's changes as she makes them, without a refresh. One reload at a
+ * time: a change that lands during one starts another after it, so the last
+ * load always has everything.
+ */
+export function useAvaChanges(reload: () => Promise<unknown>): void {
+  const count = use(changes, 0);
+  const seen = useRef(count);
+  const running = useRef(false);
+  const latest = useRef(reload);
+  useEffect(() => {
+    latest.current = reload;
+  });
+  useEffect(() => {
+    if (seen.current === count || running.current) return;
+    running.current = true;
+    void (async () => {
+      while (seen.current !== changes.value) {
+        seen.current = changes.value;
+        // A failed reload leaves the page as it was; the next change tries again.
+        await latest.current().catch(() => undefined);
+      }
+      running.current = false;
+    })();
+  }, [count]);
 }
 
 /** Ava's panel offers this element; the Blueprint draws BCA's waiting work into it. */

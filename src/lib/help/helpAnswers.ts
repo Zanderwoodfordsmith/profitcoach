@@ -349,7 +349,7 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "community",
     question: "When are the group calls, and where is the link?",
     answer:
-      "Monday and Thursday at 4pm UK time. The link is always the same: [businesscoachacademy.com/calls](https://businesscoachacademy.com/calls).\n\nThe recording is ready about two hours after each call. Open the [community calendar](/coach/community/calendar), click the call and press Watch recording. Dates and any changes show on the same calendar.",
+      "Monday and Thursday at 4pm UK time. The link is always the same: [businesscoachacademy.com/calls](https://businesscoachacademy.com/calls).\n\nThe recording is ready about two hours after each call. Open the [community calendar](/coach/community/calls), click the call and press Watch recording. Dates and any changes show on the same calendar.",
     aliases: ["zoom link for calls", "call recording", "missed the call"],
     sources: ["SUP-500", "community 1 Jun, 23 Jun"],
   },
@@ -359,7 +359,7 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "community",
     question: "Where are the recordings of the group calls?",
     answer:
-      "1. Open the [community calendar](/coach/community/calendar).\n2. Click the call you missed.\n3. Press Watch recording.\n\nZoom takes about two hours to get the recording ready, so a call that ends at 5pm is there by about 7pm.\n\nIf you cannot find one, say which date in Support and we send the link.",
+      "1. Open the [community calendar](/coach/community/calls).\n2. Click the call you missed.\n3. Press Watch recording.\n\nZoom takes about two hours to get the recording ready, so a call that ends at 5pm is there by about 7pm.\n\nIf you cannot find one, say which date in Support and we send the link.",
     aliases: ["recording of thursday's call", "missed call recording"],
     sources: ["community 1 Jun", "community 23 Jun"],
   },
@@ -370,7 +370,7 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     fix: true,
     question: "Google Calendar says \"check the URL\" when I add the group calls. What do I do?",
     answer:
-      "1. Open the [community calendar](/coach/community/calendar) and click Subscribe, then Copy feed link.\n2. In Google Calendar on a computer, open Settings, then Add calendar, then From URL.\n3. Paste the link and add it.\n\nGoogle can take a few hours to show the calls, then keeps them up to date when times change.\n\nIf that still fails, click Download .ics in the same box and open the file. That adds the calls as they are today, so do it again if times change.",
+      "1. Open the [community calendar](/coach/community/calls) and click Subscribe, then Copy feed link.\n2. In Google Calendar on a computer, open Settings, then Add calendar, then From URL.\n3. Paste the link and add it.\n\nGoogle can take a few hours to show the calls, then keeps them up to date when times change.\n\nIf that still fails, click Download .ics in the same box and open the file. That adds the calls as they are today, so do it again if times change.",
     aliases: ["google calendar sync", "check the url", "calls not in my calendar", "add group calls to my calendar", "calendar feed", "subscribe to calls"],
     sources: ["ticket 7 Sep", "app"],
   },

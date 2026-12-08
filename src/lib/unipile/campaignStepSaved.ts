@@ -19,3 +19,19 @@ export function applySavedSteps<T extends { id?: string }>(
     return { ...step, id };
   });
 }
+
+/**
+ * Ava changed the steps while someone was typing in one: hers everywhere,
+ * except the steps they have typed in and not saved yet (`edited`, by place),
+ * which keep their words.
+ */
+export function keepUnsavedSteps<T extends { id?: string; step_type?: string }>(
+  mine: T[],
+  hers: T[],
+  edited: ReadonlySet<number>
+): T[] {
+  return hers.map((step, i) => {
+    const typed = edited.has(i) ? mine[i] : undefined;
+    return typed && typed.step_type === step.step_type ? { ...typed, id: step.id } : step;
+  });
+}

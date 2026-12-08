@@ -164,7 +164,7 @@ export const COACH_OUTPUT_GROUPS: OutputGroup[] = [
       {
         id: "people-i-know",
         name: "Referral (smart, by tag)",
-        what: "Anyone the coach tags Referral: ex-colleagues, suppliers, advisers, and introducers such as accountants, solicitors and IFAs. The coach goes through Connections in their check session and tags who could refer; nothing is tagged for them. Feeds Referral.",
+        what: "Anyone the coach tags Referral: ex-colleagues, suppliers, advisers, and introducers such as accountants, solicitors and IFAs. The coach goes through Connections in their own time and tags who could refer; nothing is tagged for them. Feeds Referral.",
         custom: "Custom",
         coachChecks: true,
         status: "live",

@@ -18,7 +18,7 @@ export type GatedRoute = {
 
 export const GATED_ROUTES: GatedRoute[] = [
   {
-    prefix: "/coach/community/calendar",
+    prefix: "/coach/community/calls",
     feature: "calendar.momentum_only",
     title: "Community calendar",
     description:

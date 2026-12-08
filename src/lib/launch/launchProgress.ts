@@ -1,7 +1,7 @@
 import { cardPoints, type BoardCard } from "@/lib/practiceKnowledge/blueprintBoard";
 import type { CoachOutputFacts } from "@/lib/practiceKnowledge/boardData";
 
-import { ENOUGH_PEOPLE } from "./jobs";
+import { PEOPLE_GOAL } from "./jobs";
 
 /**
  * How far a coach's launch is (7 Dec), from what's really there rather than
@@ -70,8 +70,8 @@ export function launchPieces(c: LaunchProgressFacts): LaunchPiece[] {
       id: "prospects",
       label: "Prospects",
       stage: 1,
-      share: c.connect_live ? 1 : upTo(good, ENOUGH_PEOPLE),
-      note: `${good.toLocaleString("en-GB")} good fit`,
+      share: c.connect_live ? 1 : upTo(good, PEOPLE_GOAL),
+      note: `${good.toLocaleString("en-GB")} good fit, goal ${PEOPLE_GOAL.toLocaleString("en-GB")}`,
     },
     {
       id: "connect",

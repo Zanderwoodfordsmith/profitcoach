@@ -142,6 +142,18 @@ export function rosterSummaryLine(
   return `${countLabel} · ${priceLabel} · ${tenureLabel}`;
 }
 
+/** The same line, saying only what is filled in: "9 clients", or "9 clients · £4,300 a month on 3 of 9". */
+export function rosterShortSummary(
+  rows: Array<{ feeAmount: number | null; joinedOn: string | null }>,
+  now = new Date()
+): string {
+  if (!rows.length) return "No clients yet";
+  return rosterSummaryLine(rows, now)
+    .split(" · ")
+    .filter((part) => part !== "no prices yet" && part !== "no join dates yet")
+    .join(" · ");
+}
+
 export function compareRosterClients(
   a: { joinedOn: string | null; fullName: string },
   b: { joinedOn: string | null; fullName: string }

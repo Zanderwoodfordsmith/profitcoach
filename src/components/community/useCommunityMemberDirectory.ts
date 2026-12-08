@@ -127,7 +127,7 @@ function useCommunityMemberDirectoryState() {
   const needsFullRoster = useMemo(() => {
     if (!pathname) return true;
     if (pathname.includes("/community/members")) return true;
-    if (pathname.includes("/community/calendar")) return true;
+    if (pathname.includes("/community/calls")) return true;
     const onCommunityRoot =
       pathname === "/coach/community" ||
       pathname === "/coach/community/" ||

@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { CircleHelp, MessageCircle, UserPlus } from "lucide-react";
 
 import { DashboardPageSection, PageHeaderUnderlineTabs, StickyPageHeader } from "@/components/layout";
 import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
@@ -34,10 +35,10 @@ function CoachSupportBody() {
     <PageHeaderUnderlineTabs
       ariaLabel="Support sections"
       items={[
-        { kind: "link", href: "/coach/support", label: "Chats", active: !help && !refer, scroll: false },
-        { kind: "link", href: "/coach/support?tab=help", label: "Help", active: help, scroll: false },
+        { kind: "link", href: "/coach/support", label: "Chats", icon: MessageCircle, active: !help && !refer, scroll: false },
+        { kind: "link", href: "/coach/support?tab=help", label: "Help", icon: CircleHelp, active: help, scroll: false },
         ...(admin
-          ? [{ kind: "link" as const, href: "/coach/support?tab=refer", label: "Refer a Coach", active: refer, scroll: false }]
+          ? [{ kind: "link" as const, href: "/coach/support?tab=refer", label: "Refer a Coach", icon: UserPlus, active: refer, scroll: false }]
           : []),
       ]}
     />

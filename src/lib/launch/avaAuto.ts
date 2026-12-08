@@ -29,7 +29,7 @@ import { BCA_SALES_NAV_PROFILE_ID, requireLiveLinkedInUnipileAccount } from "@/l
 import { avaWorkFor, fillableAnswer, missingFor, pageScope } from "./avaWork";
 import { CONNECT_KEY, placeConnect } from "./campaignWords";
 import { inputPrint, withOpenDrafts } from "./drafts";
-import { onlyRetired } from "./jobs";
+import { ENOUGH_PEOPLE, onlyRetired, PEOPLE_GOAL } from "./jobs";
 import { markListNewForCoach, noteCoachAboutProspects } from "./prospectsRelease";
 import { BIG_LIST, BIG_LIST_KEEPS, inBatches, judgeList, listBrief, listScore, MIN_CHECKED, proposeListFixes, QUALITY_SAMPLE, rankSearches, searchSample, withoutSmallestFirms } from "./listQuality";
 import { trackedRun } from "./runs";
@@ -61,8 +61,8 @@ import {
 /** Where the prospect list is worked on: its own launch job. */
 export const LIST_SCOPE = "lead-list";
 
-/** People on a coach's list: aim for 1,000 to 2,500, and 200 at least (20 Nov: messages still go out in a thin market). */
-export const LIST_TARGET = { floor: 200, aim: 1_000, most: 2_500 };
+/** People across a coach's lists: aim for 1,000 to 2,500, and 300 at least (messages still go out in a thin market). */
+export const LIST_TARGET = { floor: ENOUGH_PEOPLE, aim: PEOPLE_GOAL, most: 2_500 };
 /** Ava plans and tests up to 12 lists, then shows her best 6 (Zander, 30 Nov: 20 was too many). Sizes stay together, 1 to 200 (3 Dec), and a list over 3,000 leaves out 1 to 10 (7 Dec). */
 const MAX_LISTS = 12;
 

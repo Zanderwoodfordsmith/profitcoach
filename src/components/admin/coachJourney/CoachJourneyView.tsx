@@ -1,24 +1,44 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { CoachesHubTabs } from "@/components/admin/CoachesHubTabs";
+import { AudiencesPicture } from "@/components/launchPlan/AudiencesPicture";
 import { StickyPageHeader } from "@/components/layout";
 import { SectionInfoTip } from "@/components/settings/IntegrationsSettingsTab";
 import { BUILD_STATUS_LABEL, JOURNEY_MOMENTS, JOURNEY_PHASES, type BuildStatus } from "@/lib/activation/coachJourney";
 import { COACH_JOURNEY_NOTES } from "@/lib/activation/coachJourneyNotes";
 
 import { JourneyOutputs } from "./JourneyOutputs";
-import { JourneyPicture } from "./JourneyPicture";
 import { JourneyTable, STATUS_DOT } from "./JourneyTable";
+import { LaunchChecklist } from "./LaunchChecklist";
+import { isSopId, LaunchSops, type SopId } from "./LaunchSops";
+import { CoachPicture, LaunchTimeline } from "./LaunchTimeline";
+import { LaunchWorkflow } from "./LaunchWorkflow";
 
 /** Selected toggle option: solid bright blue with white text (house rule). */
 const TOGGLE_ON = "bg-sky-600 text-white";
 const TOGGLE_OFF = "text-slate-600 hover:bg-slate-100 hover:text-slate-900";
 
-type JourneyView = "table" | "picture" | "outputs" | "notes";
+type JourneyView = "timeline" | "sops" | "workflow" | "audiences" | "checklist" | "table" | "outputs" | "notes";
+
+/** What Pam needs: one idea on each (8 Dec, Zander: "make all this way simpler"). */
+const MAIN: { id: JourneyView; label: string }[] = [
+  { id: "timeline", label: "Timeline" },
+  { id: "sops", label: "SOPs" },
+  { id: "workflow", label: "Workflow" },
+  { id: "audiences", label: "Audiences" },
+  { id: "checklist", label: "Checklist" },
+];
+/** Our own plan for building it, payment to month 7, kept out of the way. */
+const PLANNING: { id: JourneyView; label: string }[] = [
+  { id: "table", label: "Table" },
+  { id: "outputs", label: "Outputs" },
+  { id: "notes", label: "Notes" },
+];
 
 function JourneyNotes() {
   return (
@@ -56,9 +76,17 @@ export function CoachJourneyView() {
     return () => ro.disconnect();
   }, []);
 
-  const [view, setView] = useState<JourneyView>("table");
+  // In the address, so a link can open one SOP (?view=sops&step=launch) and Back works.
+  const params = useSearchParams();
+  const asked = params.get("view");
+  const view = [...MAIN, ...PLANNING].find((v) => v.id === asked)?.id ?? "timeline";
+  const step = params.get("step");
+  const setView = (next: JourneyView, sop?: SopId) => {
+    window.history.pushState(null, "", `?view=${next}${sop ? `&step=${sop}` : ""}`);
+    window.scrollTo({ top: 0 });
+  };
+  const planning = PLANNING.some((v) => v.id === view);
   const [closedPhases, setClosedPhases] = useState<Set<string>>(() => new Set());
-  const [jumpTo, setJumpTo] = useState<string | null>(null);
   const allClosed = closedPhases.size === JOURNEY_PHASES.length;
   const togglePhase = (id: string) =>
     setClosedPhases((cur) => {
@@ -68,25 +96,6 @@ export function CoachJourneyView() {
       return next;
     });
 
-  // From the picture: open that phase in the table and scroll to it.
-  const openPhase = (id: string) => {
-    setClosedPhases((cur) => {
-      const next = new Set(cur);
-      next.delete(id);
-      return next;
-    });
-    setView("table");
-    setJumpTo(id);
-  };
-  useEffect(() => {
-    if (!jumpTo || view !== "table") return;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(`journey-phase-${jumpTo}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
-      setJumpTo(null);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [jumpTo, view]);
-
   const counts = useMemo(() => {
     const c: Record<BuildStatus, number> = { live: 0, partly: 0, build: 0 };
     for (const m of JOURNEY_MOMENTS) for (const step of Object.values(m.lanes)) if (step) c[step.status] += 1;
@@ -95,6 +104,7 @@ export function CoachJourneyView() {
 
   const toggle = (id: JourneyView, label: string) => (
     <button
+      key={id}
       type="button"
       onClick={() => setView(id)}
       className={`rounded-md px-3 py-1 text-sm font-medium ${view === id ? TOGGLE_ON : TOGGLE_OFF}`}
@@ -109,12 +119,12 @@ export function CoachJourneyView() {
       <StickyPageHeader title="Coaches" tabs={<CoachesHubTabs />} rootRef={headerRef} />
       <div className="flex min-w-0 flex-col gap-3" style={{ ["--journey-top" as string]: `${headerH}px` }}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
-            {toggle("table", "Table")}
-            {toggle("picture", "Picture")}
-            {toggle("outputs", "Outputs")}
-            {toggle("notes", "Notes")}
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5">
+            {(planning ? PLANNING : MAIN).map((v) => toggle(v.id, v.label))}
           </div>
+          <button type="button" onClick={() => setView(planning ? "timeline" : "table")} className="order-last text-sm text-slate-500 hover:text-slate-900 hover:underline">
+            {planning ? "Back to the launch" : "Our build plan"}
+          </button>
           {view === "table" ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1">
@@ -146,15 +156,18 @@ export function CoachJourneyView() {
           ) : null}
         </div>
 
-        {view === "table" ? (
-          <JourneyTable closed={closedPhases} onTogglePhase={togglePhase} />
-        ) : view === "picture" ? (
-          <JourneyPicture onOpenPhase={openPhase} />
-        ) : view === "outputs" ? (
-          <JourneyOutputs />
-        ) : (
-          <JourneyNotes />
-        )}
+        {view === "timeline" ? <LaunchTimeline onOpenCall={(id) => setView("sops", id)} /> : null}
+        {view === "sops" ? <LaunchSops open={isSopId(step) ? step : "overview"} onOpen={(id) => setView("sops", id)} /> : null}
+        {view === "workflow" ? <LaunchWorkflow /> : null}
+        {view === "audiences" ? (
+          <CoachPicture hint="Contacts has a fourth list, Introducers: people who could introduce them. Anyone can be on it, and we don't use it at launch.">
+            <AudiencesPicture />
+          </CoachPicture>
+        ) : null}
+        {view === "checklist" ? <LaunchChecklist /> : null}
+        {view === "table" ? <JourneyTable closed={closedPhases} onTogglePhase={togglePhase} /> : null}
+        {view === "outputs" ? <JourneyOutputs /> : null}
+        {view === "notes" ? <JourneyNotes /> : null}
       </div>
     </>
   );

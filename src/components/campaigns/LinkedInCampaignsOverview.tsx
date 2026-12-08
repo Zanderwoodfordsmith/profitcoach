@@ -90,6 +90,8 @@ import {
 import { useCampaignDemoPreview } from "@/hooks/useCampaignDemoPreview";
 import { CampaignDemoPreviewToggle } from "@/components/campaigns/CampaignDemoPreviewToggle";
 import { CampaignCreateModal } from "@/components/campaigns/CampaignCreateModal";
+import { useAvaChanges } from "@/components/ava/avaPageLink";
+import { badgeClass } from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 
@@ -125,6 +127,8 @@ type Campaign = {
   has_invite_step?: boolean;
   status_counts?: Record<string, number>;
   progress?: CampaignProgress;
+  /** BCA added it and the coach hasn't opened it yet. */
+  bca_new?: boolean;
   created_at?: string;
   updated_at: string;
   list_order?: number | null;
@@ -471,6 +475,10 @@ function CampaignTableRow({
   const isDemo = isDemoPreviewId(c.id);
   const hasInvite = c.has_invite_step !== false;
   const statusLabel = campaignStatusLabel(c);
+  const createdOn =
+    c.created_at && !isDemo
+      ? new Date(c.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+      : null;
   const cellStyle = dragCellStyle(dragShift, dragTransition, isDragging);
 
   return (
@@ -531,12 +539,17 @@ function CampaignTableRow({
         />
       </td>
       {/* w-full + max-w-0: the name column takes the spare room and long names
-          end in "…" instead of stretching the table past the row menu. */}
+          take two lines, then end in "…", instead of stretching the table past the row menu. */}
       <td className="w-full max-w-0 px-3 py-3.5 align-middle" style={cellStyle}>
         <div className="flex min-w-0 max-w-full items-center gap-2 text-left">
-          <span title={c.name} className="truncate text-ui font-semibold tracking-tight text-slate-900 group-hover:text-[#0c5290]">
+          <span title={createdOn ? `${c.name}\nCreated ${createdOn}` : c.name} className="line-clamp-2 min-w-0 text-ui font-semibold tracking-tight text-slate-900 group-hover:text-[#0c5290]">
             {c.name}
           </span>
+          {c.bca_new ? (
+            <span className={badgeClass("blue", "shrink-0")} title="Added by BCA. Shows New until the coach opens it.">
+              New
+            </span>
+          ) : null}
           {statusLabel ? (
             <span className="shrink-0 text-caption font-medium text-slate-400">
               {statusLabel}
@@ -790,6 +803,8 @@ export function LinkedInCampaignsOverview() {
     },
     [applyPayload, cacheKey]
   );
+  // Ava made, renamed or switched a campaign from her panel.
+  useAvaChanges(() => load(true));
 
   useEffect(() => {
     let cancelled = false;
@@ -959,6 +974,22 @@ export function LinkedInCampaignsOverview() {
     const newIndex = ids.indexOf(String(over.id));
     if (oldIndex < 0 || newIndex < 0) return;
     void persistCampaignOrder(arrayMove(ids, oldIndex, newIndex));
+  }
+
+  /** The coach opened a campaign BCA added: it stops showing New. */
+  async function markSeen(id: string) {
+    setCampaigns((rows) => rows.map((row) => (row.id === id ? { ...row, bca_new: false } : row)));
+    patchHubQuery<CampaignsHubPayload>(cacheKey, (prev) => ({
+      ...prev,
+      campaigns: prev.campaigns.map((row) => (row.id === id ? { ...row, bca_new: false } : row)),
+    }));
+    const headers = await authHeaders();
+    if (!headers) return;
+    await fetch(`/api/coach/linkedin-outreach/campaigns/${id}`, {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ seen: true }),
+    }).catch(() => null);
   }
 
   async function quickToggle(campaign: Campaign) {
@@ -1318,6 +1349,7 @@ export function LinkedInCampaignsOverview() {
                                   onToggle={() => void quickToggle(c)}
                                   onEdit={() => {
                                     if (ignoreRowClick.current || isDemo) return;
+                                    if ("bca_new" in c && c.bca_new && !impersonatingCoachId) void markSeen(c.id);
                                     router.push(`${prefix}/campaigns/${c.id}`);
                                   }}
                                   onPrefetch={() => {

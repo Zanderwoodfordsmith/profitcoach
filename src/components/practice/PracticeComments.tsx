@@ -46,7 +46,7 @@ export function PracticeComments({
   return (
     <aside
       className={`flex w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:w-80 lg:border-l lg:border-t-0 ${
-        fill ? "lg:h-full lg:min-h-0" : "lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)]"
+        fill ? "lg:h-full lg:min-h-0" : "lg:sticky lg:top-13 lg:h-[calc(100dvh-3.25rem)]"
       }`}
     >
       <header className="flex items-center justify-between gap-3 px-4 py-3">

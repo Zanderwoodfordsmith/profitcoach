@@ -1154,11 +1154,11 @@ export function SalesCallWorkspace() {
 
   return (
     // Flush against the app sidebar, the way My Blueprint is: a tinted rail, the white script, a tinted notes panel.
-    <div className="-mx-4 -mb-6 flex min-h-[calc(100dvh-57px)] flex-col md:-mx-8 lg:flex-row lg:items-stretch">
+    <div className="-mx-4 -mb-6 flex min-h-[calc(100dvh-53px)] flex-col md:-mx-8 lg:flex-row lg:items-stretch">
       {/* The call, phase by phase */}
       <nav
         aria-label="Call phases"
-        className="min-w-0 shrink-0 border-b border-[var(--app-subnav-rule)] bg-[var(--app-subnav-bg)] px-3 py-3 lg:sticky lg:top-[57px] lg:h-[calc(100dvh-57px)] lg:w-60 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-5"
+        className="min-w-0 shrink-0 border-b border-[var(--app-subnav-rule)] bg-[var(--app-subnav-bg)] px-3 py-3 lg:sticky lg:top-[53px] lg:h-[calc(100dvh-53px)] lg:w-60 lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-5"
       >
         <Link href={scriptsHref} className="mb-3 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-500 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -1353,7 +1353,7 @@ export function SalesCallWorkspace() {
       {notesOpen ? (
       <aside
         aria-label="Call notes"
-        className="shrink-0 divide-y divide-slate-200 border-t border-slate-200 bg-[#f3f6fa] xl:sticky xl:top-[57px] xl:h-[calc(100dvh-57px)] xl:w-[22rem] xl:self-start xl:overflow-y-auto xl:border-l xl:border-t-0"
+        className="shrink-0 divide-y divide-slate-200 border-t border-slate-200 bg-[#f3f6fa] xl:sticky xl:top-[53px] xl:h-[calc(100dvh-53px)] xl:w-[22rem] xl:self-start xl:overflow-y-auto xl:border-l xl:border-t-0"
       >
         <div className="px-5 py-5">
           <div className="flex items-center gap-2">

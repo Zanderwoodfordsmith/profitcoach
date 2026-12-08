@@ -32,16 +32,26 @@ import { useRecordRecentVisit } from "@/lib/search/recentVisits";
 
 type Props = {
   contactId: string;
+  /** Admin: the client's own coach, so the page loads without viewing as them. */
+  coachId?: string | null;
+  /** Kept on the tab links while the New | Old switch is here (job 87). */
+  versionQuery?: string;
 };
 
-export function ClientCoachingWorkspace({ contactId }: Props) {
+function withVersion(href: string, query: string): string {
+  return query ? `${href}${href.includes("?") ? "&" : "?"}${query}` : href;
+}
+
+/** The client page before job 87; the new one is components/clients/ClientPage. */
+export function ClientCoachingWorkspace({ contactId, coachId = null, versionQuery = "" }: Props) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const isAdmin = pathname.startsWith("/admin");
   const prefix = isAdmin ? "/admin" : "/coach";
   const searchParams = useSearchParams();
   const tab = parseClientWorkspaceTab(searchParams.get("tab"));
-  const { impersonatingCoachId, setImpersonatingContactId } = useImpersonation();
+  const { impersonatingCoachId: viewingAsCoachId, setImpersonatingContactId } = useImpersonation();
+  const impersonatingCoachId = coachId ?? viewingAsCoachId;
 
   const [contact, setContact] = useState<ClientWorkspaceContact | null>(null);
   const [plan, setPlan] = useState<CoachingPlanDocument>(createEmptyCoachingPlan());
@@ -303,9 +313,10 @@ export function ClientCoachingWorkspace({ contactId }: Props) {
               ariaLabel="Client workspace"
               items={CLIENT_WORKSPACE_TAB_LABELS.map((item) => ({
                 kind: "link" as const,
-                href: clientWorkspacePath(contactId, item.id, {
-                  admin: isAdmin,
-                }),
+                href: withVersion(
+                  clientWorkspacePath(contactId, item.id, { admin: isAdmin }),
+                  versionQuery
+                ),
                 label: item.label,
                 active: tab === item.id,
                 scroll: false,

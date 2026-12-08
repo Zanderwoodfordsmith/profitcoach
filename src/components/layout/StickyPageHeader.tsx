@@ -77,8 +77,15 @@ export function StickyPageHeader({
     return claimChromeHost();
   }, [includeChrome, claimChromeHost]);
 
+  // One row only: 52px plus the line under it, everything centred, the tabs' blue line on the bottom edge.
+  // Pages that sit under the bar use this height (53px).
+  const oneRow = !leading && !eyebrow && !below && !(description && descriptionPlacement === "below");
+  const rowHeight = oneRow ? "min-h-13" : "";
+  const rowAlign = tabs && !oneRow ? "items-end" : "items-center";
+
   const shell = [
-    "sticky top-0 z-30 border-b border-slate-200/90 bg-white pb-1 pt-2 shadow-sm transition-[margin,padding] duration-200",
+    "sticky top-0 z-30 border-b border-slate-200/90 bg-white shadow-sm transition-[margin,padding] duration-200",
+    oneRow ? "" : "pb-1 pt-2",
     typeof bleedInset === "string" ? bleedInset : "",
     className,
   ]
@@ -88,7 +95,7 @@ export function StickyPageHeader({
   const rightCluster =
     actions || includeChrome ? (
       <div
-        className={`relative z-40 flex shrink-0 flex-nowrap items-center justify-end gap-2 overflow-visible ${
+        className={`relative z-40 flex shrink-0 flex-nowrap items-center justify-end gap-2 overflow-visible ${rowHeight} ${
           tabs ? "" : "self-start"
         }`}
       >
@@ -120,8 +127,8 @@ export function StickyPageHeader({
           <div
             className={
               eyebrow
-                ? `mt-1 flex min-w-0 flex-nowrap gap-x-6 ${tabs ? "items-end" : "items-center"}`
-                : `flex min-w-0 flex-nowrap gap-x-6 ${tabs ? "items-end" : "items-center"}`
+                ? `mt-1 flex min-w-0 flex-nowrap gap-x-6 ${rowAlign}`
+                : `flex min-w-0 flex-nowrap gap-x-6 ${rowHeight} ${rowAlign}`
             }
           >
             {/* Phones: the bottom nav already names the section, so tabs get the whole row. */}
@@ -141,7 +148,7 @@ export function StickyPageHeader({
               ) : null}
               {(description && descriptionPlacement === "info") || pitch ? (
                 // Hidden on phones: the title needs the room next to the tabs and icons.
-                <span className="max-sm:hidden">
+                <span className="flex max-sm:hidden">
                   <PageHeaderDescriptionInfo pitch={pitch} title={typeof title === "string" ? title : undefined}>
                     {descriptionPlacement === "info" ? description : null}
                   </PageHeaderDescriptionInfo>
@@ -149,7 +156,7 @@ export function StickyPageHeader({
               ) : null}
             </div>
             {tabs ? (
-              <div className="flex min-w-[2.75rem] flex-1 overflow-hidden pb-px">
+              <div className={`flex min-w-[2.75rem] flex-1 overflow-hidden ${oneRow ? "self-end" : "pb-px"}`}>
                 {tabs}
               </div>
             ) : null}

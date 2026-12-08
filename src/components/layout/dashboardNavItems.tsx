@@ -1,18 +1,34 @@
 import type React from "react";
 import {
+  BookOpen,
+  ChartNoAxesColumn,
+  Contact,
   FileDown,
+  Gauge,
   GraduationCap,
   Handshake,
   LayoutGrid,
   Library,
+  ListChecks,
+  Magnet,
   Map as MapIcon,
+  MessageCircle,
+  Mic,
   Newspaper,
   Palette,
+  PenLine,
+  Phone,
   PhoneCall,
   Rocket,
+  ScrollText,
+  Send,
+  SlidersHorizontal,
+  SquareKanban,
   UserPlus,
+  Users,
   Wallet,
   Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import type { CoachFeature } from "@/lib/coachAccess/tiers";
 import { AvaHalo } from "@/components/ava/AvaHalo";
@@ -98,7 +114,7 @@ function IconWorkshop({ className }: { className?: string }) {
 }
 
 /**
- * Community, Classroom and Calendar share one sidebar item with tabs. The
+ * Community, Classroom and Calls share one sidebar item with tabs. The
  * sidebar sends you back to the last Academy page you were on; this href is
  * the first-visit default.
  */
@@ -106,7 +122,7 @@ function academyNavItem(prefix: "/coach" | "/admin"): DashboardNavItem {
   return {
     href: `${prefix}/community`,
     label: "Academy",
-    description: "Community, Classroom, Calendar and Resources",
+    description: "Community, Classroom, Calls and Resources",
     icon: IconAcademy,
     requiredFeature: "nav.classroom",
   };
@@ -306,6 +322,7 @@ export function isToolsHubPath(
 export type ToolsHubTabItem = {
   href: string;
   label: string;
+  icon: LucideIcon;
   /** Shown in the hover card on the tab. */
   description?: string;
   /** Gear-only tab at the end of the Get Clients hub. */
@@ -326,6 +343,7 @@ export type ToolsHubTabItem = {
 export type CoachClientsTabItem = {
   href: string;
   label: string;
+  icon: LucideIcon;
   description?: string;
   /** Stable key for active-state matching */
   key: string;
@@ -408,47 +426,56 @@ export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[]
     {
       href: `${prefix}/today`,
       label: "Today",
+      icon: ListChecks,
       description: "What to do today, fitted to the time you have",
       adminOnly: true,
     },
     {
       href: `${prefix}/contacts`,
       label: "Contacts",
+      icon: Contact,
       description: "Everyone you know or could reach",
     },
     {
       href: `${prefix}/campaigns`,
       label: "Campaigns",
+      icon: Send,
       description: "LinkedIn campaigns that start conversations",
     },
     {
       href: `${prefix}/conversations`,
       label: "Conversations",
+      icon: MessageCircle,
       description: "Your messages from LinkedIn, WhatsApp and email",
     },
     {
       href: `${prefix}/calls`,
       label: "Calls",
+      icon: Phone,
       description: "Sales calls in your calendar, with recordings",
     },
     {
       href: prefix === "/admin" ? "/admin/content" : "/coach/content",
       label: "Content",
+      icon: PenLine,
       description: "Plan and write your LinkedIn posts",
     },
     {
       href: `${prefix}/newsletters`,
       label: "Newsletter",
+      icon: Newspaper,
       description: "Write and edit your newsletter issues",
     },
     {
       href: `${prefix}/lead-magnets`,
       label: "Lead Magnets",
+      icon: Magnet,
       description: "Your BOSS Score and other pages people can sign up on",
     },
     {
       href: `${prefix}/toolkit/links`,
       label: "Toolkit",
+      icon: Wrench,
       description: "Your links, brochure and ready-made graphics",
     },
   ];
@@ -460,21 +487,25 @@ export function winClientsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem
     {
       href: `${prefix}/pipeline`,
       label: "Pipeline",
+      icon: SquareKanban,
       description: "Everyone you're talking to, and where they are",
     },
     {
       href: `${prefix}/scripts`,
       label: "Scripts",
+      icon: ScrollText,
       description: "Every script for your calls with owners",
     },
     {
       href: `${prefix}/call-practice`,
       label: "Call Practice",
+      icon: Mic,
       description: "Practise your sales calls out loud and get a score",
     },
     {
       href: `${prefix}/scoreboard`,
       label: "Scoreboard",
+      icon: ChartNoAxesColumn,
       description: "Plan your numbers against an income target",
     },
   ];
@@ -534,24 +565,28 @@ export function coachClientsTabItems(
       key: "clients",
       href: `${prefix}/clients`,
       label: "Clients",
+      icon: Users,
       description: "Everyone you coach, with price and join date",
     },
     {
       key: "boss-pro",
       href: `${prefix}/boss-pro`,
       label: "BOSS Score",
+      icon: Gauge,
       description: "Your clients' BOSS Scores and reports",
     },
     {
       key: "playbooks",
       href: `${prefix}/playbooks`,
       label: "Playbooks",
+      icon: BookOpen,
       description: "Guides to share with clients, with your link added",
     },
     {
       key: "profit-levers",
       href: `${prefix}/profit-levers`,
       label: "Profit Levers",
+      icon: SlidersHorizontal,
       description: "What small moves on six numbers are worth",
       adminPreview: true,
     },
@@ -559,6 +594,7 @@ export function coachClientsTabItems(
       key: "simulator",
       href: `${prefix}/simulator`,
       label: "Client Simulator",
+      icon: Mic,
       description: "Practise out loud with AI clients and get a score",
     },
   ];

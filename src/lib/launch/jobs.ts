@@ -154,8 +154,10 @@ const CHECK_NOTE: Record<string, string> = {
   message: "Message to the coach",
 };
 
-/** Fewest checked people worth switching a campaign on for (avaAuto LIST_TARGET.floor). */
-export const ENOUGH_PEOPLE = 200;
+/** The goal for a launch: good people across all their lists added together (Zander, 8 Dec). */
+export const PEOPLE_GOAL = 1_000;
+/** Fewest good people worth switching a campaign on for (Zander, 8 Dec: 200 was very low). */
+export const ENOUGH_PEOPLE = 300;
 
 /** Their lists are in: Ava's were imported, or what they already had holds enough checked people. */
 function listsIn(f: LaunchJobFacts): boolean {

@@ -3,6 +3,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 /** Static community routes that must not be treated as post slugs. */
 export const RESERVED_COMMUNITY_PATH_SEGMENTS = new Set([
   "calendar",
+  "calls",
   "ladder",
   "members",
   "feedback",

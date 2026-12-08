@@ -95,6 +95,34 @@ export async function uploadContactPhoto(input: {
   return photoUrl;
 }
 
+/**
+ * Keep our own copy of a LinkedIn photo. LinkedIn's links stop working after a
+ * few weeks, so a saved link turns into a broken picture. Returns null when the
+ * photo can't be fetched; the caller keeps whatever it had.
+ */
+export async function keepContactPhotoFromUrl(input: {
+  contactId: string;
+  coachId: string;
+  url: string | null | undefined;
+}): Promise<string | null> {
+  const url = input.url?.trim();
+  if (!url) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return null;
+    const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    return await uploadContactPhoto({
+      contactId: input.contactId,
+      coachId: input.coachId,
+      bytes: Buffer.from(await res.arrayBuffer()),
+      contentType,
+    });
+  } catch (err) {
+    console.error("keepContactPhotoFromUrl:", err);
+    return null;
+  }
+}
+
 export async function clearContactPhoto(input: {
   contactId: string;
   coachId: string;

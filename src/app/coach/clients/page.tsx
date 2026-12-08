@@ -11,37 +11,14 @@ import {
   CoachClientRoster,
   type CoachClientRosterItem,
 } from "@/components/clients/CoachClientRoster";
+import { CoachClients } from "@/components/clients/CoachClients";
+import { ClientsListSkeleton } from "@/components/clients/ClientsListSkeleton";
+import { CLIENT_PAGE_RELEASED } from "@/lib/coachAccess/adminPreviewRoutes";
+import type { RosterClientRow } from "@/lib/clientRoster/load";
 import { getValidSupabaseAccessToken } from "@/lib/supabaseAccessToken";
 import { fetchProfileRole } from "@/lib/getClients/cachedProfileRole";
 
-type ApiClient = {
-  id: string;
-  full_name: string;
-  business_name: string | null;
-  job_title?: string | null;
-  photo_url?: string | null;
-  headline?: string | null;
-  linkedin_url?: string | null;
-  boss_score?: number | null;
-  boss_score_premium?: number | null;
-  client_joined_on?: string | null;
-  client_fee_amount?: number | string | null;
-  client_problem_notes?: string | null;
-  client_sector?: string | null;
-  client_revenue_band?: string | null;
-  client_team_size?: string | null;
-  client_source?: string | null;
-  client_result?: string | null;
-  client_fit?: number | null;
-};
-
-function readFee(value: number | string | null | undefined): number | null {
-  if (value == null || value === "") return null;
-  const amount = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(amount) ? amount : null;
-}
-
-function toRosterItem(row: ApiClient): CoachClientRosterItem {
+function toRosterItem(row: RosterClientRow): CoachClientRosterItem {
   return {
     id: row.id,
     fullName: row.full_name,
@@ -51,7 +28,7 @@ function toRosterItem(row: ApiClient): CoachClientRosterItem {
     photoUrl: row.photo_url ?? null,
     linkedinUrl: row.linkedin_url ?? null,
     joinedOn: row.client_joined_on ?? null,
-    feeAmount: readFee(row.client_fee_amount),
+    feeAmount: row.client_fee_amount,
     problemNotes: row.client_problem_notes ?? null,
     bossScore: row.boss_score_premium ?? row.boss_score ?? null,
     sector: row.client_sector ?? null,
@@ -66,7 +43,7 @@ function toRosterItem(row: ApiClient): CoachClientRosterItem {
 export default function CoachClientsPage() {
   const router = useRouter();
   const { impersonatingCoachId } = useImpersonation();
-  const [clients, setClients] = useState<ApiClient[]>([]);
+  const [clients, setClients] = useState<RosterClientRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -127,7 +104,7 @@ export default function CoachClientsPage() {
         return;
       }
 
-      const body = (await res.json()) as { clients?: ApiClient[] };
+      const body = (await res.json()) as { clients?: RosterClientRow[] };
       setClients(body.clients ?? []);
       loadedCoachKey.current = coachKey;
       setLoading(false);
@@ -153,21 +130,41 @@ export default function CoachClientsPage() {
     return headers;
   }
 
+  const header = (
+    <StickyPageHeader
+      title="Keep Clients"
+      description="Everyone you coach, with their price and join date. Open a client to see their BOSS Score and your work together."
+      tabs={<CoachToolsHubTabs hub="coach-clients" />}
+    />
+  );
+  const onChanged = () => setRefreshKey((key) => key + 1);
+
+  if (CLIENT_PAGE_RELEASED) {
+    return (
+      <CoachClientHubGate>
+        <div className="flex flex-col">
+          {header}
+          {error ? <p className="py-6 text-ui text-rose-700">{error}</p> : null}
+          {loading ? <ClientsListSkeleton /> : null}
+          {!loading && !error ? (
+            <CoachClients clients={clients} authHeaders={authHeaders} onChanged={onChanged} />
+          ) : null}
+        </div>
+      </CoachClientHubGate>
+    );
+  }
+
   return (
     <CoachClientHubGate>
       <div className="flex flex-col gap-4">
-        <StickyPageHeader
-          title="Keep Clients"
-          description="Everyone you coach, with their price and join date. Open a client to see their BOSS Score and your work together."
-          tabs={<CoachToolsHubTabs hub="coach-clients" />}
-        />
+        {header}
 
         <CoachClientRoster
           clients={items}
           loading={loading}
           error={error}
           authHeaders={authHeaders}
-          onChanged={() => setRefreshKey((key) => key + 1)}
+          onChanged={onChanged}
         />
       </div>
     </CoachClientHubGate>

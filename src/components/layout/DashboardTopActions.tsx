@@ -1003,7 +1003,7 @@ export function DashboardTopActions({
         >
           <Bell className="h-6 w-6" />
           {unreadCount > 0 ? (
-            <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-center text-[10px] font-bold leading-none text-white">
+            <span className="absolute -right-1.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-center text-[10px] font-bold leading-none text-white">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           ) : null}

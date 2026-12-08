@@ -105,6 +105,7 @@ function CoachClientsTabsNav({
           item.label,
           Boolean(item.adminPreview && showAdminPreview)
         ),
+        icon: item.icon,
         active: coachClientsTabActive(pathname, search, item.key),
         description: item.description,
         scroll: false,
@@ -184,6 +185,7 @@ function GetClientsTabsNav({
           kind: "link" as const,
           href: item.href,
           label,
+          icon: iconOnly ? undefined : item.icon,
           active,
           description: item.description,
           scroll: false,

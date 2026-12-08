@@ -185,10 +185,10 @@ describe("Blueprint and Keep Clients last page", () => {
       readToolsHubPageHref("academy", "/coach", storage),
       "/coach/academy/course-1/lesson-2"
     );
-    rememberToolsHubPage("academy", "/coach/community/calendar", storage);
-    assert.equal(readToolsHubPageHref("academy", "/coach", storage), "/coach/community/calendar");
+    rememberToolsHubPage("academy", "/coach/community/calls", storage);
+    assert.equal(readToolsHubPageHref("academy", "/coach", storage), "/coach/community/calls");
     rememberToolsHubPage("academy", "/coach/blueprint", storage);
-    assert.equal(readToolsHubPageHref("academy", "/coach", storage), "/coach/community/calendar");
+    assert.equal(readToolsHubPageHref("academy", "/coach", storage), "/coach/community/calls");
     rememberToolsHubPage("academy", "/admin/academy/archive", storage);
     assert.equal(readToolsHubPageHref("academy", "/admin", storage), "/admin/community");
     const bad = memoryStorage({ "pc-academy-last-page:/coach": "/coach/academy/../../evil" });

@@ -55,7 +55,7 @@ function YearCard({
         />
       </label>
       <label className="mt-3 block">
-        <span className={LABEL}>Qualitative</span>
+        <span className={LABEL}>How it feels</span>
         <textarea
           className={fieldClass("textarea", "normal", "mt-1 min-h-[72px] resize-y")}
           value={year.qualitative}
@@ -111,8 +111,7 @@ export function ThreeYearPlanPanel({
             3-Year Plan
           </h2>
           <p className="mt-1 max-w-xl text-sm text-slate-600">
-            North star, year targets, orbit areas, and a quarter-by-quarter
-            spine — one place for onboarding.
+            Where they want to be in three years, and what each quarter is for.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -149,7 +148,7 @@ export function ThreeYearPlanPanel({
       <section>
         <h3 className="text-sm font-semibold text-slate-900">Year targets</h3>
         <p className="mt-1 text-sm text-slate-600">
-          Quantitative milestones plus a short qualitative line for each year.
+          The numbers for each year, and how it should feel.
         </p>
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <YearCard
@@ -177,10 +176,9 @@ export function ThreeYearPlanPanel({
       </section>
 
       <section>
-        <h3 className="text-sm font-semibold text-slate-900">Orbit</h3>
+        <h3 className="text-sm font-semibold text-slate-900">Business and life</h3>
         <p className="mt-1 text-sm text-slate-600">
-          Where they are now vs year-3 destination — aligned to Signature
-          pillars and lifestyle lenses.
+          Where each part is now, and where they want it by year 3.
         </p>
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ORBIT_AREA_META.map((meta) => {
@@ -236,11 +234,10 @@ export function ThreeYearPlanPanel({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">
-              Quarterly spine
+              Quarter by quarter
             </h3>
             <p className="mt-1 text-sm text-slate-600">
-              Twelve quarters of expected focus. Mark the current quarter for
-              the 90-day tab later.
+              What each quarter is for. The 90-Day Plan opens on the current one.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

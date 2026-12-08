@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applySavedSteps } from "./campaignStepSaved";
+import { applySavedSteps, keepUnsavedSteps } from "./campaignStepSaved";
 
 type Step = { id?: string; body: string };
 
@@ -25,4 +25,18 @@ test("a step deleted while saving stays deleted", () => {
   const a: Step = { id: "1", body: "a" };
   const b: Step = { id: "2", body: "b" };
   assert.deepEqual(applySavedSteps([b], [a, b], [{ ...a }, { ...b }]), [b]);
+});
+
+test("Ava's steps show, but a message being typed keeps its words", () => {
+  const mine = [
+    { id: "1", step_type: "invite", body: "old" },
+    { id: "2", step_type: "message", body: "half typed" },
+  ];
+  const hers = [
+    { id: "8", step_type: "invite", body: "new" },
+    { id: "9", step_type: "message", body: "new too" },
+  ];
+  assert.deepEqual(keepUnsavedSteps(mine, hers, new Set([1])), [hers[0], { id: "9", step_type: "message", body: "half typed" }]);
+  assert.deepEqual(keepUnsavedSteps(mine, hers, new Set()), hers);
+  assert.deepEqual(keepUnsavedSteps(mine, [hers[1]!], new Set([1])), [hers[1]]);
 });

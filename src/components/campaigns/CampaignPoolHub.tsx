@@ -40,6 +40,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useAvaChanges } from "@/components/ava/avaPageLink";
 import { ImportPoolModal } from "@/components/campaigns/ImportPoolModal";
 import { SmartListEmptyState, TagGauge } from "@/components/campaigns/SmartListEmptyState";
 import { PoolEmptyState } from "@/components/campaigns/PoolEmptyState";
@@ -900,7 +901,8 @@ export function CampaignPoolHub({
     };
   }, [newListMenuPos]);
 
-  const load = useCallback(async (opts?: { soft?: boolean }) => {
+  /** keep: leave the page and the ticked people as they are. */
+  const load = useCallback(async (opts?: { soft?: boolean; keep?: boolean }) => {
     const gen = ++loadGenRef.current;
     const view = activeViewIdRef.current;
     const cacheKey = view;
@@ -913,8 +915,10 @@ export function CampaignPoolHub({
       setPeople(cached);
       setLoading(false);
       setLoadingMore(false);
-      setSelectedIds([]);
-      setPage(1);
+      if (!opts?.keep) {
+        setSelectedIds([]);
+        setPage(1);
+      }
       // Back on the tab within a few seconds: the list is current, no refetch.
       if (!opts?.soft && poolPeopleCache.fresh(cacheKey)) return;
     } else {
@@ -999,6 +1003,9 @@ export function CampaignPoolHub({
     void load();
     void loadImportLists();
   }, [load, loadImportLists, activeViewId]);
+
+  // Ava made a list or added people from her panel.
+  useAvaChanges(() => Promise.all([load({ soft: true, keep: true }), loadImportLists()]));
 
   // Ephemeral status toasts — don't leave a banner between tabs and the table.
   useEffect(() => {
@@ -2774,37 +2781,45 @@ export function CampaignPoolHub({
                 onClose={() => setTagsRowId(null)}
                 onChange={(next) => applyRowTags(row, next)}
               >
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  title="Edit tags"
-                  aria-label={`Edit tags for ${displayName}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setTagsMenuOpen(false);
-                    setCampaignMenu(null);
-                    setTagsRowId((id) => (id === row.id ? null : row.id));
-                  }}
-                  className="flex max-w-[10.5rem] flex-wrap items-center gap-1 rounded-md text-left hover:bg-slate-50 disabled:opacity-50"
-                >
-                  {(row.tags?.length ?? 0) > 0 ? (
-                    <>
-                      {row.tags.slice(0, 3).map((tag) => (
-                        <ProspectTagChip key={tag} tag={tag} title={tag} />
-                      ))}
-                      {row.tags.length > 3 ? (
-                        <span className="self-center text-caption font-medium tabular-nums text-slate-400">
-                          +{row.tags.length - 3}
-                        </span>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="inline-flex items-center gap-0.5 text-xs font-medium text-slate-400">
-                      <Plus className="h-3 w-3" strokeWidth={2.25} aria-hidden />
-                      Add
-                    </span>
-                  )}
-                </button>
+                <div className="flex max-w-[10.5rem] flex-wrap items-center gap-1">
+                  {(row.tags ?? []).slice(0, 3).map((tag) => (
+                    <ProspectTagChip
+                      key={tag}
+                      tag={tag}
+                      title={tag}
+                      disabled={actionBusy || tagsBusy}
+                      onRemove={() => {
+                        // A failed save already shows in the page's error line.
+                        applyRowTags(
+                          row,
+                          (row.tags ?? []).filter((item) => item !== tag)
+                        ).catch(() => undefined);
+                      }}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    title={row.tags?.length ? "Add or edit tags" : "Add a tag"}
+                    aria-label={`Edit tags for ${displayName}`}
+                    aria-expanded={tagsRowId === row.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setTagsMenuOpen(false);
+                      setCampaignMenu(null);
+                      setTagsRowId((id) => (id === row.id ? null : row.id));
+                    }}
+                    className={`inline-flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full px-1 text-xs font-medium tabular-nums text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 ${
+                      row.tags?.length ? "" : "-ml-1"
+                    }`}
+                  >
+                    {(row.tags?.length ?? 0) > 3 ? (
+                      <span>{row.tags.length - 3} more</span>
+                    ) : null}
+                    <Plus className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+                    {row.tags?.length ? null : "Add"}
+                  </button>
+                </div>
               </ProspectTagsPopover>
             ) : null}
           </td>

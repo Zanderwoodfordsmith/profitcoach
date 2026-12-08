@@ -66,6 +66,13 @@ export function invalidateHubQuery(key: string): void {
   entry.at = 0;
 }
 
+/** Everything under a prefix is out of date: still painted at once, then fetched again. */
+export function invalidateHubQueries(prefix: string): void {
+  for (const [key, entry] of cache) {
+    if (key.startsWith(prefix)) entry.at = 0;
+  }
+}
+
 export function clearHubQueries(prefix?: string): void {
   if (!prefix) {
     cache.clear();

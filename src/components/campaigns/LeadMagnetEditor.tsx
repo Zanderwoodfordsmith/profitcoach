@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { Check, Copy, Info, PencilLine, Share2 } from "lucide-react";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
+import { useAvaChanges } from "@/components/ava/avaPageLink";
 import { buttonClass } from "@/components/ui/Button";
 import {
   CampaignSequenceBuilder,
@@ -47,7 +48,7 @@ import { campaignNewStepSendFields, campaignStepHasCopy, defaultStepConfig, sequ
 import { mergeFieldPickerForMagnet } from "@/lib/unipile/mergeFields";
 import { formatUpcomingWhen, isOpenLeadStatus, leadIsHeldByWait, peopleHeldByWait } from "@/lib/unipile/campaignLeadActivity";
 import { duplicateCampaignStep } from "@/lib/unipile/campaignStepDuplicate";
-import { applySavedSteps } from "@/lib/unipile/campaignStepSaved";
+import { applySavedSteps, keepUnsavedSteps } from "@/lib/unipile/campaignStepSaved";
 import type { UnipileConnectProvider } from "@/lib/unipile/providers";
 
 type Account = {
@@ -193,6 +194,8 @@ export function LeadMagnetEditor() {
   >([]);
   const sequencesRef = useRef(sequences);
   sequencesRef.current = sequences;
+  /** Steps typed in since the last save, by place, for each sequence. */
+  const editedSteps = useRef(new Map<string, Set<number>>());
 
   useEffect(() => {
     setAppOrigin(window.location.origin);
@@ -296,7 +299,13 @@ export function LeadMagnetEditor() {
         leads: (detail.leads ?? []) as SequenceLead[],
       });
     }
-    setSequences(loaded);
+    const next = loaded.map((seq) => {
+      const edited = editedSteps.current.get(seq.campaignId);
+      const mine = sequencesRef.current.find((s) => s.campaignId === seq.campaignId);
+      return edited && mine ? { ...seq, steps: keepUnsavedSteps(mine.steps, seq.steps, edited) } : seq;
+    });
+    sequencesRef.current = next;
+    setSequences(next);
     setSequenceTab((current) => {
       if (current && loaded.some((seq) => seq.def.slot === current)) {
         return current;
@@ -333,10 +342,26 @@ export function LeadMagnetEditor() {
     nextSteps: SequenceStep[],
     options?: { releaseWaitPosition?: number }
   ) {
+    const sending = editedSteps.current.get(campaignId);
+    editedSteps.current.delete(campaignId);
     const save = saveQueue.current.then(() => sendSteps(campaignId, nextSteps, options));
-    saveQueue.current = save.catch(() => undefined);
+    saveQueue.current = save.catch(() => {
+      if (sending) editedSteps.current.set(campaignId, new Set([...sending, ...(editedSteps.current.get(campaignId) ?? [])]));
+    });
     return save;
   }
+
+  // Ava changed something from her panel: show it here, without a refresh.
+  useAvaChanges(async () => {
+    let saves: Promise<unknown>;
+    do {
+      saves = saveQueue.current;
+      await saves;
+      await load();
+      // A save went out while this was loading: read it again.
+    } while (saves !== saveQueue.current);
+    for (const id of [...editedSteps.current.keys()]) void commitSequence(id);
+  });
 
   async function sendSteps(
     campaignId: string,
@@ -437,6 +462,7 @@ export function LeadMagnetEditor() {
     const seq = sequencesRef.current.find((s) => s.campaignId === campaignId);
     if (!seq) return;
     const next = seq.steps.map((s, i) => (i === index ? { ...s, ...patch } : s));
+    editedSteps.current.set(campaignId, new Set(editedSteps.current.get(campaignId)).add(index));
     sequencesRef.current = sequencesRef.current.map((s) =>
       s.campaignId === campaignId ? { ...s, steps: next } : s
     );

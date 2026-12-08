@@ -28,6 +28,8 @@ type Props = {
   saveOk: boolean;
   onChange: (next: CoachingPlanDocument) => void;
   onSave: () => void;
+  /** Where the 3-Year Plan is; the coach page when left out. */
+  planHref?: string;
 };
 
 const STATUS_META: {
@@ -147,6 +149,7 @@ export function NinetyDayPlanPanel({
   saveOk,
   onChange,
   onSave,
+  planHref,
 }: Props) {
   const [view, setView] = useState<ViewMode>("board");
   const quarterKey = plan.currentQuarterKey;
@@ -199,8 +202,7 @@ export function NinetyDayPlanPanel({
             90-Day plan
           </h2>
           <p className="mt-1 max-w-xl text-sm text-slate-600">
-            Same quarter as the 3-year spine — list, board, or timeline. Switch
-            views anytime; one save.
+            What you and this client are getting done this quarter.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -242,10 +244,10 @@ export function NinetyDayPlanPanel({
                 ))}
               </select>
               <Link
-                href={clientWorkspacePath(contactId, "plan")}
+                href={planHref ?? clientWorkspacePath(contactId, "plan")}
                 className="text-xs font-medium text-sky-700 hover:text-sky-900"
               >
-                Edit spine on 3-Year Plan →
+                Change the focus on the 3-Year Plan
               </Link>
             </div>
           </div>
@@ -280,7 +282,7 @@ export function NinetyDayPlanPanel({
             <p className="mt-1 text-sm text-slate-800">
               {spine.focus.trim() || (
                 <span className="italic text-slate-400">
-                  No focus set yet — add it on the 3-Year Plan.
+                  No focus yet. Add it on the 3-Year Plan.
                 </span>
               )}
             </p>

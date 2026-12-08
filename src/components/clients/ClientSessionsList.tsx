@@ -19,6 +19,8 @@ type Props = {
   /** Open notes editor for a session */
   onOpenNotes?: (session: ClientSessionRow) => void;
   showLogButton?: boolean;
+  /** Open with the Log session form showing. */
+  startLogging?: boolean;
 };
 
 function dayParts(iso: string): { day: string; weekday: string } {
@@ -49,11 +51,12 @@ export function ClientSessionsList({
   onSessionsLoaded,
   onOpenNotes,
   showLogButton = true,
+  startLogging = false,
 }: Props) {
   const [sessions, setSessions] = useState<ClientSessionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showLog, setShowLog] = useState(false);
+  const [showLog, setShowLog] = useState(startLogging);
   const [logTitle, setLogTitle] = useState("Coaching session");
   const [logWhen, setLogWhen] = useState("");
   const [logNotes, setLogNotes] = useState("");
@@ -177,7 +180,7 @@ export function ClientSessionsList({
             onClick={() => setShowLog((v) => !v)}
             className={buttonClass("quiet", "small")}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            {showLog ? null : <Plus className="h-3.5 w-3.5" aria-hidden />}
             {showLog ? "Cancel" : "Log session"}
           </button>
         ) : null}
