@@ -56,13 +56,6 @@ export const BRAND_KNOWLEDGE_FILES: BrandKnowledgeFileMeta[] = [
     group: "core",
   },
   {
-    file: "brand-voice.md",
-    label: "Voice",
-    description:
-      "How we write. Still a stub in Drive too — the writing work is genuinely open.",
-    group: "core",
-  },
-  {
     file: "offer-stack.md",
     label: "Offer stack",
     description:

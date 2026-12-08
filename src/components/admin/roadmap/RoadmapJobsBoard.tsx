@@ -1594,7 +1594,7 @@ function JobMetaBadges({
   );
 }
 
-/** The clean card: title leads, one quiet row, progress along the bottom. */
+/** The clean card: one quiet row, then the title. Why a job is blocked shows on hover and inside the job. */
 function CleanJobCard({
   job,
   dragActiveRef,
@@ -1611,8 +1611,6 @@ function CleanJobCard({
   const commentCount = job.comments?.length ?? 0;
   const imageCount = job.images?.length ?? 0;
   const missingDoneWhen = !job.done_when?.trim() && NEEDS_DONE_WHEN.includes(job.status);
-  const hasFooter =
-    claudeIsBusy(job) || missingDoneWhen || imageCount > 0 || commentCount > 0 || checklistTotal > 0;
   return (
     <div
       draggable
@@ -1648,8 +1646,8 @@ function CleanJobCard({
             : "border-slate-200 bg-white hover:border-slate-300"
       } ${job.status === "vetoed" ? "opacity-60 hover:opacity-100" : ""}`}
     >
-      <div className="py-2.5 pl-3.5 pr-3">
-        {/* Top row: number and project left, flags and scores right; the title gets the full width. */}
+      <div className="py-2 pl-3.5 pr-3">
+        {/* Top row: number and project left, counts, flags and scores right; the title gets the full width. */}
         <div className="mb-0.5 flex items-center justify-between gap-2">
           <p className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-slate-500">
             <span className="text-slate-400">
@@ -1657,52 +1655,48 @@ function CleanJobCard({
             </span>
             {showProject && job.project ? <span className="truncate">{job.project}</span> : null}
           </p>
-          <span className="flex shrink-0 items-center gap-1.5">
+          <span className="flex shrink-0 items-center gap-1.5 text-caption text-slate-500">
+            {claudeIsBusy(job) ? (
+              <span className="inline-flex items-center gap-1 font-medium text-[#0c5290]" title="Claude is working on this in the cloud">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#0c5290]" aria-hidden />
+                Claude
+              </span>
+            ) : null}
+            {missingDoneWhen ? (
+              <span className="font-medium text-amber-600" title="Open the job and add what finished looks like">
+                No done when
+              </span>
+            ) : null}
+            {imageCount > 0 ? (
+              <span className="flex items-center gap-0.5">
+                <ImageIcon className="h-3 w-3" aria-hidden />
+                {imageCount}
+              </span>
+            ) : null}
+            {commentCount > 0 ? (
+              <span className="flex items-center gap-0.5">
+                <MessageSquare className="h-3 w-3" aria-hidden />
+                {commentCount}
+              </span>
+            ) : null}
+            {checklistTotal > 0 ? (
+              <span className="tabular-nums">
+                {checklistDone}/{checklistTotal}
+              </span>
+            ) : null}
+            {job.blocked_by ? (
+              <span title={`Blocked: ${job.blocked_by}`}>
+                <OctagonAlert className="h-3 w-3 text-rose-600" aria-label={`Blocked: ${job.blocked_by}`} />
+              </span>
+            ) : null}
             {job.urgent ? <UrgentFlag /> : null}
             {job.quick_win ? <QuickWinIcon /> : null}
             <ScoreBarsPair impact={job.impact} ease={job.ease} impactNames={ROADMAP_IMPACT_LEVELS} easeNames={ROADMAP_EASE_LEVELS} />
           </span>
         </div>
-        <p className="line-clamp-3 text-sm font-medium leading-snug text-slate-900">
+        <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900">
           {job.title}
         </p>
-        {job.blocked_by ? (
-          <p className="mt-1 line-clamp-1 text-xs font-medium text-rose-700">
-            Blocked: {job.blocked_by}
-          </p>
-        ) : null}
-        {hasFooter ? (
-        <div className="mt-2 flex items-center gap-2.5 text-xs text-slate-500">
-          {claudeIsBusy(job) ? (
-            <span className="inline-flex items-center gap-1 font-medium text-[#0c5290]" title="Claude is working on this in the cloud">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#0c5290]" aria-hidden />
-              Claude
-            </span>
-          ) : null}
-          {missingDoneWhen ? (
-            <span className="font-medium text-amber-600" title="Open the job and add what finished looks like">
-              No done when
-            </span>
-          ) : null}
-          {imageCount > 0 ? (
-            <span className="flex items-center gap-0.5">
-              <ImageIcon className="h-3 w-3" aria-hidden />
-              {imageCount}
-            </span>
-          ) : null}
-          {commentCount > 0 ? (
-            <span className="flex items-center gap-0.5">
-              <MessageSquare className="h-3 w-3" aria-hidden />
-              {commentCount}
-            </span>
-          ) : null}
-          {checklistTotal > 0 ? (
-            <span className="tabular-nums">
-              {checklistDone}/{checklistTotal}
-            </span>
-          ) : null}
-        </div>
-        ) : null}
       </div>
     </div>
   );

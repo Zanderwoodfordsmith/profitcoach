@@ -23,7 +23,6 @@ const FILES: [string, string][] = [
   ["Profit Coach/methodology.md", "methodology.md"],
   ["Profit Coach/icp.md", "icp.md"],
   ["Profit Coach/business-profile.md", "business-profile.md"],
-  ["Profit Coach/brand-voice.md", "brand-voice.md"],
   ["Profit Coach/offer-stack.md", "offer-stack.md"],
   ["Profit Coach/avatar-profile.md", "avatar-profile.md"],
   ["Profit Coach/copywriter-knowledge.md", "copywriter-knowledge.md"],

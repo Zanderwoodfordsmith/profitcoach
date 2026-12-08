@@ -44,7 +44,7 @@ const PAGED: Partial<Record<PhaseId, ObjectionPage["group"]>> = { objections: "o
 const PHASE_OF: Record<ObjectionPage["group"], PhaseId> = { objection: "objections", close: "closes", next: "next" };
 
 /** "How the close really works", on the Win Clients lesson it was made for. */
-const CLOSE_VIDEO = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/academy-lessons/win-clients/win-clients-client-closing-find-the-real-objection/source.mp4`;
+const CLOSE_VIDEO = "/api/academy/media/win-clients/win-clients-client-closing-find-the-real-objection/source.mp4";
 
 /** Steps that open on an overview: a video top right and the pages to pick from. */
 const OVERVIEWS: Partial<Record<ObjectionPage["group"], { video: { title: string; src: string } }>> = {

@@ -4,6 +4,7 @@ import {
   ACADEMY_RESOURCE_KIND_LABELS,
   type AcademyResourceRow,
 } from "@/lib/academy/resourcesCatalog";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 type Props = {
   resources: AcademyResourceRow[];
@@ -39,7 +40,7 @@ export function LessonResourcesPanel({ resources, compact = false }: Props) {
           >
             <div className="min-w-0">
               <a
-                href={resource.url}
+                href={memberMediaUrl(resource.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group inline-flex items-start gap-2 font-medium text-sky-700 hover:text-sky-900"

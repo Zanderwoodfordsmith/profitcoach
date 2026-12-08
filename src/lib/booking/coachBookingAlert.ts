@@ -1,3 +1,4 @@
+import { getPublicAppBaseUrl } from "@/lib/appBaseUrl";
 import { loadCoachTimezone } from "@/lib/booking/bookingService";
 import { formatInTimeZone } from "@/lib/booking/bookingTime";
 import { notifyCoach } from "@/lib/coachWatch/fire";
@@ -6,7 +7,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSupportMailboxAccount } from "@/lib/support/mailbox";
 import { sendUnipileEmail } from "@/lib/unipile/client";
 
-const APP_BASE = (process.env.APP_BASE_URL || "https://app.theprofitcoach.com").replace(/\/$/, "");
+const APP_BASE = getPublicAppBaseUrl();
 
 /**
  * Tell the coach a prospect just booked a call: a phone push (if they turned

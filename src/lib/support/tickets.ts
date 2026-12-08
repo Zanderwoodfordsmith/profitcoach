@@ -327,12 +327,12 @@ export const SUPPORT_STATUS_JOB: Record<SupportTicketStatus, JobStatus> = {
   resolved: "done",
 };
 
-/** Menu order matches the jobs: Needs coach, BCA to do, In progress, Review, Done. */
+/** Menu order matches the jobs: Needs coach, BCA to do, In progress, Coach review, Done. */
 export const SUPPORT_STATUS_ADMIN_LABELS: Record<SupportTicketStatus, string> = {
   waiting_reply: "Needs coach",
   open: "BCA to do",
   in_progress: "In progress",
-  review: "Review",
+  review: "Coach review",
   resolved: "Done",
 };
 

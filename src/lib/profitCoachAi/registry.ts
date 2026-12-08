@@ -22,7 +22,7 @@ Offer 2–3 ranked options with clear rationale (who, why them, why now, sourcin
 
 When they lock a choice, summarise in owner language: sector, revenue band, role/title, geography if relevant. Point them to Ideal Client profile next to flesh out pains and vocabulary.`,
     knowledgeRefs: [],
-    brandFiles: ["icp.md", "writing-rules.md", "brand-voice.md"],
+    brandFiles: ["icp.md", "writing-rules.md"],
     contextHints: {
       keys: ["superpowers", "client_results"],
       encouragement:
@@ -54,7 +54,7 @@ When the profile feels tight, nudge them to build the Avatar next (deeper psycho
         path: "2. Defined Strategy/3.2 Positioning/Action 03 - Category Strategy.md",
       },
     ],
-    brandFiles: ["icp.md", "avatar-profile.md", "writing-rules.md", "brand-voice.md"],
+    brandFiles: ["icp.md", "avatar-profile.md", "writing-rules.md"],
     contextHints: {
       keys: [
         "ideal_client",
@@ -85,7 +85,7 @@ Ground everything in the coach's confirmed ICP and pain language. Never invent c
 
 When the avatar is solid, point them to LinkedIn Profile Optimizer and Connector outreach next.`,
     knowledgeRefs: [],
-    brandFiles: ["icp.md", "avatar-profile.md", "writing-rules.md", "brand-voice.md"],
+    brandFiles: ["icp.md", "avatar-profile.md", "writing-rules.md"],
     contextHints: {
       keys: ["ideal_client", "pain_language", "messaging_hooks"],
       encouragement:
@@ -125,7 +125,6 @@ If current profile copy is missing, ask them to paste headline + About (one ask)
       "copywriter-knowledge.md",
       "copywriting-method.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     promptEditor: "linkedin-optimizer",
     contextHints: {
@@ -155,7 +154,6 @@ Offer multiple variants when drafting copy; mark a recommended default; ask the 
       "copywriter-knowledge.md",
       "copywriting-method.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     contextHints: {
       keys: [
@@ -190,7 +188,6 @@ Offer multiple variants when drafting copy; mark a recommended default; ask the 
       "copywriter-knowledge.md",
       "copywriting-method.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     contextHints: {
       keys: ["client_results", "ideal_client", "pain_language"],
@@ -215,7 +212,6 @@ Offer multiple variants when drafting copy; mark a recommended default; ask the 
       "icp.md",
       "offer-stack.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     contextHints: {
       keys: ["ideal_client", "superpowers"],
@@ -250,7 +246,6 @@ For the live artifact editor + copy-for-LinkedIn, point them to Get Calls → Ne
       "copywriter-knowledge.md",
       "copywriting-method.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     contextHints: {
       keys: [
@@ -284,7 +279,6 @@ For the live artifact editor + copy-for-LinkedIn, point them to Get Calls → Ne
       "copywriter-knowledge.md",
       "copywriting-method.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     contextHints: {
       keys: ["ideal_client", "pain_language", "superpowers", "hobbies_and_recent"],
@@ -310,7 +304,6 @@ For the live artifact editor + copy-for-LinkedIn, point them to Get Calls → Ne
       "icp.md",
       "offer-stack.md",
       "writing-rules.md",
-      "brand-voice.md",
     ],
     contextHints: {
       keys: ["client_results"],
@@ -324,7 +317,7 @@ For the live artifact editor + copy-for-LinkedIn, point them to Get Calls → Ne
     placeholder: "",
     systemInstructions: "",
     knowledgeRefs: [],
-    brandFiles: ["methodology.md", "writing-rules.md", "brand-voice.md"],
+    brandFiles: ["methodology.md", "writing-rules.md"],
     coachPicker: false,
     promptEditor: "coach-ai",
   },
@@ -348,7 +341,7 @@ For the live artifact editor + copy-for-LinkedIn, point them to Get Calls → Ne
       { type: "ai-knowledge", file: "reply-copilot/situations/quiet.md" },
       { type: "ai-knowledge", file: "reply-copilot/situations/scorecard-done.md" },
     ],
-    brandFiles: ["icp.md", "writing-rules.md", "brand-voice.md"],
+    brandFiles: ["icp.md", "writing-rules.md"],
     coachPicker: false,
     promptEditor: "reply-copilot",
   },

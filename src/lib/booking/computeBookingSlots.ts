@@ -235,6 +235,27 @@ export function computeBookingSlots(input: {
 }
 
 /** Mon–Fri 09:00–17:00 defaults when enabling booking with no rules. */
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** What's wrong with these weekly hours, in plain words, or null when they can be saved. */
+export function availabilityRulesError(rules: AvailabilityRuleRow[]): string | null {
+  if (!Array.isArray(rules)) return "Invalid weekly hours.";
+  const time = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+  for (const rule of rules) {
+    const day = WEEKDAY_NAMES[rule?.weekday];
+    if (!day) return "Invalid weekly hours.";
+    if (!time.test(rule.start_time ?? "") || !time.test(rule.end_time ?? "")) {
+      return `${day} needs a start and an end time. Nothing was saved.`;
+    }
+    const start = rule.start_time.slice(0, 5);
+    const end = rule.end_time.slice(0, 5);
+    if (start >= end) {
+      return `${day} ends (${end}) before it starts (${start}). Check am and pm: 2 pm is 14:00. Nothing was saved.`;
+    }
+  }
+  return null;
+}
+
 export const DEFAULT_WEEKDAY_AVAILABILITY: AvailabilityRuleRow[] = [
   { weekday: 1, start_time: "09:00", end_time: "17:00" },
   { weekday: 2, start_time: "09:00", end_time: "17:00" },

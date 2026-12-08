@@ -1,3 +1,4 @@
+import { getPublicAppBaseUrl } from "@/lib/appBaseUrl";
 import { NextResponse } from "next/server";
 import { resolveAccountIdForChannel } from "@/lib/messaging/startConversation";
 import { proposalUrl } from "@/lib/proposals/send";
@@ -11,7 +12,7 @@ import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 
 export const runtime = "nodejs";
 
-const APP_BASE = (process.env.APP_BASE_URL || "https://app.theprofitcoach.com").replace(/\/$/, "");
+const APP_BASE = getPublicAppBaseUrl();
 
 /**
  * The prospect accepts: they type their name and tick the box. We keep the

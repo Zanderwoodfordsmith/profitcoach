@@ -151,7 +151,9 @@ function Field({ id, label, children }: { id: string; label: string; children: R
  * Profit levers for owners: last year's sales and profit, three profit targets of their own, then the BCA Targets
  * table a month at a time. Drag any dot to try a what-if, or move all seven growth numbers at once.
  */
-export function ProfitPublicPage() {
+export function ProfitPublicPage({ inApp = false, business }: { /** Inside the app: no logo, headline or BOSS Score button. */ inApp?: boolean; business?: string | null }) {
+  // The app page already has its own <main>.
+  const Main = inApp ? "div" : "main";
   const [sales, setSales] = useState(EXAMPLE_YEAR.sales);
   // Null until they type it: 20% of sales stands in.
   const [profitTyped, setProfitTyped] = useState<number | null>(null);
@@ -387,26 +389,30 @@ export function ProfitPublicPage() {
     changed && was !== null && is !== null && poundsShort(was) !== poundsShort(is) ? <span className="pp-keys__was">{poundsShort(was)} →</span> : null;
 
   return (
-    <div className={`pp dash tgt ${figtree.variable}`}>
-      <header className="pp-top">
-        <Link href="/" aria-label="The Profit Coach home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/profit-coach-logo.svg" alt="The Profit Coach" className="pp-top__logo" />
-        </Link>
-      </header>
+    <div className={`pp dash tgt ${figtree.variable}${inApp ? " is-in-app" : ""}`}>
+      {inApp ? null : (
+        <header className="pp-top">
+          <Link href="/" aria-label="The Profit Coach home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/profit-coach-logo.svg" alt="The Profit Coach" className="pp-top__logo" />
+          </Link>
+        </header>
+      )}
 
-      <main className="pp-main">
-        <section className="pp-intro">
-          <h1 className="pp-title">
-            <span className="pp-title__light">Where your business is now,</span>
-            <span className="pp-title__bold">and what it could make.</span>
-          </h1>
-          <p className="pp-lede">Put in last year&rsquo;s numbers. Then see what small gains on each one are worth.</p>
-        </section>
+      <Main className="pp-main">
+        {inApp ? null : (
+          <section className="pp-intro">
+            <h1 className="pp-title">
+              <span className="pp-title__light">Where your business is now,</span>
+              <span className="pp-title__bold">and what it could make.</span>
+            </h1>
+            <p className="pp-lede">Put in last year&rsquo;s numbers. Then see what small gains on each one are worth.</p>
+          </section>
+        )}
 
         <section className="pp-card pp-start" aria-label="Last year and your targets">
           <div className="pp-start__group">
-            <h2 className="pp-h2">Last year</h2>
+            <h2 className="pp-h2">{business ? `${business}, last year` : "Last year"}</h2>
             <div className="pp-fields">
               <Field id="pp-sales" label="Sales">
                 <NumberBox id="pp-sales" label="Sales last year" value={year.sales} unit="pounds" size="lg" onChange={setSales} />
@@ -641,12 +647,16 @@ export function ProfitPublicPage() {
 
         <section className="pp-end">
           <p className="pp-note">This is what&rsquo;s possible on paper, not a forecast. Small gains on each number multiply.</p>
-          <p className="pp-cta-line">Want to know which number to work on first?</p>
-          <Link href="/score" className="pp-cta">
-            Take the free BOSS Score
-          </Link>
+          {inApp ? null : (
+            <>
+              <p className="pp-cta-line">Want to know which number to work on first?</p>
+              <Link href="/score" className="pp-cta">
+                Take the free BOSS Score
+              </Link>
+            </>
+          )}
         </section>
-      </main>
+      </Main>
     </div>
   );
 }

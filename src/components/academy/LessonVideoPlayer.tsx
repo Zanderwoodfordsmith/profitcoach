@@ -40,6 +40,7 @@ import {
   storePlaybackSpeed,
   type PlaybackSpeed,
 } from "@/lib/academy/playbackSpeed";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 export type LessonVideoTimeline = {
   currentTime: number;
@@ -479,7 +480,7 @@ export function LessonVideoPlayer({
     >
       <video
         ref={videoRef}
-        src={src}
+        src={memberMediaUrl(src)}
         title={title}
         playsInline
         preload="metadata"

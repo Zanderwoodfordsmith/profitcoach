@@ -26,12 +26,12 @@ describe("Ava Blueprint saves (job 233)", () => {
   });
 
   it("refuses to cut a long result summary or text box", () => {
-    const long = "x".repeat(400);
+    const long = "x".repeat(10_400);
     const cuts: string[] = [];
     const sent = [{ id: "r2", company: "Jolly Foods", summary: long }];
     cutShort(sent, sanitizedAnswer("proof", "career_results", sent).saved?.value, "Results", cuts);
     assert.equal(cuts.length, 1);
-    assert.match(cuts[0], /summary \(at most 240 characters, this was 400\)/);
+    assert.match(cuts[0], /summary \(at most 10,?000 characters, this was 10,?400\)/);
 
     const ok: string[] = [];
     const short = [{ id: "r2", company: "Jolly Foods", summary: "Turnover up 28%" }];

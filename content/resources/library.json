@@ -129,6 +129,42 @@
    ]
   },
   {
+   "section": "Get clients",
+   "title": "Send to owners",
+   "about": "Simple tools to send an owner when they say yes in a message.",
+   "pages": [
+    {
+     "slug": "time-value-tracker",
+     "title": "Time Value Tracker",
+     "dek": "A simple sheet that sorts an owner's week into £10, £100 and £1,000 jobs, so they can see what to hand over first.",
+     "updated": "2026-12-08",
+     "blocks": [
+      {
+       "type": "doc",
+       "file": "get-clients/send-to-owners/time-value-tracker.md"
+      },
+      {
+       "type": "sheet",
+       "id": "1ZiZtHwH6pa8nx_sfvJX7MHnCrTwHSn1c6Z1RtxXhR9U",
+       "title": "Time Value Tracker: £10, £100 and £1,000 jobs",
+       "tabGroups": [
+        {
+         "label": "The sheet",
+         "tabs": [
+          {
+           "gid": "0",
+           "title": "Your week",
+           "about": "They list their jobs and hours and pick £10, £100 or £1,000. It shows how their week splits and what to hand over first."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "section": "Keep clients",
    "title": "Client onboarding",
    "about": "Set up the client's masterfile, then run the first four sessions in order.",

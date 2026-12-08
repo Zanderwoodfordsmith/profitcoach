@@ -145,7 +145,7 @@ export const MERGE_FIELD_CATALOG: MergeField[] = [
     label: "Booking link",
     group: "You",
     hint: "Your booking page, with this person built in so the call links back to this campaign",
-    example: "app.theprofitcoach.com/book/zander?lead=…",
+    example: "www.theprofitcoach.com/book/zander?lead=…",
   },
   {
     key: "type_of_owner",

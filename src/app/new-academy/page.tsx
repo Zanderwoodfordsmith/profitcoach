@@ -7,6 +7,7 @@ import {
   ACADEMY_MOVED_LOGIN_NEXT,
   ACADEMY_MOVED_VIDEO_URL,
 } from "@/config/academyMoved";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 import { resolveAcademyMovedMedia } from "@/lib/academyMovedVideo";
 import { buildLoginUrl } from "@/lib/auth/loginReturnPath";
 
@@ -33,7 +34,7 @@ function VideoStage() {
           />
         ) : media?.kind === "file" ? (
           <video
-            src={media.src}
+            src={memberMediaUrl(media.src)}
             controls
             playsInline
             preload="metadata"

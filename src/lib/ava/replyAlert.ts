@@ -1,3 +1,4 @@
+import { getPublicAppBaseUrl } from "@/lib/appBaseUrl";
 import { isAcceptButtonText } from "@/lib/unipile/acceptButtonText";
 import { runAutopilot } from "@/lib/ava/autopilot";
 import { sendAlertWhatsApp } from "@/lib/ava/alertsWhatsApp";
@@ -27,7 +28,7 @@ import {
  */
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const APP_BASE = (process.env.APP_BASE_URL || "https://app.theprofitcoach.com").replace(/\/$/, "");
+const APP_BASE = getPublicAppBaseUrl();
 
 export type TriageOutcome =
   | { done: false; reason: string }

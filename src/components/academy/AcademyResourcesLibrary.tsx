@@ -31,6 +31,7 @@ import {
 import type { AcademyResourceArea, AcademyResourceKind } from "@/lib/academy/parseResourcesMarkdown";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { cardClass } from "@/components/ui/Card";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 type Props = {
   catalog: AcademyResourcesCatalog;
@@ -128,7 +129,7 @@ function ResourceRow({
     <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50">
       <td className={`px-4 py-2.5 align-top ${paddingClass}`}>
         <a
-          href={resource.url}
+          href={memberMediaUrl(resource.url)}
           target="_blank"
           rel="noopener noreferrer"
           className="group inline-flex items-start gap-1.5 text-sm text-sky-600 hover:text-sky-800 hover:underline"

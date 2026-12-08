@@ -1534,51 +1534,6 @@
   white-space: nowrap;
 }
 
-.pl-chip {
-  padding: 0 6px 0 0;
-  gap: 4px;
-}
-
-.pl-chip__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 100%;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.pl-chip__toggle:focus-visible {
-  outline: 2px solid #38bdf8;
-  outline-offset: 1px;
-}
-
-.pl-chip__amount {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--dash-panel);
-  color: var(--dash-muted);
-  font-weight: 600;
-}
-
-.pl-chip__amount input {
-  width: 6.2em;
-  border: 0;
-  background: transparent;
-  color: var(--dash-ink);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  outline: none;
-}
-
 .pl-hero-was {
   margin-right: 10px;
   color: var(--dash-muted);

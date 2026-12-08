@@ -7,7 +7,10 @@ import {
   loadCoachTimezone,
   upsertBookingSettings,
 } from "@/lib/booking/bookingService";
-import type { AvailabilityRuleRow } from "@/lib/booking/computeBookingSlots";
+import {
+  availabilityRulesError,
+  type AvailabilityRuleRow,
+} from "@/lib/booking/computeBookingSlots";
 import { isValidIanaTimeZone } from "@/lib/booking/bookingTime";
 import {
   requireCoachOrAdmin,
@@ -151,13 +154,28 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid timezone." }, { status: 400 });
   }
 
+  if (body.rules !== undefined) {
+    const rulesError = availabilityRulesError(body.rules);
+    if (rulesError) {
+      return NextResponse.json({ error: rulesError }, { status: 400 });
+    }
+  }
+
   const patch: Parameters<typeof upsertBookingSettings>[1] = {};
   if (body.timezone !== undefined) patch.timezone = body.timezone;
   if (body.rules !== undefined) patch.rules = body.rules;
   if (body.days_off !== undefined) patch.days_off = body.days_off;
 
   if (Object.keys(patch).length > 0) {
-    await upsertBookingSettings(target.coach.id, patch);
+    try {
+      await upsertBookingSettings(target.coach.id, patch);
+    } catch (e) {
+      console.error("Saving booking settings failed:", e);
+      return NextResponse.json(
+        { error: "Could not save. Please try again." },
+        { status: 500 }
+      );
+    }
   }
 
   const calendars = await listCoachCalendars(target.coach.id);

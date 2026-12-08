@@ -678,3 +678,113 @@
     border-top: 1px solid var(--pp-line);
   }
 }
+
+/* Inside the app: the app's own header and padding, and no page ground of its own. */
+
+.pp.is-in-app {
+  min-height: 0;
+  background: transparent;
+}
+
+.pp.is-in-app .pp-main {
+  max-width: none;
+  padding: 24px 0 48px;
+}
+
+/* On a phone each row of the table is its own block: name and status, now and target, the bar, then the month. */
+@media (max-width: 640px) {
+  .pp-table .tgt-scroll {
+    overflow: visible;
+  }
+
+  .pp-table table,
+  .pp-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .pp-table thead {
+    display: none;
+  }
+
+  .pp-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 16px 18px;
+    border-top: 1px solid var(--pp-line);
+  }
+
+  .pp-table tbody tr.tgt-group-row {
+    display: block;
+    padding: 18px 18px 8px;
+  }
+
+  .pp-table .tgt-grid-table tbody tr > th,
+  .pp-table .tgt-grid-table tbody tr > td {
+    position: static;
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .pp-table .tgt-grid-table tbody tr > td:empty {
+    display: none;
+  }
+
+  .pp-table tbody tr:not(.tgt-group-row) > th,
+  .pp-table tbody tr > td:nth-child(5),
+  .pp-table tbody tr > td:nth-child(8) {
+    grid-column: 1 / -1;
+  }
+
+  .pp-table tbody tr > td:nth-child(2)::before,
+  .pp-table tbody tr > td:nth-child(3)::before,
+  .pp-table tbody tr > td:nth-child(4)::before,
+  .pp-table tbody tr > td:nth-child(6)::before,
+  .pp-table tbody tr > td:nth-child(7)::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--pp-slate);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .pp-table tbody tr > td:nth-child(2)::before {
+    content: "Now";
+  }
+
+  .pp-table tbody tr > td:nth-child(3)::before {
+    content: "Target";
+  }
+
+  .pp-table tbody tr > td:nth-child(4)::before {
+    content: "If hit, a year";
+  }
+
+  .pp-table tbody tr > td:nth-child(6)::before {
+    content: "Status";
+  }
+
+  .pp-table tbody tr > td:nth-child(7)::before {
+    content: "A month";
+  }
+
+  .pp-table .pp-box {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .pp-table tbody tr.pp-worked-row {
+    background: #fbfcfe;
+  }
+
+  .pp-table tbody tr.pp-total {
+    background: var(--pp-navy-50);
+  }
+}

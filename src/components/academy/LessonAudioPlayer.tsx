@@ -1,5 +1,7 @@
 "use client";
 
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
+
 type Props = {
   src: string;
   title?: string;
@@ -17,7 +19,7 @@ export function LessonAudioPlayer({ src, title, className }: Props) {
         className="mt-2 w-full"
         controls
         preload="metadata"
-        src={src}
+        src={memberMediaUrl(src)}
         title={title ? `Listen: ${title}` : "Lesson audio"}
       >
         Your browser does not support the audio element.

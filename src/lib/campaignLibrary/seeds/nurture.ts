@@ -56,7 +56,7 @@ const TIME = `Hi {{first_name}}, time is the other leak.
 The Time Value Tracker lists what you do into £10, £100 and £1,000 jobs. In a few minutes you can see which low-value work is eating the week, and what to hand off.
 
 If useful:
-https://docs.google.com/spreadsheets/d/13lch5WGPGQZCcdfMztwgO0MahjYvy-SwsegorDF0M0I/edit?usp=sharing`;
+https://docs.google.com/spreadsheets/d/1ZiZtHwH6pa8nx_sfvJX7MHnCrTwHSn1c6Z1RtxXhR9U/edit?usp=sharing`;
 
 const LEVERS = `Hi {{first_name}}, a quick bit of maths I share with owners.
 

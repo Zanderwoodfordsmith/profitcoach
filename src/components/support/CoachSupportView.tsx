@@ -7,6 +7,7 @@ import { DashboardPageSection, PageHeaderUnderlineTabs, StickyPageHeader } from 
 import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
 
 import { HelpCentre } from "./HelpCentre";
+import { ReferCoach } from "./ReferCoach";
 import { SupportChatsV3 } from "./SupportChatsV3";
 
 /** Coach Support: chats look 3, picked by Zander on 5 Nov. Help tab (job 211) released to coaches 20 Nov; answers still waiting on Zander or Pam show to admins only. */
@@ -23,6 +24,8 @@ function CoachSupportBody() {
   const { profile } = useDashboardProfile();
   const admin = profile?.role === "admin";
   const help = params.get("tab") === "help";
+  // Refer a Coach (job 53) is admin-only until Zander releases it.
+  const refer = admin && params.get("tab") === "refer";
   const startNew = params.get("new") === "1";
   // Topic and answer pages bring their own topic sidebar, flush against the app sidebar.
   const helpRail = help && Boolean(params.get("topic") || params.get("a"));
@@ -31,13 +34,16 @@ function CoachSupportBody() {
     <PageHeaderUnderlineTabs
       ariaLabel="Support sections"
       items={[
-        { kind: "link", href: "/coach/support", label: "Chats", active: !help, scroll: false },
+        { kind: "link", href: "/coach/support", label: "Chats", active: !help && !refer, scroll: false },
         { kind: "link", href: "/coach/support?tab=help", label: "Help", active: help, scroll: false },
+        ...(admin
+          ? [{ kind: "link" as const, href: "/coach/support?tab=refer", label: "Refer a Coach", active: refer, scroll: false }]
+          : []),
       ]}
     />
   );
 
-  if (help) {
+  if (help || refer) {
     return (
       // Support is a full-height page (the window never scrolls), so the Help column scrolls inside itself.
       <DashboardPageSection
@@ -47,7 +53,7 @@ function CoachSupportBody() {
         contentClassName={helpRail ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-y-auto px-4 pt-6 md:px-10 lg:px-14"}
         header={<StickyPageHeader bleedInset="px-4 md:px-10 lg:px-14" title="Support" tabs={tabs} />}
       >
-        <HelpCentre topic={params.get("topic")} article={params.get("a")} admin={admin} />
+        {refer ? <ReferCoach /> : <HelpCentre topic={params.get("topic")} article={params.get("a")} admin={admin} />}
       </DashboardPageSection>
     );
   }

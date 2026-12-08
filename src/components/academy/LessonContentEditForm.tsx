@@ -23,6 +23,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 /** Mirrors the reader's tabs — actions sit with the Overview, as coaches see them. */
 type EditTabId = "overview" | "guide";
@@ -258,7 +259,7 @@ export function LessonContentEditForm({
               ) : null}
             </div>
             {trimmedAudio ? (
-              <audio className="mt-3 w-full" controls preload="metadata" src={trimmedAudio} />
+              <audio className="mt-3 w-full" controls preload="metadata" src={memberMediaUrl(trimmedAudio)} />
             ) : null}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button

@@ -200,7 +200,7 @@ function plain(text: string): string {
   return text.replace(/\s*\u2014\s*/g, ", ");
 }
 
-const AVA_BRAND_FILES = ["writing-rules.md", "brand-voice.md"] as const;
+const AVA_BRAND_FILES = ["writing-rules.md"] as const;
 
 function readRepo(rel: string): string | null {
   const full = path.resolve(CONTENT_ROOT, rel);

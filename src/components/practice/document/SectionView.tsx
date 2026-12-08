@@ -12,6 +12,7 @@ import {
   type FieldSpec,
   type SectionRef,
 } from "@/lib/practiceKnowledge/blueprint";
+import { ANSWER_MAX } from "@/lib/practiceKnowledge/answerLimits";
 import { sectionWorkflow } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
@@ -212,6 +213,7 @@ function AnswerBox({ field }: { field: FieldSpec }) {
         ref={ref}
         id={`f-${field.path}`}
         rows={EMPTY_ROWS[field.kind] ?? 3}
+        maxLength={ANSWER_MAX}
         value={value}
         placeholder={hint(field)}
         onChange={(e) => setValue(e.target.value)}
@@ -570,6 +572,7 @@ function ResultCards({ field }: { field: FieldSpec }) {
                         id: isOpen && index === 0 && r === 0 && part === row[0] ? `f-${field.path}` : id,
                         value: card.cells[part.key] ?? "",
                         placeholder: part.placeholder,
+                        maxLength: ANSWER_MAX,
                         onFocus: () => setFocus(true),
                         onChange: (event: { target: { value: string } }) => setCards(edit(card.id, part.key, event.target.value)),
                         onBlur: (event: { target: { value: string } }) => {
@@ -722,6 +725,7 @@ function RowsEditor({ field }: { field: FieldSpec }) {
                       id={index === 0 && columnIndex === 0 ? `f-${field.path}` : undefined}
                       aria-label={column.label}
                       rows={2}
+                      maxLength={ANSWER_MAX}
                       value={row.cells[column.key] ?? ""}
                       placeholder={column.placeholder ?? column.label}
                       onChange={(event) => {
@@ -926,6 +930,7 @@ function LineListEditor({ field }: { field: FieldSpec }) {
                 value={item.text}
                 placeholder={examples[index] ? `e.g. ${examples[index]}` : (index === 0 && field.placeholder) || "Type here"}
                 data-line={item.id}
+                maxLength={ANSWER_MAX}
                 onChange={(event) => {
                   const text = capitalise(event.target.value);
                   setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, text } : row)));
@@ -944,6 +949,7 @@ function LineListEditor({ field }: { field: FieldSpec }) {
                 value={item.text}
                 placeholder={examples[index] ? `e.g. ${examples[index]}` : (index === 0 && field.placeholder) || "Type here"}
                 data-line={item.id}
+                maxLength={ANSWER_MAX}
                 onChange={(event) => {
                   const text = capitalise(event.target.value);
                   setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, text } : row)));
@@ -1189,6 +1195,7 @@ function CareerEditor({ field }: { field: FieldSpec }) {
         <input
           id={id}
           value={role[key]}
+          maxLength={key === "from" || key === "to" ? 32 : ANSWER_MAX}
           placeholder={placeholder}
           inputMode={key === "from" || key === "to" ? "numeric" : undefined}
           onFocus={() => setFocus(true)}
@@ -1278,6 +1285,7 @@ function CareerEditor({ field }: { field: FieldSpec }) {
                     <textarea
                       id={`career-${role.id}-note`}
                       rows={2}
+                      maxLength={ANSWER_MAX}
                       value={role.note}
                       placeholder="e.g. Ran a team of 40 and took margin from 4% to 9%. Owners in building services still know the name."
                       onFocus={() => setFocus(true)}
@@ -1325,6 +1333,7 @@ function CareerEditor({ field }: { field: FieldSpec }) {
 /** One answer. A section with a single box uses its own title, so the box is not labelled again. */
 function Field({ field, changed, solo }: { field: FieldSpec; changed?: boolean; solo?: boolean }) {
   const { payload } = usePractice();
+  const [full, setFull] = useState(false);
   if (!payload) return null;
   const structured = field.kind === "results" || field.kind === "stories";
   const paired = Boolean(field.pair);
@@ -1343,7 +1352,13 @@ function Field({ field, changed, solo }: { field: FieldSpec; changed?: boolean; 
     ) : null;
 
   return (
-    <div className="bp-field min-w-0">
+    <div
+      className="bp-field min-w-0"
+      onInput={(event) => {
+        const box = event.target as HTMLTextAreaElement;
+        setFull(box.maxLength === ANSWER_MAX && box.value.length >= ANSWER_MAX);
+      }}
+    >
       <div className={solo ? undefined : "mb-1.5 flex items-center gap-1.5 px-0.5"}>
         <label htmlFor={`f-${field.path}`} className={solo ? "sr-only" : "bp-field-label inline-flex items-center gap-1 text-[0.875rem] font-semibold text-[var(--bp-ink)]"}>
           {cue}
@@ -1373,6 +1388,11 @@ function Field({ field, changed, solo }: { field: FieldSpec; changed?: boolean; 
       ) : (
         <AnswerBox field={field} />
       )}
+      {full ? (
+        <p role="status" className="mt-1.5 px-0.5 text-xs font-medium text-[#8a5300]">
+          That&apos;s the limit of {ANSWER_MAX.toLocaleString("en-GB")} characters. Anything after this point isn&apos;t saved.
+        </p>
+      ) : null}
       {list || (solo && changed) ? (
         <div className="mt-1.5 flex items-center gap-2 px-0.5">
           {list ? <span className="bp-line-hint text-xs text-[var(--bp-faint)]">One per line</span> : null}

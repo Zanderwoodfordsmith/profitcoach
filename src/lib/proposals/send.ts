@@ -1,7 +1,8 @@
+import { getPublicAppBaseUrl } from "@/lib/appBaseUrl";
 import { proposalPath } from "./types";
 
 function appBase(): string {
-  return (process.env.APP_BASE_URL || "https://app.theprofitcoach.com").replace(/\/$/, "");
+  return getPublicAppBaseUrl();
 }
 
 export function proposalUrl(token: string): string {

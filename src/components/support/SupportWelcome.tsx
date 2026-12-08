@@ -95,7 +95,7 @@ export function SupportWelcome({
         </h2>
         <p className="mt-4 text-xl leading-snug text-slate-600">
           How can we help? Zander, Pam, and the other coaches are ready.
-          No silly questions. Always ask.
+          There are no silly questions. Always ask.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={onNewChat} className={buttonClass("main")}>

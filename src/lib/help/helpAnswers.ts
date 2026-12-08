@@ -14,6 +14,8 @@
  * and content/ai-knowledge/support-copilot/playbook.md.
  */
 
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
+
 export type HelpTopicId =
   | "getting-started"
   | "academy"
@@ -1259,9 +1261,8 @@ export const HELP_ANSWERS: HelpAnswer[] = [
 
 /** Full URL for an answer's video. */
 export function helpVideoUrl(src: string): string {
-  if (/^https?:\/\//.test(src)) return src;
-  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
-  return `${base}/storage/v1/object/public/academy-lessons/${src.replace(/^\//, "")}`;
+  if (/^https?:\/\//.test(src)) return memberMediaUrl(src);
+  return `/api/academy/media/${src.replace(/^\//, "")}`;
 }
 
 export function helpTopic(id: HelpTopicId): HelpTopic {

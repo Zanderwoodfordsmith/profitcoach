@@ -15,7 +15,7 @@ import {
   type CoachLeverKey,
   type CoachLevers as Levers,
 } from "@/lib/coachLevers";
-import { NumberField } from "@/components/profitLevers/ProfitLevers";
+import { NumberField } from "@/components/profitLevers/NumberField";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 

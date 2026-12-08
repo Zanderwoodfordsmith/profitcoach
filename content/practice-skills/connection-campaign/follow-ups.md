@@ -48,7 +48,7 @@ Under 300 characters. One problem owners like them describe, then ask if it's tr
 
 ## Message 3: a useful sheet (2 days)
 
-Under 300 characters. Offer the Time Value Tracker as a yes or no. Use these words as they are. Send the sheet only after they say yes.
+Under 300 characters. Offer the Time Value Tracker as a yes or no. Use these words as they are. Send the sheet only after they say yes: https://docs.google.com/spreadsheets/d/1ZiZtHwH6pa8nx_sfvJX7MHnCrTwHSn1c6Z1RtxXhR9U/edit?usp=sharing
 
 > {first_name}, I've got a simple sheet that sorts your week into £10, £100 and £1,000 jobs, so you can see what to hand over first. It takes about 5 minutes. Want a copy?
 

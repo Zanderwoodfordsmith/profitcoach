@@ -45,17 +45,21 @@ export function useOtherCoachContacts(
     void (async () => {
       const headers = await getCoachAuthHeaders(impersonatingCoachId);
       if (!headers) return;
-      const res = await fetch("/api/coach/prospects/other-coaches", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ slugs: missing }),
-      }).catch(() => null);
-      if (!res?.ok) return;
-      const body = (await res.json().catch(() => null)) as {
-        bySlug?: Record<string, OtherCoachContact>;
-      } | null;
-      for (const s of missing) known.set(s, body?.bySlug?.[s] ?? null);
-      setVersion((v) => v + 1);
+      // The pipeline board asks about everyone at once; the API takes 1,000 a time.
+      for (let i = 0; i < missing.length; i += 500) {
+        const batch = missing.slice(i, i + 500);
+        const res = await fetch("/api/coach/prospects/other-coaches", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ slugs: batch }),
+        }).catch(() => null);
+        if (!res?.ok) return;
+        const body = (await res.json().catch(() => null)) as {
+          bySlug?: Record<string, OtherCoachContact>;
+        } | null;
+        for (const s of batch) known.set(s, body?.bySlug?.[s] ?? null);
+        setVersion((v) => v + 1);
+      }
     })();
   }, [cacheKey, impersonatingCoachId, slugsKey]);
 

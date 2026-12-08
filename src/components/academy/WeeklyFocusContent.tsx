@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AcademyMarkdown } from "@/components/academy/AcademyMarkdown";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 /** The week's audio and lesson text, loaded for a signed-in member. */
 export function WeeklyFocusContent({ weekId }: { weekId: string }) {
@@ -31,7 +32,7 @@ export function WeeklyFocusContent({ weekId }: { weekId: string }) {
       {content.audioUrl ? (
         <div className="mt-6">
           <p className="text-kicker font-semibold uppercase text-slate-500">Listen</p>
-          <audio className="mt-3 w-full" controls src={content.audioUrl}>
+          <audio className="mt-3 w-full" controls src={memberMediaUrl(content.audioUrl)}>
             Your browser does not support the audio element.
           </audio>
         </div>

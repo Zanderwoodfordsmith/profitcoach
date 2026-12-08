@@ -96,6 +96,16 @@ describe("session last tab", () => {
     assert.equal(readGetClientsLastTabHref("/coach", storage), "/coach/calls");
   });
 
+  it("comes back to the exact script, but stops at the tab for one record", () => {
+    const storage = memoryStorage();
+    rememberGetClientsLastTab("/coach/scripts/review", storage);
+    assert.equal(readGetClientsLastTabHref("/coach", storage), "/coach/scripts/review");
+    rememberGetClientsLastTab("/coach/scripts", storage);
+    assert.equal(readGetClientsLastTabHref("/coach", storage), "/coach/scripts");
+    rememberGetClientsLastTab("/coach/campaigns/abc-123", storage);
+    assert.equal(readGetClientsLastTabHref("/coach", storage), "/coach/campaigns");
+  });
+
   it("ignores garbage stored values", () => {
     const storage = memoryStorage({
       "pc-get-clients-last-tab:/coach": "/https://evil.example/phish",

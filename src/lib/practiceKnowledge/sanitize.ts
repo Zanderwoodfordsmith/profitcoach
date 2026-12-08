@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 
+import { ANSWER_LINES_MAX, ANSWER_MAX } from "./answerLimits";
 import { asVoiceTone } from "./voiceTone";
 import type {
   CareerResult,
@@ -36,9 +37,8 @@ import {
   PROOF_TYPES,
 } from "./types";
 
-const TEXT = 2000;
-const SHORT = 240;
-const LIST = 20;
+const TEXT = ANSWER_MAX;
+const LIST = ANSWER_LINES_MAX;
 const RESULTS = 25;
 
 function clip(value: unknown, max: number): string {
@@ -78,7 +78,7 @@ function asSourced<T>(
 function asStringList(value: unknown): string[] | null {
   const raw = Array.isArray(value) ? value : String(value ?? "").split(/\n+/);
   const list = raw
-    .map((v) => clip(v, SHORT))
+    .map((v) => clip(v, TEXT))
     .filter(Boolean)
     .slice(0, LIST);
   return list.length ? list : null;
@@ -98,18 +98,18 @@ function asCareerResults(value: unknown): CareerResult[] | null {
     const r = item as Record<string, unknown>;
     rows.push({
       id: clip(r.id, 64) || randomUUID(),
-      company: clip(r.company, SHORT),
-      role: clip(r.role, SHORT),
-      metric_from: clip(r.metric_from, SHORT),
-      metric_to: clip(r.metric_to, SHORT),
-      timeframe: clip(r.timeframe, SHORT),
+      company: clip(r.company, TEXT),
+      role: clip(r.role, TEXT),
+      metric_from: clip(r.metric_from, TEXT),
+      metric_to: clip(r.metric_to, TEXT),
+      timeframe: clip(r.timeframe, TEXT),
       mechanism: clip(r.mechanism, TEXT),
       proof_type: asProofType(r.proof_type),
       precise: Boolean(r.precise),
-      summary: clip(r.summary, SHORT),
-      client_name: clip(r.client_name, SHORT),
+      summary: clip(r.summary, TEXT),
+      client_name: clip(r.client_name, TEXT),
       photo_url: clip(r.photo_url, TEXT),
-      website: clip(r.website, SHORT),
+      website: clip(r.website, TEXT),
       case_study_url: clip(r.case_study_url, TEXT),
       quote: clip(r.quote, TEXT),
     });
@@ -123,15 +123,15 @@ function asCareerRoles(value: unknown): CareerRole[] | null {
   for (const item of value.slice(0, 30)) {
     if (!item || typeof item !== "object") continue;
     const r = item as Record<string, unknown>;
-    const title = clip(r.title, SHORT);
-    const company = clip(r.company, SHORT);
+    const title = clip(r.title, TEXT);
+    const company = clip(r.company, TEXT);
     if (!title && !company) continue;
     rows.push({
       id: clip(r.id, 64) || randomUUID(),
       kind: r.kind === "own" ? "own" : "job",
       title,
       company,
-      industry: clip(r.industry, SHORT),
+      industry: clip(r.industry, TEXT),
       from: clip(r.from, 32),
       to: clip(r.to, 32),
       note: clip(r.note, TEXT),
@@ -148,9 +148,9 @@ function asStuckRows(value: unknown): ClientStuckRow[] | null {
   for (const item of value.slice(0, 12)) {
     if (!item || typeof item !== "object") continue;
     const r = item as Record<string, unknown>;
-    const problem = clip(r.problem, SHORT);
-    const consequence = clip(r.consequence, SHORT);
-    const awake = clip(r.awake, SHORT);
+    const problem = clip(r.problem, TEXT);
+    const consequence = clip(r.consequence, TEXT);
+    const awake = clip(r.awake, TEXT);
     if (!problem && !consequence && !awake) continue;
     rows.push({
       id: clip(r.id, 64) || randomUUID(),
@@ -168,9 +168,9 @@ function asTrustRows(value: unknown): ClientTrustRow[] | null {
   for (const item of value.slice(0, 12)) {
     if (!item || typeof item !== "object") continue;
     const r = item as Record<string, unknown>;
-    const authority = clip(r.authority, SHORT);
-    const social_proof = clip(r.social_proof, SHORT);
-    const scarcity = clip(r.scarcity, SHORT);
+    const authority = clip(r.authority, TEXT);
+    const social_proof = clip(r.social_proof, TEXT);
+    const scarcity = clip(r.scarcity, TEXT);
     if (!authority && !social_proof && !scarcity) continue;
     rows.push({
       id: clip(r.id, 64) || randomUUID(),
@@ -256,7 +256,7 @@ function asClientResults(value: unknown): ClientResultStory[] | null {
   for (const item of value.slice(0, RESULTS)) {
     if (!item || typeof item !== "object") continue;
     const r = item as Record<string, unknown>;
-    const title = clip(r.title, SHORT);
+    const title = clip(r.title, TEXT);
     const story = clip(r.story, TEXT);
     if (!title && !story) continue;
     rows.push({
@@ -297,9 +297,9 @@ export function sanitizePayloadPatch(
       whatsapp: asSourced(identity.whatsapp, (v) => clip(v, 40) || null, fallback),
       website: asSourced(identity.website, (v) => clip(v, 400) || null, fallback),
       timezone: asSourced(identity.timezone, (v) => clip(v, 80) || null, fallback),
-      location: asSourced(identity.location, (v) => clip(v, SHORT) || null, fallback),
-      address: asSourced(identity.address, (v) => clip(v, SHORT) || null, fallback),
-      address_line2: asSourced(identity.address_line2, (v) => clip(v, SHORT) || null, fallback),
+      location: asSourced(identity.location, (v) => clip(v, TEXT) || null, fallback),
+      address: asSourced(identity.address, (v) => clip(v, TEXT) || null, fallback),
+      address_line2: asSourced(identity.address_line2, (v) => clip(v, TEXT) || null, fallback),
       postcode: asSourced(identity.postcode, (v) => clip(v, 20) || null, fallback),
       country: asSourced(identity.country, (v) => clip(v, 80) || null, fallback),
       linkedin_url: asSourced(
@@ -307,15 +307,15 @@ export function sanitizePayloadPatch(
         (v) => clip(v, 400) || null,
         fallback
       ),
-      web_address: asSourced(identity.web_address, (v) => clip(v, SHORT) || null, fallback),
-      practice_email: asSourced(identity.practice_email, (v) => clip(v, SHORT) || null, fallback),
+      web_address: asSourced(identity.web_address, (v) => clip(v, TEXT) || null, fallback),
+      practice_email: asSourced(identity.practice_email, (v) => clip(v, TEXT) || null, fallback),
       linkedin_visibility: asSourced(
         identity.linkedin_visibility,
         (v) => pickEnum(v, LINKEDIN_VISIBILITIES),
         fallback
       ),
-      linkedin_headline: asSourced(identity.linkedin_headline, (v) => clip(v, 400) || null, fallback),
-      linkedin_about: asSourced(identity.linkedin_about, (v) => clip(v, 3000) || null, fallback),
+      linkedin_headline: asSourced(identity.linkedin_headline, (v) => clip(v, TEXT) || null, fallback),
+      linkedin_about: asSourced(identity.linkedin_about, (v) => clip(v, TEXT) || null, fallback),
       birthday: asSourced(identity.birthday, (v) => clip(v, 40) || null, fallback),
     };
   }
@@ -323,17 +323,17 @@ export function sanitizePayloadPatch(
     patch.working_times = {
       hours_per_week: asSourced(
         working.hours_per_week,
-        (v) => clip(v, 40) || null,
+        (v) => clip(v, TEXT) || null,
         fallback
       ),
       preferred_hours: asSourced(
         working.preferred_hours,
-        (v) => clip(v, SHORT) || null,
+        (v) => clip(v, TEXT) || null,
         fallback
       ),
       prospect_call_hours: asSourced(
         working.prospect_call_hours,
-        (v) => clip(v, SHORT) || null,
+        (v) => clip(v, TEXT) || null,
         fallback
       ),
       notification_channel: asSourced(
@@ -356,17 +356,17 @@ export function sanitizePayloadPatch(
         fallback
       ),
       min_fee: asSourced(practice.min_fee, (v) => clip(v, 80) || null, fallback),
-      capacity: asSourced(practice.capacity, (v) => clip(v, 80) || null, fallback),
-      payment_terms: asSourced(practice.payment_terms, (v) => clip(v, SHORT) || null, fallback),
+      capacity: asSourced(practice.capacity, (v) => clip(v, TEXT) || null, fallback),
+      payment_terms: asSourced(practice.payment_terms, (v) => clip(v, TEXT) || null, fallback),
       guarantee: asSourced(practice.guarantee, (v) => pickEnum(v, GUARANTEE_TYPES), fallback),
       guarantee_terms: asSourced(practice.guarantee_terms, (v) => clip(v, TEXT) || null, fallback),
-      session_rhythm: asSourced(practice.session_rhythm, (v) => clip(v, SHORT) || null, fallback),
+      session_rhythm: asSourced(practice.session_rhythm, (v) => clip(v, TEXT) || null, fallback),
       offer_outcome: asSourced(practice.offer_outcome, (v) => pickEnum(v, OFFER_OUTCOMES), fallback),
       more_of: asSourced(practice.more_of, asStringList, fallback),
       less_of: asSourced(practice.less_of, asStringList, fallback),
       help_with: asSourced(practice.help_with, asStringList, fallback),
-      offer_timeframe: asSourced(practice.offer_timeframe, (v) => clip(v, SHORT) || null, fallback),
-      method_name: asSourced(practice.method_name, (v) => clip(v, SHORT) || null, fallback),
+      offer_timeframe: asSourced(practice.offer_timeframe, (v) => clip(v, TEXT) || null, fallback),
+      method_name: asSourced(practice.method_name, (v) => clip(v, TEXT) || null, fallback),
       method_steps: asSourced(practice.method_steps, asStringList, fallback),
       method_story: asSourced(practice.method_story, (v) => clip(v, TEXT) || null, fallback),
       worth_building: asSourced(
@@ -387,8 +387,8 @@ export function sanitizePayloadPatch(
       voice_like_in_people: asSourced(practice.voice_like_in_people, asStringList, fallback),
       voice_dislike_in_people: asSourced(practice.voice_dislike_in_people, asStringList, fallback),
       voice_pet_peeves: asSourced(practice.voice_pet_peeves, asStringList, fallback),
-      voice_favourite_book: asSourced(practice.voice_favourite_book, (v) => clip(v, SHORT) || null, fallback),
-      voice_favourite_film: asSourced(practice.voice_favourite_film, (v) => clip(v, SHORT) || null, fallback),
+      voice_favourite_book: asSourced(practice.voice_favourite_book, (v) => clip(v, TEXT) || null, fallback),
+      voice_favourite_film: asSourced(practice.voice_favourite_film, (v) => clip(v, TEXT) || null, fallback),
       voice_hobbies: asSourced(practice.voice_hobbies, asStringList, fallback),
       voice_stories: asSourced(practice.voice_stories, (v) => clip(v, TEXT) || null, fallback),
       newsletter_cadence: asSourced(
@@ -396,9 +396,9 @@ export function sanitizePayloadPatch(
         (v) => pickEnum(v, NEWSLETTER_CADENCES),
         fallback
       ),
-      newsletter_name: asSourced(practice.newsletter_name, (v) => clip(v, SHORT) || null, fallback),
+      newsletter_name: asSourced(practice.newsletter_name, (v) => clip(v, TEXT) || null, fallback),
       newsletter_description: asSourced(practice.newsletter_description, (v) => clip(v, TEXT) || null, fallback),
-      newsletter_audience: asSourced(practice.newsletter_audience, (v) => clip(v, SHORT) || null, fallback),
+      newsletter_audience: asSourced(practice.newsletter_audience, (v) => clip(v, TEXT) || null, fallback),
       newsletter_cta: asSourced(practice.newsletter_cta, (v) => clip(v, TEXT) || null, fallback),
       newsletter_added: asSourced(practice.newsletter_added, (v) => {
         const list = asStringList(v);
@@ -436,8 +436,8 @@ export function sanitizePayloadPatch(
       ),
       buyer_roles: asSourced(market.buyer_roles, asStringList, fallback),
       list_sectors: asSourced(market.list_sectors, asStringList, fallback),
-      list_size: asSourced(market.list_size, (v) => clip(v, SHORT) || null, fallback),
-      list_where: asSourced(market.list_where, (v) => clip(v, SHORT) || null, fallback),
+      list_size: asSourced(market.list_size, (v) => clip(v, TEXT) || null, fallback),
+      list_where: asSourced(market.list_where, (v) => clip(v, TEXT) || null, fallback),
       list_leave_out: asSourced(market.list_leave_out, asStringList, fallback),
     };
   }

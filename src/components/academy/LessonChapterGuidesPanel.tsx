@@ -14,6 +14,7 @@ import { parseLessonVideoEmbed } from "@/lib/videoEmbed";
 import { AcademyMarkdown } from "./AcademyMarkdown";
 import { LessonBaseSearchCta } from "./LessonBaseSearchCta";
 import { cardClass } from "@/components/ui/Card";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 type Props = {
   chapters: LessonVideoChapter[];
@@ -42,7 +43,7 @@ function StepVideo({ videoUrl }: { videoUrl: string }) {
   if (directUrl) {
     return (
       <video
-        src={directUrl}
+        src={memberMediaUrl(directUrl)}
         controls
         playsInline
         className="mb-5 aspect-video w-full rounded-xl bg-black"

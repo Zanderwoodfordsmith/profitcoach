@@ -329,13 +329,15 @@ export async function upsertBookingSettings(
   );
 
   if (patch.rules) {
-    await supabaseAdmin
+    // New hours go in before the old ones come out, so a failed save never leaves none.
+    const { data: oldRules, error: oldError } = await supabaseAdmin
       .from("coach_availability_rules")
-      .delete()
+      .select("id")
       .eq("coach_id", coachId);
+    if (oldError) throw oldError;
 
     if (patch.rules.length > 0) {
-      await supabaseAdmin.from("coach_availability_rules").insert(
+      const { error } = await supabaseAdmin.from("coach_availability_rules").insert(
         patch.rules.map((r) => ({
           coach_id: coachId,
           weekday: r.weekday,
@@ -343,6 +345,15 @@ export async function upsertBookingSettings(
           end_time: normalizeTime(r.end_time),
         }))
       );
+      if (error) throw error;
+    }
+
+    if (oldRules.length > 0) {
+      const { error } = await supabaseAdmin
+        .from("coach_availability_rules")
+        .delete()
+        .in("id", oldRules.map((r) => r.id as string));
+      if (error) throw error;
     }
   } else if (enabling) {
     await ensureDefaultAvailabilityRules(coachId);

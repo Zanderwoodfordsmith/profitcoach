@@ -18,6 +18,8 @@ import {
   loadAcademyLessonContentRow,
   upsertAcademyLessonContent,
 } from "@/lib/academy/lessonContent";
+import { lessonMediaPath } from "@/lib/academy/memberMedia";
+import { signLessonMedia } from "@/lib/academy/signLessonMedia";
 import {
   flattenLessonImportRows,
   type LessonImportStatusRow,
@@ -382,6 +384,15 @@ async function markRunRunning(runId: string): Promise<void> {
     .in("status", ["pending", "running"]);
 }
 
+/** Happy Scribe downloads the file itself, so a lesson file needs a link that works without signing in. */
+async function downloadableUrl(sourceUrl: string): Promise<string> {
+  const path = lessonMediaPath(sourceUrl);
+  if (!path) return sourceUrl;
+  const signed = await signLessonMedia(decodeURIComponent(path), 24 * 60 * 60);
+  if (!signed) throw new Error("The lesson video is missing from storage.");
+  return signed;
+}
+
 async function submitItem(item: Record<string, unknown>): Promise<void> {
   const runId = String(item.run_id);
   await markRunRunning(runId);
@@ -394,7 +405,7 @@ async function submitItem(item: Record<string, unknown>): Promise<void> {
   const transcription = await createHappyScribeTranscription({
     organizationId: await organizationIdForRun(runId),
     name: String(item.lesson_title).slice(0, 500),
-    sourceUrl: String(item.source_url),
+    sourceUrl: await downloadableUrl(String(item.source_url)),
     service: run.service === "pro" ? "pro" : "auto",
     language: typeof run.language === "string" ? run.language : "en",
     tag: `profit-coach-app:${String(item.id)}`,

@@ -40,7 +40,7 @@ For each job:
 1. Readiness check. It must have: a testable Done when; a scope or checklist saying what's in and out; no open decision only he can make and no blocker; no spend, LinkedIn sends, money or billing changes, or deleting data; a morning check of about a minute. Too big for a night: build what fits and leave the rest on the same card's checklist.
    Screens and first-draft copy are fine overnight (Zander, 22 Oct): keep on brand, use impeccable spacing and the design systems, and build a new design beside the old one so he can choose.
 2. Fails: write the gap or question at the top of its notes and move on.
-3. Passes: In progress, build, typecheck, test against Done when (anything a script or request can prove, prove it: logged out, signed in as Zander Demo, the live site for comparison), then Review with "Where to look", "I checked" and "You check".
+3. Passes: In progress, build, typecheck, test against Done when (anything a script or request can prove, prove it: logged out, signed in as Zander Demo, the live site for comparison), then Review with "Where to look", "I checked" and "You check" (straight to Ready when there is nothing for him to check).
 
 Stop when no job passes, at his start time (default 06:00; finish the job in hand), or when something breaks that you can't fix. Then write `docs/overnight-<date>-morning-review.md` with "Decisions I made (overturn any of these)".
 

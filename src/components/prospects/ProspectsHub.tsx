@@ -787,6 +787,7 @@ export function ProspectsHub({
           onDelete={onDelete}
           onMoveToPool={onMoveToPool}
           deletingId={deletingId}
+          impersonatingCoachId={impersonatingCoachId}
         />
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">

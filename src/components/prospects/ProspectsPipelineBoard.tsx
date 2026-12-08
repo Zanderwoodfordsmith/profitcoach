@@ -28,6 +28,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { BookProspectModal } from "@/components/prospects/BookProspectModal";
+import { OtherCoachesIcon, useOtherCoachContacts } from "@/components/prospects/OtherCoachesIcon";
 import { DeleteProspectsDialog } from "@/components/prospects/DeleteProspectsDialog";
 import { ProspectTagsPopover } from "@/components/prospects/ProspectTagsPopover";
 import { normalizeProspectTag } from "@/lib/prospects/tagNormalize";
@@ -81,6 +82,7 @@ type Props = {
   ) => void | Promise<void>;
   onMoveToPool?: (rows: ProspectRow[]) => Promise<void>;
   deletingId?: string | null;
+  impersonatingCoachId?: string | null;
 };
 
 const DRAG_TYPE = "application/x-pipeline-prospect-id";
@@ -161,7 +163,12 @@ export function ProspectsPipelineBoard({
   onDelete,
   onMoveToPool,
   deletingId,
+  impersonatingCoachId,
 }: Props) {
+  const otherCoachFor = useOtherCoachContacts(
+    useMemo(() => prospects.map((p) => p.linkedin_url), [prospects]),
+    impersonatingCoachId
+  );
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const isAdmin = pathname.startsWith("/admin");
@@ -396,6 +403,7 @@ export function ProspectsPipelineBoard({
                 savingId={savingId}
                 draggable={Boolean(onUpdateProspect)}
                 isAdmin={isAdmin}
+                otherCoachFor={otherCoachFor}
                 onCardClick={openProspect}
                 onBook={(row) => {
                   setTagPickerId(null);
@@ -540,6 +548,7 @@ function PipelineColumn({
   savingId,
   draggable,
   isAdmin,
+  otherCoachFor,
   onCardClick,
   onBook,
   cardHandlers,
@@ -574,6 +583,7 @@ function PipelineColumn({
   savingId: string | null;
   draggable: boolean;
   isAdmin: boolean;
+  otherCoachFor: ReturnType<typeof useOtherCoachContacts>;
   onCardClick: (row: ProspectRow) => void;
   onBook: (row: ProspectRow) => void;
   cardHandlers: {
@@ -614,6 +624,7 @@ function PipelineColumn({
           draggable && tagPickerId !== row.id && cardMenuId !== row.id
         }
         isAdmin={isAdmin}
+        otherCoach={otherCoachFor(row.linkedin_url)}
         canBook={col.id !== "closed"}
         showPill={Boolean(cardFields.pill) && col.id !== "to_sort"}
         tagCatalog={tagCatalog}
@@ -814,6 +825,7 @@ function PipelineCard({
   saving,
   draggable,
   isAdmin,
+  otherCoach,
   canBook,
   showPill = false,
   tagCatalog,
@@ -840,6 +852,7 @@ function PipelineCard({
   saving: boolean;
   draggable: boolean;
   isAdmin: boolean;
+  otherCoach: ReturnType<ReturnType<typeof useOtherCoachContacts>>;
   canBook: boolean;
   showPill?: boolean;
   tagCatalog: string[];
@@ -907,9 +920,10 @@ function PipelineCard({
             className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
           />
         ) : null}
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">
-          {name}
-        </p>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <p className="min-w-0 truncate text-sm font-medium text-slate-900">{name}</p>
+          <OtherCoachesIcon contact={otherCoach} />
+        </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {showPill ? (
             <span

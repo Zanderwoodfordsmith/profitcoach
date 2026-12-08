@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T04:46:03.022Z",
+  "generatedAt": "2026-12-08T08:59:50.016Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -248,46 +248,45 @@
     {
       "path": "/coach/academy/classroom/weekly-focus",
       "adminPath": "/admin/academy/classroom/weekly-focus",
-      "hash": "c3de15df6901eaf5",
+      "hash": "51548c51d6285f02",
       "coachVisible": true,
       "title": "Weekly Focus",
-      "where": "Academy → Classroom → this week's focus (the Weekly Focus card)",
-      "summary": "Read this week's focus and action, listen to the audio, and open the matching learning path, or look back at past weeks.",
+      "where": "Academy → Classroom → This Week's Focus (open from the Classroom page)",
+      "summary": "Read this week's focus and action, listen to the audio, and open the related learning path or an earlier week.",
       "tabs": [],
       "controls": [
-        "**Classroom** link with back arrow at the top, goes back to the Classroom",
-        "**This Week’s Focus** label (shows **Past Focus** with the week number when you open an older week)",
-        "**This week’s action** box with the one thing to do",
+        "**Classroom** link at the top, goes back to the Classroom",
+        "**This Week’s Focus** label above the title (shows **Past Focus** when viewing an older week)",
+        "**This week’s action** box with the one thing to do this week",
         "**Listen** audio player, shown when the week has audio",
         "Lesson text under the action box, shown when the week has it",
-        "**Open** button at the bottom (the name of the matching learning path is added, e.g. Open plus the path name)",
+        "**Open** button at the bottom, named after the learning path (for example \"Open [path name]\"), goes to that path",
         "**Back to this week** button, shown only when viewing a past week",
-        "**Past weeks** list, each row shows the week number, path, title and action",
-        "**Open** link on each past week row"
+        "**Past weeks** list with each week's number, path, title and action",
+        "**Open** link on each row of Past weeks, shows that week"
       ],
-      "notes": "The audio and lesson text load a moment after the page and only appear if that week has them. The Past weeks list only appears once there are past weeks.  ."
+      "notes": "The audio and lesson text load a moment after the page and only appear if the week has them. The Past weeks list only shows once there are earlier weeks."
     },
     {
       "path": "/coach/academy/classroom/weekly-focus/[weekId]",
       "adminPath": "/admin/academy/classroom/weekly-focus/[weekId]",
-      "hash": "1c3495597f7a471e",
+      "hash": "b658b5eaab305358",
       "coachVisible": true,
       "title": "Weekly Focus",
       "where": "Academy → Classroom → open a Weekly Focus week",
-      "summary": "Read this week's focus (or a past week), listen to the audio, read the lesson, and jump to the related learning path.",
+      "summary": "Read this week's focus (or a past week), see the action to do, listen to the audio and read the lesson, then jump to the related path.",
       "tabs": [],
       "controls": [
-        "**Classroom** link at the top, goes back to the Classroom",
-        "**This Week’s Focus** or **Past Focus** label above the title",
-        "**This week’s action** box with the one action to do",
-        "**Listen** audio player, when the week has audio",
-        "Lesson text under the action, when the week has one",
-        "**Open** button at the bottom, named after the related path (e.g. Open [path name]), goes to that path",
-        "**Back to this week** button, only when viewing a past week",
-        "**Past weeks** list with Week number, title and action",
-        "**Open** link on each past week to view it"
+        "**Classroom** link at top left, goes back to the Classroom",
+        "**This Week’s Focus** or **Past Focus** label above the title (past weeks also show the week number)",
+        "**This week’s action** box with the one thing to do",
+        "**Listen** audio player, shown when the week has audio",
+        "Lesson text below the action box, shown when the week has text",
+        "**Open** button at the bottom (named after the related path, e.g. Open plus the path name), goes to that path in the Classroom",
+        "**Back to this week** button, shown only on past weeks",
+        "**Past weeks** list with each week's number, path, title and action, each with an **Open** link"
       ],
-      "notes": "The audio and lesson text load a moment after the page and only appear if that week has them. The Past weeks list only shows once there are past weeks. A week that doesn't exist shows a page-not-found screen."
+      "notes": "The audio and lesson text load a moment after the page and only appear if that week has them. The Past weeks list only shows once there are past weeks. A week that doesn't exist shows a not-found page."
     },
     {
       "path": "/coach/academy/resources",
@@ -340,11 +339,11 @@
     {
       "path": "/coach/academy/resources/list",
       "adminPath": "/admin/academy/resources/list",
-      "hash": "d0d479d45103f3f8",
+      "hash": "f053f285e9c49d21",
       "coachVisible": true,
       "title": "Resources list",
       "where": "Academy → Resources, then the \"← The Resource Library\" link goes back; this older link list is reached from the Resource Library page",
-      "summary": "Browse and search the original list of Academy resource links, grouped by area, and open any of them in a new tab.",
+      "summary": "Browse and search the Academy's resource links, grouped by area, section and topic, and open any of them in a new tab.",
       "tabs": [
         {
           "label": "Coach Delivery",
@@ -357,19 +356,17 @@
       ],
       "controls": [
         "**← The Resource Library** link at the top, goes back to the Resource Library",
-        "Area switch buttons at the top left, to change between resource areas",
-        "**Search resources…** box at the top right, searches titles, topics and links across all areas",
-        "Count line showing how many resources are in the chosen area",
-        "Section rows with an arrow and a number, click to open or close a section",
-        "Topic rows with an arrow and a number, click to open or close a topic",
-        "Grouped file rows with the note \"One file · each link opens a different tab or sheet\"",
-        "**Open full document** link inside a grouped file",
-        "Table columns **Resource** and **Type** (plus **Topic** when searching)",
-        "Resource links with a small open-in-new-tab icon, each opens in a new tab",
-        "Type badges next to each resource, such as Document, Video or PDF",
-        "**No resources match your search.** message when a search finds nothing"
+        "Area switch buttons at the top (area names such as Coach Delivery and Profit System)",
+        "**Search resources…** box, searches titles, topics and links across all areas",
+        "Section headings with a count, click to open or close",
+        "Topic headings with a count, click to open or close",
+        "Resource links in the **Resource** column, each opens in a new tab",
+        "**Type** column badge showing what kind of resource it is (such as document, video or PDF)",
+        "**Topic** column, shown while searching",
+        "**Open full document** link inside a file group that has several tabs or sheets",
+        "Message **No resources match your search.** when nothing is found"
       ],
-      "notes": "This is the original link list kept while the new Resource Library is on test. The trash icon and the \"Admin mode\" line are admin-only, so never offer deleting to coaches. The exact area tab names come from a label list not shown in the code; the names here are from the code's default area and the Profit System area, so check the screen."
+      "notes": "This is the original link list, kept while the new Resource Library is on test. Admins also get a trash icon to delete resources; coaches never see it, so never offer it. The exact area tab names come from the app's area labels, not shown in this code, so Coach Delivery and Profit System are best guesses from the code."
     },
     {
       "path": "/coach/ava",
@@ -898,11 +895,11 @@
     {
       "path": "/coach/pipeline",
       "adminPath": "/admin/pipeline",
-      "hash": "16fd17e85225e02c",
+      "hash": "453850be68922f01",
       "coachVisible": true,
       "title": "Pipeline",
       "where": "Win Clients → Pipeline",
-      "summary": "See everyone you are talking to and where they are up to, add prospects, and move them along a board or list.",
+      "summary": "See everyone you are talking to and where they are up to, add prospects, and move them through your pipeline as a board or a list.",
       "tabs": [
         {
           "label": "Pipeline view",
@@ -914,20 +911,20 @@
         }
       ],
       "controls": [
-        "**Search** icon in the toolbar to find a prospect by name, business, title, email or phone",
-        "**Filter** menu with Status, Date they replied, Tags, Exclude tags, Assessment and Next call",
-        "**Sort** menu with Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
-        "**Group** menu (list view only) with Group by and Group order",
-        "**Cards** menu in board view: tick what to show on cards, and **Customize pipeline** to rename, reorder, show or add columns and sections",
-        "**Columns** menu in list view: tick, hide and drag columns into order",
-        "**Import** button: **Choose CSV**, **Download template**, match columns, then **Import**",
-        "**Export** button with **Shown columns** or **All columns**",
-        "**Pipeline view** and **List view** buttons to switch how prospects are shown",
-        "**Add prospect** button opens a form with **Prospect name**, **Email (optional)**, **Business name (optional)**, a checkbox to copy your assessment link, then **Create prospect**",
-        "**+ View** tab in list view to save the current filters and columns as a named view; each view tab has a menu to Rename, Duplicate or Delete",
-        "Click a prospect to open their page; in list view click status or next action to edit them, and use delete to remove prospects"
+        "**Add prospect** button top right, opens a form with **Prospect name**, **Email (optional)**, **Business name (optional)**, a tick box **Copy my assessment link to clipboard after creating**, and **Create prospect** / **Cancel**",
+        "**Search** icon in the toolbar, to find prospects by name, business, title, email or phone",
+        "**Filter** in the toolbar: Status, Date they replied, Tags, Exclude tags, Assessment, Next call",
+        "**Sort** in the toolbar: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
+        "**Group** in the toolbar, list view only: Group by and Group order",
+        "**Cards** (board view) to choose what shows on each card, plus **Customize pipeline** to add, rename, reorder or hide columns and sections",
+        "**Columns** (list view) to show, hide and drag-reorder table columns",
+        "**Import** in the toolbar: **Choose CSV**, **Download template**, match your columns, then **Import**",
+        "**Export** in the toolbar: **Shown columns** or **All columns** as a CSV file",
+        "**Pipeline view** and **List view** buttons next to Add prospect, to switch between the board and the table",
+        "Saved view tabs above the list, with **+ View** to save the current filters as a new view, plus rename, duplicate or delete on each tab (list view only)",
+        "Click a prospect to open their page; in the list you can also change status, next action and contact details, and delete one or several prospects"
       ],
-      "notes": "Board and list views both show the same prospects. Saved views and the Group menu only appear in list view. Prospects can be deleted, and this cannot be undone."
+      "notes": "The Saved view tabs and the Group menu show only in list view, and the Cards menu only in board view. Delete asks you to confirm and cannot be undone. A small people icon beside a name means another coach in the community already knows that person."
     },
     {
       "path": "/coach/pipeline/[id]",
@@ -1012,27 +1009,27 @@
     {
       "path": "/coach/scoreboard",
       "adminPath": "/admin/scoreboard",
-      "hash": "40a2aeef71901866",
+      "hash": "96326809bfc1d680",
       "coachVisible": true,
       "title": "Scoreboard",
       "where": "Win Clients → Scoreboard",
-      "summary": "Set an income target and see how many leads, calls and clients it takes, then type or drag numbers to see what changes.",
+      "summary": "Set an income target a month and see how many leads, calls and clients it takes, then change any number to see what changes.",
       "tabs": [],
       "controls": [
-        "**Income targets a month** buttons at the top: pick one or more targets to compare",
-        "**Saved on this device** note: your numbers are kept on this device only",
+        "**Income targets a month** buttons at the top to pick which targets to compare",
         "**Income a month at these numbers** big figure with a bar showing Now and What-if against your targets",
-        "**Good** and **Great** buttons in What if: fill in the target rates or the new-script rates",
-        "**Funnel order** and **Biggest gap** buttons: change the row order",
-        "**Step**, **Target**, **Now**, **Diff**, **If hit**, **Status** and **A month** table columns",
-        "**Now** boxes: type your own numbers over the example",
-        "Sliders on each row: drag the dot to try another value",
-        "**+ Add a lead source** button: add your own source such as referrals, up to 8",
-        "**Lead source name** box and **×** button on an added source: name it or remove it",
-        "**What it comes to** section: Clients at once, Income a month, A new client every",
-        "Info icons and hovering numbers: show short explanations"
+        "**Good** and **Great** buttons in What if to set the starting rates",
+        "**Funnel order** and **Biggest gap** buttons to change the row order",
+        "**Target**, **Now**, **Diff**, **If hit**, **Status** and **A month** columns in the table",
+        "Number boxes in the **Now** column to type your own figures",
+        "Sliders (dots) on each row to drag a number and try a what-if",
+        "**A month** number boxes on the lead rows to type how many people a month",
+        "**+ Add a lead source** button (up to 8) with a **Lead source name** box and a **×** to remove it",
+        "**Interested to client** row showing 1 client for every so many interested",
+        "**What it comes to** section with Clients at once, Income a month and A new client every",
+        "Info icons and hover tips that explain each step"
       ],
-      "notes": "Numbers start from an example and are saved on this device only once you change something. Blue numbers are a what-if, not real. Clients stop at a cap of about the most one person can coach."
+      "notes": "It starts from an example (400 outbound a month, £12k target), not your real data, and is saved only on this device once you change something. Blue numbers are what-ifs, not real. Clients stop at a cap of about the most one person can coach. Under the table it says it's what's possible on paper, not a forecast."
     },
     {
       "path": "/coach/scripts",
@@ -1055,27 +1052,29 @@
     {
       "path": "/coach/scripts/[script]",
       "adminPath": "/admin/scripts/[script]",
-      "hash": "526d1ae269ef1a05",
+      "hash": "b9447a6b967f9b57",
       "coachVisible": true,
       "title": "One script",
       "where": "Win Clients → Scripts → pick a script",
-      "summary": "Read one sales-call script part by part, fill in the blanks for the person you are speaking to, and copy messages to send.",
+      "summary": "Read one sales-call script: see its overview, open a part, fill in the gaps and read the tips.",
       "tabs": [],
       "controls": [
-        "**All scripts** link at the top of the left list, goes back to the Scripts page",
-        "**Overview** and numbered parts in the left list, pick which part to read",
-        "**Start with part 1** button on the Overview cover (shows **Start the call** on the Profit Roadmap call)",
-        "**What's in it** list on the Overview, click a part to open it",
-        "**Tips** button at the top of a part, opens a side panel of coaching notes (only shows when the part has notes)",
-        "**Clear details** button at the top of a part, wipes what you typed into the blanks (shows once you have filled something in)",
-        "Grey [blank] words inside the script: click one to type your own words, press Enter to save, or use **Clear**",
-        "**Copy** button on message boxes, copies a text, email or DM with your blanks kept in brackets",
-        "Click the best match answer boxes, pick what the owner said to see the reply",
-        "Small info icon beside a reply, hover or tap to see why",
-        "Links in the script that jump to another script or part, plus a **BOSS Pro** button that opens in a new tab",
-        "On the Profit Roadmap call: **Who's the call with?** box, **Call notes** box, **Listen** and **Stop listening** buttons, **New call**, **Call details** and **Personalise**"
+        "**All scripts** link at the top of the left list, back to the Scripts page",
+        "**Overview** in the left list of parts, plus a numbered button for each part",
+        "**Start with part 1** button on the blue cover (**Start the call** on the Profit Roadmap call)",
+        "**What's in it** list of parts on the overview (**The call, step by step** on the Profit Roadmap call)",
+        "**Tips** button at the top of a part, opens a side panel of coaching notes",
+        "**Clear details** button, shown once you have typed into any gap",
+        "Grey and blue fill-in words in the script: click one to type your own words, Enter to save, Esc to cancel, **Clear** to empty it",
+        "**Copy** button on messages to send",
+        "**Click the best match** answer boxes: pick what the owner said to see the reply",
+        "**Why** (ⓘ) icon next to a reply, shows the reason",
+        "Profit Roadmap call only: **Who's the call with?** box, **Call notes** box, **Listen** button, **New call** button and **Call details** (First name, Business and five facts)",
+        "Profit Roadmap call only: **Personalise** button, plus the **Ready-made** pitch tab, to write the pitch around this owner",
+        "**Call notes** button to reopen the notes panel after **Hide notes**",
+        "**Search playbooks** box and **Browse all playbooks** button in the playbook parts"
       ],
-      "notes": "Blanks you type are kept in this browser and shared across every script. The Profit Roadmap call opens a live call screen with a rail of call steps, call notes, five facts and pitch choices (**Personalise**, **Ready-made**). The Profit Levers button inside scripts is admin-only, so never offer it to coaches.}"
+      "notes": "Typed gap words are kept in this browser only and shared by every script. The Profit Roadmap call opens a live call screen with notes and the Listen microphone. A Profit Levers button inside scripts is admin-only, so never offer it.  Price and your first name fill in from your Blueprint and profile."
     },
     {
       "path": "/coach/search",
@@ -1208,11 +1207,11 @@
     {
       "path": "/coach/support",
       "adminPath": "/admin/support",
-      "hash": "2a17e9562417e941",
+      "hash": "11cd42ce5e7f421f",
       "coachVisible": true,
       "title": "Support",
-      "where": "Support in the app menu (opens at /coach/support)",
-      "summary": "Chat with Zander and Pam about anything, or search the Help centre for quick answers.",
+      "where": "Support (open from the app's support link) at /coach/support, which opens on the Chats tab",
+      "summary": "Chat with Zander and Pam about the app or your coaching, and search short help answers.",
       "tabs": [
         {
           "label": "Chats",
@@ -1224,22 +1223,20 @@
         }
       ],
       "controls": [
-        "**Your chats** list on the Chats tab, grouped as **Needs you**, **Open** and **Done** (Done is folded away until you click it)",
-        "**New chat** button above the list and on the welcome panel on the right",
-        "**Post in community** button on the welcome panel",
-        "**Next support call** pill on the welcome panel, opens the calendar when a call is coming up",
-        "Chat panel on the right: message box, a reaction on each reply, and click the chat name to rename it",
-        "**Mark done** / **Reopen** button in the chat header",
-        "Link button in the chat header that opens the page the chat is about",
-        "**How can we help?** search box on the Help tab (**Search for an answer**)",
-        "**Browse by topic** cards: Getting started, Academy, Blueprint, Get clients, Keep clients, Account and money",
-        "**Something not working?** card, a list of fixes",
-        "**Can't find what you're looking for?** box with **Start a chat** button",
-        "**Did this answer your question?** **Yes** / **No** under each Help answer",
-        "**Send to Support** button after No, with a box for what you still need",
-        "**Help home** link and topic list on the left of topic and answer pages"
+        "**Your chats** list on the Chats tab, grouped as **Needs you**, **Open** and **Done** (Done is folded away until clicked)",
+        "**New chat** button at the top of the list and in the welcome panel",
+        "**Post in community** button in the welcome panel on the right",
+        "Welcome panel on the right with Zander (the app) and Pam (coaching), and a **Next support call** link when a call is coming up",
+        "Open chat panel: type a message, rename the chat by clicking its name, and **Mark done** or **Reopen**",
+        "An **Open page** button in the chat header when the chat is about a particular page",
+        "**Search for an answer** box on the Help tab (**How can we help?**)",
+        "**Browse by topic** cards on Help, then lists of questions inside each topic",
+        "**Something not working?** on Help, a list of fixes for missing messages, logins, imports, bookings and links",
+        "**Did this answer your question?** with **Yes** and **No** under each help answer",
+        "**Send to Support** after No, to say what you still need",
+        "**Start a chat** in the **Can't find what you're looking for?** box on Help"
       ],
-      "notes": "Zander answers app questions (setup, bugs); Pam answers coaching questions. Replies are aimed within a working day on Help and 2 business days on the welcome panel. Admins also see help answers still waiting on a fact and yes/no totals; coaches never see those, so never offer them."
+      "notes": "We aim to reply within 2 business days (Help says within a working day). A **Refer a Coach** tab (earn £1,000 for a referral) exists but only admins see it, so never offer it. Admins also see help answers still waiting on Zander or Pam and yes/no totals; coaches never see these."
     },
     {
       "path": "/coach/today",

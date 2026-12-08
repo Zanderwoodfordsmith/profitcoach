@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import { NowInput as NowInputV1 } from "@/components/profitLevers/targets/ProfitSteps";
+import { NowInput as NowInputV1 } from "@/components/profitLevers/targets/NowInput";
 import { TargetPath, type Need } from "@/components/profitLevers/targets/TargetPath";
 import { TargetSlider } from "@/components/profitLevers/targets/TargetSlider";
 import { TargetStatus } from "@/components/profitLevers/targets/TargetStatus";

@@ -8,6 +8,7 @@ import { toYouTubeEmbedUrl } from "@/lib/videoEmbed";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 type Props = {
   videoUrl: string;
@@ -70,7 +71,7 @@ export function LessonFeaturedMedia({
             />
           </div>
         ) : directUrl ? (
-          <video src={directUrl} controls playsInline className="aspect-video w-full bg-black" />
+          <video src={memberMediaUrl(directUrl)} controls playsInline className="aspect-video w-full bg-black" />
         ) : (
           <div className="flex aspect-video items-center justify-center p-6 text-center text-sm text-slate-300">
             <p>

@@ -59,8 +59,12 @@ The Academy roadmap (/admin/roadmap, table `roadmap_jobs`) is the one queue.
   localhost:3002 link), "I checked:" (each test you ran and what happened)
   and "You check:" (only what you couldn't test: taste, copy, real data,
   real admin logins; "Nothing" if so).
+- **Review is only for what he needs to look at** (taste, copy, a decision).
+  If "You check" is Nothing, or it's a fix he'd never open, go straight to Ready.
+- **Blocked is only for work we've started that waits on someone outside**
+  (Zoom, a solicitor). Later work, or an open question, is a line in the notes.
 - Columns: In progress = being built. Review = built, he checks on 3002.
-  Ready (status `done`) = he has checked it, not live yet. Live = coaches
+  Ready (status `done`) = checked (by him, or by you), not live yet. Live = coaches
   have it. No staging step (dropped 23 Nov).
 - **You move the cards, never ask him to.** When he says a job is checked,
   decided or sorted, move it to Ready in the same turn.
@@ -97,7 +101,7 @@ paths when needed; do not copy their content here or anywhere in `.claude/`.
   first in every coach AI prompt. Edit in app: **Admin → Brand → Core brain →
   Knowledge**. Do not bloat it with canon.
 - `content/ai-knowledge/`: brand brain canon (`methodology.md`, `icp.md`,
-  `business-profile.md`, `brand-voice.md`, `offer-stack.md`, `writing-rules.md`
+  `business-profile.md`, `offer-stack.md`, `writing-rules.md`
   always loaded; `avatar-profile.md`, `copywriter-knowledge.md` for copy skills).
 - `content/agent/`: Ava's context (`AGENT.md`, `ROUTER.md`, one
   `capabilities/*/CONTEXT.md` per capability, loaded when opened).

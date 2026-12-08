@@ -489,6 +489,12 @@ function personListBand(
   return inboxAgeBand(group.latestAt);
 }
 
+function countBands(bands: string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const band of bands) counts[band] = (counts[band] ?? 0) + 1;
+  return counts;
+}
+
 type ReplyAuthorBits = {
   role?: string | null;
   first_name?: string | null;
@@ -608,7 +614,7 @@ async function loadTicketReplyActivity(
   return byTicket;
 }
 
-/** Foldable status group in the Open list: In progress (light blue), Needs coach or Done (grey). */
+/** Foldable heading for every list section. In progress is light blue, the rest grey; only statuses get a circle. */
 function StatusSectionHeader({
   band,
   count,
@@ -621,6 +627,13 @@ function StatusSectionHeader({
   onToggle: () => void;
 }) {
   const inProgress = band === IN_PROGRESS_BAND;
+  const circle = inProgress
+    ? "in_progress"
+    : band === DONE_BAND
+      ? "done"
+      : band === WAITING_ON_REPLY_BAND
+        ? "needs_you"
+        : null;
   return (
     <li
       className={`sticky top-0 z-[1] px-3.5 py-1.5 ${
@@ -635,11 +648,9 @@ function StatusSectionHeader({
           inProgress ? "text-[#0c5290]" : "text-slate-500"
         }`}
       >
-        <JobStatusCircle
-          status={inProgress ? "in_progress" : band === DONE_BAND ? "done" : "needs_you"}
-          audience="admin"
-          className="h-3 w-3 shrink-0"
-        />
+        {circle ? (
+          <JobStatusCircle status={circle} audience="admin" className="h-3 w-3 shrink-0" />
+        ) : null}
         <span className="min-w-0 truncate text-kicker font-semibold uppercase ">
           {band}
         </span>
@@ -718,9 +729,10 @@ export function AdminSupportPage() {
   const [attentionByTicket, setAttentionByTicket] = useState<SupportAttentionMap>(
     {}
   );
-  const [waitingSectionOpen, setWaitingSectionOpen] = useState(true);
-  const [inProgressSectionOpen, setInProgressSectionOpen] = useState(true);
-  const [doneSectionOpen, setDoneSectionOpen] = useState(true);
+  /** List sections folded shut, by heading. */
+  const [foldedBands, setFoldedBands] = useState<string[]>([]);
+  const toggleBand = (band: string) =>
+    setFoldedBands((prev) => (prev.includes(band) ? prev.filter((b) => b !== band) : [...prev, band]));
   /** report_id → user ids @mentioned in any internal note */
   const [mentionsByTicket, setMentionsByTicket] = useState<
     Record<string, string[]>
@@ -1132,34 +1144,14 @@ export function AdminSupportPage() {
   // Already cut down to the coach when one is open.
   const listTickets = filteredRows;
 
-  const waitingTicketCount = useMemo(() => {
-    if (listStatus !== "open") return 0;
-    return listTickets.filter((row) => openListRank(row) === 2).length;
-  }, [listTickets, listStatus]);
-
-  const waitingPersonCount = useMemo(() => {
-    if (listStatus !== "open") return 0;
-    return personGroups.filter(
-      (group) => Math.min(...group.tickets.map(openListRank)) >= 2
-    ).length;
-  }, [personGroups, listStatus]);
-
-  const inProgressTicketCount = useMemo(() => {
-    if (listStatus !== "open") return 0;
-    return listTickets.filter((row) => openListRank(row) === 1).length;
-  }, [listTickets, listStatus]);
-
-  const doneTicketCount = useMemo(
-    () => listTickets.filter((row) => openListRank(row) === 3).length,
-    [listTickets]
+  const ticketBandCounts = useMemo(
+    () => countBands(listTickets.map((row) => inboxListBand(row, listStatus))),
+    [listTickets, listStatus]
   );
-
-  const inProgressPersonCount = useMemo(() => {
-    if (listStatus !== "open") return 0;
-    return personGroups.filter(
-      (group) => Math.min(...group.tickets.map(openListRank)) === 1
-    ).length;
-  }, [personGroups, listStatus]);
+  const personBandCounts = useMemo(
+    () => countBands(personGroups.map((group) => personListBand(group, listStatus))),
+    [personGroups, listStatus]
+  );
 
   const selected = useMemo(
     () => listTickets.find((r) => r.id === selectedId) ?? null,
@@ -2148,34 +2140,19 @@ export function AdminSupportPage() {
                           : null;
                       const showBandHeader = ageBand !== prevBand;
                       const isWaiting = ageBand === WAITING_ON_REPLY_BAND;
-                      const isInProgress = ageBand === IN_PROGRESS_BAND;
-                      const folded =
-                        (isWaiting && !waitingSectionOpen) ||
-                        (isInProgress && !inProgressSectionOpen);
+                      const folded = foldedBands.includes(ageBand);
                       if (folded && !showBandHeader) {
                         return null;
                       }
                       return (
                         <Fragment key={group.key}>
                           {showBandHeader ? (
-                            isWaiting || isInProgress ? (
-                              <StatusSectionHeader
-                                band={ageBand}
-                                count={isWaiting ? waitingPersonCount : inProgressPersonCount}
-                                open={isWaiting ? waitingSectionOpen : inProgressSectionOpen}
-                                onToggle={() =>
-                                  isWaiting
-                                    ? setWaitingSectionOpen((open) => !open)
-                                    : setInProgressSectionOpen((open) => !open)
-                                }
-                              />
-                            ) : (
-                              <li className="sticky top-0 z-[1] bg-slate-100 px-3.5 py-1.5">
-                                <p className="text-kicker font-semibold uppercase text-slate-500">
-                                  {ageBand}
-                                </p>
-                              </li>
-                            )
+                            <StatusSectionHeader
+                              band={ageBand}
+                              count={personBandCounts[ageBand] ?? 0}
+                              open={!folded}
+                              onToggle={() => toggleBand(ageBand)}
+                            />
                           ) : null}
                           {folded ? null : (
                           <li className={isWaiting ? "bg-slate-50 px-2 py-0.5" : "px-2 py-0.5"}>
@@ -2269,36 +2246,19 @@ export function AdminSupportPage() {
                             ? row.lastUnrepliedMemberAt || row.created_at
                             : row.lastActivityAt || row.created_at
                           : row.created_at;
-                      const isInProgress = ageBand === IN_PROGRESS_BAND;
-                      const folded =
-                        (isWaiting && !(isDone ? doneSectionOpen : waitingSectionOpen)) ||
-                        (isInProgress && !inProgressSectionOpen);
+                      const folded = foldedBands.includes(ageBand);
                       if (folded && !showBandHeader) {
                         return null;
                       }
                       return (
                         <Fragment key={row.id}>
                           {showBandHeader ? (
-                            isWaiting || isInProgress ? (
-                              <StatusSectionHeader
-                                band={ageBand}
-                                count={isDone ? doneTicketCount : isWaiting ? waitingTicketCount : inProgressTicketCount}
-                                open={!folded}
-                                onToggle={() =>
-                                  isDone
-                                    ? setDoneSectionOpen((open) => !open)
-                                    : isWaiting
-                                    ? setWaitingSectionOpen((open) => !open)
-                                    : setInProgressSectionOpen((open) => !open)
-                                }
-                              />
-                            ) : (
-                              <li className="sticky top-0 z-[1] bg-slate-100 px-3.5 py-1.5">
-                                <p className="text-kicker font-semibold uppercase text-slate-500">
-                                  {ageBand}
-                                </p>
-                              </li>
-                            )
+                            <StatusSectionHeader
+                              band={ageBand}
+                              count={ticketBandCounts[ageBand] ?? 0}
+                              open={!folded}
+                              onToggle={() => toggleBand(ageBand)}
+                            />
                           ) : null}
                           {folded ? null : (
                           <li

@@ -18,7 +18,6 @@ export type BrandFileName =
   | "methodology.md"
   | "icp.md"
   | "business-profile.md"
-  | "brand-voice.md"
   | "offer-stack.md"
   | "writing-rules.md"
   | "avatar-profile.md"

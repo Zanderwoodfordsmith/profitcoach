@@ -24,7 +24,6 @@ Each skill loads only the brand files it needs.
 | `methodology.md` | BOSS / Profit System canon |
 | `icp.md` | Who BOSS serves (compact) |
 | `business-profile.md` | What BCA / Profit Coach is and claims |
-| `brand-voice.md` | How we write |
 | `offer-stack.md` | Offers, pricing, claims (do not invent prices) |
 | `writing-rules.md` | Shared writing rules for all copy |
 

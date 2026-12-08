@@ -38,6 +38,7 @@ import {
   storePlaybackSpeed,
   type PlaybackSpeed,
 } from "@/lib/academy/playbackSpeed";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 
 type Props = {
   src: string;
@@ -280,7 +281,7 @@ export function LessonAudioSurface({
     >
       <audio
         ref={audioRef}
-        src={src}
+        src={memberMediaUrl(src)}
         preload="metadata"
         className="hidden"
         onPlay={() => setPlaying(true)}

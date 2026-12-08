@@ -20,6 +20,7 @@ import {
 import { parseDurationMinutes } from "@/lib/academy/hubCatalog";
 import type { LessonVideoChapter } from "@/lib/academy/lessonVideoChapters";
 import { useReportChapterWatchProgress } from "@/components/academy/LessonProgressControls";
+import { memberMediaUrl } from "@/lib/academy/memberMedia";
 import { isDirectVideoFileUrl } from "@/lib/academy/videoUrl";
 
 const PRELOAD_BEFORE_END_SECONDS = 10;
@@ -138,7 +139,7 @@ export function LessonChapterPlayer({
     const el = preloadRef.current;
     if (!el) return;
     preloadedSrcRef.current = nextUrl;
-    el.src = nextUrl;
+    el.src = memberMediaUrl(nextUrl);
     el.load();
   }, []);
 

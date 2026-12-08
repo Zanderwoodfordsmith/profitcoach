@@ -5,7 +5,10 @@ import {
   loadBookingSettingsForCoach,
   upsertBookingSettings,
 } from "@/lib/booking/bookingService";
-import type { AvailabilityRuleRow } from "@/lib/booking/computeBookingSlots";
+import {
+  availabilityRulesError,
+  type AvailabilityRuleRow,
+} from "@/lib/booking/computeBookingSlots";
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
 import {
   isMeetingLocationMode,
@@ -83,20 +86,10 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid timezone." }, { status: 400 });
   }
 
-  if (body.rules) {
-    for (const rule of body.rules) {
-      if (
-        typeof rule.weekday !== "number" ||
-        rule.weekday < 0 ||
-        rule.weekday > 6 ||
-        !rule.start_time ||
-        !rule.end_time
-      ) {
-        return NextResponse.json(
-          { error: "Invalid availability rule." },
-          { status: 400 }
-        );
-      }
+  if (body.rules !== undefined) {
+    const rulesError = availabilityRulesError(body.rules);
+    if (rulesError) {
+      return NextResponse.json({ error: rulesError }, { status: 400 });
     }
   }
 
@@ -133,7 +126,16 @@ export async function PATCH(request: Request) {
   }
   if (body.rules !== undefined) patch.rules = body.rules;
 
-  const result = await upsertBookingSettings(coach.id, patch);
+  let result: Awaited<ReturnType<typeof upsertBookingSettings>>;
+  try {
+    result = await upsertBookingSettings(coach.id, patch);
+  } catch (e) {
+    console.error("Saving booking settings failed:", e);
+    return NextResponse.json(
+      { error: "Could not save. Please try again." },
+      { status: 500 }
+    );
+  }
 
   return NextResponse.json({
     slug: coach.slug,

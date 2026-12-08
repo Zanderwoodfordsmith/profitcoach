@@ -1,3 +1,4 @@
+import { getPublicAppBaseUrl } from "@/lib/appBaseUrl";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { outreachFirstName, outreachLastName } from "@/lib/unipile/outreachNames";
 
@@ -12,7 +13,7 @@ import { outreachFirstName, outreachLastName } from "@/lib/unipile/outreachNames
 export type LeadMatch = "link" | "contact" | "name";
 
 function appBase(): string {
-  return (process.env.APP_BASE_URL || "https://app.theprofitcoach.com").replace(/\/$/, "");
+  return getPublicAppBaseUrl();
 }
 
 /** The coach's booking page with this lead built in. */

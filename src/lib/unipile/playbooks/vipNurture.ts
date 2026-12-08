@@ -174,7 +174,7 @@ That's why I want to introduce you to one of my favourite tools, the Time Value 
 In a few minutes you'll see where your time is going.
 
 If you're interested:
-https://docs.google.com/spreadsheets/d/13lch5WGPGQZCcdfMztwgO0MahjYvy-SwsegorDF0M0I/edit?usp=sharing
+https://docs.google.com/spreadsheets/d/1ZiZtHwH6pa8nx_sfvJX7MHnCrTwHSn1c6Z1RtxXhR9U/edit?usp=sharing
 
 Best regards,
 {{coach_name}}`),

@@ -1,6 +1,7 @@
 /**
  * Session-only “last Get Clients tab” for the sidebar hub link.
- * Stores an allowlisted tab key — never a freeform path.
+ * Stores an allowlisted tab key — never a freeform path. Scripts also keeps
+ * which script was open ("script/review"), so coaches don't lose their place.
  */
 
 import { isClientRecordPath } from "@/lib/campaigns/hubView";
@@ -115,6 +116,11 @@ function defaultStorage(): StorageLike | null {
   }
 }
 
+/** "review" for /coach/scripts/review; null on the overview and everywhere else. */
+function scriptSlugForPathname(pathname: string): string | null {
+  return pathname.split("?")[0]?.match(/^\/(?:coach|admin)\/scripts\/([a-z0-9-]+)\/?$/)?.[1] ?? null;
+}
+
 function parseStoredKey(raw: string | null): GetClientsLastTabKey | null {
   if (!raw) return null;
   return LAST_TAB_KEY_SET.has(raw) ? (raw as GetClientsLastTabKey) : null;
@@ -130,7 +136,8 @@ export function rememberGetClientsLastTab(
   if (!prefix || !key) return key;
   if (!storage) return key;
   try {
-    storage.setItem(storageKey(prefix), key);
+    const script = key === "script" ? scriptSlugForPathname(pathname) : null;
+    storage.setItem(storageKey(prefix), script ? `script/${script}` : key);
   } catch {
     /* private mode / quota */
   }
@@ -148,6 +155,8 @@ export function readGetClientsLastTabHref(
   } catch {
     raw = null;
   }
+  const script = raw?.match(/^script\/([a-z0-9-]+)$/)?.[1];
+  if (script) return `${TAB_HREF.script(prefix)}/${script}`;
   const key = parseStoredKey(raw);
   if (!key) return getClientsHubHomeHref(prefix);
   return hrefForGetClientsLastTab(prefix, key);
