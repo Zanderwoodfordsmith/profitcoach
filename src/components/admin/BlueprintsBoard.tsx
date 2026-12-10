@@ -2,20 +2,22 @@
 
 import type { CampaignKind } from "@/lib/practiceKnowledge/boardData";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileCheck2, GripVertical, ListChecks, MessageSquare, Plus, Search, Send, Zap } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileCheck2, GripVertical, ListChecks, MessageSquare, Phone, Plus, Search, Send, StickyNote, Zap } from "lucide-react";
 
 import type { BoardCoach } from "@/app/api/admin/blueprints/route";
 import type { LaunchStepKey } from "@/lib/practiceKnowledge/boardData";
-import { COACH_HEALTH_NUMBER_COLUMNS, type CoachHealthNumberKey } from "@/components/admin/CoachHealthCells";
-import type { CoachHealthRow } from "@/lib/coachHealth";
+import { LaunchCallCell } from "@/components/admin/LaunchCallCell";
 import { jobHref } from "@/components/admin/launchJobsShared";
 import { PageIcon } from "@/components/practice/pageIcons";
 import { STAGE_LOOK, StageCircle } from "@/components/practice/StageCircle";
 import { BLUEPRINT_GROUPS, blueprintPage } from "@/lib/practiceKnowledge/blueprint";
 import { BOARD_COLUMNS, BOARD_TAGS, progressOf, type BoardColumnId, type BoardTag } from "@/lib/practiceKnowledge/blueprintBoard";
+import type { LaunchCallId } from "@/lib/activation/launchPlan";
 import type { ChainState, ToCheckItem } from "@/lib/launch/avaAuto";
+import type { LaunchCallMark } from "@/lib/launch/launchCallMarks";
 import { dayString, groupCoaches, LAUNCH_GROUPS, launchDue, launchFacts, launchGroup, launchWaits, type LaunchGroupId, type LaunchMove } from "@/lib/launch/launchGroup";
 import { launchPercent, launchPieces } from "@/lib/launch/launchProgress";
 import { formatSupportRelativeCompact } from "@/lib/support/tickets";
@@ -35,6 +37,7 @@ const SORT_KEY = "admin-blueprints-sort";
 const EMBEDDED_SORT_KEY = "admin-coaches-launch-sort";
 const EMBEDDED_PAGE_SIZE_KEY = "admin-coaches-launch-page-size";
 const FOLDED_KEY = "admin-coaches-launch-folded";
+const OVERVIEW_FOLDED_KEY = "admin-coaches-launch-overview-folded";
 
 export type LaunchSort = "order" | "check" | "newest" | "oldest" | "needs" | "least" | "name";
 type Sort = LaunchSort;
@@ -62,14 +65,15 @@ function percentOf(coach: BoardCoach): number {
 }
 
 /** A slim bar and the percentage. On hover, for a launch: each piece and where it is (7 Dec). */
-function ProgressCell({ coach }: { coach: BoardCoach }) {
+/** `compact`: a narrow column (coaches across, 9 Dec), so a shorter bar. */
+function ProgressCell({ coach, compact = false }: { coach: BoardCoach; compact?: boolean }) {
   const percent = percentOf(coach);
   const bar = (
-    <span className="flex h-8 items-center gap-2 px-1.5">
-      <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+    <span className={`flex h-8 items-center ${compact ? "gap-1 px-0.5" : "gap-2 px-1.5"}`}>
+      <span className={`h-1.5 ${compact ? "w-5" : "w-10"} overflow-hidden rounded-full bg-slate-200`} aria-hidden>
         <span className="block h-full rounded-full bg-[#1a8fd4]" style={{ width: `${percent}%` }} />
       </span>
-      <span className="text-sm tabular-nums text-slate-700">{percent}%</span>
+      <span className={`${compact ? "text-xs" : "text-sm"} tabular-nums text-slate-700`}>{percent}%</span>
     </span>
   );
   if (!coach.launching) return <span title="How much of their Blueprint is done">{bar}</span>;
@@ -292,7 +296,6 @@ export function BlueprintsBoard({
   sort: sortProp,
   addSlot = null,
   scoreSlot = null,
-  health,
 }: {
   embedded?: boolean;
   search?: string;
@@ -300,8 +303,6 @@ export function BlueprintsBoard({
   sort?: LaunchSort;
   addSlot?: HTMLElement | null;
   scoreSlot?: HTMLElement | null;
-  /** Campaign results per coach id, the same numbers as the All view (7 Dec). */
-  health?: Map<string, CoachHealthRow>;
 } = {}) {
   const { setImpersonatingCoachId } = useImpersonation();
   const [data, setData] = useState<BoardData | null>(storedBoard);
@@ -483,6 +484,37 @@ export function BlueprintsBoard({
     },
     []
   );
+
+  /** Mark one of a coach's three launch calls, and show it straight away (9 Dec). */
+  const saveCall = useCallback(async (coach_id: string, call: LaunchCallId, mark: LaunchCallMark | null) => {
+    const headers = await adminHeaders();
+    if (!headers) return false;
+    const res = await fetch("/api/admin/launch/calls", {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ coach_id, call, mark }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+      setError(body?.error ?? "Could not save that.");
+      return false;
+    }
+    setData((cur) =>
+      cur
+        ? {
+            ...cur,
+            coaches: cur.coaches.map((c) => {
+              if (c.coach_id !== coach_id) return c;
+              const calls = { ...c.calls };
+              if (mark) calls[call] = mark;
+              else delete calls[call];
+              return { ...c, calls };
+            }),
+          }
+        : cur
+    );
+    return true;
+  }, []);
 
   /** Drag and drop in Your order: number the coaches shown 1, 2, 3 in their new order and save them together. */
   const saveOrder = useCallback(async (orderedIds: string[]) => {
@@ -706,19 +738,52 @@ export function BlueprintsBoard({
         <Lanes coaches={coaches} pages={pages} showDone={showDone} onShowDone={() => setShowDone(true)} />
       ) : null}
       {data && view === "check" ? <ToCheck items={toCheck} chains={chains} coaches={data.coaches} pages={pages} /> : null}
-      {data && view === "coaches" ? (
+      {data && view === "coaches" && embedded ? (
+        <Suspense fallback={null}>
+          <LaunchLayout
+            across={
+              <LaunchAcross
+                coaches={paged.pageRows}
+                pages={pages}
+                onSaveNote={saveNote}
+                onSaveCall={saveCall}
+                checkByCoach={checkByCoach}
+                checkPagesByCoach={checkPagesByCoach}
+                moveCounts={moveCounts}
+                scrollRef={paged.scrollRef}
+              />
+            }
+            down={
+              <PageLanes
+                coaches={embedded ? paged.pageRows : coaches}
+                pages={pages}
+                onTick={(coach_id, step, on) => void saveLaunch({ coach_id, tick: { step, on } })}
+                onSaveNote={embedded ? saveNote : undefined}
+                onSaveCall={embedded ? saveCall : undefined}
+                onReorder={embedded && activeSort === "order" && !query ? reorderPage : undefined}
+                checkByCoach={embedded ? checkByCoach : undefined}
+                checkPagesByCoach={embedded ? checkPagesByCoach : undefined}
+                moveCounts={embedded ? moveCounts : undefined}
+                bare={embedded}
+                scrollRef={paged.scrollRef}
+              />
+            }
+          />
+        </Suspense>
+      ) : null}
+      {data && view === "coaches" && !embedded ? (
         <PageLanes
           coaches={embedded ? paged.pageRows : coaches}
           pages={pages}
           onTick={(coach_id, step, on) => void saveLaunch({ coach_id, tick: { step, on } })}
           onSaveNote={embedded ? saveNote : undefined}
+          onSaveCall={embedded ? saveCall : undefined}
           onReorder={embedded && activeSort === "order" && !query ? reorderPage : undefined}
           checkByCoach={embedded ? checkByCoach : undefined}
           checkPagesByCoach={embedded ? checkPagesByCoach : undefined}
           moveCounts={embedded ? moveCounts : undefined}
           bare={embedded}
           scrollRef={paged.scrollRef}
-          health={health}
         />
       ) : null}
       {data && embedded && coaches.length > 0 ? (
@@ -870,6 +935,12 @@ function ToCheck({
       </ul>
     </div>
   );
+}
+
+/** "22 Jan 2026": the whole day, for a hover. */
+function fullDay(iso: string): string {
+  const ms = Date.parse(`${iso.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(ms) ? iso.slice(0, 10) : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(ms);
 }
 
 /** "1 Oct": the day and short month they joined. */
@@ -1217,32 +1288,34 @@ function LaunchCell({
  * order, instead of Blueprint pages. Pages keep their marks and links; the
  * rest come from the coach's campaigns, newsletters, posts and booking pages.
  */
-type OutputGroup = "coach" | "build" | "contacts" | "campaigns" | "content" | "results";
+type OutputGroup = "coach" | "call-kickoff" | "build" | "contacts" | "campaigns" | "call-launch" | "content" | "call-check-in";
 type OutputColumn = { group: OutputGroup } & (
   | { key: string; label: string; hint: string; kind: "page" | "lists"; page: string }
-  | { key: string; label: string; hint: string; kind: "linkedin" | "email" | "booking" | "whatsapp" | "newsletters" | "posts" | "connections" | "owners" | "notbuilt" | "voice" | "other" }
+  | { key: string; label: string; hint: string; kind: "linkedin" | "email" | "booking" | "whatsapp" | "newsletters" | "posts" | "connections" | "owners" | "notbuilt" | "voice" }
   | { key: string; label: string; hint: string; kind: "tagged"; tag: "vip" | "referral" }
-  | { key: string; label: string; hint: string; kind: "result"; result: CoachHealthNumberKey }
   | { key: string; label: string; hint: string; kind: "folded" }
+  | { key: string; label: string; hint: string; kind: "call"; call: LaunchCallId }
   | { key: string; label: string; hint: string; kind: "campaign"; campaign: CampaignKind; page?: string; appCant?: boolean }
 );
 
 /**
  * The column groups, left to right (3 Dec): what the coach sets up (grey band),
  * then what BCA builds, their Contacts, the campaigns, the content and the results
- * (7 Dec). Click a group's name to fold it to one narrow column.
+ * (7 Dec). Click a group's name to fold it to one narrow column. Results left on
+ * 9 Dec: they're on All coaches, and Launch is about getting coaches live.
  */
-const OUTPUT_GROUPS: { id: OutputGroup; label: string; hint: string }[] = [
+const OUTPUT_GROUPS: { id: OutputGroup; label: string; hint: string; call?: true }[] = [
+  // Each call sits where it happens in the launch, so a row reads left to right (9 Dec).
+  // The Kick-off comes first of all, before the coach sets up (9 Dec, Zander).
+  { id: "call-kickoff", label: "Call", hint: "Kick-off call, the first thing after they join", call: true },
   { id: "coach", label: "Coach sets up", hint: "The coach's part: connections and answers only they can give" },
   { id: "build", label: "BCA builds", hint: "Ava drafts these, BCA checks and releases" },
   { id: "contacts", label: "Contacts", hint: "Who they can message: their lists, connections and the people they've tagged" },
   { id: "campaigns", label: "Campaigns", hint: "The three campaigns every launch has" },
+  { id: "call-launch", label: "Call", hint: "Launch call, once the campaign is ready: 14 days after the Kick-off", call: true },
   { id: "content", label: "Content", hint: "Newsletters and posts" },
-  { id: "results", label: "Results", hint: "What their campaigns have brought in: the same numbers as the All view" },
+  { id: "call-check-in", label: "Call", hint: "Check-in call, 30 days after the Launch call", call: true },
 ];
-
-/** The All view's numbers that show on Launch, in order. */
-const RESULT_KEYS: CoachHealthNumberKey[] = ["invites", "acceptRate", "replies", "interested", "calls", "firstCall", "firstClient"];
 
 const OUTPUT_COLUMNS: OutputColumn[] = [
   { group: "coach", key: "li", label: "LinkedIn", hint: "Coach: LinkedIn connected, with Sales Navigator (tick), without it (half), or not connected (cross)", kind: "linkedin" },
@@ -1250,23 +1323,20 @@ const OUTPUT_COLUMNS: OutputColumn[] = [
   { group: "coach", key: "email", label: "Email", hint: "Coach: Google or Outlook connected in Settings → Integrations. One connection brings in both their email and their calendar", kind: "email" },
   { group: "coach", key: "booking", label: "Booking", hint: "Coach: at least one booking page switched on", kind: "booking" },
   { group: "coach", key: "whatsapp", label: "WhatsApp", hint: "Coach: WhatsApp connected in Settings → Integrations", kind: "whatsapp" },
+  { group: "call-kickoff", key: "call-kickoff", label: "Kick-off", hint: "Kick-off call: market, ideal client and first newsletter. Pam's ideal client sessions count. Click to mark it", kind: "call", call: "kickoff" },
   { group: "build", key: "market", label: "Ideal client", hint: "Build: ideal client and market", kind: "page", page: "market" },
-  { group: "build", key: "voice", label: "Voice", hint: "Build: the voice guide (how they sound), filed under About You. Lightning: Ava's draft to check. Tick: released", kind: "voice" },
   { group: "build", key: "profile", label: "Profile", hint: "Build: LinkedIn profile", kind: "page", page: "linkedin" },
-  { group: "build", key: "other", label: "Other", hint: "Ava's work waiting on a page with no column here (Offer, Content and the rest). Click to open it", kind: "other" },
   { group: "contacts", key: "conns", label: "Connections", hint: "Build: how many of their own LinkedIn connections are in Contacts (brought in once, at launch). Click to open their Contacts", kind: "connections" },
-  { group: "contacts", key: "owners", label: "Connected owners", hint: "Build: their connections with an owner title (the Connected owners list), Good fit in green, OK in amber, Bad in red, not checked yet in grey. Click to open their Contacts", kind: "owners" },
+  { group: "contacts", key: "owners", label: "Owners", hint: "Build: their connections with an owner title (the Connected owners list), Good fit in green, OK in amber, Bad in red, not checked yet in grey. Click to open their Contacts", kind: "owners" },
   { group: "contacts", key: "lists", label: "Prospects", hint: "Build: people on their ideal client lists (imports, not their connections), Good fit in green and OK in amber, each person once. Hover for Bad fits and each list, click to open their Contacts", kind: "lists", page: "lists" },
   { group: "contacts", key: "vip-tags", label: "VIP", hint: "Coach: people they've tagged VIP", kind: "tagged", tag: "vip" },
   { group: "campaigns", key: "connect", label: "Connect", hint: "Campaign: Connect, to people they aren't connected to", kind: "campaign", campaign: "connect", page: "campaigns" },
   { group: "campaigns", key: "vip", label: "VIP", hint: "Campaign: VIP, personal messages to connected owners who fit", kind: "campaign", campaign: "vip", appCant: true },
   { group: "campaigns", key: "interested", label: "Interested", hint: "Campaign: Interested, follow-up after a yes, a BOSS Score or a no-show", kind: "campaign", campaign: "interested", appCant: true },
+  { group: "call-launch", key: "call-launch", label: "Launch", hint: "Launch call: they switch Connect on. Due 14 days after the Kick-off. Click to mark it", kind: "call", call: "launch" },
   { group: "content", key: "news", label: "Newsletters", hint: "Content: newsletters published, out of 6", kind: "newsletters" },
   { group: "content", key: "posts", label: "Posts", hint: "Content: LinkedIn posts in the last 30 days", kind: "posts" },
-  ...RESULT_KEYS.map((key): OutputColumn => {
-    const col = COACH_HEALTH_NUMBER_COLUMNS.find((c) => c.key === key)!;
-    return { group: "results", key: `result-${key}`, label: col.label, hint: col.title, kind: "result", result: key };
-  }),
+  { group: "call-check-in", key: "call-check-in", label: "Check-in", hint: "Check-in call: results and one change. Due 30 days after the Launch call. Click to mark it", kind: "call", call: "check-in" },
 ];
 
 /** The columns to show: a folded group is one empty, narrow column under its name. */
@@ -1682,7 +1752,8 @@ const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString
 const daysFromNow = (days: number) => dayString(new Date(Date.now() + days * 86_400_000));
 
 /** The coach's place in Zander's order, whose move it is, what the app can see (`facts`) and BCA's next step. Click to change any but the facts (28 Nov, 7 Dec). */
-function NextStepCell({ coach, facts, onSave }: { coach: BoardCoach; facts: string[]; onSave: (coachId: string, update: NoteUpdate) => Promise<boolean> }) {
+/** `full`: the whole note, not cut to a few lines (in the pop-up when coaches go across, 9 Dec). */
+function NextStepCell({ coach, facts, onSave, full = false }: { coach: BoardCoach; facts: string[]; onSave: (coachId: string, update: NoteUpdate) => Promise<boolean>; full?: boolean }) {
   const today = dayString(new Date());
   // What the picker shows: sending coaches with nothing set are Sending, everyone else BCA to do.
   const current: LaunchMove | "sending" = coach.launch_move ?? (coach.connect_live ? "sending" : "ours");
@@ -1800,7 +1871,7 @@ function NextStepCell({ coach, facts, onSave }: { coach: BoardCoach; facts: stri
             {fact}
           </span>
         ))}
-        <span className={`${facts.length ? "line-clamp-2" : "line-clamp-3"} text-sm leading-snug ${coach.launch_note ? "text-slate-700" : "text-slate-400"}`}>
+        <span className={`${full ? "whitespace-pre-line" : facts.length ? "line-clamp-2" : "line-clamp-3"} text-sm leading-snug ${coach.launch_note ? "text-slate-700" : "text-slate-400"}`}>
           {coach.launch_note ?? "Add the next step"}
         </span>
       </span>
@@ -1808,24 +1879,479 @@ function NextStepCell({ coach, facts, onSave }: { coach: BoardCoach; facts: stri
   );
 }
 
+type Lane = ReturnType<typeof laneRows>[number];
+
+/** One coach's cell for one output on the Launch view, either way round (9 Dec). */
+function OutputCell({
+  c,
+  lane,
+  cell,
+  checkPagesByCoach,
+  onSaveCall,
+}: {
+  c: OutputColumn;
+  lane: Lane;
+  cell: string;
+  checkPagesByCoach?: Map<string, Set<string>>;
+  onSaveCall?: (coachId: string, call: LaunchCallId, mark: LaunchCallMark | null) => Promise<boolean>;
+}) {
+  const o = lane.coach.outputs;
+  if (c.kind === "folded") return <span key={c.key} className={cell} />;
+  if (c.kind === "call") {
+    if (!onSaveCall) return <span key={c.key} className={cell} />;
+    return <LaunchCallCell key={c.key} coach={lane.coach} call={c.call} className={cell} onSave={onSaveCall} />;
+  }
+  if (c.kind === "voice") {
+    const v = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has("voice")) || lane.coach.voice === "check" ? "check" : lane.coach.voice;
+    if (v === "check") {
+      return (
+        <Link key={c.key} href={cardHref(lane.coach, "about")} title="Voice guide: Ava's draft to check. Click to check it" aria-label="Voice guide: Ava's draft to check" className={`${cell} hover:bg-slate-200/70`}>
+          <AvaBolt />
+        </Link>
+      );
+    }
+    return (
+      <span key={c.key} className={cell}>
+        {v === "released" ? <ConnectedMark connected what="Voice guide released" /> : <WaitingMark label="Voice guide not written yet" />}
+      </span>
+    );
+  }
+  if (c.kind === "lists") {
+    const card = lane.cards.find((x) => x.page.slug === c.page);
+    const waiting = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has(c.page)) || Boolean(card && forCheck(card));
+    return <ListsCell key={c.key} coach={lane.coach} waiting={waiting} href={waiting ? cardHref(lane.coach, c.page) : asCoach(lane.coach, "/coach/contacts")} className={cell} />;
+  }
+  if (c.kind === "page" || (c.kind === "campaign" && c.page)) {
+    const slug = c.kind === "page" ? c.page : c.page!;
+    const card = lane.cards.find((x) => x.page.slug === slug);
+    const waitingHere = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has(slug));
+    const href = cardHref(lane.coach, card?.check_on ?? slug);
+    if (c.kind === "campaign") {
+      return (
+        <span key={c.key} className={cell}>
+          <OutputCampaignCell coach={lane.coach} column={c} waitingHere={waitingHere || Boolean(card && forCheck(card))} href={href} />
+        </span>
+      );
+    }
+    if (!card) return <span key={c.key} className={cell} />;
+    const needsCheck = forCheck(card) || waitingHere;
+    const column = BOARD_COLUMNS.find((x) => x.id === card.column)!;
+    const label = needsCheck ? `${card.page.title}: waiting for your check. Click to check it` : `${card.page.title}: ${column.label}${card.changed ? `. ${card.changed}` : ""}`;
+    return (
+      <Link key={c.key} href={href} title={label} aria-label={label} className={`${cell} hover:bg-slate-200/70`}>
+        {needsCheck ? <AvaBolt /> : <StageCircle look={STAGE_LOOK[card.column]} />}
+        {card.changed ? <span className="ml-1 size-1.5 shrink-0 rounded-full bg-sky-600" aria-hidden /> : null}
+      </Link>
+    );
+  }
+  if (c.kind === "campaign") {
+    return (
+      <span key={c.key} className={cell}>
+        <OutputCampaignCell coach={lane.coach} column={c} waitingHere={false} href={null} />
+      </span>
+    );
+  }
+  if (c.kind === "linkedin") {
+    // One column for both (28 Nov): Sales Navigator only counts once LinkedIn is connected.
+    const li = lane.coach.linkedin_connected;
+    const sn = lane.coach.sales_navigator;
+    return (
+      <span key={c.key} className={cell}>
+        {!li ? (
+          <ConnectedMark connected={false} />
+        ) : sn === true ? (
+          <ConnectedMark connected what="LinkedIn connected, with Sales Navigator" />
+        ) : sn === false ? (
+          <HalfMark label="LinkedIn connected, but no Sales Navigator yet" />
+        ) : (
+          <WaitingMark label="LinkedIn connected. Sales Navigator not checked (only checked for coaches on the launch list)" />
+        )}
+      </span>
+    );
+  }
+  if (c.kind === "newsletters") {
+    const n = o?.newsletters_published ?? 0;
+    return (
+      <span key={c.key} className={cell} title={`${n} newsletter${n === 1 ? "" : "s"} published in the last 120 days (6 is the launch target)`}>
+        {n ? <span className="text-xs font-semibold tabular-nums text-slate-700">{Math.min(n, 6)}/6</span> : <StepMark done={false} />}
+      </span>
+    );
+  }
+  if (c.kind === "posts") {
+    const n = o?.posts_30d ?? 0;
+    return (
+      <span key={c.key} className={cell} title={`${n} LinkedIn post${n === 1 ? "" : "s"} in the last 30 days (from their imported history)`}>
+        {n ? <span className="text-xs font-semibold tabular-nums text-slate-700">{n}</span> : <StepMark done={false} />}
+      </span>
+    );
+  }
+  if (c.kind === "connections") return <ConnectionsCell key={c.key} coach={lane.coach} className={cell} />;
+  if (c.kind === "owners") return <OwnersCell key={c.key} coach={lane.coach} className={cell} />;
+  if (c.kind === "tagged") {
+    return (
+      <Link key={c.key} href={asCoach(lane.coach, "/coach/contacts")} aria-label={`Open their Contacts`} className={`${cell} hover:bg-slate-200/70`}>
+        <TaggedCount coach={lane.coach} tag={c.tag} />
+      </Link>
+    );
+  }
+  if (c.kind === "email") {
+    return (
+      <span key={c.key} className={cell}>
+        <ConnectedMark connected={Boolean(o?.calendar_connected)} what="Email and calendar connected (Google or Outlook)" />
+      </span>
+    );
+  }
+  if (c.kind === "booking") {
+    const pagesOn = o?.booking_pages ?? 0;
+    return (
+      <span key={c.key} className={cell}>
+        <ConnectedMark connected={pagesOn > 0} what={pagesOn ? `${pagesOn} booking page${pagesOn === 1 ? "" : "s"} switched on` : "Booking page switched on"} />
+      </span>
+    );
+  }
+  if (c.kind === "whatsapp") {
+    return (
+      <span key={c.key} className={cell}>
+        <ConnectedMark connected={Boolean(o?.whatsapp_connected)} what="WhatsApp connected" />
+      </span>
+    );
+  }
+  return (
+    <span key={c.key} className={cell}>
+      <NotBuiltMark label={c.hint} />
+    </span>
+  );
+}
+
+/**
+ * The Launch view turned round (9 Dec, Zander's V2): the steps down the left in
+ * the order we do them, a column per coach, so each coach reads as a to-do list
+ * from the top. The same cells as the other way round. Click a section to fold it.
+ */
+function LaunchAcross({
+  coaches,
+  pages,
+  onSaveNote,
+  onSaveCall,
+  checkByCoach,
+  checkPagesByCoach,
+  moveCounts,
+  scrollRef,
+}: {
+  coaches: BoardCoach[];
+  pages: Page[];
+  onSaveNote: (coachId: string, update: NoteUpdate) => Promise<boolean>;
+  onSaveCall: (coachId: string, call: LaunchCallId, mark: LaunchCallMark | null) => Promise<boolean>;
+  checkByCoach: Map<string, { count: number; page: string }>;
+  checkPagesByCoach: Map<string, Set<string>>;
+  moveCounts?: Map<LaunchGroupId, number>;
+  scrollRef?: React.Ref<HTMLDivElement>;
+}) {
+  const lanes = laneRows(coaches, pages);
+  const today = dayString(new Date());
+  const [folded, setFolded] = useState<Set<OutputGroup>>(storedFolded);
+  const toggleGroup = (id: OutputGroup) => {
+    const next = new Set(folded);
+    if (!next.delete(id)) next.add(id);
+    setFolded(next);
+    try {
+      window.localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+    } catch {
+      /* noop */
+    }
+  };
+  const [overviewShut, setOverviewShut] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(OVERVIEW_FOLDED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleOverview = () => {
+    setOverviewShut(!overviewShut);
+    try {
+      window.localStorage.setItem(OVERVIEW_FOLDED_KEY, overviewShut ? "0" : "1");
+    } catch {
+      /* noop */
+    }
+  };
+  const factsOf = (coach: BoardCoach) => {
+    const slugs = [...(checkPagesByCoach.get(coach.coach_id) ?? [])];
+    return launchFacts(coach, slugs.map((slug) => (slug === "voice" ? "Voice" : shortTitle(blueprintPage(slug)?.title ?? slug).replace("LI Profile", "Profile"))));
+  };
+  const moveOf = (lane: Lane) => launchGroup(lane.coach, today);
+  /** True for the first coach of each whose-move group: it gets the dividing line. */
+  const startsMove = (j: number) => j > 0 && moveOf(lanes[j - 1]) !== moveOf(lanes[j]);
+  const runs: { id: LaunchGroupId; span: number }[] = [];
+  for (const lane of lanes) {
+    const id = moveOf(lane);
+    if (runs.length && runs[runs.length - 1].id === id) runs[runs.length - 1].span += 1;
+    else runs.push({ id, span: 1 });
+  }
+  const style = { gridTemplateColumns: `9.5rem repeat(${lanes.length}, minmax(5rem, 1fr))` };
+  // The card runs edge to edge (9 Dec), so the step names start in line with the toolbar above.
+  const label = "sticky left-0 z-[1] flex items-center border-r border-slate-200 bg-white pl-4 pr-2 md:pl-6";
+  const cellOf = (j: number) => `flex min-h-10 items-center justify-center gap-1.5 px-1 ${startsMove(j) ? "border-l border-slate-200" : ""}`;
+  /** One step: no band behind it, a faint line under it, and the whole row lights up on hover so it reads across. */
+  const row = "group grid border-b border-slate-100 hover:bg-slate-50";
+  const rowLabel = `${label} pl-6 text-sm text-slate-800 group-hover:bg-slate-50 md:pl-8`;
+  /** A section's name as a tab on a clear row, as in ClickUp (9 Dec). */
+  const tab = "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold";
+  const gapCells = lanes.map((lane, j) => <span key={lane.coach.coach_id} className={startsMove(j) ? "border-l border-slate-200" : ""} />);
+  /** White space above each section and call, as ClickUp does it (9 Dec): spacing, not a background. */
+  const spacer = (
+    <div className="grid h-5.5" style={style} aria-hidden>
+      <span className={label} />
+      {gapCells}
+    </div>
+  );
+
+  if (!lanes.length) return <p className="px-3.5 py-3 text-sm text-slate-500">No coaches here.</p>;
+  return (
+    <div ref={scrollRef} className="scroll-bars min-h-0 flex-1 overflow-auto overscroll-contain">
+      <div style={{ minWidth: `${10.5 + lanes.length * 5}rem` }}>
+        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white">
+          {/* Whose move it is, over each set of coaches. */}
+          <div className="grid" style={style}>
+            <span className={label} />
+            {runs.map((run, ri) => {
+              const group = LAUNCH_GROUPS.find((g) => g.id === run.id)!;
+              return (
+                <span
+                  key={`${run.id}-${ri}`}
+                  title={group.hint}
+                  style={{ gridColumn: `span ${run.span}` }}
+                  className={`flex min-h-8 min-w-0 items-center gap-1.5 px-2 pt-1 text-xs font-semibold ${ri > 0 ? "border-l border-slate-200" : ""}`}
+                >
+                  <span className={`inline-flex min-h-6 min-w-0 items-center rounded-md px-1.5 py-0.5 leading-tight ${GROUP_LOOK[run.id].tag}`}>{group.label}</span>
+                  <span className="tabular-nums text-slate-500">{moveCounts?.get(run.id) ?? run.span}</span>
+                </span>
+              );
+            })}
+          </div>
+          <div className="grid" style={style}>
+            <span className={`${label} text-sm font-semibold text-slate-900`}>Step</span>
+            {lanes.map((lane, j) => (
+              <CoachHead key={lane.coach.coach_id} coach={lane.coach} facts={factsOf(lane.coach)} onSave={onSaveNote} className={startsMove(j) ? "border-l border-slate-200" : ""} />
+            ))}
+          </div>
+        </div>
+
+        {/* Joined, To check and Progress: one section that folds like the others (9 Dec). */}
+        <div className="grid" style={style}>
+          <span className={`${label} pb-1.5 pt-2`}>
+            <button
+              type="button"
+              onClick={toggleOverview}
+              aria-expanded={!overviewShut}
+              title={`When they joined, what's waiting for BCA and how far along they are. Click to ${overviewShut ? "open" : "fold"}`}
+              className={`${tab} whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900`}
+            >
+              Overview
+              {overviewShut ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+            </button>
+          </span>
+          {gapCells}
+        </div>
+        {overviewShut ? null : (
+          <>
+            <div className={row} style={style}>
+              <span className={rowLabel}>Joined</span>
+              {lanes.map((lane, j) => (
+                <span key={lane.coach.coach_id} className={cellOf(j)} title={lane.coach.joined_at ? `Joined ${fullDay(lane.coach.joined_at)}` : "Join date not known"}>
+                  <span className="whitespace-nowrap text-xs tabular-nums text-slate-600">{joinedLabel(lane.coach.joined_at) || "·"}</span>
+                </span>
+              ))}
+            </div>
+            <div className={row} style={style}>
+              <span className={rowLabel} title="What Ava has waiting for BCA to check or release. Opens their Blueprint on the first one.">
+                To check
+              </span>
+              {lanes.map((lane, j) => {
+                const waiting = checkByCoach.get(lane.coach.coach_id);
+                return (
+                  <span key={lane.coach.coach_id} className={cellOf(j)}>
+                    {waiting ? (
+                      <Link href={cardHref(lane.coach, waiting.page)} className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-200" title="Open their Blueprint on the first thing waiting">
+                        {waiting.count}
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-slate-300">·</span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <div className={row} style={style}>
+              <span className={rowLabel}>Progress</span>
+              {lanes.map((lane, j) => (
+                <span key={lane.coach.coach_id} className={cellOf(j)}>
+                  <ProgressCell coach={lane.coach} compact />
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+
+        {OUTPUT_GROUPS.map((g) => {
+          const rows = OUTPUT_COLUMNS.filter((c) => c.group === g.id);
+          // A call is one row: a milestone across every coach, its name a navy tab.
+          if (g.call) {
+            const c = rows[0];
+            return (
+              <Fragment key={g.id}>
+                {spacer}
+                <div className={row} style={style}>
+                  <span className={`${label} min-h-12 group-hover:bg-slate-50`}>
+                    {/* Opens how to run it (9 Dec): the call at the top, then its SOP, on Journey. */}
+                    <Link
+                      href={`/admin/coaches/journey?view=sops&step=${c.kind === "call" ? c.call : ""}`}
+                      title={`${c.hint.replace(/ Click to mark it$/, "")} Click for how to run it`}
+                      className={`${tab} bg-sky-50 text-[#0c5290] hover:bg-sky-100`}
+                    >
+                      <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {c.label} call
+                    </Link>
+                  </span>
+                  {lanes.map((lane, j) => (
+                    <OutputCell key={lane.coach.coach_id} c={c} lane={lane} cell={cellOf(j)} checkPagesByCoach={checkPagesByCoach} onSaveCall={onSaveCall} />
+                  ))}
+                </div>
+              </Fragment>
+            );
+          }
+          const shut = folded.has(g.id);
+          return (
+            <Fragment key={g.id}>
+              {spacer}
+              <div className="grid" style={style}>
+                <span className={`${label} pb-1.5`}>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(g.id)}
+                    aria-expanded={!shut}
+                    title={`${g.hint}. Click to ${shut ? "open" : "fold"}`}
+                    className={`${tab} whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900`}
+                  >
+                    {g.label}
+                    {shut ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                  </button>
+                </span>
+                {gapCells}
+              </div>
+              {shut
+                ? null
+                : rows.map((c) => (
+                    <div key={c.key} className={row} style={style}>
+                      <span className={rowLabel} title={c.hint}>
+                        {c.label}
+                      </span>
+                      {lanes.map((lane, j) => (
+                        <OutputCell key={lane.coach.coach_id} c={c} lane={lane} cell={cellOf(j)} checkPagesByCoach={checkPagesByCoach} onSaveCall={onSaveCall} />
+                      ))}
+                    </div>
+                  ))}
+            </Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** A coach at the top of their column: face, first name over surname, and their next step behind the note icon. */
+function CoachHead({ coach, facts, onSave, className }: { coach: BoardCoach; facts: string[]; onSave: (coachId: string, update: NoteUpdate) => Promise<boolean>; className: string }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const note = [coach.launch_order ? `${coach.launch_order} in your order` : "", ...facts, coach.launch_note ?? "No next step yet"].filter(Boolean).join("\n");
+  const open = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const width = 300;
+    setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)) });
+  };
+  // First name on one line, the rest on the next (9 Dec), so the heads line up. One line
+  // each: a double-barrelled surname shows its last part (O'Rourke-Walker reads Walker),
+  // anything still too long is cut short, and the full name is on hover.
+  const [first, ...rest] = coach.name.trim().split(/\s+/);
+  const surname = rest.join(" ");
+  const shortSurname = surname.includes("-") ? surname.slice(surname.lastIndexOf("-") + 1) : surname;
+  const lines = (
+    <>
+      <span className="block truncate">{first}</span>
+      {shortSurname ? <span className="block truncate">{shortSurname}</span> : null}
+    </>
+  );
+  const nameClass = "block w-full min-w-0 text-xs font-semibold leading-tight text-slate-900";
+  const name = coach.slug ? (
+    <Link href={`/admin/coaches/${encodeURIComponent(coach.slug)}`} className={`${nameClass} hover:underline`} title={coach.name}>
+      {lines}
+    </Link>
+  ) : (
+    <span className={nameClass} title={coach.name}>
+      {lines}
+    </span>
+  );
+  return (
+    <div className={`flex min-w-0 flex-col items-center gap-1 px-1 pb-2 pt-1 text-center ${className}`}>
+      <Face coach={coach} size={28} />
+      {name}
+      <button
+        type="button"
+        onClick={(e) => open(e.currentTarget)}
+        title={note}
+        aria-label={`Next step for ${coach.name}`}
+        className={`mt-auto rounded p-0.5 hover:bg-slate-100 ${coach.launch_note ? "text-sky-700" : "text-slate-300"}`}
+      >
+        <StickyNote className="h-3.5 w-3.5" aria-hidden />
+      </button>
+      {pos && typeof document !== "undefined"
+        ? createPortal(
+            <>
+              <div className="fixed inset-0 z-[79]" onClick={() => setPos(null)} aria-hidden />
+              <div
+                role="dialog"
+                aria-label={`Next step for ${coach.name}`}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setPos(null);
+                }}
+                className="fixed z-[80] w-[300px] rounded-lg border border-slate-200 bg-white p-2 text-left shadow-[0_12px_32px_-12px_rgba(5,30,54,0.35)]"
+                style={{ top: pos.top, left: pos.left }}
+              >
+                <p className="px-1.5 pt-1 text-sm font-semibold text-slate-900">{coach.name}</p>
+                <NextStepCell coach={coach} facts={facts} onSave={onSave} full />
+              </div>
+            </>,
+            document.body
+          )
+        : null}
+    </div>
+  );
+}
+
+/** Which way round the Launch view is, from ?layout= (9 Dec, until Zander picks). */
+function LaunchLayout({ across, down }: { across: React.ReactNode; down: React.ReactNode }) {
+  return useSearchParams().get("layout") === "down" ? down : across;
+}
+
 function PageLanes({
   coaches,
   pages,
   onTick,
   onSaveNote,
+  onSaveCall,
   onReorder,
   checkByCoach,
   checkPagesByCoach,
   moveCounts,
   bare = false,
   scrollRef,
-  health,
 }: {
   coaches: BoardCoach[];
   pages: Page[];
   onTick: (coachId: string, step: LaunchStepKey, on: boolean) => void;
   /** The Launch view on All coaches: BCA's next step and order per coach (28 Nov). */
   onSaveNote?: (coachId: string, update: NoteUpdate) => Promise<boolean>;
+  /** The Launch view: mark a coach's Kick-off, Launch or Check-in call (9 Dec). */
+  onSaveCall?: (coachId: string, call: LaunchCallId, mark: LaunchCallMark | null) => Promise<boolean>;
   /** Drag rows to reorder (Launch view, sorted by Your order, 28 Nov). */
   onReorder?: (orderedIds: string[]) => void;
   /** The Launch view on All coaches: a To check column after Progress (21 Nov). */
@@ -1837,7 +2363,6 @@ function PageLanes({
   /** Inside a card already: no frame of its own. */
   bare?: boolean;
   scrollRef?: React.Ref<HTMLDivElement>;
-  health?: Map<string, CoachHealthRow>;
 }) {
   const lanes = laneRows(coaches, pages);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -1913,20 +2438,30 @@ function PageLanes({
               {/* The group names over the columns (3 Dec). */}
               <span aria-hidden className={`bg-white ${pinned}`} />
               <span aria-hidden style={{ gridColumn: `span ${fixedColumns - 1}` }} />
-              {OUTPUT_GROUPS.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => toggleGroup(g.id)}
-                  aria-expanded={!folded.has(g.id)}
-                  title={`${g.hint}. Click to ${folded.has(g.id) ? "open" : "fold"}`}
-                  style={{ gridColumn: `span ${columns.filter((c) => c.group === g.id).length}` }}
-                  className={`flex h-6 items-center justify-center gap-1 whitespace-nowrap border-l border-slate-200 px-1 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 ${g.id === "coach" ? "bg-slate-100" : ""}`}
-                >
-                  {g.label}
-                  {folded.has(g.id) ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-                </button>
-              ))}
+              {OUTPUT_GROUPS.map((g) =>
+                g.call ? (
+                  <span
+                    key={g.id}
+                    title={g.hint}
+                    className="flex h-6 items-center justify-center whitespace-nowrap border-l border-slate-200 px-1 text-xs font-medium text-slate-600"
+                  >
+                    {g.label}
+                  </span>
+                ) : (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => toggleGroup(g.id)}
+                    aria-expanded={!folded.has(g.id)}
+                    title={`${g.hint}. Click to ${folded.has(g.id) ? "open" : "fold"}`}
+                    style={{ gridColumn: `span ${columns.filter((c) => c.group === g.id).length}` }}
+                    className={`flex h-6 items-center justify-center gap-1 whitespace-nowrap border-l border-slate-200 px-1 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 ${g.id === "coach" ? "bg-slate-100" : ""}`}
+                  >
+                    {g.label}
+                    {folded.has(g.id) ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                  </button>
+                )
+              )}
             </>
           ) : null}
           {/* Coach then Joined, the same as the All coaches table (21 Nov). */}
@@ -2068,152 +2603,16 @@ function PageLanes({
                 </span>
               ) : null}
               {outputsMode ? (
-                columns.map((c, i) => {
-                  const cell = `flex min-h-11 items-center justify-center gap-1.5 px-1.5 ${startsGroup(i) ? "border-l border-slate-100" : ""} ${coachBand(c)}`;
-                  const o = lane.coach.outputs;
-                  if (c.kind === "folded") return <span key={c.key} className={cell} />;
-                  if (c.kind === "result") {
-                    const row = health?.get(lane.coach.coach_id);
-                    const fromCampaigns = c.result === "calls" && row?.campaign_calls_30d ? `. ${row.campaign_calls_30d} from campaigns` : "";
-                    const value = !row ? "–" : c.result === "calls" ? row.calls_30d : COACH_HEALTH_NUMBER_COLUMNS.find((x) => x.key === c.result)!.value(row);
-                    return (
-                      <span key={c.key} className={`${cell} whitespace-nowrap text-xs font-semibold tabular-nums text-slate-700`} title={`${c.hint}${fromCampaigns}`}>
-                        {value}
-                      </span>
-                    );
-                  }
-                  if (c.kind === "voice") {
-                    const v = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has("voice")) || lane.coach.voice === "check" ? "check" : lane.coach.voice;
-                    if (v === "check") {
-                      return (
-                        <Link key={c.key} href={cardHref(lane.coach, "about")} title="Voice guide: Ava's draft to check. Click to check it" aria-label="Voice guide: Ava's draft to check" className={`${cell} hover:bg-slate-200/70`}>
-                          <AvaBolt />
-                        </Link>
-                      );
-                    }
-                    return (
-                      <span key={c.key} className={cell}>
-                        {v === "released" ? <ConnectedMark connected what="Voice guide released" /> : <WaitingMark label="Voice guide not written yet" />}
-                      </span>
-                    );
-                  }
-                  if (c.kind === "other") {
-                    const shown = new Set(["about", "voice", "market", "linkedin", "lists", "campaigns"]);
-                    const elsewhere = [...(checkPagesByCoach?.get(lane.coach.coach_id) ?? [])].filter((slug) => !shown.has(slug));
-                    if (!elsewhere.length) return <span key={c.key} className={cell} />;
-                    const label = `Ava's work waiting on ${elsewhere.map((slug) => blueprintPage(slug)?.title ?? slug).join(", ")}. Click to open it`;
-                    return (
-                      <Link key={c.key} href={cardHref(lane.coach, elsewhere[0])} title={label} aria-label={label} className={`${cell} hover:bg-slate-200/70`}>
-                        <AvaBolt />
-                      </Link>
-                    );
-                  }
-                  if (c.kind === "lists") {
-                    const card = lane.cards.find((x) => x.page.slug === c.page);
-                    const waiting = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has(c.page)) || Boolean(card && forCheck(card));
-                    return <ListsCell key={c.key} coach={lane.coach} waiting={waiting} href={waiting ? cardHref(lane.coach, c.page) : asCoach(lane.coach, "/coach/contacts")} className={cell} />;
-                  }
-                  if (c.kind === "page" || (c.kind === "campaign" && c.page)) {
-                    const slug = c.kind === "page" ? c.page : c.page!;
-                    const card = lane.cards.find((x) => x.page.slug === slug);
-                    const waitingHere = Boolean(checkPagesByCoach?.get(lane.coach.coach_id)?.has(slug));
-                    const href = cardHref(lane.coach, card?.check_on ?? slug);
-                    if (c.kind === "campaign") {
-                      return (
-                        <span key={c.key} className={cell}>
-                          <OutputCampaignCell coach={lane.coach} column={c} waitingHere={waitingHere || Boolean(card && forCheck(card))} href={href} />
-                        </span>
-                      );
-                    }
-                    if (!card) return <span key={c.key} className={cell} />;
-                    const needsCheck = forCheck(card) || waitingHere;
-                    const column = BOARD_COLUMNS.find((x) => x.id === card.column)!;
-                    const label = needsCheck ? `${card.page.title}: waiting for your check. Click to check it` : `${card.page.title}: ${column.label}${card.changed ? `. ${card.changed}` : ""}`;
-                    return (
-                      <Link key={c.key} href={href} title={label} aria-label={label} className={`${cell} hover:bg-slate-200/70`}>
-                        {needsCheck ? <AvaBolt /> : <StageCircle look={STAGE_LOOK[card.column]} />}
-                        {card.changed ? <span className="ml-1 size-1.5 shrink-0 rounded-full bg-sky-600" aria-hidden /> : null}
-                      </Link>
-                    );
-                  }
-                  if (c.kind === "campaign") {
-                    return (
-                      <span key={c.key} className={cell}>
-                        <OutputCampaignCell coach={lane.coach} column={c} waitingHere={false} href={null} />
-                      </span>
-                    );
-                  }
-                  if (c.kind === "linkedin") {
-                    // One column for both (28 Nov): Sales Navigator only counts once LinkedIn is connected.
-                    const li = lane.coach.linkedin_connected;
-                    const sn = lane.coach.sales_navigator;
-                    return (
-                      <span key={c.key} className={cell}>
-                        {!li ? (
-                          <ConnectedMark connected={false} />
-                        ) : sn === true ? (
-                          <ConnectedMark connected what="LinkedIn connected, with Sales Navigator" />
-                        ) : sn === false ? (
-                          <HalfMark label="LinkedIn connected, but no Sales Navigator yet" />
-                        ) : (
-                          <WaitingMark label="LinkedIn connected. Sales Navigator not checked (only checked for coaches on the launch list)" />
-                        )}
-                      </span>
-                    );
-                  }
-                  if (c.kind === "newsletters") {
-                    const n = o?.newsletters_published ?? 0;
-                    return (
-                      <span key={c.key} className={cell} title={`${n} newsletter${n === 1 ? "" : "s"} published in the last 120 days (6 is the launch target)`}>
-                        {n ? <span className="text-xs font-semibold tabular-nums text-slate-700">{Math.min(n, 6)}/6</span> : <StepMark done={false} />}
-                      </span>
-                    );
-                  }
-                  if (c.kind === "posts") {
-                    const n = o?.posts_30d ?? 0;
-                    return (
-                      <span key={c.key} className={cell} title={`${n} LinkedIn post${n === 1 ? "" : "s"} in the last 30 days (from their imported history)`}>
-                        {n ? <span className="text-xs font-semibold tabular-nums text-slate-700">{n}</span> : <StepMark done={false} />}
-                      </span>
-                    );
-                  }
-                  if (c.kind === "connections") return <ConnectionsCell key={c.key} coach={lane.coach} className={cell} />;
-                  if (c.kind === "owners") return <OwnersCell key={c.key} coach={lane.coach} className={cell} />;
-                  if (c.kind === "tagged") {
-                    return (
-                      <Link key={c.key} href={asCoach(lane.coach, "/coach/contacts")} aria-label={`Open their Contacts`} className={`${cell} hover:bg-slate-200/70`}>
-                        <TaggedCount coach={lane.coach} tag={c.tag} />
-                      </Link>
-                    );
-                  }
-                  if (c.kind === "email") {
-                    return (
-                      <span key={c.key} className={cell}>
-                        <ConnectedMark connected={Boolean(o?.calendar_connected)} what="Email and calendar connected (Google or Outlook)" />
-                      </span>
-                    );
-                  }
-                  if (c.kind === "booking") {
-                    const pagesOn = o?.booking_pages ?? 0;
-                    return (
-                      <span key={c.key} className={cell}>
-                        <ConnectedMark connected={pagesOn > 0} what={pagesOn ? `${pagesOn} booking page${pagesOn === 1 ? "" : "s"} switched on` : "Booking page switched on"} />
-                      </span>
-                    );
-                  }
-                  if (c.kind === "whatsapp") {
-                    return (
-                      <span key={c.key} className={cell}>
-                        <ConnectedMark connected={Boolean(o?.whatsapp_connected)} what="WhatsApp connected" />
-                      </span>
-                    );
-                  }
-                  return (
-                    <span key={c.key} className={cell}>
-                      <NotBuiltMark label={c.hint} />
-                    </span>
-                  );
-                })
+                columns.map((c, i) => (
+                  <OutputCell
+                    key={c.key}
+                    c={c}
+                    lane={lane}
+                    cell={`flex min-h-11 items-center justify-center gap-1.5 px-1.5 ${startsGroup(i) ? "border-l border-slate-100" : ""} ${coachBand(c)}`}
+                    checkPagesByCoach={checkPagesByCoach}
+                    onSaveCall={onSaveCall}
+                  />
+                ))
               ) : (
                 <>
               <span className="flex min-h-11 items-center justify-center bg-slate-100 px-2">

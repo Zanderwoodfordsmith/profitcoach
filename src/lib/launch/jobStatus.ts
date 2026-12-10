@@ -24,7 +24,7 @@ export const JOB_STATUS_META: Record<JobStatus, { label: string; coachLabel?: st
   needs_you: { label: "Needs coach", coachLabel: "Needs you", chip: "bg-rose-50 text-rose-700", color: "text-rose-500" },
   bca_todo: { label: "BCA to do", chip: "bg-slate-100 text-slate-700", color: "text-slate-400" },
   in_progress: { label: "In progress", chip: "bg-sky-50 text-[#0c5290]", color: "text-[#1a8fd4]" },
-  review: { label: "Coach review", coachLabel: "Review", chip: "bg-amber-50 text-amber-800", color: "text-amber-500" },
+  review: { label: "Coach review", chip: "bg-amber-50 text-amber-800", color: "text-amber-500" },
   done: { label: "Done", chip: "bg-emerald-50 text-emerald-700", color: "text-emerald-500" },
   later: { label: "To do", chip: "bg-slate-100 text-slate-500", color: "text-slate-400" },
 };

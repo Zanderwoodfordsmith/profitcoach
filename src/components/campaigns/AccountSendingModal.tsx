@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { CircleHelp, X } from "lucide-react";
+import { CircleCheck, CircleHelp, X } from "lucide-react";
 import { DaysOffEditor } from "@/components/booking/DaysOffEditor";
 import { WeeklyHoursEditor } from "@/components/booking/WeeklyHoursEditor";
 import { CampaignLimitSlider } from "@/components/campaigns/CampaignLimitSlider";
@@ -23,7 +23,8 @@ const WEEKLY_MESSAGE_MIN = DAYS_PER_WEEK;
 const WEEKLY_MESSAGE_MAX = 350;
 const WEEKLY_REACT_MIN = DAYS_PER_WEEK;
 const WEEKLY_REACT_MAX = 350;
-const WARMUP_TOTAL_WEEKS = 4;
+/** Weeks the warm-up holds invites back (30%, 60%, 90%); full target after. */
+const WARMUP_WEEKS = 3;
 const ACCEPT_RATE_TARGET_PCT = Math.round(ACCEPT_RATE_WARN * 100);
 const ACCEPT_RATE_PAUSE_PCT = Math.round(ACCEPT_RATE_PAUSE_HINT * 100);
 
@@ -135,11 +136,9 @@ function SettingsInfoTip({
 }
 
 function warmupStatus(week: number, enabled: boolean, complete: boolean) {
-  if (!enabled) return "Off — full weekly invite target.";
-  if (complete || week >= WARMUP_TOTAL_WEEKS) {
-    return "Complete — full weekly invite target.";
-  }
-  return `Week ${Math.min(week, WARMUP_TOTAL_WEEKS)} of ${WARMUP_TOTAL_WEEKS}`;
+  if (complete) return "Done. You're sending your full weekly target.";
+  if (!enabled) return "Off. You're sending your full weekly target.";
+  return `Week ${Math.min(week, WARMUP_WEEKS)} of ${WARMUP_WEEKS}`;
 }
 
 export function AccountSendingModal({
@@ -237,7 +236,7 @@ export function AccountSendingModal({
               ...s.account,
               warmup_enabled: next,
             },
-            warmup_complete: (s.warmup_week ?? 1) >= WARMUP_TOTAL_WEEKS,
+            warmup_complete: (s.warmup_week ?? 1) > WARMUP_WEEKS,
           }
         : s
     );
@@ -256,7 +255,7 @@ export function AccountSendingModal({
   const warmupEnabled = account?.warmup_enabled !== false;
   const warmupWeek = snap?.warmup_week ?? 1;
   const warmupComplete =
-    warmupWeek >= WARMUP_TOTAL_WEEKS || Boolean(snap?.warmup_complete);
+    warmupWeek > WARMUP_WEEKS || Boolean(snap?.warmup_complete);
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
@@ -305,15 +304,22 @@ export function AccountSendingModal({
                     : "border-slate-200 bg-slate-50"
                 }`}
               >
-                <CampaignOnOffToggle
-                  on={warmupEnabled}
-                  ariaLabel={
-                    warmupEnabled
-                      ? "Turn safety warm-up off"
-                      : "Turn safety warm-up on"
-                  }
-                  onChange={() => setWarmupEnabled(!warmupEnabled)}
-                />
+                {warmupComplete ? (
+                  <CircleCheck
+                    className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600"
+                    aria-hidden
+                  />
+                ) : (
+                  <CampaignOnOffToggle
+                    on={warmupEnabled}
+                    ariaLabel={
+                      warmupEnabled
+                        ? "Turn safety warm-up off"
+                        : "Turn safety warm-up on"
+                    }
+                    onChange={() => setWarmupEnabled(!warmupEnabled)}
+                  />
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1">
                     <p
@@ -326,11 +332,14 @@ export function AccountSendingModal({
                       Safety warm-up
                     </p>
                     <SettingsInfoTip label="About safety warm-up">
-                      Gradually ramps connection requests over 4 weeks so a new
-                      or cold LinkedIn account is less likely to get restricted.
-                      Week 1 uses 30% of your weekly target, week 2 uses 60%,
-                      week 3 uses 90%, then full volume from week 4. Turn it off to send at
-                      your full weekly target right away.
+                      Starts a new or quiet LinkedIn account slowly, so it is
+                      less likely to get restricted. Week 1 sends 30% of your
+                      weekly connection requests, week 2 sends 60% and week 3
+                      sends 90%. From week 4 it sends your full target and the
+                      warm-up is done.
+                      {warmupComplete
+                        ? ""
+                        : " Turn it off to send your full target straight away."}
                     </SettingsInfoTip>
                   </div>
                   <p

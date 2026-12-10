@@ -3,6 +3,7 @@ import {
   fetchAllSupabasePages,
   selectContactsWithOptionalPhone,
 } from "@/lib/contactsSchemaSafeSelect";
+import { normalizeCoachingPlan } from "@/lib/clientCoaching/normalize";
 import { enrichProspectRows } from "@/lib/loadProspectTableRows";
 import type { ProspectRow } from "@/lib/prospectRow";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -30,6 +31,7 @@ type RosterContact = {
   client_source?: string | null;
   client_result?: string | null;
   client_fit?: number | null;
+  coaching_plan?: unknown;
 };
 
 export type RosterClientRow = ProspectRow & {
@@ -47,7 +49,21 @@ export type RosterClientRow = ProspectRow & {
   client_fit: number | null;
   last_session_at: string | null;
   next_session_at: string | null;
+  /** This quarter's 90-day actions; null until there's at least one. */
+  plan: { done: number; total: number; focus: string | null } | null;
 };
+
+function readPlan(raw: unknown): RosterClientRow["plan"] {
+  if (!raw) return null;
+  const plan = normalizeCoachingPlan(raw);
+  const actions = (plan.ninetyDayByQuarter[plan.currentQuarterKey] ?? []).filter((item) => item.title.trim());
+  if (!actions.length) return null;
+  return {
+    done: actions.filter((item) => item.status === "done").length,
+    total: actions.length,
+    focus: plan.quarters.find((quarter) => quarter.key === plan.currentQuarterKey)?.focus.trim() || null,
+  };
+}
 
 function readFee(value: number | string | null | undefined): number | null {
   if (value == null || value === "") return null;
@@ -103,12 +119,11 @@ async function loadSessionTimes(contactIds: string[]) {
 
 /**
  * Clients with their scores, details and session dates. `coachId` keeps it to
- * one coach's clients, `contactId` to one person; admins can leave both out.
+ * one coach's clients, `contactId` to one person.
  */
-export async function loadRosterClients(scope: {
-  coachId?: string;
-  contactId?: string;
-}): Promise<{ clients: RosterClientRow[]; error: unknown }> {
+export async function loadRosterClients(
+  scope: { coachId: string; contactId?: string } | { coachId?: string; contactId: string }
+): Promise<{ clients: RosterClientRow[]; error: unknown }> {
   const { data: contacts, error } =
     await selectContactsWithOptionalPhone<RosterContact>(
       async (columns) =>
@@ -137,6 +152,7 @@ export async function loadRosterClients(scope: {
         "client_source",
         "client_result",
         "client_fit",
+        "coaching_plan",
       ]
     );
   if (error) return { clients: [], error };
@@ -178,6 +194,7 @@ export async function loadRosterClients(scope: {
       client_fit: extra?.client_fit ?? null,
       last_session_at: sessions.last.get(row.id) ?? null,
       next_session_at: sessions.next.get(row.id) ?? null,
+      plan: readPlan(extra?.coaching_plan),
     };
   });
   return { clients, error: null };

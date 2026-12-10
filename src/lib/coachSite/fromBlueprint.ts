@@ -273,7 +273,6 @@ export function coachSiteFromBlueprint(input: CoachSiteInput): CoachSite {
   const lines = sectionBlocks(input.row, "offer:lines", approvedOnly);
   const onepager = sectionBlocks(input.row, "story:onepager", approvedOnly);
   const bioBlocks = sectionBlocks(input.row, "story:bio", approvedOnly);
-  const avatar = sectionBlocks(input.row, "market:avatar", approvedOnly);
 
   const three = readLines(lines);
   const testimonials = readTestimonials(input.row);
@@ -333,7 +332,8 @@ export function coachSiteFromBlueprint(input: CoachSiteInput): CoachSite {
     whoIHelp:
       offer?.whoFor ??
       paragraphUnder(onepager, "Who I help") ??
-      clean(first(avatar, "lede")?.text),
+      // The Ideal Client's "Who they are" box, not the walkthrough (job 360).
+      clean(listValue(payload?.client.characteristics)[0]),
     ownerWords,
     gap: readGap(direction),
     keyMessages: (() => {

@@ -193,8 +193,6 @@ export const messagingTools: AgentToolDef[] = [
           const row = (r ?? {}) as Record<string, unknown>;
           return { title: trimmed(row.title, 200), story: trimmed(row.story, 600) };
         }),
-        blueprint_avatar: section("market:avatar"),
-        blueprint_pain_points: section("market:pains"),
         blueprint_campaign_messaging: section("campaigns:messaging"),
         blueprint_messaging_campaign: section("campaigns:conversation"),
         blueprint_reactivation: section("campaigns:reactivation"),

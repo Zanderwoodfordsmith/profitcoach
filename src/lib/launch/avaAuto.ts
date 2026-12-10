@@ -29,7 +29,7 @@ import { BCA_SALES_NAV_PROFILE_ID, requireLiveLinkedInUnipileAccount } from "@/l
 import { avaWorkFor, fillableAnswer, missingFor, pageScope } from "./avaWork";
 import { CONNECT_KEY, placeConnect } from "./campaignWords";
 import { inputPrint, withOpenDrafts } from "./drafts";
-import { ENOUGH_PEOPLE, onlyRetired, PEOPLE_GOAL } from "./jobs";
+import { ENOUGH_PEOPLE, LISTS_FAILED, LISTS_IMPORTED, LISTS_IMPORTING, onlyRetired, PEOPLE_GOAL } from "./jobs";
 import { markListNewForCoach, noteCoachAboutProspects } from "./prospectsRelease";
 import { BIG_LIST, BIG_LIST_KEEPS, inBatches, judgeList, listBrief, listScore, MIN_CHECKED, proposeListFixes, QUALITY_SAMPLE, rankSearches, searchSample, withoutSmallestFirms } from "./listQuality";
 import { trackedRun } from "./runs";
@@ -151,7 +151,7 @@ How to write each box:
 - "What they say and think" and "Objections": the owner's own words, first person, as they would say them out loud. Turn notes written about the owner into what the owner would say.
 - "Less of" and "More of": plain words, from the owner's side.
 - "Why you": second person ("You have..."), the coach's real proof only.
-- "Who goes on your list": sectors as owners name their own business (words that work in a LinkedIn company search), where as a country or region, job titles only beyond owner, founder, CEO and MD.
+- "Who goes on your list": sectors as owners name their own business (words that work in a LinkedIn company search), where as "United Kingdom" (BCA always searches the whole UK, never the coach's own area, Zander 9 Dec; somewhere smaller only when the sources say BCA chose it on purpose), job titles only beyond owner, founder, CEO and MD.
 - "How big" is BCA's targeting call, not a claim, so always fill it, never put it in "missing". Where the sources name a size, use theirs. Otherwise use BCA's bands, in this shape: "Best: 11 to 50 staff, £2m to £20m turnover. Good: 51 to 200 staff. OK: 1 to 10 staff, or £1m to £2m". Shift the bands where the market clearly runs smaller or bigger (local gyms, big contractors) and say so in "thinking". Set "from" to "BCA's size bands" when you used them. "Leave out" is kinds of business only (franchises, big chains, competitors), never attitudes or how ready they are: those belong in the other boxes.
 - Never invent a fact, number, price, client or result. Where a box has "BCA's standard" and no source gives the coach's own answer (price, guarantee, how they deliver), draft it from BCA's standard in the coach's words and set "from" to "BCA's standard, for the coach to change". Otherwise, if no source answers a box, leave it out and put it in "missing" with a one-line question for the coach.
 - A guarantee never promises income or results the coach doesn't control.
@@ -239,13 +239,9 @@ export function listBoxReady(row: PracticeKnowledgeRow): boolean {
 export async function draftProspectSearches(coachId: string, userId: string | null, changes?: string): Promise<ActivityItem> {
   const row = await withOpenDrafts(coachId, await ensurePracticeKnowledge(coachId));
   if (!listBoxReady(row)) throw new Error("Fill in Who goes on your list first (Your Ideal Client).");
-  const [sources, inPool, previous, { data: profile }] = await Promise.all([
-    coachSources(coachId, row),
-    poolSize(coachId),
-    openOf(coachId, LIST_SCOPE, "searches"),
-    supabaseAdmin.from("profiles").select("location").eq("id", coachId).maybeSingle(),
-  ]);
-  const where = textValue(row.payload.market.list_where) || (profile?.location as string | null) || "United Kingdom";
+  const [sources, inPool, previous] = await Promise.all([coachSources(coachId, row), poolSize(coachId), openOf(coachId, LIST_SCOPE, "searches")]);
+  // The whole UK unless the box names somewhere on purpose; never the coach's own town (Zander, 9 Dec).
+  const where = textValue(row.payload.market.list_where) || "United Kingdom";
   const region = resolveSalesNavRegion(where)?.text ?? "United Kingdom";
   const accountId = await requireLiveLinkedInUnipileAccount(coachId).catch(() => null);
 
@@ -716,8 +712,8 @@ export async function sizeProspectSearches(id: string, userId: string | null): P
 
 /**
  * "Import it": the ticked lists go into the coach's Pool through their own
- * LinkedIn. One import runs at a time per coach (a new one replaces a running
- * one), so the first starts now and the rest wait for continueListImports.
+ * LinkedIn. One import runs at a time per coach, so the first starts now (or
+ * after one already running) and the rest wait for continueListImports.
  */
 export async function importSearches(
   id: string,
@@ -733,7 +729,7 @@ export async function importSearches(
   const toImport = searches.filter((s) => s.on);
   if (!toImport.length) throw new Error("Tick at least one list to import.");
   const first = toImport[0];
-  const started = await startSalesNavImport(item.coach_id, { salesNavUrl: first.url, name: first.label, saveListName: first.label }, { allowBca: true });
+  const started = await startSalesNavImport(item.coach_id, { salesNavUrl: first.url, name: first.label, saveListName: first.label, ifRunning: "queue" }, { allowBca: true });
   await markListNewForCoach(started.saveList.id as string);
   const edited = searches.some((s, i) => s.on !== (item.payload.searches ?? [])[i]?.on);
   await resolve(id, "saved", userId, {
@@ -772,7 +768,7 @@ export async function continueListImports(): Promise<number> {
       .in("status", ["pending", "running"]);
     if (count) continue;
     try {
-      const run = await startSalesNavImport(row.coach_id, { salesNavUrl: next.url, name: next.label, saveListName: next.label }, { allowBca: true });
+      const run = await startSalesNavImport(row.coach_id, { salesNavUrl: next.url, name: next.label, saveListName: next.label, ifRunning: "queue" }, { allowBca: true });
       await markListNewForCoach(run.saveList.id as string);
       await supabaseAdmin
         .from("launch_job_activity")
@@ -933,7 +929,7 @@ export async function releaseLinkedInDraft(id: string, userId: string | null): P
     createdBy: userId,
   });
   const text = whatNextMessage("linkedin", await coachFirstName(draft.coach_id));
-  if (text) await queueCoachMessage(draft.coach_id, draft.job_key, text).catch(() => null);
+  if (text) await queueCoachMessage(draft.coach_id, draft.job_key, text, userId).catch(() => null);
   return event;
 }
 
@@ -1097,6 +1093,15 @@ export type ChainState = {
   scope: string;
 };
 
+/** What became of the lists BCA imported (8 Dec): Paul Elson's said Imported with nobody in them. */
+async function importOutcome(lists: string[]): Promise<string> {
+  if (!lists.length) return LISTS_IMPORTED;
+  const { data } = await supabaseAdmin.from("sales_nav_import_runs").select("status, saved_to_list").in("save_list_id", lists);
+  if (!data?.length) return LISTS_IMPORTED;
+  if (data.some((r) => r.status === "pending" || r.status === "running")) return LISTS_IMPORTING;
+  return data.some((r) => r.saved_to_list) ? LISTS_IMPORTED : LISTS_FAILED;
+}
+
 /** The launch chain for one coach: what's released, what's to check, and what each later step waits on. */
 export async function chainState(coachId: string): Promise<ChainState[]> {
   const raw = await ensurePracticeKnowledge(coachId);
@@ -1112,8 +1117,11 @@ export async function chainState(coachId: string): Promise<ChainState[]> {
     poolSize(coachId),
   ]);
   const items = (data ?? []) as ChainItem[];
+  const importedLists = items.filter((i) => i.kind === "searches" && i.status === "saved").flatMap((i) => (i.payload.imported ?? []).map((l) => l.list));
+  const outcome = await importOutcome(importedLists);
   const waitingOn = (labels: string[]) => `Waiting on ${labels.join(", ")}`;
-  return LAUNCH_CHAIN.map((step): ChainState => {
+  // The voice guide isn't shown as a step (9 Dec, Zander): Ava still writes it for the tools.
+  return LAUNCH_CHAIN.filter((step) => step.id !== "voice").map((step): ChainState => {
     const base = { id: step.id, label: step.label, scope: step.scope };
     const open = items.find((i) => i.status === "open" && i.job_key === step.scope && i.kind === step.kind && !onlyRetired((i.payload.sections ?? []).map((s) => s.key)));
     if (open) return { ...base, state: "check", itemId: open.id, note: "Ava's draft is ready for you" };
@@ -1138,7 +1146,7 @@ export async function chainState(coachId: string): Promise<ChainState[]> {
       return needs.length ? { ...base, state: "waiting", note: waitingOn(needs) } : { ...base, state: "next", note: "Ava writes this next" };
     }
     // Lead lists.
-    if (finished) return { ...base, state: "released", note: "Imported" };
+    if (finished) return { ...base, state: "released", note: outcome };
     if (inPool >= LIST_TARGET.aim) return { ...base, state: "released", note: `${inPool.toLocaleString("en-GB")} new people already in their Pool` };
     if (!listBoxReady(row)) return { ...base, state: "waiting", note: waitingOn(["Who goes on your list"]) };
     return { ...base, state: "next", note: "Ava plans these next" };
@@ -1166,7 +1174,15 @@ export async function toCheckItems(): Promise<ToCheckItem[]> {
     .in("kind", ["draft", "answers", "searches", "message"])
     .order("created_at", { ascending: true })
     .limit(500);
-  const waiting = ((data ?? []) as Pick<ActivityItem, "id" | "coach_id" | "job_key" | "kind" | "created_at" | "payload">[]).filter((i) => !parkedJob(i.job_key) && !onlyRetired((i.payload.sections ?? []).map((s) => s.key)));
+  const waiting = ((data ?? []) as Pick<ActivityItem, "id" | "coach_id" | "job_key" | "kind" | "created_at" | "payload">[]).filter(
+    // A message that sends itself isn't waiting for BCA (9 Dec): it's in the page's chat, counting down.
+    (i) =>
+      !parkedJob(i.job_key) &&
+      !onlyRetired((i.payload.sections ?? []).map((s) => s.key)) &&
+      !(i.kind === "message" && i.payload.send_at) &&
+      // The voice guide isn't checked (9 Dec, Zander): About You is all the coach's.
+      !(i.kind === "draft" && i.job_key === pageScope("about"))
+  );
   return waiting.map((item) => ({
     id: item.id,
     coach_id: item.coach_id,

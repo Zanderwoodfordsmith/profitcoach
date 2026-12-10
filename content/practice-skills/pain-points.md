@@ -1,6 +1,6 @@
 # Pain points
 
-Pain points come from the avatar. They are the raw material for every message, post, newsletter and sales call.
+Pain points come from the Ideal Client answers. They are a read-through for BCA and the coach: every other writer reads those answers itself, so nothing here should add a new pain.
 
 ## For each pain, capture
 - The pain in one line, in the owner's words.
@@ -13,6 +13,6 @@ Pain points come from the avatar. They are the raw material for every message, p
 - What keeps them awake at 3am (three lines, first person).
 - Buying triggers: events that make them act now.
 - Objections they will raise and the honest answer.
-- Main desire hooks: two or three short phrases that finish "Are you looking to ...?" Use them in the connection message. Examples of the right shape: "win more profitable jobs", "take a proper holiday without the phone going", "stop being the bottleneck". Say what they gain, not what they cut ("grow your profit", not "cut costs"), in words from their trade. "Turn revenue growth into money in the bank" fails: it could be said to any business.
+- Main desire hooks: two or three short phrases that finish "Are you looking to ...?" Examples of the right shape: "win more profitable jobs", "take a proper holiday without the phone going", "stop being the bottleneck". Say what they gain, not what they cut ("grow your profit", not "cut costs"), in words from their trade. "Turn revenue growth into money in the bank" fails: it could be said to any business.
 
 Rank pains by how often owners in this market say them out loud. Put the top three first.

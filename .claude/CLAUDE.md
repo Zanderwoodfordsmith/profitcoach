@@ -33,6 +33,8 @@ storage, migrations in `supabase/migrations`), Stripe billing, Vercel hosting.
   sensible default instead of parallel variants. Admin-only tools never go
   inside coach views such as My Blueprint; put them in the admin section
   (Ava, Coaches, Tools and links).
+- **About You is only the coach's answers:** never put Ava drafts, release
+  bars, "to check" items or the voice guide on it.
 - **Copy:** follow `content/ai-knowledge/writing-rules.md` (binding for all
   copy). Everyday words a 12-year-old understands. Never name or credit Jack.
 - **Never delete profiles or auth users as cleanup.** Community tables cascade

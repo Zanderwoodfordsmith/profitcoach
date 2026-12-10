@@ -515,7 +515,7 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "prospects",
     question: "How do I import a Sales Navigator search?",
     answer:
-      "1. Open [Contacts](/coach/contacts), click Add people, then Sales Navigator.\n2. Click Base search. It opens Sales Navigator with our filters set.\n3. Change the area or anything else you want, then copy the web address.\n4. Back here, paste it under Custom URL. A saved search link works too.\n5. Pick an Import size and click Import to pool.\n\nSales Navigator needs to be connected in [Settings](/coach/settings?tab=integrations) first.",
+      "1. Open [Contacts](/coach/contacts), click Add people, then Sales Navigator.\n2. Click Base search. It opens Sales Navigator with our filters set.\n3. Change the area or anything else you want, then copy the web address.\n4. Back here, paste it under Custom URL. A saved search link works too.\n5. Pick an Import size and click Import to pool.\n\nOne import runs at a time. If another is still going, choose whether to start this one after it, or cancel it and start this one now. If you cancel it, we keep the people it has found so far.\n\nSales Navigator needs to be connected in [Settings](/coach/settings?tab=integrations) first.",
     aliases: ["sales navigator url", "import saved search", "custom url", "base search"],
     sources: ["ticket 19 Nov", "SUP-505", "SUP-563", "app"],
   },
@@ -670,7 +670,7 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "campaigns",
     question: "How many messages go out, and when?",
     answer:
-      "Click Settings at the top of [Campaigns](/coach/campaigns). You set weekly targets for connection requests, messages and post likes, plus the hours they send in. These cover every campaign on your LinkedIn account, and we spread them across your sending hours.\n\nWe suggest 100 connection requests a week. Once your LinkedIn Social Selling Index is 70 or more, you can go up to 200.\n\nSafety warm-up starts a new or quiet account slowly over four weeks, so LinkedIn is less likely to restrict it. Leave it on unless we tell you otherwise.",
+      "Click Settings at the top of [Campaigns](/coach/campaigns). You set weekly targets for connection requests, messages and post likes, plus the hours they send in. These cover every campaign on your LinkedIn account, and we spread them across your sending hours.\n\nWe suggest 100 connection requests a week. Once your LinkedIn Social Selling Index is 70 or more, you can go up to 200.\n\nSafety warm-up starts a new or quiet account slowly over its first three weeks, so LinkedIn is less likely to restrict it. Leave it on unless we tell you otherwise. After three weeks it sends your full target and shows as Done, so there is nothing to switch off.",
     aliases: ["daily limit", "how many invites", "sending hours", "warm up", "ssi score", "linkedin limits"],
     sources: ["SUP-519", "app"],
   },

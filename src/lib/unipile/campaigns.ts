@@ -369,7 +369,7 @@ export async function getCampaign(
       supabaseAdmin
         .from("linkedin_campaign_leads")
         .select(
-          "id, contact_id, linkedin_url, linkedin_provider_id, first_name, last_name, company, title, status, interest_outcome, interest_note, interest_logged_at, replied_at, ab_assignments, current_step_position, next_action_at, last_error, created_at"
+          "id, contact_id, linkedin_url, linkedin_provider_id, first_name, last_name, company, title, status, interest_outcome, interest_note, interest_logged_at, replied_at, ab_assignments, current_step_position, next_action_at, last_error, created_at, open_profile_sent:metadata->open_profile_sent"
         )
         .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false })

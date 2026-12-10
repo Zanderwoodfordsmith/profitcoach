@@ -29,6 +29,7 @@ export type UnipileCalendarEvent = {
   start: UnipileCalendarEventTime;
   end: UnipileCalendarEventTime;
   transparency?: "opaque" | "transparent";
+  attendees?: { email?: string | null }[];
   conference?: {
     provider?: "google_meet" | "zoom" | "teams" | "unknown";
     conference_id?: string;

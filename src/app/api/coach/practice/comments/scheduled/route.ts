@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       body,
       media,
       emailNotify: rec.email === true,
+      whatsappNotify: rec.whatsapp === true,
       scheduledFor: when,
     });
     return NextResponse.json({ scheduled });

@@ -112,7 +112,7 @@ export function LaunchCampaignFrame({ coachId, campaignId, children }: { coachId
       ? "Ava’s words to check are in another campaign"
       : here
         ? campaign.hidden
-          ? `To check. ${first} can’t see it until Good`
+          ? `Ready for you to check. ${first} sees it once you press Good.`
           : "To check"
         : message
           ? `Agreed. ${first} hasn’t been told yet`
@@ -162,12 +162,14 @@ export function LaunchCampaignFrame({ coachId, campaignId, children }: { coachId
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-slate-600">
             {working ? <AvaHalo size={16} state="thinking" /> : null}
             <span role="status">{busy ?? state}</span>
-            {returned ? (
-              <button type="button" onClick={() => open({ coachId: returned.coach.coach_id, jobId: returned.job.id })} className="font-medium text-[#0c5290] hover:underline">
-                {returned.coach.name} is back from Ava
-              </button>
-            ) : null}
           </p>
+          {returned ? (
+            <p className="mt-0.5 text-[13px]">
+              <button type="button" onClick={() => open({ coachId: returned.coach.coach_id, jobId: returned.job.id })} className="font-medium text-[#0c5290] hover:underline">
+                Next: {returned.coach.name}’s is ready to check →
+              </button>
+            </p>
+          ) : null}
         </div>
         {error ?? job.error ? <p className="mb-3 text-sm text-rose-700">{error ?? job.error}</p> : null}
         {here && (talk.length || working) ? <LastComment talk={talk} asking={working ? job.note : null} changed={was.length} swaps={swaps} /> : null}
@@ -182,6 +184,7 @@ export function LaunchCampaignFrame({ coachId, campaignId, children }: { coachId
               onSend={(text) => act(`Sending to ${first}…`, { action: "send", id: message.id, text, campaignId })}
               onSkip={() => act("Moving it on…", { action: "dismiss", id: message.id })}
               onChange={() => requestAvaOpen()}
+              onHold={() => void act("Holding it while you change it…", { action: "pause_message", id: message.id })}
             />
           </div>
         ) : null}

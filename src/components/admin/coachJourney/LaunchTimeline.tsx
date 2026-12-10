@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from "react";
 import { Maximize2 } from "lucide-react";
 
 import { LaunchPlanPicture } from "@/components/launchPlan/LaunchPlanPicture";
+import { LaunchStagesPicture } from "@/components/launchPlan/LaunchStagesPicture";
 import { LaunchWeeksPicture } from "@/components/launchPlan/LaunchWeeksPicture";
 import { buttonClass } from "@/components/ui/Button";
 import type { LaunchCallId } from "@/lib/activation/launchPlan";
@@ -27,12 +28,22 @@ export function CoachPicture({ hint, children }: { hint?: string; children: Reac
   );
 }
 
-/** The four dates and the same thing week by week, for the coach. Click a call to open its SOP. */
-export function LaunchTimeline({ onOpenCall }: { onOpenCall: (id: LaunchCallId) => void }) {
+/**
+ * The launch for the coach. New (9 Dec): one checklist in time order. Old: the
+ * four dates and the same thing week by week. Click a call to open its SOP.
+ */
+export function LaunchTimeline({ onOpenCall, version }: { onOpenCall: (id: LaunchCallId) => void; version: "new" | "old" }) {
   // In full screen the coach is looking: a click never opens BCA's notes.
   const open = (id: LaunchCallId) => {
     if (!document.fullscreenElement) onOpenCall(id);
   };
+  if (version === "new") {
+    return (
+      <CoachPicture hint="Click a call to see how to run it.">
+        <LaunchStagesPicture onPick={open} />
+      </CoachPicture>
+    );
+  }
   return (
     <div className="space-y-4">
       <CoachPicture hint="Click a call to see how to run it.">

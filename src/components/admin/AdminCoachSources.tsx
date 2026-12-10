@@ -37,7 +37,8 @@ export function AdminCoachSources({ coachSlug }: { coachSlug: string }) {
   const api = `/api/admin/coaches/${encodeURIComponent(coachSlug)}/sources`;
   const [sources, setSources] = useState<Source[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // ?source=<id> opens that one, so a link (such as a launch call's) can point at Pam's notes (9 Dec).
+  const [openId, setOpenId] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("source")));
   const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState<Mode>("file");
   const [title, setTitle] = useState("");

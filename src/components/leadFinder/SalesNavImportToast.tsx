@@ -28,7 +28,7 @@ type ToastState =
       name: string | null;
       progressCount: number;
       targetCount: number;
-      phase: "scraping" | "finalizing";
+      phase: "waiting" | "scraping" | "finalizing";
     }
   | {
       kind: "success";
@@ -49,14 +49,14 @@ type PollBody = {
   scrapedCount?: number;
   progressCount?: number;
   targetCount?: number | null;
-  phase?: "scraping" | "finalizing" | null;
+  phase?: "waiting" | "scraping" | "finalizing" | null;
   error?: string | null;
   run?: {
     name?: string | null;
     scrapedCount?: number;
     progressCount?: number;
     targetCount?: number | null;
-    phase?: "scraping" | "finalizing" | null;
+    phase?: "waiting" | "scraping" | "finalizing" | null;
   };
 };
 
@@ -94,7 +94,7 @@ export function SalesNavImportToast() {
         progressCount: number;
         targetCount: number;
         name: string | null;
-        phase: "scraping" | "finalizing";
+        phase: "waiting" | "scraping" | "finalizing";
       }
     >
   >({});
@@ -191,7 +191,9 @@ export function SalesNavImportToast() {
               targetCount,
               name,
               phase:
-                body.phase === "finalizing" ||
+                body.status === "pending" && body.phase === "waiting"
+                  ? "waiting"
+                  : body.phase === "finalizing" ||
                 body.run?.phase === "finalizing" ||
                 progressCount >= targetCount
                   ? "finalizing"
@@ -296,6 +298,8 @@ export function SalesNavImportToast() {
           : toastJob?.kind === "google_maps"
             ? "Google Maps import failed"
             : "Sales Nav import failed"
+        : toast.phase === "waiting"
+          ? "Starts after the one before it"
         : toast.phase === "finalizing"
           ? "Finishing up"
           : toastJob?.kind === "google_search"
@@ -323,13 +327,15 @@ export function SalesNavImportToast() {
       : toast.kind === "progress"
         ? [
             toast.name ? `“${toast.name}”` : null,
-            toast.phase === "finalizing"
+            toast.phase === "waiting"
+              ? null
+              : toast.phase === "finalizing"
               ? `${progressShown.toLocaleString()} scraped · saving`
               : toastJob?.kind === "google_maps" ||
                   toastJob?.kind === "google_search"
                 ? `${progressShown.toLocaleString()} / ${toast.targetCount.toLocaleString()} businesses`
                 : `${progressShown.toLocaleString()} / ${toast.targetCount.toLocaleString()}`,
-            toast.phase === "finalizing" ? null : approx,
+            toast.phase === "scraping" ? approx : null,
           ]
             .filter(Boolean)
             .join(" · ")

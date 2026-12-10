@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CoachesHubTabs } from "@/components/admin/CoachesHubTabs";
 import { BlueprintsBoard, LAUNCH_SORTS, type LaunchSort } from "@/components/admin/BlueprintsBoard";
 import { LaunchJobsBoard } from "@/components/admin/LaunchJobsBoard";
+import { LaunchLayoutSwitch } from "@/components/admin/LaunchLayoutSwitch";
 import { LinkedInMark } from "@/components/icons/LinkedInMark";
 import { CoachesSaveViewButton } from "@/components/admin/CoachesSaveViewButton";
 import { CoachesTableViewBar } from "@/components/admin/CoachesTableViewBar";
@@ -2500,7 +2501,18 @@ export default function AdminPage() {
               void coachTableViews.switchView(viewId);
             }}
             builtInViews={[
-              { key: "launch", label: "Launch", active: launchView && !jobsView, onSelect: () => showLaunch(true) },
+              {
+                key: "launch",
+                label: "Launch",
+                active: launchView && !jobsView,
+                onSelect: () => showLaunch(true),
+                // Which way round, beside the view it turns (9 Dec): not a V1 | V2 trial, so not in the title bar.
+                after: launchView && !jobsView ? (
+                  <Suspense fallback={null}>
+                    <LaunchLayoutSwitch />
+                  </Suspense>
+                ) : null,
+              },
               { key: "jobs", label: "Launch Jobs", active: jobsView, onSelect: () => showLaunch(true, true) },
             ]}
             onAddView={(name, isPrivate) => {
@@ -2920,7 +2932,8 @@ export default function AdminPage() {
         </div>
       </div>
 
-      <section className={cardClass("plain", "flex min-h-0 flex-1 flex-col overflow-hidden md:rounded-b-none md:border-b-0")}>
+      {/* The Launch view runs edge to edge (9 Dec), so its wide grid has room to scroll. */}
+      <section className={cardClass("plain", `flex min-h-0 flex-1 flex-col overflow-hidden md:rounded-b-none md:border-b-0 ${launchView && !jobsView ? "md:-mx-6 md:rounded-none md:border-x-0" : ""}`)}>
         {jobsView ? (
           <LaunchJobsBoard />
         ) : launchView ? (
@@ -2931,7 +2944,6 @@ export default function AdminPage() {
             sort={launchSort}
             addSlot={launchAddSlot}
             scoreSlot={launchScoreSlot}
-            health={coachHealth}
           />
         ) : (
         <>

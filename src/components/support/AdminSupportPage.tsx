@@ -138,6 +138,8 @@ type AdminTicketRow = {
   whatsapp_admin_id?: string | null;
   /** The first message was a broadcast to lots of coaches. */
   opening_broadcast?: boolean;
+  /** Ava marked it Done because the coach only said thanks (job 364). */
+  ava_closed_at?: string | null;
   /** A task is due, or the coach has gone quiet: the chat goes to the top. */
   followUp?: SupportFollowUp | null;
   /**
@@ -183,6 +185,8 @@ type PersonGroup = {
   avatarUrl: string | null;
   tickets: AdminTicketRow[];
   openCount: number;
+  /** Open tickets that are Pam's: the row is pink when it's all of them, the count splits when it's some. */
+  pamOpenCount: number;
   latestAt: string;
 };
 
@@ -246,6 +250,13 @@ function ticketTitle(row: AdminTicketRow): string {
 }
 
 /** The WhatsApp icon, then the face of whoever's phone the chat is on. */
+/** Who a chat is for. Every WhatsApp chat starts assigned to Zander, so until someone reassigns it, it's whoever's phone it's on. */
+function ticketOwnerId(row: Pick<AdminTicketRow, "assigned_to" | "whatsapp_admin_id">): string | null {
+  return row.assigned_to === DEFAULT_SUPPORT_ASSIGNEE_ID && row.whatsapp_admin_id
+    ? row.whatsapp_admin_id
+    : row.assigned_to;
+}
+
 function WhatsAppPhoneMark({ owner }: { owner: SupportAssignee | null }) {
   const label = owner ? `On WhatsApp with ${assigneeShortName(owner)}` : "WhatsApp";
   return (
@@ -837,6 +848,7 @@ export function AdminSupportPage() {
           opening_seen_reaction,
           whatsapp_admin_id,
           opening_broadcast,
+          ava_closed_at,
           author:profiles!created_by ( id, full_name, first_name, last_name, avatar_url, role, phone ),
           opener:profiles!created_by_admin ( id, full_name, first_name, last_name, avatar_url, role ),
           assignee:profiles!assigned_to ( id, full_name, first_name, last_name, avatar_url, role )
@@ -1007,11 +1019,7 @@ export function AdminSupportPage() {
     const next = rows.filter((row) => {
       if (inCoach && ticketPersonKey(row) !== selectedPersonKey) return false;
       const mentioned = mentionsByTicket[row.id] ?? [];
-      // Every WhatsApp chat starts assigned to Zander, so until someone reassigns it, it's whoever's phone it's on.
-      const ownerId =
-        row.assigned_to === DEFAULT_SUPPORT_ASSIGNEE_ID && row.whatsapp_admin_id
-          ? row.whatsapp_admin_id
-          : row.assigned_to;
+      const ownerId = ticketOwnerId(row);
 
       if (assigneeFilter === "zander") {
         const forZander =
@@ -1093,6 +1101,9 @@ export function AdminSupportPage() {
       if (existing) {
         existing.tickets.push(row);
         if (row.status !== "resolved") existing.openCount += 1;
+        if (row.status !== "resolved" && pamAssigneeId != null && ticketOwnerId(row) === pamAssigneeId) {
+          existing.pamOpenCount += 1;
+        }
         if (sortAt > existing.latestAt) {
           existing.latestAt = sortAt;
         }
@@ -1108,6 +1119,10 @@ export function AdminSupportPage() {
           avatarUrl: ticketAuthorAvatarUrl(row),
           tickets: [row],
           openCount: row.status !== "resolved" ? 1 : 0,
+          pamOpenCount:
+            row.status !== "resolved" && pamAssigneeId != null && ticketOwnerId(row) === pamAssigneeId
+              ? 1
+              : 0,
           latestAt: sortAt,
         });
       }
@@ -1120,7 +1135,7 @@ export function AdminSupportPage() {
       }
       return a.latestAt < b.latestAt ? 1 : -1;
     });
-  }, [filteredRows, listStatus]);
+  }, [filteredRows, listStatus, pamAssigneeId]);
 
   // ?ticket=<id>: open that ticket (links from the Dashboard tab).
   const linkedTicket = searchParams.get("ticket");
@@ -1272,11 +1287,13 @@ export function AdminSupportPage() {
     patch: Partial<
       Pick<
         AdminTicketRow,
-        "status" | "importance" | "ease" | "assigned_to" | "type" | "created_by" | "reopened_at" | "title"
+        "status" | "importance" | "ease" | "assigned_to" | "type" | "created_by" | "reopened_at" | "title" | "ava_closed_at"
       >
     >
   ) {
     if (patch.status === "open") patch = { ...patch, reopened_at: new Date().toISOString() };
+    // A status set by hand is BCA's own call, no longer Ava's.
+    if (patch.status !== undefined) patch = { ...patch, ava_closed_at: null };
     setSavingId(id);
     setError(null);
     const { error: updateError } = await supabaseClient
@@ -1914,6 +1931,20 @@ export function AdminSupportPage() {
         }}
         onTasksChanged={() => void loadTickets({ silent: true })}
         threadRefreshKey={threadRefreshKey}
+        footnote={
+          row.status === "resolved" && row.ava_closed_at ? (
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+              <span>Ava marked this Done: {ticketAuthorFirstName(row) || "the coach"} only said thanks.</span>
+              <button
+                type="button"
+                onClick={() => void updateRow(row.id, { status: "in_progress" })}
+                className="font-medium text-sky-700 hover:underline"
+              >
+                Reopen
+              </button>
+            </p>
+          ) : null
+        }
       />
     );
   }
@@ -2140,6 +2171,11 @@ export function AdminSupportPage() {
                           : null;
                       const showBandHeader = ageBand !== prevBand;
                       const isWaiting = ageBand === WAITING_ON_REPLY_BAND;
+                      // Everyone's chats showing: pink when all that's open is Pam's; split count when it's mixed.
+                      const showOwners = assigneeFilter === "anyone" && pamAssigneeId != null;
+                      const pamOpen = showOwners ? group.pamOpenCount : 0;
+                      const allPam = pamOpen > 0 && pamOpen === group.openCount;
+                      const mineOpen = allPam ? group.openCount : group.openCount - pamOpen;
                       const folded = foldedBands.includes(ageBand);
                       if (folded && !showBandHeader) {
                         return null;
@@ -2162,9 +2198,13 @@ export function AdminSupportPage() {
                                 openCoach(group.key, group.tickets[0]?.id ?? null);
                               }}
                               className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left ${
-                                isWaiting
-                                  ? "opacity-65 hover:bg-white/80 hover:opacity-100"
-                                  : "hover:bg-slate-50"
+                                allPam
+                                  ? isWaiting
+                                    ? "bg-[#fae8f7] opacity-65 hover:bg-[#f5dcf1] hover:opacity-100"
+                                    : "bg-[#fae8f7] hover:bg-[#f5dcf1]"
+                                  : isWaiting
+                                    ? "opacity-65 hover:bg-white/80 hover:opacity-100"
+                                    : "hover:bg-slate-50"
                               }`}
                             >
                               <ListAvatar
@@ -2176,9 +2216,20 @@ export function AdminSupportPage() {
                                   <span className="truncate text-sm font-medium text-slate-900">
                                     {group.label}
                                   </span>
-                                  {group.openCount > 0 ? (
-                                    <span className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-sky-600 px-1 text-caption font-semibold text-white">
-                                      {group.openCount}
+                                  {mineOpen > 0 ? (
+                                    <span
+                                      title={allPam ? "Open for Pam" : pamOpen > 0 ? "Open for Zander" : undefined}
+                                      className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-sky-600 px-1 text-caption font-semibold text-white"
+                                    >
+                                      {mineOpen}
+                                    </span>
+                                  ) : null}
+                                  {pamOpen > 0 && !allPam ? (
+                                    <span
+                                      title="Open for Pam"
+                                      className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-[#f5dcf1] px-1 text-caption font-semibold text-[#9d2b85]"
+                                    >
+                                      {pamOpen}
                                     </span>
                                   ) : null}
                                 </span>
@@ -2239,6 +2290,11 @@ export function AdminSupportPage() {
                       const isDone = ageBand === DONE_BAND;
                       // Nothing for BCA to do: drawn fainter.
                       const isWaiting = ageBand === WAITING_ON_REPLY_BAND || isDone;
+                      // Everyone's chats showing: Pam's in a soft pink, so you can tell whose is whose (job 365).
+                      const forPam =
+                        assigneeFilter === "anyone" &&
+                        pamAssigneeId != null &&
+                        ticketOwnerId(row) === pamAssigneeId;
                       const preview = ticketListPreview(row);
                       const listAt =
                         listStatus === "open"
@@ -2275,9 +2331,13 @@ export function AdminSupportPage() {
                               className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left ${
                                 active
                                   ? "bg-sky-50/80 ring-1 ring-sky-200"
-                                  : isWaiting
-                                    ? "opacity-65 hover:bg-white/80 hover:opacity-100"
-                                    : "hover:bg-slate-50"
+                                  : forPam
+                                    ? isWaiting
+                                      ? "bg-[#fae8f7] opacity-65 hover:bg-[#f5dcf1] hover:opacity-100"
+                                      : "bg-[#fae8f7] hover:bg-[#f5dcf1]"
+                                    : isWaiting
+                                      ? "opacity-65 hover:bg-white/80 hover:opacity-100"
+                                      : "hover:bg-slate-50"
                               }`}
                             >
                               <ListAvatar

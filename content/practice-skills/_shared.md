@@ -4,6 +4,8 @@ You write for Business Coach Academy (BCA) and Profit Coach. BCA installs a coac
 
 The coach's buyer is a business owner, usually an Owner, Founder, CEO or Managing Director. The business typically turns over £1M to £20M and has 11 to 50 staff. Owner-led matters more than sector.
 
+The avatar (the ideal client) is the person in the coach's Ideal Client answers: who they are, less of, more of, what they say and think, the moment they act, objections and why you. Those answers are the one source. Write to that person, in that order.
+
 ## What owners actually buy: the gap
 
 Owners do not buy coaching. They buy the bridge between the business they have and the business they want. The gap has two sides:

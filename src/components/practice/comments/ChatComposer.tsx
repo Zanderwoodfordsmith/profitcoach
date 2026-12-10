@@ -1,6 +1,7 @@
 "use client";
 
 import { AudioLines, ArrowUp, Clock, Loader2, Mail, Square, X } from "lucide-react";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import type { ReactNode } from "react";
 
@@ -12,6 +13,7 @@ import {
   type PendingVideoNote,
   type PendingVoiceNote,
 } from "@/components/messaging/ComposerMediaTools";
+import { getStoredImpersonatingCoachId } from "@/lib/coachAuthHeaders";
 import { COMMUNITY_POST_MEDIA_MAX, uploadSupportMediaFile, type CommunityPostMediaItem } from "@/lib/communityPostMedia";
 import { COMMENT_MAX_LENGTH, type ScheduledComment } from "@/lib/practiceKnowledge/sectionCommentTypes";
 import { supportComposerFallbackBody } from "@/lib/support/supportTicketMedia";
@@ -21,6 +23,7 @@ import { usePractice } from "../PracticeProvider";
 import { commentsCall, useSectionComments } from "./SectionCommentsContext";
 import { hasTypedLink, LinkUnderlay } from "./LinkUnderlay";
 import { SupportMessageBody } from "@/components/support/SupportMessageBody";
+import { SupportViaEmailMark, SupportViaWhatsAppMark } from "@/components/support/SupportViaMarks";
 import { AvaHalo } from "@/components/ava/AvaHalo";
 
 /** "Thu 6 Nov, 09:00" */
@@ -48,7 +51,7 @@ function forgetDraft(key: string) {
 /**
  * The Blueprint chat's message box (5 Nov): Messages' shared toolbar
  * (images, files, voice notes, video, emoji) for everyone; for BCA also
- * "email them about this" and Send later, as in Support.
+ * "also send by email or WhatsApp" (9 Dec) and Send later, as in Support.
  */
 export function ChatComposer({
   chatKey,
@@ -85,7 +88,10 @@ export function ChatComposer({
   const [files, setFiles] = useState<PendingComposerFile[]>([]);
   const [voiceNote, setVoiceNote] = useState<PendingVoiceNote | null>(null);
   const [video, setVideo] = useState<PendingVideoNote | null>(null);
+  // Also by email and on WhatsApp: Support's pair, each on or off (9 Dec).
   const [email, setEmail] = useState(false);
+  const [whatsApp, setWhatsApp] = useState(false);
+  const [whatsAppRoute, setWhatsAppRoute] = useState<{ available: boolean; from?: string; reason?: string } | null>(null);
   const [busy, setBusy] = useState<null | "send" | "schedule" | "draft">(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -127,6 +133,24 @@ export function ChatComposer({
   useEffect(() => {
     void loadScheduled();
   }, [loadScheduled]);
+
+  // Can this go on WhatsApp, and from whose phone: as Support decides.
+  useEffect(() => {
+    // The coach on screen: passed in, or the one BCA is viewing as.
+    const toCoach = coachId || getStoredImpersonatingCoachId();
+    if (!bca || !toCoach) return;
+    let cancelled = false;
+    void commentsCall<{ available?: boolean; from?: string; reason?: string }>(
+      coachId,
+      `/api/admin/support/coach-chat?coach_id=${encodeURIComponent(toCoach)}`
+    ).then((data) => {
+      if (!cancelled && data) setWhatsAppRoute({ available: Boolean(data.available), from: data.from, reason: data.reason });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bca, coachId]);
+  const canWhatsApp = Boolean(whatsAppRoute?.available);
 
   const mine = scheduled.filter((row) => row.section_key === chatKey);
   useEffect(() => {
@@ -197,7 +221,7 @@ export function ChatComposer({
         const failed = await onPost(body, media);
         if (failed) throw new Error(failed);
       } else if (comments) {
-        const result = await comments.post(chatKey, body, { media, email: bca && email });
+        const result = await comments.post(chatKey, body, { media, email: bca && email, whatsapp: bca && whatsApp && canWhatsApp });
         if (result.error) throw new Error(result.error);
         setNote(result.note);
       }
@@ -238,7 +262,7 @@ export function ChatComposer({
       const { body, media } = await upload();
       const data = await commentsCall<{ scheduled: ScheduledComment }>(coachId, "/api/coach/practice/comments/scheduled", {
         method: "POST",
-        body: { section_key: chatKey, body, media: media.length ? media : undefined, email, scheduled_for: iso },
+        body: { section_key: chatKey, body, media: media.length ? media : undefined, email, whatsapp: whatsApp && canWhatsApp, scheduled_for: iso },
       });
       if (!data) throw new Error("Not signed in.");
       setScheduled((prev) => [...prev, data.scheduled].sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for)));
@@ -283,7 +307,12 @@ export function ChatComposer({
               <div className="min-w-0 flex-1">
                 <p className={row.status === "failed" ? "font-medium text-[#9b2c2c]" : "font-medium text-[var(--bp-ink)]"}>
                   {row.status === "failed" ? "Didn't send" : `Sends ${whenLabel(row.scheduled_for)}`}
-                  {row.email_notify ? " · emails them too" : ""}
+                  {row.email_notify || row.whatsapp_notify ? (
+                    <span className="ml-1.5 inline-flex items-center gap-1 align-middle text-[#8595a8]">
+                      {row.email_notify ? <SupportViaEmailMark label="Also by email" /> : null}
+                      {row.whatsapp_notify ? <SupportViaWhatsAppMark label="Also on WhatsApp" /> : null}
+                    </span>
+                  ) : null}
                 </p>
                 {row.status === "failed" && row.last_error ? (
                   <p className="truncate">{row.last_error}</p>
@@ -372,44 +401,91 @@ export function ChatComposer({
                 {extraActions}
                 {bca ? (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setEmail((on) => !on)}
-                      aria-pressed={email}
-                      title={email ? `Will also email ${other}` : `Also email ${other} about this`}
-                      className={`inline-flex items-center gap-1.5 rounded-md py-1.5 pl-1.5 pr-2 text-xs font-medium ${
-                        email ? "bg-[#e3eef8] text-[var(--bp-blue)]" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                      }`}
-                    >
-                      <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                      {/* The icon alone wasn't clear (Zander, 5 Nov): say who it emails. */}
-                      {email ? "Will email" : "Email"} {other.startsWith("the ") ? other : other.split(" ")[0]}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScheduleError(null);
-                        setScheduleOpen(true);
-                      }}
-                      disabled={!canSend}
-                      title="Send later"
-                      aria-label="Send later"
-                      className={iconButton}
-                    >
-                      <Clock className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                    </button>
+                    {/* Support's "also send" pair (9 Dec): click to colour it on, again to turn it off. */}
+                    <div className="mr-1 inline-flex items-center gap-1" role="group" aria-label="Also send">
+                      {(
+                        [
+                          {
+                            id: "email",
+                            icon: <Mail className="h-3.5 w-3.5" aria-hidden />,
+                            active: email,
+                            enabled: true,
+                            title: `Also email ${other.startsWith("the ") ? other : other.split(" ")[0]}`,
+                            toggle: () => setEmail((on) => !on),
+                          },
+                          {
+                            id: "whatsapp",
+                            icon: <WhatsAppIcon className="h-3.5 w-3.5" />,
+                            active: whatsApp && canWhatsApp,
+                            enabled: canWhatsApp,
+                            title: canWhatsApp
+                              ? `Also send on WhatsApp from ${whatsAppRoute?.from ?? "BCA"}'s phone`
+                              : whatsAppRoute?.reason || "WhatsApp is not linked",
+                            toggle: () => setWhatsApp((on) => !on),
+                          },
+                        ] as const
+                      ).map((option) => {
+                        const label = option.active ? `${option.title} (on, click to turn off)` : option.title;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            aria-pressed={option.active}
+                            aria-label={label}
+                            title={label}
+                            disabled={!option.enabled}
+                            onClick={option.toggle}
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                              option.active && option.id === "whatsapp"
+                                ? "border-[#25D366] bg-[#25D366] text-white"
+                                : option.active
+                                  ? "border-sky-600 bg-sky-600 text-white"
+                                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+                            }`}
+                          >
+                            {option.icon}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {/* Support's Send button with Send later joined on (9 Dec). */}
+                    <div className="ml-1 flex shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void send()}
+                        disabled={!canSend}
+                        title="Send (⌘ Enter)"
+                        className="rounded-l-md bg-sky-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+                      >
+                        {busy === "schedule" ? "Scheduling…" : busy === "send" ? "Sending…" : "Send"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleError(null);
+                          setScheduleOpen(true);
+                        }}
+                        disabled={!canSend}
+                        title="Send later"
+                        aria-label="Send later"
+                        className="rounded-r-md border-l border-sky-500 bg-sky-600 px-2 py-1.5 text-white hover:bg-sky-700 disabled:opacity-50"
+                      >
+                        <Clock className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    </div>
                   </>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => void send()}
-                  disabled={!canSend}
-                  aria-label="Send"
-                  title="Send (⌘ Enter)"
-                  className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bp-blue)] text-white transition-colors hover:bg-[var(--bp-sky)] disabled:bg-[#c3cdd9] disabled:hover:bg-[#c3cdd9]"
-                >
-                  {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
-                </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void send()}
+                    disabled={!canSend}
+                    aria-label="Send"
+                    title="Send (⌘ Enter)"
+                    className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bp-blue)] text-white transition-colors hover:bg-[var(--bp-sky)] disabled:bg-[#c3cdd9] disabled:hover:bg-[#c3cdd9]"
+                  >
+                    {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
+                  </button>
+                )}
               </div>
             }
           />

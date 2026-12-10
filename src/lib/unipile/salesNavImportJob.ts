@@ -13,10 +13,12 @@ import { SalesNavImportRejectedError } from "@/lib/salesNavigator/classifySalesN
 import { isSalesNavSearchUrl } from "@/lib/salesNavigator/isSalesNavSearchUrl";
 import { toSalesNavImportLeadSnapshot } from "@/lib/salesNavigator/importLeadSnapshot";
 import {
+  CANCELLED_SAVING,
+  cancelSalesNavImport,
+  currentSalesNavImport,
   loadImportJob,
   mergeSalesNavLeadSnapshots,
   requestedPagesForJob,
-  supersedeRunningSalesNavImports,
   type SalesNavImportJobRow,
 } from "@/lib/salesNavigator/importJob";
 import {
@@ -58,13 +60,14 @@ const SEARCH_TIMEOUT_MS = 20_000;
 
 const syncInFlight = new Map<string, Promise<SalesNavImportJobRow>>();
 
-function isRetryableUnipileSearch(res: {
+export function isRetryableUnipileSearch(res: {
   ok: boolean;
   status: number;
   error?: string;
 }): boolean {
   if (res.ok) return false;
-  if (res.status === 429 || res.status === 503 || res.status === 504) return true;
+  // 502 and the 520s are Unipile or its front door being down for a moment: they ended Paul Elson's imports (4 and 5 Dec).
+  if ([429, 502, 503, 504].includes(res.status) || (res.status >= 520 && res.status <= 527)) return true;
   const blob = `${res.error ?? ""}`.toLowerCase();
   return (
     res.status === 0 &&
@@ -86,28 +89,96 @@ function isStatementTimeout(error: { code?: string; message?: string }) {
   );
 }
 
+type LeadSnapshot = ReturnType<typeof toSalesNavImportLeadSnapshot>;
+
+/** Put everyone found into the pool and the import's own list. Safe to repeat: people already there are skipped. */
+async function saveFoundPeople(job: SalesNavImportJobRow, snapshot: LeadSnapshot[]): Promise<void> {
+  const listId = job.list_id?.trim();
+  const saveListId = job.save_list_id?.trim();
+  if (!listId && !saveListId) return;
+  const base = { coachId: job.coach_id, snapshot, rankedAt: job.created_at };
+  if (listId) await flushSalesNavSnapshotToList({ ...base, listId, kind: "pool" });
+  if (saveListId) await flushSalesNavSnapshotToList({ ...base, listId: saveListId, kind: "audience" });
+  await supabaseAdmin
+    .from("sales_nav_import_runs")
+    .update({ saved_to_list: true })
+    .eq("id", job.id);
+}
+
+/**
+ * Save the people cancelled imports had found (8 Dec). The minute tick runs it:
+ * a big one takes longer than the coach's request may. The lock keeps two ticks
+ * off the same one, and a save that breaks is tried again when it runs out.
+ */
+export async function saveCancelledImports(): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("sales_nav_import_runs")
+    .select("id")
+    .eq("status", "failed")
+    .eq("error_message", CANCELLED_SAVING)
+    .limit(5);
+  if (error) throw new Error(error.message);
+  for (const { id } of data ?? []) {
+    try {
+      const { data: mine } = await supabaseAdmin
+        .from("sales_nav_import_runs")
+        .update({ sync_lock_until: new Date(Date.now() + 300_000).toISOString() })
+        .eq("id", id)
+        .eq("error_message", CANCELLED_SAVING)
+        .or(`sync_lock_until.is.null,sync_lock_until.lt."${new Date().toISOString()}"`)
+        .select("id");
+      const job = mine?.length ? await loadImportJob(id) : null;
+      if (!job) continue;
+      const found = Array.isArray(job.lead_snapshot) ? (job.lead_snapshot as LeadSnapshot[]) : [];
+      const keep = found.length > 0 && Boolean(job.list_id || job.save_list_id);
+      if (keep) await saveFoundPeople(job, found);
+      const kept = keep ? ` We saved the ${found.length.toLocaleString("en-GB")} people it had found.` : "";
+      await supabaseAdmin
+        .from("sales_nav_import_runs")
+        .update({ error_message: `Cancelled to start another import.${kept}`, sync_lock_until: null })
+        .eq("id", id);
+    } catch (err) {
+      console.error("save people from a cancelled import:", id, err instanceof Error ? err.message : err);
+    }
+  }
+}
+
+/** An import that breaks part way still saves the people it `found`. A cancelled one is saved by saveCancelledImports. */
 async function markFailed(
-  jobId: string,
-  startedAt: string | null,
-  createdAt: string,
-  message: string
+  job: SalesNavImportJobRow,
+  reason: string,
+  found: LeadSnapshot[] = []
 ): Promise<SalesNavImportJobRow> {
+  const jobId = job.id;
+  // Never show a coach a web page's code.
+  const why = reason.trim().startsWith("<") ? "LinkedIn stopped answering." : reason;
   const finishedAt = new Date().toISOString();
-  const startMs = Date.parse(startedAt || createdAt);
+  const startMs = Date.parse(job.started_at || job.created_at);
   const durationMs = Number.isFinite(startMs)
     ? Math.max(0, Date.now() - startMs)
     : null;
-  await supabaseAdmin
+  const { data: ended } = await supabaseAdmin
     .from("sales_nav_import_runs")
     .update({
       status: "failed",
-      error_message: message.slice(0, 2000),
+      error_message: why.slice(0, 2000),
       finished_at: finishedAt,
       duration_ms: durationMs,
     })
-    .eq("id", jobId);
+    .eq("id", jobId)
+    .neq("status", "failed")
+    .select("id");
+  if (ended?.length && found.length && (job.list_id || job.save_list_id)) {
+    try {
+      await saveFoundPeople(job, found);
+      const kept = `${why} We saved the ${found.length.toLocaleString("en-GB")} people found before it stopped.`;
+      await supabaseAdmin.from("sales_nav_import_runs").update({ error_message: kept.slice(0, 2000) }).eq("id", jobId);
+    } catch (err) {
+      console.error("save people from a failed import:", jobId, err instanceof Error ? err.message : err);
+    }
+  }
   const failed = await loadImportJob(jobId);
-  if (!failed) throw new Error(message);
+  if (!failed) throw new Error(why);
   return failed;
 }
 
@@ -151,8 +222,12 @@ export async function createUnipileSalesNavImportJob(opts: {
   takePages?: number;
   listId?: string | null;
   saveListId?: string | null;
+  /** Another import of this coach's is going: wait for it, or cancel it (the default). */
+  ifRunning?: "queue" | "stop";
 }): Promise<{
   jobId: string;
+  /** It waits for the one before it to finish. */
+  waiting: boolean;
   takePages: number;
   requestedTakePages: number;
   estimatedCostUsd: number;
@@ -174,8 +249,6 @@ export async function createUnipileSalesNavImportJob(opts: {
   }
 
   const { accountId: unipileAccountId } = await salesNavSearchAccount(opts.coachId, { allowBca: Boolean(opts.allowBca) });
-  await supersedeRunningSalesNavImports({ coachId: opts.coachId });
-
   const requestedTakePages = normalizeRequestedTakePages(opts.takePages);
   const targetCount = salesNavLeadTarget(requestedTakePages);
   let segments;
@@ -193,8 +266,12 @@ export async function createUnipileSalesNavImportJob(opts: {
     );
   }
   const segmented = segments.length > 1;
+  // Only once the new search is known to be good, so a bad link never costs them the running one.
+  const current = await currentSalesNavImport(opts.coachId);
+  const waiting = Boolean(current) && opts.ifRunning === "queue";
+  if (current && !waiting) await cancelSalesNavImport(current.id);
   const segmentPlan = segments.map((seg, idx) =>
-    idx === 0 ? { ...seg, status: "running" as const } : seg
+    idx === 0 && !waiting ? { ...seg, status: "running" as const } : seg
   );
   const now = new Date().toISOString();
 
@@ -216,14 +293,14 @@ export async function createUnipileSalesNavImportJob(opts: {
       save_list_id: opts.saveListId?.trim() || null,
       profile_scraper_mode: "Unipile",
       estimated_cost_usd: 0,
-      status: "running",
+      status: waiting ? "pending" : "running",
       provider: "unipile",
       unipile_account_id: unipileAccountId,
       unipile_cursor: null,
       apify_run_id: null,
       apify_dataset_id: null,
       lead_snapshot: [],
-      started_at: now,
+      started_at: waiting ? null : now,
       segmented,
       segment_index: 0,
       segment_total: segments.length,
@@ -238,6 +315,7 @@ export async function createUnipileSalesNavImportJob(opts: {
 
   return {
     jobId: data.id as string,
+    waiting,
     takePages: requestedTakePages,
     requestedTakePages,
     estimatedCostUsd: 0,
@@ -272,21 +350,15 @@ async function syncUnipileSalesNavImportJobInner(
 
   const accountId = job.unipile_account_id?.trim();
   if (!accountId) {
-    return markFailed(
-      job.id,
-      job.started_at,
-      job.created_at,
-      "Missing Unipile account id."
-    );
+    return markFailed(job, "Missing Unipile account id.");
   }
 
   const pages = requestedPagesForJob(job);
   const pageTarget = salesNavLeadTarget(pages);
   const globalCap = salesNavGlobalLeadCapFromPages(pages);
   const importAll = globalCap == null;
-  type Snapshot = ReturnType<typeof toSalesNavImportLeadSnapshot>;
-  let snapshot: Snapshot[] = Array.isArray(job.lead_snapshot)
-    ? (job.lead_snapshot as Snapshot[])
+  let snapshot: LeadSnapshot[] = Array.isArray(job.lead_snapshot)
+    ? (job.lead_snapshot as LeadSnapshot[])
     : [];
   let cursor = job.unipile_cursor;
   let cacheInserted = job.cache_inserted;
@@ -320,12 +392,7 @@ async function syncUnipileSalesNavImportJobInner(
       current?.salesNavUrl?.trim() || job.sales_nav_url?.trim() || ""
     );
     if (!isSalesNavSearchUrl(searchUrl)) {
-      return markFailed(
-        job.id,
-        job.started_at,
-        job.created_at,
-        "Missing Sales Navigator search URL."
-      );
+      return markFailed(job, "Missing Sales Navigator search URL.", snapshot);
     }
 
     const segmentScraped = current?.scrapedCount ?? 0;
@@ -403,7 +470,7 @@ async function syncUnipileSalesNavImportJobInner(
         return (await loadImportJob(job.id)) ?? job;
       }
       const message = unipileLinkedInAccountError(res);
-      return markFailed(job.id, job.started_at, job.created_at, message);
+      return markFailed(job, message, snapshot);
     }
 
     if (probeForCap && current) {
@@ -451,9 +518,15 @@ async function syncUnipileSalesNavImportJobInner(
 
     const snapshotBefore = snapshot.length;
     if (items.length > 0) {
+      // A busy database is worth another go next minute. Anything else would fail the same way
+      // for ever, so carry on: the people still go on the list, only their shared details are missed.
       const cache = await upsertSalesNavLeadsToCache({
         leads: items,
         salesNavUrl: searchUrl,
+      }).catch((err: Error) => {
+        if (isStatementTimeout(err)) throw err;
+        console.error("sales nav import cache:", job.id, err.message);
+        return { inserted: 0, updated: 0, skipped: items.length };
       });
       cacheInserted += cache.inserted;
       cacheUpdated += cache.updated;
@@ -663,43 +736,23 @@ async function persistProgress(
     return job;
   }
   if (error) {
-    return markFailed(job.id, job.started_at, job.created_at, error.message);
+    return markFailed(job, error.message, opts.snapshot);
   }
 
-  const listId = job.list_id?.trim() || null;
-  const saveListId = job.save_list_id?.trim() || null;
   /** Only write people into pool/list tabs when the job finishes — mid-run
    * flushes were slow and made the Pool UI flicker if it reloaded. */
-  if (opts.done && (listId || saveListId)) {
+  if (opts.done) {
+    // Cancelled while this last step ran: don't save it after all.
+    const { data: now } = await supabaseAdmin.from("sales_nav_import_runs").select("status").eq("id", job.id).maybeSingle();
+    if (now?.status === "failed") return (await loadImportJob(job.id)) ?? job;
     try {
-      if (listId) {
-        await flushSalesNavSnapshotToList({
-          coachId: job.coach_id,
-          listId,
-          kind: "pool",
-          snapshot: opts.snapshot,
-          rankedAt: job.created_at,
-        });
-      }
-      if (saveListId) {
-        await flushSalesNavSnapshotToList({
-          coachId: job.coach_id,
-          listId: saveListId,
-          kind: "audience",
-          snapshot: opts.snapshot,
-          rankedAt: job.created_at,
-        });
-      }
-      await supabaseAdmin
-        .from("sales_nav_import_runs")
-        .update({ saved_to_list: true })
-        .eq("id", job.id);
+      await saveFoundPeople(job, opts.snapshot);
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : "Could not add imported people to the pool.";
-      return markFailed(job.id, job.started_at, job.created_at, message);
+      return markFailed(job, message);
     }
   }
 

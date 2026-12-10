@@ -167,7 +167,7 @@ export function buildSupportReplyEmailHtml(input: {
 }): string {
   const preview = input.replyBody.trim().slice(0, 2000);
   const bodyHtml = supportMarkdownToEmailInnerHtml(preview);
-  const signature = input.signatureName?.trim() || "Profit Coach Support";
+  const signature = input.signatureName?.trim() || "Business Coach Academy Support";
   const firstName = input.recipientFirstName?.trim();
   const greetingHtml = startsWithGreeting(preview)
     ? ""
@@ -548,7 +548,7 @@ export async function notifyCoachOfSupportReply(input: {
   ];
   const from = {
     identifier: BCA_SUPPORT_EMAIL,
-    display_name: "Profit Coach Support",
+    display_name: "Business Coach Academy Support",
   };
   const replyTo = input.unipileEmailId?.trim() || undefined;
 

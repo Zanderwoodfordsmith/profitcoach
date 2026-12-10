@@ -6,10 +6,12 @@ import {
   chaseState,
   dismiss,
   draftScores,
+  editMessage,
   fillFromReplies,
   jobSkills,
   listActivity,
   openForCoaches,
+  pauseMessage,
   runAva,
   saveAnswers,
   sendMessage,
@@ -84,6 +86,8 @@ type Body = {
     | "fill"
     | "save"
     | "send"
+    | "pause_message"
+    | "edit_message"
     | "save_answers"
     | "dismiss"
     | "draft_answers"
@@ -162,6 +166,15 @@ export async function POST(request: Request) {
       case "send":
         if (!body.id) return fail("Missing message.");
         await sendMessage(body.id, userId, body.text ?? "", body.campaignId);
+        break;
+      // Changing a message that sends itself: held while BCA types, back on its timer when they save (9 Dec).
+      case "pause_message":
+        if (!body.id) return fail("Missing message.");
+        await pauseMessage(body.id);
+        break;
+      case "edit_message":
+        if (!body.id) return fail("Missing message.");
+        await editMessage(body.id, body.text ?? "");
         break;
       case "save_answers":
         if (!body.id) return fail("Missing answers.");

@@ -36,8 +36,8 @@ type Props = {
   onRenameView: (viewId: string, name: string) => void;
   onDeleteView: (viewId: string) => void;
   onReorderViews: (orderedViewIds: string[]) => void;
-  /** Views built into the page (not saved), after the saved ones, e.g. Getting live. */
-  builtInViews?: { key: string; label: string; active: boolean; onSelect: () => void }[];
+  /** Views built into the page (not saved), after the saved ones, e.g. Getting live. `after` sits right beside its button. */
+  builtInViews?: { key: string; label: string; active: boolean; onSelect: () => void; after?: React.ReactNode }[];
 };
 
 function SortableViewTab({
@@ -313,7 +313,7 @@ export function CoachesTableViewBar({
       </DndContext>
 
       {builtInViews.map((view) => (
-        <div key={view.key} className="flex shrink-0 items-stretch">
+        <div key={view.key} className="flex shrink-0 items-stretch gap-1">
           <button
             type="button"
             onClick={view.onSelect}
@@ -328,6 +328,7 @@ export function CoachesTableViewBar({
             <Rocket className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
             <span className="max-w-[12rem] truncate">{view.label}</span>
           </button>
+          {view.after}
         </div>
       ))}
 

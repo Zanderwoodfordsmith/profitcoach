@@ -73,4 +73,18 @@ describe("mapUnipileSearchItem", () => {
     assert.ok(lead);
     assert.equal(lead!.about, "Managing Director");
   });
+
+  it("takes out characters the database refuses, in every field", () => {
+    const lead = mapUnipileSearchItem({
+      name: "Carol\u0000yn Day",
+      public_identifier: "carolyn-day",
+      summary: "\u0000\u0000 \u0000Carolyn is a haulier \uD83D",
+      current_positions: [{ role: "MD\u0000", company: "Day Ltd", description: "\u0000" }],
+    });
+
+    assert.equal(lead!.fullName, "Carolyn Day");
+    assert.equal(lead!.about, "Carolyn is a haulier");
+    const stored = JSON.stringify(lead);
+    assert.ok(!stored.includes("\\u0000") && !stored.includes("\\ud83d"));
+  });
 });

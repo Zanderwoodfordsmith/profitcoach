@@ -17,10 +17,10 @@ import {
   parseUnipileMessageFlags,
 } from "@/lib/messaging/messageReactions";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { DEFAULT_SUPPORT_ASSIGNEE_ID } from "@/lib/support/assignees";
 import { coachLastReadAfterWhatsAppSeen, supportChatOpenedByBca } from "@/lib/support/tickets";
 import { supportComposerFallbackBody } from "@/lib/support/supportTicketMedia";
 import { couldBeBlast, undoBlastStatus } from "@/lib/support/whatsappBlasts";
+import { isDoneReaction, reactionFromBca } from "@/lib/support/whatsappTickRules";
 import { transcribeAudio } from "@/lib/support/voiceTranscript";
 import {
   SUPPORT_MAX_VIDEO_BYTES,
@@ -591,7 +591,8 @@ async function ingestCoachMessage(input: {
         created_by: coachId,
         created_by_admin: msg.isSender ? line.admin_id : null,
         source: "whatsapp",
-        assigned_to: DEFAULT_SUPPORT_ASSIGNEE_ID,
+        // A chat on an admin's own phone is theirs (Pam's phone goes to Pam).
+        assigned_to: line.admin_id,
         type: "question",
         title: `WhatsApp with ${withName}`,
         whatsapp_admin_id: line.admin_id,
@@ -883,7 +884,9 @@ export async function applySupportWhatsAppReaction(input: {
     const coachId = report?.created_by ?? null;
     if (!coachId) return "no_coach";
     const coachWrote = reply.created_by === coachId && !reply.as_ava;
-    if (input.fromBca != null && input.fromBca === !coachWrote) return "own_message";
+    if (input.fromBca != null && input.fromBca === !coachWrote) {
+      return bcaTickOnOwnMessage({ ...input, emoji, reportId: reply.report_id, messageAt: reply.created_at });
+    }
     if (!emoji && !reply.seen_at) return "unchanged";
     if (emoji && reply.seen_at && reply.seen_reaction === emoji) return "unchanged";
     await supabaseAdmin
@@ -898,17 +901,29 @@ export async function applySupportWhatsAppReaction(input: {
     if (emoji && !coachWrote) {
       await markCoachReadFromWhatsApp({ reportId: reply.report_id, coachId, seenAt: reply.created_at });
     }
+    if (coachWrote) {
+      const ticked = await doneFromBcaTick({
+        reportId: reply.report_id,
+        messageAt: reply.created_at,
+        emoji,
+        before: reply.seen_reaction as string | null,
+        coachWrote,
+      });
+      if (ticked) return ticked;
+    }
     return emoji ? "reaction_added" : "reaction_removed";
   }
 
   const { data: report } = await supabaseAdmin
     .from("community_feedback_reports")
-    .select("id, created_by, created_by_admin, source, opening_seen_at, opening_seen_reaction")
+    .select("id, created_at, created_by, created_by_admin, source, opening_seen_at, opening_seen_reaction")
     .eq("whatsapp_message_id", input.messageId)
     .maybeSingle();
   if (!report?.created_by) return "not_ours";
   const coachWrote = !supportChatOpenedByBca(report);
-  if (input.fromBca != null && input.fromBca === !coachWrote) return "own_message";
+  if (input.fromBca != null && input.fromBca === !coachWrote) {
+    return bcaTickOnOwnMessage({ ...input, emoji, reportId: report.id, messageAt: report.created_at });
+  }
   if (!emoji && !report.opening_seen_at) return "unchanged";
   if (emoji && report.opening_seen_at && report.opening_seen_reaction === emoji) return "unchanged";
   await supabaseAdmin
@@ -923,7 +938,84 @@ export async function applySupportWhatsAppReaction(input: {
         : { opening_seen_at: null, opening_seen_by: null, opening_seen_reaction: null }
     )
     .eq("id", report.id);
+  if (coachWrote) {
+    const ticked = await doneFromBcaTick({
+      reportId: report.id,
+      messageAt: report.created_at,
+      emoji,
+      before: report.opening_seen_reaction as string | null,
+      coachWrote,
+    });
+    if (ticked) return ticked;
+  }
   return emoji ? "reaction_added" : "reaction_removed";
+}
+
+/**
+ * BCA's ✅ on the coach's message (9 Dec): Done if it's the chat's last
+ * message. Swapping the ✅ for another reaction, or taking it off, opens it again.
+ */
+async function doneFromBcaTick(input: {
+  reportId: string;
+  messageAt: string;
+  emoji: string;
+  before: string | null;
+  coachWrote: boolean;
+}): Promise<string | null> {
+  if (isDoneReaction(input.emoji)) {
+    return (await setDoneFromTick({ ...input, done: true })) ? "done_by_tick" : null;
+  }
+  if (isDoneReaction(input.before)) {
+    return (await setDoneFromTick({ ...input, done: false })) ? "reopened_by_untick" : null;
+  }
+  return null;
+}
+
+/**
+ * BCA reacting to its own message: only a ✅ on the last message (Done) or
+ * taking a reaction off (open again) counts. Webhooks only: polling sees the
+ * same ✅ on every pass and would close a chat BCA has since opened again.
+ */
+async function bcaTickOnOwnMessage(input: {
+  emoji: string;
+  fromBca?: boolean | null;
+  keepIfGone?: boolean;
+  reportId: string;
+  messageAt: string;
+}): Promise<string> {
+  if (!input.fromBca || input.keepIfGone) return "own_message";
+  if (input.emoji && !isDoneReaction(input.emoji)) return "own_message";
+  const done = Boolean(input.emoji);
+  const changed = await setDoneFromTick({ ...input, coachWrote: false, done });
+  if (!changed) return "own_message";
+  return done ? "done_by_tick" : "reopened_by_untick";
+}
+
+/**
+ * Close or reopen the chat from a ✅, only if the ticked message is still its
+ * last. On an older message the tick is only "seen", so a newer question can't
+ * be closed by accident. A new coach message reopens a Done chat anyway (trigger).
+ */
+async function setDoneFromTick(input: {
+  reportId: string;
+  messageAt: string;
+  coachWrote: boolean;
+  done: boolean;
+}): Promise<boolean> {
+  const { data: newer } = await supabaseAdmin
+    .from("community_feedback_replies")
+    .select("id")
+    .eq("report_id", input.reportId)
+    .gt("created_at", input.messageAt)
+    .limit(1);
+  if (newer?.length) return false;
+  const update = supabaseAdmin
+    .from("community_feedback_reports")
+    .update({ status: input.done ? "resolved" : input.coachWrote ? "open" : "waiting_reply" })
+    .eq("id", input.reportId);
+  const { data, error } = await (input.done ? update.neq("status", "resolved") : update.eq("status", "resolved")).select("id");
+  if (error) throw new Error(error.message);
+  return Boolean(data?.length);
 }
 
 /**
@@ -973,7 +1065,7 @@ export async function handleSupportWhatsAppReactionWebhook(
   const messageId = flags.parentId || (dedicated ? String(body.message_id || "").trim() : "");
   if (!messageId) return "reaction_no_message";
   const reaction = dedicated ? String(body.reaction ?? "") : extractReactionEmoji(flags.text);
-  return applySupportWhatsAppReaction({ line, messageId, reaction });
+  return applySupportWhatsAppReaction({ line, messageId, reaction, fromBca: reactionFromBca(body, line.phone) });
 }
 
 /** BCA reacted in the app to a coach's WhatsApp message: send it on WhatsApp too ("" takes it off). */
@@ -1211,6 +1303,25 @@ export async function sendSupportOpeningOnWhatsApp(input: {
     reportId: report.id as string,
     sentAt: new Date().toISOString(),
   });
+  return { ok: true, fromName: route.fromName };
+}
+
+/**
+ * Send a message that isn't a Support reply (a Blueprint page chat message, 9 Dec)
+ * to the coach on WhatsApp, from the sender's phone. Their answer lands in
+ * their WhatsApp chat in Support, as any WhatsApp from them does.
+ */
+export async function sendCoachMessageOnWhatsApp(input: {
+  coachId: string;
+  adminId: string;
+  text: string;
+  media?: unknown;
+}): Promise<{ ok: true; fromName: string } | { ok: false; error: string }> {
+  const route = await supportWhatsAppRouteForCoach({ coachId: input.coachId, adminId: input.adminId });
+  if (!route.ok) return { ok: false, error: route.reason };
+  const sent = await sendOnWhatsApp(route, input.text, input.media ?? null);
+  if (!sent.ok) return sent;
+  await rememberChat({ line: route.line, coachId: route.coachId, chatId: sent.chatId });
   return { ok: true, fromName: route.fromName };
 }
 

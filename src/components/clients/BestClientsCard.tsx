@@ -27,7 +27,16 @@ function Bars({ title, items }: { title: string; items: Share[] }) {
 }
 
 /** What this coach's best clients have in common, so campaigns can find more of them. */
-export function BestClientsCard({ authHeaders, refreshKey }: { authHeaders: () => Promise<Record<string, string> | null>; refreshKey: string }) {
+export function BestClientsCard({
+  authHeaders,
+  refreshKey,
+  rail = false,
+}: {
+  authHeaders: () => Promise<Record<string, string> | null>;
+  refreshKey: string;
+  /** In the dashboard's right-hand column: one column, and only once there's something to say. */
+  rail?: boolean;
+}) {
   const [data, setData] = useState<ClientInsights | null>(null);
 
   useEffect(() => {
@@ -45,19 +54,22 @@ export function BestClientsCard({ authHeaders, refreshKey }: { authHeaders: () =
   }, [authHeaders, refreshKey]);
 
   if (!data || data.clients === 0) return null;
+  if (rail && !data.summary && !data.sectors.length && !data.revenue.length && !data.team.length && !data.sources.length) return null;
   return (
-    <section data-tour="clients-best" className={cardClass("plain", "scroll-mt-20 p-4")}>
+    <section data-tour="clients-best" className={cardClass("plain", rail ? "scroll-mt-20 p-5" : "scroll-mt-20 p-4")}>
       <h3 className="text-sm font-semibold text-slate-900">Your best clients</h3>
-      <p className="mt-1 text-sm text-slate-700">
-        {data.summary ?? "Add sector, turnover, team size and how they found you to see who your best clients are."}
-      </p>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {data.summary || !rail ? (
+        <p className="mt-1 text-sm text-slate-700">
+          {data.summary ?? "Add sector, turnover, team size and how they found you to see who your best clients are."}
+        </p>
+      ) : null}
+      <div className={rail ? "mt-3 grid gap-4" : "mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
         <Bars title="Sector" items={data.sectors} />
         <Bars title="Turnover" items={data.revenue} />
         <Bars title="Team size" items={data.team} />
         <Bars title="How they found you" items={data.sources} />
       </div>
-      {data.missing.length ? <p className="mt-3 text-xs text-slate-500">To sharpen this: {data.missing.join("; ")}.</p> : null}
+      {data.missing.length && !rail ? <p className="mt-3 text-xs text-slate-500">To sharpen this: {data.missing.join("; ")}.</p> : null}
     </section>
   );
 }

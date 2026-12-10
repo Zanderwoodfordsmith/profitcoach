@@ -5,6 +5,7 @@
 
 import { normalizeLinkedInProfileUrl } from "@/lib/apify/linkedinProfile";
 import type { SalesNavImportedLead } from "@/lib/apify/salesNavigatorTypes";
+import { cleanText } from "@/lib/pool/cleanText";
 import { optionalLeadFlag } from "@/lib/salesNavigator/leadFlags";
 import { yearsAtCompanyBucketFromMonths } from "@/lib/salesNavigator/tenure";
 
@@ -76,10 +77,16 @@ function profileUrl(rec: Record<string, unknown>): string | null {
   return null;
 }
 
+/** One null byte in an About left Paul Elson's imports trying the same page for a day (8 Dec), so clean every string. */
+function cleaned(item: unknown): unknown {
+  if (!item || typeof item !== "object") return item;
+  return JSON.parse(JSON.stringify(item), (_key, value) => (typeof value === "string" ? cleanText(value) ?? "" : value));
+}
+
 export function mapUnipileSearchItem(
   item: unknown
 ): SalesNavImportedLead | null {
-  const rec = asRecord(item);
+  const rec = asRecord(cleaned(item));
   if (!rec) return null;
 
   const firstName =

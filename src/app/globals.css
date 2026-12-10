@@ -718,3 +718,31 @@ body.pc-embed {
   overflow: hidden !important;
 }
 
+
+/*
+ * Scroll bars that are always there, for wide grids such as the Launch view
+ * (9 Dec): macOS hides them until you scroll, which is hard with a mouse.
+ * A fat bar along the bottom to grab and drag sideways.
+ */
+.scroll-bars::-webkit-scrollbar {
+  width: 12px;
+  height: 14px;
+}
+.scroll-bars::-webkit-scrollbar-track,
+.scroll-bars::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}
+.scroll-bars::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border: 3px solid #f1f5f9;
+  border-radius: 9999px;
+}
+.scroll-bars::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+/* Firefox: Chrome ignores the rules above once scrollbar-color is set, so only here. */
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-bars {
+    scrollbar-color: #cbd5e1 #f1f5f9;
+  }
+}

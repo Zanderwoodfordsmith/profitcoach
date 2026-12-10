@@ -10,6 +10,7 @@ import {
   SalesNavImportRejectedError,
 } from "@/lib/salesNavigator/classifySalesNavUrl";
 import { ownedImportList } from "@/lib/leadLists/importIntoList";
+import { currentSalesNavImport, type CurrentSalesNavImport } from "@/lib/salesNavigator/importJob";
 import { aiSalesNavImportListName } from "@/lib/salesNavigator/importListName";
 import { logRejectedSalesNavImport } from "@/lib/salesNavigator/logImportRun";
 import {
@@ -34,7 +35,17 @@ export type SalesNavImportRequest = {
   saveListName?: string;
   /** Fill this list the coach already has open, instead of making a new one. */
   saveListId?: string;
+  /** What to do when another import is going. Left out: SalesNavImportBusyError, so we can ask. */
+  ifRunning?: "queue" | "stop";
 };
+
+/** Another import is going and nobody has said whether to wait for it or cancel it. */
+export class SalesNavImportBusyError extends Error {
+  constructor(readonly current: CurrentSalesNavImport) {
+    super(`${current.name ? `"${current.name}"` : "Another import"} is still importing. Wait for it to finish, or cancel it first.`);
+    this.name = "SalesNavImportBusyError";
+  }
+}
 
 /**
  * Whether a saved people search is on the coach's connected LinkedIn
@@ -81,6 +92,11 @@ export async function startSalesNavImport(
       classified.reason,
       classified.support
     );
+  }
+
+  if (!input.ifRunning) {
+    const current = await currentSalesNavImport(coachId);
+    if (current) throw new SalesNavImportBusyError(current);
   }
 
   // A saved search only opens on the LinkedIn account that saved it. Check
@@ -142,6 +158,7 @@ export async function startSalesNavImport(
       listId: pool.id,
       saveListId: saveList.id,
       allowBca: opts.allowBca,
+      ifRunning: input.ifRunning ?? "queue",
     });
     return { job, poolId: pool.id, saveList };
   } catch (err) {

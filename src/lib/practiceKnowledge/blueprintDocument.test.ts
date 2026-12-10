@@ -205,7 +205,8 @@ describe("campaigns and contracts", () => {
   it("gives a writer only the answers its contract lists", () => {
     const payload = emptyPracticePayload();
     payload.practice.min_fee = sourced("£1,500 a month", "interview");
-    payload.client.pains_now = sourced(["Cash is always tight"], "interview");
+    // Not an Ideal Client box: the pitch reads those directly since job 360.
+    payload.proof.problems_asked = sourced(["Cash is always tight"], "interview");
     const user = skillUserPrompt({
       key: "sales:script",
       row: row({ payload }),

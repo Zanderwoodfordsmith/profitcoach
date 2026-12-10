@@ -386,6 +386,24 @@
           "src/components/socialTemplates/TemplatePicker.tsx"
         ],
         "createdAt": "2026-12-04T04:40:56.294Z"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/admin/coachJourney/JourneyTimelineVersionSwitch.tsx"
+        ],
+        "createdAt": "2026-12-09T05:07:56.504Z",
+        "reason": "Claude: false positive, the gray text is the unselected option on white; the sky-600 fill only applies to the selected one (same as TodayVersionSwitch)"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/admin/LaunchLayoutSwitch.tsx"
+        ],
+        "createdAt": "2026-12-09T05:29:59.224Z",
+        "reason": "Claude: false positive, gray text is the unselected option on white; sky-600 fill is only the selected one (same pattern as TodayVersionSwitch)"
       }
     ]
   }

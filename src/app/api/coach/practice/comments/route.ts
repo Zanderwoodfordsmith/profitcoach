@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { requireCoachRequest } from "@/lib/requireCoachRequest";
-import { isCommentKey } from "@/lib/practiceKnowledge/pageChat";
+import { commentPage, isCommentKey } from "@/lib/practiceKnowledge/pageChat";
+import { dropForOwnMessage } from "@/lib/launch/jobActivity";
 import { COMMENT_MAX_LENGTH } from "@/lib/practiceKnowledge/sectionCommentTypes";
 import {
   addSectionComment,
@@ -13,7 +14,7 @@ import {
   listCommentReads,
   listSectionComments,
 } from "@/lib/practiceKnowledge/sectionComments";
-import { commentMediaFromRequest, emailCoachAboutComment } from "@/lib/practiceKnowledge/commentMessaging";
+import { commentMediaFromRequest, sendCommentElsewhere } from "@/lib/practiceKnowledge/commentMessaging";
 import { listPageMoves } from "@/lib/practiceKnowledge/pageMoves";
 
 const COMMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -89,17 +90,30 @@ export async function POST(request: Request) {
       body,
       media,
     });
-    // BCA can also email the coach about it (5 Nov). The message is saved either way.
-    if (a.side === "bca" && rec.email === true) {
-      const mail = await emailCoachAboutComment({
+    // BCA wrote to the coach on this page: Ava's message there doesn't go as well (9 Dec).
+    const page = a.side === "bca" ? commentPage(sectionKey) : null;
+    if (page) await dropForOwnMessage(a.coachId, page, a.callerId).catch(() => null);
+    // BCA can also send it by email and on WhatsApp (5 Nov, 9 Dec). The message is saved either way.
+    const email = a.side === "bca" && rec.email === true;
+    const whatsapp = a.side === "bca" && rec.whatsapp === true;
+    if (email || whatsapp) {
+      const out = await sendCommentElsewhere({
         coachId: a.coachId,
+        commentId: comment.id,
         sectionKey,
         authorId: a.callerId,
         body,
         media,
+        email,
+        whatsapp,
         request,
-      }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : "failed" }));
-      return NextResponse.json(mail.ok ? { comment, emailed: mail.emailed } : { comment, email_error: mail.error });
+      });
+      return NextResponse.json({
+        comment: out.comment ?? comment,
+        emailed: out.emailed,
+        whatsapp_from: out.whatsappFrom,
+        send_errors: out.errors,
+      });
     }
     return NextResponse.json({ comment });
   } catch (err) {

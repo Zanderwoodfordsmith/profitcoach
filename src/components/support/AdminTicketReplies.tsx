@@ -146,6 +146,7 @@ type ScheduledSupportReply = {
   body: string;
   media: unknown;
   email_notify: boolean;
+  whatsapp_notify: boolean;
   scheduled_for: string;
   status: string;
   last_error: string | null;
@@ -158,6 +159,7 @@ const SCHEDULED_REPLY_SELECT = `
   body,
   media,
   email_notify,
+  whatsapp_notify,
   scheduled_for,
   status,
   last_error,
@@ -190,6 +192,7 @@ function mapScheduledReply(raw: {
   body: string;
   media?: unknown;
   email_notify?: boolean | null;
+  whatsapp_notify?: boolean | null;
   scheduled_for: string;
   status: string;
   last_error?: string | null;
@@ -201,6 +204,7 @@ function mapScheduledReply(raw: {
     body: raw.body,
     media: raw.media,
     email_notify: Boolean(raw.email_notify),
+    whatsapp_notify: Boolean(raw.whatsapp_notify),
     scheduled_for: raw.scheduled_for,
     status: raw.status,
     last_error: raw.last_error ?? null,
@@ -273,6 +277,8 @@ type AdminTicketRepliesProps = {
   createReport?: () => Promise<string | null>;
   /** Shown at the top of the thread in place of the opening message. */
   header?: ReactNode;
+  /** A quiet line under the last message, e.g. "Ava marked this Done". */
+  footnote?: ReactNode;
 };
 
 export function AdminTicketReplies({
@@ -294,6 +300,7 @@ export function AdminTicketReplies({
   extraReplies,
   createReport,
   header,
+  footnote,
   threadRefreshKey = 0,
 }: AdminTicketRepliesProps) {
   const [replies, setReplies] = useState<SupportReply[]>([]);
@@ -1491,10 +1498,19 @@ export function AdminTicketReplies({
     }
   }
 
-  async function updateScheduledBody(id: string, body: string) {
+  async function updateScheduledReply(
+    id: string,
+    body: string,
+    channels: { emailNotify: boolean; whatsappNotify: boolean }
+  ) {
     const { data, error: updateError } = await supabaseClient
       .from("support_scheduled_replies")
-      .update({ body, updated_at: new Date().toISOString() })
+      .update({
+        body,
+        email_notify: channels.emailNotify,
+        whatsapp_notify: channels.whatsappNotify,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", id)
       .eq("report_id", reportId)
       .in("status", ["scheduled", "failed"])
@@ -2501,7 +2517,7 @@ export function AdminTicketReplies({
 
   const scheduledBubbles =
     scheduledReplies.length > 0 ? (
-      <div className="mt-3 space-y-3">
+      <div className={messageLayout === "cards" ? "mt-1 space-y-1" : "mt-3 space-y-3"}>
         {scheduledReplies.map((row) => (
           <ScheduledSupportBubble
             key={row.id}
@@ -2512,9 +2528,14 @@ export function AdminTicketReplies({
             status={row.status}
             lastError={row.last_error}
             emailNotify={row.email_notify}
+            whatsappNotify={row.whatsapp_notify}
+            canEmail={canEmailNotify}
+            whatsAppFrom={whatsAppRoute?.available ? whatsAppRoute.from ?? null : null}
+            whatsAppOffReason={whatsAppRoute?.reason}
             author={row.author}
+            layout={messageLayout}
             busy={cancellingScheduleId === row.id || busyKind === "schedule"}
-            onSaveBody={updateScheduledBody}
+            onSave={updateScheduledReply}
             onReschedule={(id) => {
               setScheduleError(null);
               setRescheduleId(id);
@@ -2857,6 +2878,7 @@ export function AdminTicketReplies({
               />
             )}
             {scheduledBubbles}
+            {footnote}
             <SupportTypingLine names={typing.typingNames} className="mt-3" />
             </div>
             <div ref={bottomRef} aria-hidden className="h-px w-full shrink-0" />
@@ -2892,6 +2914,7 @@ export function AdminTicketReplies({
         </div>
       )}
       {scheduledBubbles}
+      {footnote}
       <SupportTypingLine names={typing.typingNames} className="mt-2" />
       <div className="contents" onInput={onComposerInput}>{composer}</div>
       {scheduleModal}

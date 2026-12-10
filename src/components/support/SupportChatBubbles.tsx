@@ -18,6 +18,7 @@ import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 import { FoldLongMessage } from "@/components/support/FoldLongMessage";
 import { stripGreetingAndSignOff } from "@/lib/support/greetingSignOff";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { SupportViaEmailMark, SupportViaWhatsAppMark } from "./SupportViaMarks";
 import { profileInitialsFromName } from "@/lib/communityProfile";
 import {
   formatDayLabel,
@@ -339,6 +340,23 @@ function menuTriggerClass(outbound: boolean, open: boolean): string {
   ].join(" ");
 }
 
+/**
+ * True when a menu this tall would run past the bottom of the chat's scroll box,
+ * so it opens upwards instead (the last message's menu went behind the reply box, 9 Dec).
+ */
+function menuWouldRunOffBottom(el: HTMLElement | null, menuHeight: number): boolean {
+  if (!el) return false;
+  let bottom = window.innerHeight;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflowY = getComputedStyle(p).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") {
+      bottom = Math.min(bottom, p.getBoundingClientRect().bottom);
+      break;
+    }
+  }
+  return el.getBoundingClientRect().bottom + menuHeight > bottom;
+}
+
 function SupportReplyActionsMenu({
   replyId,
   outbound,
@@ -356,6 +374,7 @@ function SupportReplyActionsMenu({
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [opensUp, setOpensUp] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuId = `support-reply-actions-${replyId}`;
 
@@ -394,6 +413,7 @@ function SupportReplyActionsMenu({
         disabled={busy}
         onClick={(event) => {
           stop(event);
+          if (!open) setOpensUp(menuWouldRunOffBottom(rootRef.current, 72));
           setOpen((v) => !v);
         }}
       >
@@ -403,9 +423,9 @@ function SupportReplyActionsMenu({
         <div
           id={menuId}
           role="menu"
-          className={`absolute z-30 mt-0.5 min-w-[8.5rem] overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/5 ${
+          className={`absolute z-30 min-w-[8.5rem] overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/5 ${
             alignRight ? "right-0" : "left-0"
-          }`}
+          } ${opensUp ? "bottom-full mb-0.5" : "mt-0.5"}`}
           onClick={stop}
         >
           <button
@@ -440,32 +460,8 @@ function SupportReplyActionsMenu({
   );
 }
 
-export function SupportViaEmailMark({
-  label,
-  className,
-}: {
-  label: string;
-  className?: string;
-}) {
-  return (
-    <span
-      className={`inline-flex items-center ${className ?? ""}`}
-      title={label}
-    >
-      <Mail className="h-3 w-3" strokeWidth={2} aria-hidden />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
-function SupportViaWhatsAppMark({ label }: { label: string }) {
-  return (
-    <span className="inline-flex items-center text-[#25D366]" title={label}>
-      <WhatsAppIcon className="h-3 w-3" />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
+// The email and WhatsApp marks live in their own file, so the Blueprint chat can use them too (9 Dec).
+export { SupportViaEmailMark, SupportViaWhatsAppMark };
 
 type BubbleProps = {
   reply: SupportReply;
@@ -1072,6 +1068,9 @@ function scheduledTimeLabel(iso: string): string {
   return sameDay ? formatShortTime(iso) : formatShortDateTime(iso);
 }
 
+/** Where a scheduled reply goes besides the app: email, WhatsApp, both or neither. */
+export type ScheduledReplyChannels = { emailNotify: boolean; whatsappNotify: boolean };
+
 export function ScheduledSupportBubble({
   id,
   body,
@@ -1079,10 +1078,15 @@ export function ScheduledSupportBubble({
   scheduledFor,
   status,
   lastError,
-  emailNotify,
+  emailNotify = false,
+  whatsappNotify = false,
+  canEmail = false,
+  whatsAppFrom = null,
+  whatsAppOffReason,
   author,
   busy = false,
-  onSaveBody,
+  layout = "bubbles",
+  onSave,
   onReschedule,
   onDelete,
 }: {
@@ -1093,17 +1097,28 @@ export function ScheduledSupportBubble({
   status: string;
   lastError?: string | null;
   emailNotify?: boolean;
+  whatsappNotify?: boolean;
+  /** This chat has an email to send to. */
+  canEmail?: boolean;
+  /** Whose phone the WhatsApp goes from; null when WhatsApp isn't linked. */
+  whatsAppFrom?: string | null;
+  whatsAppOffReason?: string;
   author?: SupportTicketAuthor | null;
   busy?: boolean;
-  onSaveBody: (id: string, body: string) => Promise<void>;
+  /** "cards" draws it like the other messages: photo on the left, name, then the text. */
+  layout?: SupportThreadLayout;
+  onSave: (id: string, body: string, channels: ScheduledReplyChannels) => Promise<void>;
   onReschedule: (id: string) => void;
   onDelete: (id: string) => Promise<void>;
 }) {
   const name = authorDisplayName(author) || "Support";
   const media = parseSupportReplyMedia(mediaRaw);
   const failed = status === "failed";
+  const cards = layout === "cards";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(body);
+  const [draftEmail, setDraftEmail] = useState(emailNotify);
+  const [draftWhatsApp, setDraftWhatsApp] = useState(whatsappNotify);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1111,8 +1126,11 @@ export function ScheduledSupportBubble({
   const canSave = draft.trim().length > 0 || media.length > 0;
 
   useEffect(() => {
-    if (!editing) setDraft(body);
-  }, [editing, body]);
+    if (editing) return;
+    setDraft(body);
+    setDraftEmail(emailNotify);
+    setDraftWhatsApp(whatsappNotify);
+  }, [editing, body, emailNotify, whatsappNotify]);
 
   useEffect(() => {
     if (!editing) return;
@@ -1122,10 +1140,22 @@ export function ScheduledSupportBubble({
     el.setSelectionRange(el.value.length, el.value.length);
   }, [editing]);
 
+  function stopEditing() {
+    setEditing(false);
+    setError(null);
+    setDraft(body);
+    setDraftEmail(emailNotify);
+    setDraftWhatsApp(whatsappNotify);
+  }
+
   async function saveEdit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSave || locked) return;
-    if (draft.trim() === body.trim()) {
+    if (
+      draft.trim() === body.trim() &&
+      draftEmail === emailNotify &&
+      draftWhatsApp === whatsappNotify
+    ) {
       setEditing(false);
       setError(null);
       return;
@@ -1133,7 +1163,7 @@ export function ScheduledSupportBubble({
     setSaving(true);
     setError(null);
     try {
-      await onSaveBody(id, draft);
+      await onSave(id, draft, { emailNotify: draftEmail, whatsappNotify: draftWhatsApp });
       setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -1158,97 +1188,195 @@ export function ScheduledSupportBubble({
     }
   }
 
+  const whatsAppLabel = whatsAppFrom
+    ? `On WhatsApp from ${whatsAppFrom}'s phone`
+    : "On WhatsApp";
+  // Where it goes, as the sent messages show it: email and WhatsApp icons.
+  const channelMarks =
+    emailNotify || whatsappNotify ? (
+      <span className="inline-flex items-center gap-1">
+        {emailNotify ? (
+          <SupportViaEmailMark className="opacity-80" label="Also by email" />
+        ) : null}
+        {whatsappNotify ? <SupportViaWhatsAppMark label={whatsAppLabel} /> : null}
+      </span>
+    ) : null;
+
+  // Editing: pick where it goes. The app always gets it.
+  const channelOptions = [
+    {
+      id: "email" as const,
+      icon: <Mail className="h-3.5 w-3.5" aria-hidden />,
+      active: draftEmail,
+      // Keep a channel that's already on, so it can be turned off.
+      enabled: canEmail || emailNotify,
+      title: canEmail ? "Also send by email" : "No email for this chat",
+      toggle: () => setDraftEmail((v) => !v),
+    },
+    {
+      id: "whatsapp" as const,
+      icon: <WhatsAppIcon className="h-3.5 w-3.5" />,
+      active: draftWhatsApp,
+      enabled: Boolean(whatsAppFrom) || whatsappNotify,
+      title: whatsAppFrom
+        ? `Also send on WhatsApp from ${whatsAppFrom}'s phone`
+        : whatsAppOffReason || "WhatsApp is not linked",
+      toggle: () => setDraftWhatsApp((v) => !v),
+    },
+  ];
+  const channelPicker = (
+    <div className="mr-auto inline-flex items-center gap-1" role="group" aria-label="Also send">
+      {channelOptions.map((option) => {
+        const label = option.active ? `${option.title} (on, click to turn off)` : option.title;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={option.active}
+            aria-label={label}
+            title={label}
+            disabled={locked || !option.enabled}
+            onClick={option.toggle}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+              option.active && option.id === "whatsapp"
+                ? "border-[#25D366] bg-[#25D366] text-white"
+                : option.active
+                  ? "border-sky-600 bg-sky-600 text-white"
+                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+            }`}
+          >
+            {option.icon}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const content = editing ? (
+    <form onSubmit={(e) => void saveEdit(e)} className={`space-y-2 ${cards ? "mt-1" : ""}`}>
+      <textarea
+        ref={textareaRef}
+        rows={3}
+        value={draft}
+        disabled={locked}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            stopEditing();
+          }
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            void saveEdit();
+          }
+        }}
+        className="w-full resize-y rounded-lg border border-sky-300 bg-white px-2.5 py-2 text-sm text-sky-950 placeholder:text-sky-800/40 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:opacity-60"
+        placeholder="Message…"
+      />
+      {media.length > 0 ? (
+        <div className="opacity-90">
+          <CommunityPostMediaGallery items={media} variant="compact" />
+        </div>
+      ) : null}
+      <div className="flex items-center justify-end gap-2">
+        {channelPicker}
+        <button
+          type="button"
+          disabled={locked}
+          onClick={stopEditing}
+          className={buttonClass("quiet", "small")}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={locked || !canSave}
+          className={buttonClass("main", "small")}
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </form>
+  ) : (
+    <>
+      {body.trim() && !isMediaOnlyBody(body, media) ? (
+        <SupportMessageBody body={body} className={cards ? CARDS_BODY_CLASS : undefined} />
+      ) : null}
+      {media.length > 0 ? (
+        <div className="mt-2">
+          <CommunityPostMediaGallery items={media} variant="compact" />
+        </div>
+      ) : null}
+    </>
+  );
+
+  const actionsMenu = !editing ? (
+    <ScheduledSupportActionsMenu
+      messageId={id}
+      busy={locked}
+      outbound={!cards}
+      onEdit={() => {
+        setDraft(body);
+        setDraftEmail(emailNotify);
+        setDraftWhatsApp(whatsappNotify);
+        setError(null);
+        setEditing(true);
+      }}
+      onReschedule={() => onReschedule(id)}
+      onDelete={() => void handleDelete()}
+    />
+  ) : null;
+
+  const statusLabel = (
+    <span className={badgeClass(failed ? "red" : "amber")}>
+      {failed ? "Failed" : "Scheduled"}
+    </span>
+  );
+
+  if (cards) {
+    // Like the sent messages in this chat, with a Scheduled label and its send time.
+    return (
+      <article className={SUPPORT_CHAT_ROW_CLASS}>
+        <div className="flex items-start gap-3">
+          <SupportChatAvatar name={name} avatarUrl={author?.avatar_url} size="sm" tone="sky" />
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-x-2">
+              <span className="bp-chat-name min-w-0 truncate">{firstName(name) || name}</span>
+              <time
+                dateTime={scheduledFor}
+                title={new Date(scheduledFor).toLocaleString("en-GB")}
+                className="shrink-0 text-xs tabular-nums text-[#8595a8]"
+              >
+                {scheduledTimeLabel(scheduledFor)}
+              </time>
+              <span className="flex shrink-0 items-center gap-1 text-[#8595a8]">{channelMarks}</span>
+              {statusLabel}
+              {actionsMenu ? (
+                <span className="ml-auto flex shrink-0 items-center opacity-0 focus-within:opacity-100 group-hover:opacity-100">
+                  {actionsMenu}
+                </span>
+              ) : null}
+            </div>
+            {content}
+            {failed && lastError ? <p className="mt-1 text-caption text-rose-600">{lastError}</p> : null}
+            {error ? <p className="mt-1 text-caption text-rose-600">{error}</p> : null}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <div className="flex items-end justify-end gap-2">
       <div className="min-w-0 max-w-[min(85%,26rem)] rounded-2xl rounded-br-md bg-sky-100/90 px-3.5 py-2.5 text-sm text-sky-950 shadow-sm ring-1 ring-sky-200/70">
-        {editing ? (
-          <form onSubmit={(e) => void saveEdit(e)} className="space-y-2">
-            <textarea
-              ref={textareaRef}
-              rows={3}
-              value={draft}
-              disabled={locked}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  setEditing(false);
-                  setError(null);
-                  setDraft(body);
-                }
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void saveEdit();
-                }
-              }}
-              className="w-full resize-y rounded-lg border border-sky-300 bg-white px-2.5 py-2 text-sm text-sky-950 placeholder:text-sky-800/40 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:opacity-60"
-              placeholder="Message…"
-            />
-            {media.length > 0 ? (
-              <div className="opacity-90">
-                <CommunityPostMediaGallery items={media} variant="compact" />
-              </div>
-            ) : null}
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => {
-                  setEditing(false);
-                  setError(null);
-                  setDraft(body);
-                }}
-                className={buttonClass("quiet", "small")}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={locked || !canSave}
-                className={buttonClass("main", "small")}
-              >
-                {saving ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <>
-            {body.trim() && !isMediaOnlyBody(body, media) ? <SupportMessageBody body={body} /> : null}
-            {media.length > 0 ? (
-              <div className="mt-2">
-                <CommunityPostMediaGallery items={media} variant="compact" />
-              </div>
-            ) : null}
-          </>
-        )}
+        {content}
         <div className="mt-1.5 flex items-center justify-end gap-1 text-sky-800/55">
-          <span
-            className={badgeClass(failed ? "red" : "amber")}
-          >
-            {failed ? "Failed" : "Scheduled"}
-          </span>
+          {statusLabel}
           <span className="text-caption tabular-nums">
             {scheduledTimeLabel(scheduledFor)}
           </span>
-          {emailNotify ? (
-            <SupportViaEmailMark
-              className="opacity-80"
-              label="Will also email them"
-            />
-          ) : null}
-          {!editing ? (
-            <ScheduledSupportActionsMenu
-              messageId={id}
-              busy={locked}
-              onEdit={() => {
-                setDraft(body);
-                setError(null);
-                setEditing(true);
-              }}
-              onReschedule={() => onReschedule(id)}
-              onDelete={() => void handleDelete()}
-            />
-          ) : null}
+          {channelMarks}
+          {actionsMenu}
         </div>
         {failed && lastError ? (
           <p className="mt-1 text-caption text-rose-800">{lastError}</p>
@@ -1263,17 +1391,21 @@ export function ScheduledSupportBubble({
 function ScheduledSupportActionsMenu({
   messageId,
   busy,
+  outbound,
   onEdit,
   onReschedule,
   onDelete,
 }: {
   messageId: string;
   busy: boolean;
+  /** Sky tones inside the blue bubble; grey on the plain chat rows. */
+  outbound: boolean;
   onEdit: () => void;
   onReschedule: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [opensUp, setOpensUp] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuId = `scheduled-support-actions-${messageId}`;
 
@@ -1302,7 +1434,7 @@ function ScheduledSupportActionsMenu({
     <div ref={rootRef} className="relative shrink-0">
       <button
         type="button"
-        className={menuTriggerClass(true, open)}
+        className={menuTriggerClass(outbound, open)}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
@@ -1310,6 +1442,7 @@ function ScheduledSupportActionsMenu({
         disabled={busy}
         onClick={(event) => {
           stop(event);
+          if (!open) setOpensUp(menuWouldRunOffBottom(rootRef.current, 100));
           setOpen((v) => !v);
         }}
       >
@@ -1319,7 +1452,9 @@ function ScheduledSupportActionsMenu({
         <div
           id={menuId}
           role="menu"
-          className="absolute right-0 z-30 mt-0.5 min-w-[9rem] overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/5"
+          className={`absolute right-0 z-30 min-w-[9rem] overflow-hidden rounded-lg border border-slate-200 bg-white py-0.5 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/5 ${
+            opensUp ? "bottom-full mb-0.5" : "mt-0.5"
+          }`}
           onClick={stop}
         >
           <button

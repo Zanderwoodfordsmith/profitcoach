@@ -26,6 +26,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
+import { useAvaWaitLine } from "@/components/ava/waitLines";
 
 type ChatListItem = {
   id: string;
@@ -176,25 +177,6 @@ function formatChatTitle(chat: ChatListItem): string {
 
 const COACH_SECTION_STORAGE_KEY = "coachSectionContext";
 
-const THINKING_PHRASES: { main: string; sub: string }[] = [
-  {
-    main: "Enriching content.",
-    sub: "Excellent insight—pressing your context, running it through proven systems and engineering advice that transforms businesses, not just sounds good.",
-  },
-  {
-    main: "Patience pays compound interest.",
-    sub: "Your tailored strategy is loading.",
-  },
-  {
-    main: "Synthesising information. Real value requires real analysis.",
-    sub: "Surface level is for amateurs. Preparing pro insights.",
-  },
-  {
-    main: "Dissecting your situation, leveraging hard-won experience.",
-    sub: "Preparing guidance that actually produces ROI.",
-  },
-];
-
 function getTimeGreeting(): string {
   const h = new Date().getHours();
   if (h < 12) return "Good morning";
@@ -220,11 +202,11 @@ export default function ClientAICoachPage() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const waitLine = useAvaWaitLine(sending);
   const [error, setError] = useState<string | null>(null);
   const [pendingSectionContext, setPendingSectionContext] = useState<PendingSectionContext | null>(null);
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
-  const [thinkingPhraseIndex, setThinkingPhraseIndex] = useState(0);
   const [chatIdToDelete, setChatIdToDelete] = useState<string | null>(null);
   const [deletingChatId, setDeletingChatId] = useState<string | null>(null);
   const [folders, setFolders] = useState<FolderListItem[]>([]);
@@ -412,13 +394,6 @@ export default function ClientAICoachPage() {
     };
   }, [selectedChatId, impersonatingContactId]);
 
-  useEffect(() => {
-    if (!sending) return;
-    const interval = setInterval(() => {
-      setThinkingPhraseIndex((i) => (i + 1) % THINKING_PHRASES.length);
-    }, 2500);
-    return () => clearInterval(interval);
-  }, [sending]);
 
   async function saveChatTitle(chatId: string, newTitle: string) {
     const {
@@ -632,7 +607,6 @@ export default function ClientAICoachPage() {
     setSending(true);
     setError(null);
     setInput("");
-    setThinkingPhraseIndex(0);
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -1749,13 +1723,8 @@ export default function ClientAICoachPage() {
                           className="h-5 w-5 shrink-0 rounded-full border-2 border-sky-300/80 border-t-sky-500 animate-spin"
                           aria-hidden
                         />
-                        <p className="text-ui font-medium text-slate-700">
-                          {THINKING_PHRASES[thinkingPhraseIndex].main}
-                        </p>
+                        <p className="text-ui font-medium text-slate-700">{waitLine}</p>
                       </div>
-                      <p className="text-sm leading-relaxed text-slate-500">
-                        {THINKING_PHRASES[thinkingPhraseIndex].sub}
-                      </p>
                       <div className="h-0.5 w-full overflow-hidden rounded-full bg-slate-200">
                         <div
                           className="h-full animate-pulse rounded-full bg-sky-400/70"

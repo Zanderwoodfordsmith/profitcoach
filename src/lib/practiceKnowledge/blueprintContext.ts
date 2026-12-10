@@ -14,11 +14,13 @@ import type { PracticeKnowledgeRow } from "./types";
  * never included.
  */
 
-/** Written sections worth passing on, in the order a writer needs them. */
+/**
+ * Written sections worth passing on, in the order a writer needs them. Not the
+ * walkthrough or Pain points: the Ideal Client boxes are in "What they told us",
+ * and they are the one copy (9 Dec, job 360).
+ */
 const WRITTEN = [
   { key: "voice:sound", title: "Voice guide" },
-  { key: "market:avatar", title: "The walkthrough (their ideal client)" },
-  { key: "market:pains", title: "Pain points" },
   { key: "offer:lines", title: "Their offer in three lengths" },
   { key: "offer:direction", title: "The offer" },
   { key: "story:bio", title: "Short bio" },
@@ -66,8 +68,6 @@ export function blueprintIdealClientFromRow(row: PracticeKnowledgeRow): string {
     line("Pain", listValue(p.client.pains_now)),
     line("The moment they act", listValue(p.client.buying_triggers)),
   ].filter(Boolean);
-  const walkthrough = row.built_sections["market:avatar"]?.blocks?.find((b) => b.type === "lede");
-  if (walkthrough && walkthrough.type === "lede") lines.unshift(`Persona: ${walkthrough.text}`);
   return lines.join("\n").slice(0, 3000);
 }
 

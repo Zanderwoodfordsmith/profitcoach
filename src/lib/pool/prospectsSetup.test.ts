@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { cleanText, splitHeadline } from "./prospectsSetup";
+import { cleanText } from "./cleanText";
+import { splitHeadline } from "./prospectsSetup";
 
 describe("prospects setup: LinkedIn headline into title and company", () => {
   it("splits 'title at company'", () => {

@@ -20,6 +20,9 @@ type CommentRow = {
   media: unknown;
   created_at: string;
   updated_at: string | null;
+  via_email?: boolean | null;
+  via_whatsapp?: boolean | null;
+  whatsapp_with?: string | null;
 };
 
 type ProfileBits = {
@@ -30,7 +33,8 @@ type ProfileBits = {
   avatar_url?: string | null;
 };
 
-const COLUMNS = "id, coach_id, section_key, author_id, author_side, assignee_id, body, media, created_at, updated_at";
+const COLUMNS =
+  "id, coach_id, section_key, author_id, author_side, assignee_id, body, media, created_at, updated_at, via_email, via_whatsapp, whatsapp_with";
 
 function profileName(rec: ProfileBits, fallback: string): string {
   return rec.full_name?.trim() || [rec.first_name, rec.last_name].filter(Boolean).join(" ").trim() || fallback;
@@ -69,6 +73,9 @@ async function withAuthors(rows: CommentRow[]): Promise<SectionComment[]> {
       media: parseStoredCommunityPostMedia(row.media) ?? [],
       created_at: row.created_at,
       updated_at: row.updated_at,
+      via_email: Boolean(row.via_email),
+      via_whatsapp: Boolean(row.via_whatsapp),
+      whatsapp_with: row.whatsapp_with ?? null,
     };
   });
 }
@@ -127,6 +134,31 @@ export async function addSectionComment(opts: {
   if (error || !data) throw new Error(error?.message ?? "Could not save the comment.");
   // Writing in a thread means you have read it.
   if (opts.side !== "ava") await markSectionRead(opts.coachId, opts.side, opts.sectionKey);
+  const [comment] = await withAuthors([data as CommentRow]);
+  return comment;
+}
+
+/** Note on a message how else it went out: by email, on WhatsApp (9 Dec). */
+export async function markCommentSent(
+  coachId: string,
+  id: string,
+  sent: { email?: boolean; whatsappWith?: string | null }
+): Promise<SectionComment | null> {
+  const patch: Record<string, unknown> = {};
+  if (sent.email) patch.via_email = true;
+  if (sent.whatsappWith !== undefined) {
+    patch.via_whatsapp = true;
+    patch.whatsapp_with = sent.whatsappWith;
+  }
+  if (!Object.keys(patch).length) return null;
+  const { data, error } = await supabaseAdmin
+    .from("practice_section_comments")
+    .update(patch)
+    .eq("id", id)
+    .eq("coach_id", coachId)
+    .select(COLUMNS)
+    .maybeSingle();
+  if (error || !data) return null;
   const [comment] = await withAuthors([data as CommentRow]);
   return comment;
 }

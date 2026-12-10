@@ -3,6 +3,7 @@ import { isCronRequest } from "@/lib/cronAuth";
 import { continueListImports } from "@/lib/launch/avaAuto";
 import { labelNewPeopleFit } from "@/lib/pool/fitCheck";
 import { syncAllRunningSalesNavImportJobs } from "@/lib/salesNavigator/importJob";
+import { saveCancelledImports } from "@/lib/unipile/salesNavImportJob";
 
 export const maxDuration = 300;
 
@@ -16,6 +17,9 @@ export async function GET(request: Request) {
     const result = await syncAllRunningSalesNavImportJobs(20);
     // Ava's plans import one list at a time: start the next once the last has finished.
     const nextLists = await continueListImports().catch(() => 0);
+    await saveCancelledImports().catch((err) => {
+      console.error("save cancelled imports:", err instanceof Error ? err.message : err);
+    });
     // Ava labels new people Good, OK or Bad, 100 a minute (job 278).
     const fitLabelled = await labelNewPeopleFit(100).catch((err) => {
       console.error("label new people fit:", err instanceof Error ? err.message : err);

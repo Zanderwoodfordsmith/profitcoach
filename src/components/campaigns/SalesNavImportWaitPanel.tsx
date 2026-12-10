@@ -24,6 +24,9 @@ function bandPhrase(label: string | null): string | null {
 }
 
 function statusLine(view: SalesNavImportProgressView): string {
+  if (view.waiting) {
+    return view.waitingFor ? `Waiting for ${view.waitingFor} to finish` : "Waiting for another import to finish";
+  }
   const found = view.progressCount.toLocaleString();
   if (view.finalizing) {
     return `Saving ${found} ${view.progressCount === 1 ? "person" : "people"} into this list`;
@@ -43,6 +46,7 @@ function statusLine(view: SalesNavImportProgressView): string {
 }
 
 function detailLine(view: SalesNavImportProgressView): string {
+  if (view.waiting) return "It starts by itself. You can leave this page.";
   if (view.finalizing) {
     return "They show up here as soon as the save finishes.";
   }
@@ -71,10 +75,11 @@ export function SalesNavImportWaitPanel({ listName, view }: Props) {
         {listName}
       </h2>
       <p className="mx-auto mt-3 max-w-md text-lg leading-snug text-slate-600">
-        We&apos;re bringing these people in from Sales Navigator.
+        {view.waiting ? "These people are next in line." : "We\u2019re bringing these people in from Sales Navigator."}
         {search ? <span className="block text-base text-slate-500">{search}</span> : null}
       </p>
 
+      {view.waiting ? null : (
       <div
         className="mx-auto mt-8 h-3 max-w-md overflow-hidden rounded-full bg-slate-200"
         role="progressbar"
@@ -92,6 +97,7 @@ export function SalesNavImportWaitPanel({ listName, view }: Props) {
           />
         )}
       </div>
+      )}
       <p className="mt-3 text-base font-semibold tabular-nums text-slate-900" aria-live="polite">
         {status}
       </p>

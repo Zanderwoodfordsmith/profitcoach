@@ -65,8 +65,8 @@ export async function sendSupportEmailReceiptAck(input: {
   })();
   const greeting = `Hi${firstName ? ` ${firstName}` : ""},`;
   const html = `<p>${escapeHtml(greeting)}</p>
-<p>Thanks — we've received your request. We'll reply as soon as we can.</p>
-<p style="color:#64748b;font-size:13px;">— Profit Coach Support</p>`;
+<p>Thanks, we've got your message. We'll reply as soon as we can.</p>
+<p style="color:#64748b;font-size:13px;">Business Coach Academy Support</p>`;
 
   const subjectRaw = input.subject.trim() || "your message";
   const subject = subjectRaw.toLowerCase().startsWith("re:")
@@ -90,7 +90,7 @@ export async function sendSupportEmailReceiptAck(input: {
     to,
     from: {
       identifier: BCA_SUPPORT_EMAIL,
-      display_name: "Profit Coach Support",
+      display_name: "Business Coach Academy Support",
     },
     subject,
     body: html,
@@ -104,7 +104,7 @@ export async function sendSupportEmailReceiptAck(input: {
       to,
       from: {
         identifier: BCA_SUPPORT_EMAIL,
-        display_name: "Profit Coach Support",
+        display_name: "Business Coach Academy Support",
       },
       subject,
       body: html,

@@ -39,7 +39,7 @@ describe("buildSupportReplyEmailHtml", () => {
     assert.match(html, /open Support in the app/);
     assert.doesNotMatch(html, /Book a support call/);
     assert.doesNotMatch(html, /replied to your request/);
-    assert.doesNotMatch(html, /Profit Coach Support/);
+    assert.doesNotMatch(html, /Business Coach Academy Support/);
     assert.doesNotMatch(html, /<blockquote/);
   });
 
@@ -51,7 +51,7 @@ describe("buildSupportReplyEmailHtml", () => {
     });
 
     assert.match(html, /See &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/);
-    assert.match(html, />Profit Coach Support</);
+    assert.match(html, />Business Coach Academy Support</);
     assert.doesNotMatch(html, /<script>/);
   });
 

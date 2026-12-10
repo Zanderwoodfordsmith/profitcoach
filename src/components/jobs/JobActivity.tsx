@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AvaHalo } from "@/components/ava/AvaHalo";
 import { Blocks } from "@/components/practice/document/Blocks";
 import { usePractice } from "@/components/practice/PracticeProvider";
+import { sendTime } from "@/components/practice/comments/ScheduledMessage";
 import { buttonClass } from "@/components/ui/Button";
 import { changedSince, missingLabel, type AvaWork } from "@/lib/launch/avaWork";
 import { sectionByKey } from "@/lib/practiceKnowledge/blueprint";
@@ -189,6 +190,7 @@ export function ActivityTab({
               onSend={(id, text) => act(`Sending to ${first}…`, { action: "send", id, text }, { changes: true })}
               onSaveAnswers={(id, answers) => act("Putting the answers in…", { action: "save_answers", id, answers }, { changes: true })}
               onDismiss={(id) => void act("Dismissing…", { action: "dismiss", id })}
+              onHold={(id) => void act("Holding it while you change it…", { action: "pause_message", id })}
               onAsk={() => void act(`Ava is writing to ${first}…`, { action: "ask" })}
               onImport={(id, picks) => act("Starting the import…", { action: "import", id, picks }, { changes: true })}
               onReplan={(text) => act("Ava is planning the lists again…", { action: "draft_searches", text })}
@@ -412,6 +414,7 @@ function FeedItem({
   onSend,
   onSaveAnswers,
   onDismiss,
+  onHold,
   onAsk,
   onImport,
   onReplan,
@@ -424,6 +427,7 @@ function FeedItem({
   onSend: (id: string, text: string) => Promise<boolean>;
   onSaveAnswers: (id: string, answers: AnswerFill[]) => Promise<boolean>;
   onDismiss: (id: string) => void;
+  onHold: (id: string) => void;
   onAsk: () => void;
   onImport: (id: string, picks: { id: string; on: boolean }[]) => Promise<boolean>;
   onReplan: (text: string) => Promise<boolean>;
@@ -459,7 +463,7 @@ function FeedItem({
     );
   }
   if (item.kind === "draft") return <DraftCard item={item} busy={busy} onSave={onSave} onDismiss={onDismiss} />;
-  if (item.kind === "message") return <MessageCard item={item} first={first} busy={busy} onSend={onSend} onDismiss={onDismiss} />;
+  if (item.kind === "message") return <MessageCard item={item} first={first} busy={busy} onSend={onSend} onDismiss={onDismiss} onHold={onHold} />;
   if (item.kind === "searches") {
     return <SearchesCard item={item} busy={busy} onImport={onImport} onReplan={onReplan} onDismiss={onDismiss} />;
   }
@@ -566,15 +570,20 @@ function MessageCard({
   busy,
   onSend,
   onDismiss,
+  onHold,
 }: {
   item: ActivityItem;
   first: string;
   busy: boolean;
   onSend: (id: string, text: string) => Promise<boolean>;
   onDismiss: (id: string) => void;
+  onHold: (id: string) => void;
 }) {
   const open = item.status === "open";
   const [text, setText] = useState(item.body);
+  // A message that sends itself holds once BCA starts changing it (9 Dec).
+  const [held, setHeld] = useState(false);
+  const sendAt = open && !held ? item.payload.send_at : null;
   return (
     <article className={`rounded-xl px-4 py-3.5 ring-1 ring-inset ${open ? "bg-white ring-[#0c5290]/30 shadow-sm" : "bg-white ring-slate-200"}`}>
       <CardHead item={item} title={open ? `Ava wants to send this to ${first} in the chat` : `Message to ${first}`} />
@@ -582,7 +591,13 @@ function MessageCard({
         <>
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (sendAt) {
+                setHeld(true);
+                onHold(item.id);
+              }
+            }}
             rows={Math.min(10, Math.max(3, text.split("\n").length + 1))}
             aria-label={`Ava's message to ${first}`}
             className="mt-3 block w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-[15px] leading-normal text-slate-800 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/15"
@@ -595,6 +610,7 @@ function MessageCard({
               Dismiss
             </button>
             <span className="text-xs text-slate-500">
+              {sendAt ? `Scheduled for ${sendTime(sendAt)}. ` : null}
               {item.job_key.startsWith("page:")
                 ? "Goes into this page's chat, signed Ava."
                 : "Goes into the job's chat, signed Ava, and by email."}

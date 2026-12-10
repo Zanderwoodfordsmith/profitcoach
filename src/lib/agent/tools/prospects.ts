@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { blocksToMarkdown, sanitizeBuiltSections } from "@/lib/practiceKnowledge/blocks";
+import { blueprintIdealClientFromRow } from "@/lib/practiceKnowledge/blueprintContext";
 import {
   defaultCompanyKeywords,
   defaultJobTitleKeywords,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/salesNavigator/regions";
 import { SALES_NAV_POOL_LIMIT_OPTIONS } from "@/lib/salesNavigator/importSizing";
 import { startSalesNavImport } from "@/lib/salesNavigator/startImport";
-import { loadImportJob, syncSalesNavImportJob } from "@/lib/salesNavigator/importJob";
+import { currentSalesNavImport, loadImportJob, syncSalesNavImportJob } from "@/lib/salesNavigator/importJob";
 import {
   estimateGoogleMapsSearchCostUsd,
   formatGoogleMapsApproxDuration,
@@ -219,14 +220,9 @@ async function runningSearchImport(coachId: string): Promise<boolean> {
   return Boolean(data?.length);
 }
 
-async function runningSalesNavImport(coachId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("sales_nav_import_runs")
-    .select("id")
-    .eq("coach_id", coachId)
-    .in("status", ["pending", "running"])
-    .limit(1);
-  return Boolean(data?.length);
+function ifRunningFrom(input: Parameters<typeof str>[0]): "queue" | "stop" | undefined {
+  const value = str(input, "if_running");
+  return value === "queue" || value === "stop" ? value : undefined;
 }
 
 async function latestJobId(
@@ -268,7 +264,7 @@ export const prospectTools: AgentToolDef[] = [
     label: "Reading the blueprint",
     needsCoach: true,
     description:
-      "The targeting from the active coach's Practice Blueprint: prospect criteria, the avatar and the ideal client from their AI brain. Empty fields mean it has not been written yet. In admin mode it includes Ava's launch drafts not released yet, listed in unreleased_drafts.",
+      "The targeting from the active coach's Practice Blueprint: prospect criteria and their Ideal Client boxes (the one copy of who they help). Empty fields mean it has not been written yet. In admin mode it includes Ava's launch drafts not released yet, listed in unreleased_drafts.",
     input_schema: { type: "object", properties: {} },
     run: async (_input, ctx) => {
       const coach = coachOf(ctx);
@@ -281,9 +277,9 @@ export const prospectTools: AgentToolDef[] = [
       return {
         coach_location: profile?.location ?? null,
         prospect_criteria: sectionText(built, "market:criteria"),
-        avatar: sectionText(built, "market:avatar"),
-        ideal_client: typeof brain.ideal_client === "string" ? brain.ideal_client.slice(0, 2_000) : null,
-        unreleased_drafts: ["market:criteria", "market:avatar"].filter((key) => isDraft(built[key])),
+        // The Ideal Client boxes (job 360); the old AI brain only when there's no Blueprint answer yet.
+        ideal_client: blueprintIdealClientFromRow(row) || (typeof brain.ideal_client === "string" ? brain.ideal_client.slice(0, 2_000) : null),
+        unreleased_drafts: ["market:criteria"].filter((key) => isDraft(built[key])),
       };
     },
   },
@@ -434,6 +430,12 @@ export const prospectTools: AgentToolDef[] = [
           description: "How many people: 100, 250, 500, 1000 or 2500. Omit for 1,000. Use 0 for all (up to 2,500)",
         },
         list_name: { type: "string", description: "Name for the new list" },
+        if_running: {
+          type: "string",
+          enum: ["queue", "stop"],
+          description:
+            "Only when another import is already running, and only what they chose: queue (start this one when it finishes) or stop (cancel that one, keep the people it has found so far, and start this one now). Leave out otherwise.",
+        },
       },
       required: ["sales_nav_url", "list_name"],
     },
@@ -451,7 +453,14 @@ export const prospectTools: AgentToolDef[] = [
         };
       }
       const limit = salesNavPoolLimitFor(num(input, "max_people"));
-      const running = await runningSalesNavImport(coach.id);
+      const running = await currentSalesNavImport(coach.id);
+      const ifRunning = ifRunningFrom(input);
+      const other = running?.name ? `"${running.name}"` : "Another import";
+      if (running && !ifRunning) {
+        return {
+          error: `${other} is still importing (${running.progressCount.toLocaleString("en-GB")} people so far). Ask them: start this one when it finishes (if_running "queue"), or cancel that one and start this now (if_running "stop", the people it has found so far are kept). Suggest waiting. Then call this again with their answer.`,
+        };
+      }
       return {
         confirm: true,
         title: `Import from Sales Navigator for ${coach.name}`,
@@ -467,7 +476,9 @@ export const prospectTools: AgentToolDef[] = [
             ? null
             : "Sales Navigator only returns the first 2,500 people from one saved search.",
           running
-            ? "A Sales Navigator import is already running. Starting this one stops it."
+            ? ifRunning === "stop"
+              ? `This cancels ${running.name ? other : "the import that's running"}. The people it has found so far are kept.`
+              : `This starts when ${running.name ? other : "the import that's running"} finishes.`
             : null,
         ]
           .filter(Boolean)
@@ -481,9 +492,12 @@ export const prospectTools: AgentToolDef[] = [
         salesNavUrl: str(input, "sales_nav_url"),
         poolLimit: limit ?? undefined,
         saveListName: str(input, "list_name"),
+        // Started by something else since they confirmed: wait, never cancel without asking.
+        ifRunning: ifRunningFrom(input) ?? "queue",
       }, { allowBca: ctx.mode === "admin" });
       return {
         job_id: job.jobId,
+        ...(job.waiting ? { status: "waiting for the import before it, then it starts by itself" } : {}),
         kind: "sales_nav",
         list_id: saveList.id,
         list_name: saveList.name,

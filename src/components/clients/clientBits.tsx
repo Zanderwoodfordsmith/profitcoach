@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BOSS_SCORE_SATURATED, type BossScoreHue } from "@/lib/bossScorecardColors";
 import { getOverallLevel } from "@/lib/insightEngine";
 
-/** Small pieces the Clients list and the client page share. */
+/** Small pieces the Clients dashboard and the client page share. */
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -16,7 +16,7 @@ function initials(name: string): string {
 const AVATAR_SIZES = {
   crumb: "size-5 text-[11px] tracking-tighter",
   group: "size-6 text-[11px] tracking-tight",
-  row: "size-9 text-caption",
+  card: "size-10 text-caption",
   page: "size-16 text-subhead",
 };
 
@@ -24,7 +24,7 @@ const AVATAR_SIZES = {
 export function ClientAvatar({
   name,
   photoUrl,
-  size = "row",
+  size = "card",
 }: {
   name: string;
   photoUrl: string | null | undefined;

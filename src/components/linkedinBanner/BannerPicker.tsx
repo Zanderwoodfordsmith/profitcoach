@@ -5,15 +5,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { BANNER_WORD_LIMITS, type BannerField, type BannerOption } from "@/lib/linkedinBanner/designs";
 import { GOOGLE_FONTS_HREF } from "@/lib/printPack/brand.js";
-import { downloadPng } from "@/lib/printPack/browserExport";
+import { downloadPng, imageUrlToDataUri } from "@/lib/printPack/browserExport";
 
 import { BANNER_W, BannerSvg, type FieldBox } from "./BannerSvg";
 
 /** Saves one banner as the PNG LinkedIn wants, fonts and all. */
 export async function downloadBannerSvg(svg: SVGSVGElement, filename: string) {
-  const markup = new XMLSerializer()
+  let markup = new XMLSerializer()
     .serializeToString(svg)
     .replace(/^<svg([^>]*)>/, `<svg$1><style>@import url('${GOOGLE_FONTS_HREF.replace(/&/g, "&amp;")}');</style>`);
+  // A photo design's picture must be inside the file, or the PNG comes out without it.
+  for (const href of new Set([...markup.matchAll(/<image[^>]*?href="(\/[^"]+)"/g)].map((m) => m[1]))) {
+    const data = await imageUrlToDataUri(href);
+    if (!data) throw new Error("Could not load the banner photo.");
+    markup = markup.split(`href="${href}"`).join(`href="${data}"`);
+  }
   await downloadPng(markup, BANNER_W, filename);
 }
 

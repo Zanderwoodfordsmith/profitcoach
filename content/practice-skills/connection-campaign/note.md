@@ -52,7 +52,7 @@ When the record has no figure for the best result, don't leave a hole. In this o
 3. **Leave out the timeframe** when the record doesn't give one. Leave out a figure whose unit isn't clear ("0 to 400,000" of what?).
 4. **No commercial achievement at all?** Stop: "Is there enough to send?" above.
 
-The "by" part has to be true too. When the record doesn't say how they did that result, use what they say they're good at or did in that role, in an owner's words. Take it from their own answers, calls or LinkedIn. Pain points, the walkthrough and "Why you" were written by us, so they show how an owner talks, not what this coach did.
+The "by" part has to be true too. When the record doesn't say how they did that result, use what they say they're good at or did in that role, in an owner's words. Take it from their own answers, calls or LinkedIn. The Ideal Client answers, "Why you" included, were written by us, so they show how an owner talks, not what this coach did.
 
 Never borrow a "by" part or a result from the examples here ("winning bigger accounts") unless this coach's own record says it.
 
@@ -109,6 +109,7 @@ The drafts it replaced, and why they failed: "…starting with prices that hadn'
 ### The title
 - [ ] Add the coach's role only if there is room and it adds weight ("as GM at TGW Global").
 - [ ] Use the short form: MD, GM, CEO, COO (for an ops director), FD, VP. Two or three letters cost almost nothing.
+- [ ] One title only (8 Dec 2026, Zander): "as MD of Q Research", never "as founder and MD of". Spend the room on the result and the "by" part.
 - [ ] If only a long title fits ("Director of Business Development EMEA"), leave the role out. The result matters more.
 - [ ] Use the title the record gives for that company. Never promote it (GM stays GM, not MD).
 
@@ -144,7 +145,7 @@ The drafts it replaced, and why they failed: "…starting with prices that hadn'
 ## The A/B test (every connection campaign)
 
 Every connection campaign gets a B note, so each campaign teaches us something. B is the same note with **one** part changed; everything else stays word for word, so we know what made the difference. Pick the part like this:
-- **The hook, most of the time (8 or 9 campaigns in 10).** A different want, or the same want said another way: growth against pain ("Are you looking to grow your profit?" against "Are you struggling to improve your margins?"), or a different word from the strong-words table. Use the coach's other "Main desire hooks" from Pain points when they have them.
+- **The hook, most of the time (8 or 9 campaigns in 10).** A different want, or the same want said another way: growth against pain ("Are you looking to grow your profit?" against "Are you struggling to improve your margins?"), or a different word from the strong-words table. Use the other wants in the coach's "More of" answer when they have them.
 - **The result, about 1 in 10.** When the coach has a second real result, just as strong and at the owner's scale. Never invent one, and never fall back to a weaker one just to have a test: test the hook instead. Message 1 repeats the result in A, so test the hook unless the second result is clearly worth it.
 - **The mechanism, rarely (about 1 in 20).** Only when the hook and result are strong and the open question is what the owner believes they need ("by getting off the tools" against "by winning more profitable jobs").
 

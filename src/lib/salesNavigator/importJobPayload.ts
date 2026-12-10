@@ -33,7 +33,9 @@ export function salesNavImportJobPayload(
   const segmentTotal = job.segment_total ?? 1;
   const currentSegment = job.segment_plan?.[segmentIndex] ?? null;
   const phase =
-    job.status === "pending" || job.status === "running"
+    job.status === "pending"
+      ? ("waiting" as const)
+      : job.status === "running"
       ? progressCount >= targetCount && !job.segmented
         ? ("finalizing" as const)
         : ("scraping" as const)

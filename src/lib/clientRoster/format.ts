@@ -102,18 +102,19 @@ export function averageTenureMonths(
   return Math.round(months.reduce((sum, value) => sum + value, 0) / months.length);
 }
 
-function formatAverageTenure(months: number): string {
-  if (months <= 0) return "under a month on average";
-  if (months === 1) return "1 month on average";
-  if (months < 12) return `${months} months on average`;
+/** "10 months", "1 year", "2 years, 3 months". */
+export function formatMonths(months: number): string {
+  if (months <= 0) return "under a month";
   const years = Math.floor(months / 12);
   const rem = months % 12;
-  if (rem === 0) {
-    return years === 1 ? "1 year on average" : `${years} years on average`;
-  }
   const yearLabel = years === 1 ? "1 year" : `${years} years`;
   const monthLabel = rem === 1 ? "1 month" : `${rem} months`;
-  return `${yearLabel}, ${monthLabel} on average`;
+  if (years === 0) return monthLabel;
+  return rem === 0 ? yearLabel : `${yearLabel}, ${monthLabel}`;
+}
+
+function formatAverageTenure(months: number): string {
+  return `${formatMonths(months)} on average`;
 }
 
 export function rosterSummaryLine(
@@ -140,18 +141,6 @@ export function rosterSummaryLine(
   const tenureLabel =
     average == null ? "no join dates yet" : formatAverageTenure(average);
   return `${countLabel} · ${priceLabel} · ${tenureLabel}`;
-}
-
-/** The same line, saying only what is filled in: "9 clients", or "9 clients · £4,300 a month on 3 of 9". */
-export function rosterShortSummary(
-  rows: Array<{ feeAmount: number | null; joinedOn: string | null }>,
-  now = new Date()
-): string {
-  if (!rows.length) return "No clients yet";
-  return rosterSummaryLine(rows, now)
-    .split(" · ")
-    .filter((part) => part !== "no prices yet" && part !== "no join dates yet")
-    .join(" · ");
 }
 
 export function compareRosterClients(

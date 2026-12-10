@@ -36,7 +36,7 @@ export type LaunchJobSpec = {
 export const LAUNCH_JOBS: LaunchJobSpec[] = [
   { id: "setup", title: "Set up", scope: null, page: "about" },
   { id: "ideal-client", title: "Ideal Client", scope: "page:market", sections: ["market:options", "market:avatar", "market:pains"], page: "market" },
-  { id: "voice", title: "Voice guide", scope: "page:about", sections: ["voice:sound"], page: "about" },
+  // No voice guide job (9 Dec, Zander): About You is all the coach's, and Ava writes the guide for the tools.
   { id: "offer", title: "Offer", scope: "page:offer", page: "offer", extra: true },
   { id: "linkedin", title: "LinkedIn profile", scope: "page:linkedin", page: "linkedin" },
   { id: "lists", title: "Prospect lists", scope: "lead-list", page: "lists" },
@@ -159,11 +159,18 @@ export const PEOPLE_GOAL = 1_000;
 /** Fewest good people worth switching a campaign on for (Zander, 8 Dec: 200 was very low). */
 export const ENOUGH_PEOPLE = 300;
 
+/** Where Ava's lists are once BCA has pressed Good on them (chainState). */
+export const LISTS_IMPORTED = "Imported";
+export const LISTS_IMPORTING = "Importing now";
+export const LISTS_FAILED = "The import failed";
+
 /** Their lists are in: Ava's were imported, or what they already had holds enough checked people. */
 function listsIn(f: LaunchJobFacts): boolean {
   const step = f.chain.lists;
   if (step?.state !== "released") return false;
-  return step.note === "Imported" || f.connect_live || f.good_people === null || f.good_people >= ENOUGH_PEOPLE;
+  if (f.connect_live) return true;
+  if (step.note === LISTS_IMPORTING || step.note === LISTS_FAILED) return false;
+  return step.note === LISTS_IMPORTED || f.good_people === null || f.good_people >= ENOUGH_PEOPLE;
 }
 
 /** One coach's jobs, each in its column. `today` is YYYY-MM-DD. */
@@ -248,6 +255,11 @@ export function launchJobsFor(f: LaunchJobFacts, today: string): LaunchJob[] {
       continue;
     }
     if (spec.id === "lists" && f.chain.lists?.state === "released" && !listsIn(f)) {
+      const { note } = f.chain.lists;
+      if (note === LISTS_IMPORTING || note === LISTS_FAILED) {
+        out.push({ ...base, column: "todo", blocked: note === LISTS_IMPORTING, note, error });
+        continue;
+      }
       out.push({ ...base, column: "todo", note: `${f.chain.lists.note}, ${f.good_people ? `only ${f.good_people}` : "none"} a good fit`, error });
       continue;
     }

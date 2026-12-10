@@ -37,6 +37,7 @@ import { ProfitCoachAiMarkdown } from "@/components/profitCoachAi/ProfitCoachAiM
 import type { AgentActionView, AgentDisplayItem } from "@/lib/agent/types";
 
 import { AvaHalo } from "./AvaHalo";
+import { useAvaWaitLine } from "./waitLines";
 import "./ava.css";
 
 /**
@@ -410,6 +411,7 @@ export function AvaFeed({
   const running = [...items].reverse().find((item) => item.type === "tool" && item.ok === null);
   const last = items[items.length - 1];
   const waiting = streaming && (!last || last.type !== "assistant" || Boolean(running));
+  const waitLine = useAvaWaitLine(waiting);
   const ends = thumbs ? replyEnds(items) : null;
   const currentTurn = items.filter((item) => item.type === "user").length;
   return (
@@ -472,7 +474,7 @@ export function AvaFeed({
       {waiting ? (
         <p className="flex items-center gap-2.5 pl-0.5 text-sm text-[var(--ava-muted)]">
           <AvaHalo size={20} state="thinking" dark={dark} />
-          <span className="ava-shimmer">{running && running.type === "tool" ? `${running.label}…` : "Ava is thinking…"}</span>
+          <span className="ava-shimmer">{running && running.type === "tool" ? `${running.label}…` : waitLine}</span>
         </p>
       ) : null}
     </div>

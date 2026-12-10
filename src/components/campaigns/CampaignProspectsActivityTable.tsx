@@ -53,8 +53,8 @@ import {
 } from "@/lib/prospectDisplayFormat";
 import Link from "next/link";
 import { formatShortDate } from "@/lib/formatShortDate";
-import { campaignStepTypeLabel } from "@/lib/unipile/campaignStepTypes";
 import {
+  OPEN_PROFILE_LIMIT_NOTE,
   actionSteps,
   campaignLeadName,
   leadNeedsCoach,
@@ -63,6 +63,7 @@ import {
   leadStatusIcon,
   leadStatusLabel,
   leadStatusTone,
+  leadStepLabel,
   leadWhenLabel,
   matchesActivityFilter,
   nextStepLabel,
@@ -1496,7 +1497,13 @@ function LeadActivityDetail({
         />
       </div>
       {lead.last_error ? (
-        <p className="text-xs text-rose-700">{lead.last_error}</p>
+        <p
+          className={`text-xs ${
+            lead.last_error === OPEN_PROFILE_LIMIT_NOTE ? "text-slate-500" : "text-rose-700"
+          }`}
+        >
+          {lead.last_error}
+        </p>
       ) : null}
       <ol className={cardClass("plain", "divide-y divide-slate-200")}>
         {action.map((step) => {
@@ -1510,7 +1517,7 @@ function LeadActivityDetail({
             >
               <div>
                 <p className="text-sm font-medium text-slate-800">
-                  {campaignStepTypeLabel(step.step_type)}
+                  {leadStepLabel(lead, step)}
                 </p>
                 {job?.last_error ? (
                   <p className="mt-0.5 text-xs text-rose-700">{job.last_error}</p>

@@ -10,7 +10,6 @@ import {
   compareRosterClients,
   formatClientTenure,
   formatGbp,
-  rosterShortSummary,
   rosterSummaryLine,
 } from "./format";
 
@@ -97,16 +96,5 @@ describe("client roster summary", () => {
       "Ada",
       "Bea",
     ]);
-  });
-});
-
-describe("short roster summary", () => {
-  it("leaves out prices and join dates nobody has filled in", () => {
-    assert.equal(rosterShortSummary([], now), "No clients yet");
-    assert.equal(rosterShortSummary([{ feeAmount: null, joinedOn: null }], now), "1 client");
-    assert.equal(
-      rosterShortSummary([{ feeAmount: 1500, joinedOn: null }, { feeAmount: null, joinedOn: null }], now),
-      "2 clients · £1,500 a month on 1 of 2"
-    );
   });
 });

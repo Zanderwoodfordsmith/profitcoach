@@ -3,6 +3,7 @@ import "server-only";
 import { getAlertsWhatsAppAccount } from "@/lib/ava/alertsWhatsApp";
 import { launchViewStep, loadLaunchList, type GettingLiveStep, type LaunchListCoach } from "@/lib/gettingLive";
 import { openForCoaches } from "@/lib/launch/jobActivity";
+import type { LaunchCallMarks } from "@/lib/launch/launchCallMarks";
 import type { LaunchMove } from "@/lib/launch/launchGroup";
 import { LAUNCH_CONTENT_DAYS } from "@/lib/launch/launchProgress";
 import { normalizeOptimizerDraft } from "@/lib/linkedinProfileOptimizer/draft";
@@ -54,6 +55,8 @@ export type BoardCoach = {
   outputs: CoachOutputFacts;
   /** The Voice guide (BCA's, filed under About You): Ava's draft waiting, released, or not written (4 Dec). */
   voice: "check" | "released" | "none";
+  /** The three launch calls, as BCA marked them: the Calls columns on the Launch view (9 Dec). */
+  calls: LaunchCallMarks;
 };
 
 export type CampaignKind = "connect" | "vip" | "referral" | "interested" | "nurture";
@@ -161,7 +164,7 @@ export async function loadBoardCoaches(
   peopleLoad.catch(() => {}); // Awaited below; this only stops a stray warning if the counts fail first.
 
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [campaignRows, issueRows, postRows, calendarRows, listRows, planRows, networkRows] = await Promise.all([
+  const [campaignRows, issueRows, postRows, calendarRows, listRows, planRows, networkRows, callRows] = await Promise.all([
     ids.length
       ? supabaseAdmin.from("linkedin_campaigns").select("id, coach_id, name, status, source_playbook_id").in("coach_id", ids).in("status", ["running", "paused", "draft"])
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
@@ -193,7 +196,24 @@ export async function loadBoardCoaches(
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     // Synced connections, and people tagged VIP and Referral, counted in the database in one call (7 Dec).
     ids.length ? supabaseAdmin.rpc("launch_network_counts", { p_coach_ids: ids }) : Promise.resolve({ data: [], error: null }),
+    // Kick-off, Launch and Check-in, as BCA marked them (9 Dec).
+    ids.length
+      ? supabaseAdmin.from("coach_launch_calls").select("coach_id, call, state, held_on, link, note").in("coach_id", ids)
+      : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
+  if (callRows.error) console.error("launch calls:", callRows.error.message);
+  const callsOf = new Map<string, LaunchCallMarks>();
+  for (const r of (callRows.data ?? []) as Record<string, unknown>[]) {
+    const id = String(r.coach_id);
+    const marks = callsOf.get(id) ?? {};
+    marks[r.call as keyof LaunchCallMarks] = {
+      state: r.state as "held" | "partly" | "booked",
+      on: (r.held_on as string | null) ?? null,
+      link: (r.link as string | null) ?? null,
+      note: (r.note as string | null) ?? null,
+    };
+    callsOf.set(id, marks);
+  }
   if (networkRows.error) console.error("launch network counts:", networkRows.error.message);
   const network = (networkRows.data ?? []) as { coach_id: string; connections: number; vip: number; referral: number }[];
   const taggedOf = new Map(network.map((r) => [r.coach_id, { vip: r.vip, referral: r.referral }]));
@@ -426,6 +446,7 @@ export async function loadBoardCoaches(
       launch_check_on: noteOf.get(row.coach_id)?.checkOn ?? null,
       connect_live: connectLive.has(row.coach_id),
       about_you_done_at: aboutDoneOf.get(row.coach_id) ?? null,
+      calls: callsOf.get(row.coach_id) ?? {},
       outputs: {
         campaigns: campaignsOf.get(row.coach_id) ?? { connect: [], vip: [], referral: [], interested: [], nurture: [] },
         newsletters_published: issuesOf.get(row.coach_id) ?? 0,

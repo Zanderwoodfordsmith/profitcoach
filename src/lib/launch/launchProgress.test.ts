@@ -35,7 +35,8 @@ test("everything on is 100, with no Referral campaign", () => {
 
 test("content holds back an open coach, not one who can't market openly", () => {
   const none = { content: { newsletters: 0, posts: 0 } };
-  assert.equal(launchPercent(launchPieces(facts({}, none))), 83);
+  // 9 of 11 pieces: the voice guide stopped counting (9 Dec).
+  assert.equal(launchPercent(launchPieces(facts({}, none))), 82);
   assert.equal(launchPercent(launchPieces(facts({}, { ...none, discreet: true }))), 100);
   assert.equal(share(facts({}, { content: { newsletters: 3, posts: 90 } }), "newsletters"), 0.5);
   assert.equal(share(facts({}, { content: { newsletters: 3, posts: 90 } }), "posts"), 1);

@@ -64,6 +64,14 @@ describe("launch jobs", () => {
     assert.equal(job(facts({ sales_navigator: false, chain, good_people: 12 }), "setup")?.note, "Get Sales Navigator");
   });
 
+  it("never shows a failed or running import as done", () => {
+    const lists = (note: string, over = {}) => job(facts({ chain: { ...facts().chain, lists: { state: "released" as const, note } }, ...over }), "lists");
+    assert.deepEqual([lists("The import failed")?.column, lists("The import failed")?.note], ["todo", "The import failed"]);
+    assert.deepEqual([lists("Importing now")?.column, lists("Importing now")?.blocked], ["todo", true]);
+    assert.equal(lists("Imported", { good_people: 0 })?.column, "done");
+    assert.equal(lists("The import failed", { connect_live: true })?.column, "done");
+  });
+
   it("goes to the next one to check, round to the top", () => {
     const at = (column: "check" | "done") => ({ title: "", note: "", column });
     const coaches = [

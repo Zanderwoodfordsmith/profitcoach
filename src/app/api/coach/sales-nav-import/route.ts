@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { SalesNavImportRejectedError } from "@/lib/salesNavigator/classifySalesNavUrl";
 import { listActiveSalesNavImports } from "@/lib/salesNavigator/listActiveImports";
 import {
+  SalesNavImportBusyError,
   startSalesNavImport,
   type SalesNavImportRequest,
 } from "@/lib/salesNavigator/startImport";
@@ -36,7 +37,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as SalesNavImportRequest;
+  const raw = (await request.json().catch(() => ({}))) as SalesNavImportRequest;
+  const body = { ...raw, ifRunning: raw.ifRunning === "queue" || raw.ifRunning === "stop" ? raw.ifRunning : undefined };
 
   try {
     // An admin on the coach's page (only admins may impersonate) can borrow Zander's Sales Navigator.
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({
       jobId: job.jobId,
-      status: "running" as const,
+      status: job.waiting ? ("pending" as const) : ("running" as const),
       provider: "unipile" as const,
       takePages: job.takePages,
       requestedTakePages: job.requestedTakePages,
@@ -64,6 +66,9 @@ export async function POST(request: Request) {
       async: true,
     });
   } catch (err) {
+    if (err instanceof SalesNavImportBusyError) {
+      return NextResponse.json({ error: err.message, busy: err.current }, { status: 409 });
+    }
     const message =
       err instanceof Error ? err.message : "Sales Navigator import failed.";
     const rejected = err instanceof SalesNavImportRejectedError;

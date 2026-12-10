@@ -4,7 +4,7 @@
  * the banner itself. Rules and examples: scripts/linkedin-banners/README.md.
  */
 
-export type BannerPicture = "offer" | "score" | "wheel";
+export type BannerPicture = "offer" | "score" | "wheel" | "photo";
 
 export type BannerDesign = {
   id: string;
@@ -12,6 +12,8 @@ export type BannerDesign = {
   dark: boolean;
   /** Colour of the lit-up constraint on the wheel. */
   hot?: "red" | "orange";
+  /** The photo on the right, for photo designs (in public/). */
+  photo?: string;
 };
 
 export const BANNER_DESIGNS: BannerDesign[] = [
@@ -21,14 +23,18 @@ export const BANNER_DESIGNS: BannerDesign[] = [
   { id: "offer-dark", picture: "offer", dark: true },
   { id: "wheel-dark-orange", picture: "wheel", dark: true, hot: "orange" },
   { id: "score-light", picture: "score", dark: false },
+  // A leadership team at a growth chart, fading in from the right. No button; the coach's own brand top left.
+  { id: "photo-dark", picture: "photo", dark: true, photo: "/linkedin-banners/team-screen-dark.jpg" },
+  { id: "photo-light", picture: "photo", dark: false, photo: "/linkedin-banners/team-screen-light.jpg" },
 ];
 
 export function bannerDesign(id: string): BannerDesign {
   return BANNER_DESIGNS.find((d) => d.id === id) ?? BANNER_DESIGNS[0];
 }
 
-/** The words on a banner. The bold line ends with the accent, in colour. */
+/** The words on a banner. The bold line ends with the accent, in colour. Brand is the coach's own name top left (photo designs). */
 export type BannerWords = {
+  brand: string;
   eyebrow: string;
   light: string;
   bold: string;
@@ -40,6 +46,7 @@ export type BannerWords = {
 export type BannerField = keyof BannerWords;
 
 export const BANNER_WORD_LIMITS: Record<BannerField, number> = {
+  brand: 30,
   eyebrow: 80,
   light: 60,
   bold: 60,
@@ -63,11 +70,14 @@ const LINES: Record<string, Pick<BannerWords, "light" | "bold" | "accent">> = {
   "offer-dark": { light: "Off for a month?", bold: "", accent: "What would break?" },
   "wheel-dark-orange": { light: "Find the one thing", bold: "holding you ", accent: "back." },
   "score-light": { light: "Good ideas.", bold: "", accent: "Wrong order." },
+  "photo-dark": { light: "You built the business.", bold: "Now step back from it.", accent: "" },
+  "photo-light": { light: "Busy every week.", bold: "But is it growing?", accent: "" },
 };
 
 export function defaultBannerOption(designId: string): BannerOption {
   const design = bannerDesign(designId);
-  return { design: design.id, words: { eyebrow: EYEBROW, ...LINES[design.id], ...CTA } };
+  const cta = design.picture === "photo" ? { cta: "", note: "" } : CTA;
+  return { design: design.id, words: { brand: "", eyebrow: EYEBROW, ...LINES[design.id], ...cta } };
 }
 
 export function defaultBannerOptions(): BannerOption[] {

@@ -7,6 +7,7 @@ import { AvaHalo } from "@/components/ava/AvaHalo";
 import { LinkedInCampaignEditor } from "@/components/campaigns/LinkedInCampaignEditor";
 import { Blocks } from "@/components/practice/document/Blocks";
 import { StageCircle } from "@/components/practice/StageCircle";
+import { sendTime } from "@/components/practice/comments/ScheduledMessage";
 import { buttonClass } from "@/components/ui/Button";
 import { fieldClass } from "@/components/ui/Field";
 import { ActingOnCoach } from "@/contexts/ImpersonationContext";
@@ -302,6 +303,7 @@ export function LaunchJobPanel({
               onSend={(words) => act(`Sending to ${first}…`, { action: "send", id: message.id, text: words, campaignId: shownCampaign?.id ?? null })}
               onSkip={() => act("Moving it on…", { action: "dismiss", id: message.id })}
               onChange={() => setChange(true)}
+              onHold={() => void act("Holding it while you change it…", { action: "pause_message", id: message.id })}
             />
           </div>
         </footer>
@@ -519,6 +521,7 @@ export function MessageToSend({
   onSend,
   onSkip,
   onChange,
+  onHold,
 }: {
   item: ActivityItem;
   first: string;
@@ -528,15 +531,29 @@ export function MessageToSend({
   onSend: (text: string) => Promise<boolean>;
   onSkip: () => Promise<boolean>;
   onChange: () => void;
+  /** It sends itself (9 Dec): typing holds it, so half-changed words never go. */
+  onHold: () => void;
 }) {
   const [text, setText] = useState(item.body);
+  const [held, setHeld] = useState(false);
+  const sendAt = held ? null : item.payload.send_at;
   return (
     <>
       <p className="text-sm text-slate-600">
         <span className="mr-1.5 font-semibold text-slate-900">Tell {first}</span>
         {about ? `Starts a chat about this campaign, with a button that opens it, and emails ${first}. Signed Ava.` : "Goes into their Blueprint chat and by email, signed Ava."}
+        {sendAt ? ` Scheduled for ${sendTime(sendAt)}.` : null}
       </p>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} aria-label={`Message to ${first}`} className={fieldClass("textarea", "normal", "mt-2 resize-y")} />
+      <textarea
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (sendAt) {
+            setHeld(true);
+            onHold();
+          }
+        }}
+        rows={3} aria-label={`Message to ${first}`} className={fieldClass("textarea", "normal", "mt-2 resize-y")} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" disabled={Boolean(busy)} onClick={onChange} className={buttonClass("quiet", "small")}>
           Ask Ava to change the words

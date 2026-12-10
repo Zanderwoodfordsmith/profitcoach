@@ -10,6 +10,10 @@ export type SalesNavImportProgressView = {
   listId: string | null;
   startedAt: string | null;
   progressCount: number;
+  /** Its turn hasn't come: another import is going first. */
+  waiting: boolean;
+  /** The import it waits for, when that one has a name. */
+  waitingFor: string | null;
   /** Status is succeeded and the list write has not finished. */
   finalizing: boolean;
   segmentIndex: number;
@@ -92,6 +96,8 @@ export function toSalesNavImportProgressView(row: {
     listId: row.list_id ?? null,
     startedAt: row.started_at ?? null,
     progressCount,
+    waiting: row.status === "pending",
+    waitingFor: null,
     finalizing,
     segmentIndex,
     segmentTotal,
@@ -124,6 +130,7 @@ export function watchedSalesNavProgressView(
     targetCount: number;
     startedAt: string;
     saveListId?: string | null;
+    waiting?: boolean;
   },
   live?: {
     progressCount: number;
@@ -141,6 +148,8 @@ export function watchedSalesNavProgressView(
     listId: null,
     startedAt: job.startedAt,
     progressCount,
+    waiting: Boolean(job.waiting) && progressCount === 0,
+    waitingFor: null,
     finalizing: live?.phase === "finalizing",
     segmentIndex: 0,
     segmentTotal: 1,

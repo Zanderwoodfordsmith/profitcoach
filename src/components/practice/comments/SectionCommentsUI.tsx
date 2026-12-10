@@ -16,11 +16,13 @@ import { commentCapabilities, COMMENT_MAX_LENGTH, type CommentPerson, type Secti
 
 import { CommunityPostMediaGallery } from "@/components/community/CommunityPostMediaGallery";
 import { SupportMessageBody } from "@/components/support/SupportMessageBody";
+import { SupportViaEmailMark, SupportViaWhatsAppMark } from "@/components/support/SupportViaMarks";
 
 import { useHalfHeight } from "../composer";
 import { ChatComposer } from "./ChatComposer";
 import { FileDropZone } from "@/components/messaging/FileDropZone";
 import { usePractice } from "../PracticeProvider";
+import { ScheduledMessageCard, usePageMessage } from "./ScheduledMessage";
 import { useSectionComments } from "./SectionCommentsContext";
 
 /** "Just now", "3h ago", "2d ago", then the date. */
@@ -560,6 +562,17 @@ function CommentCard({
                   {commentWhen(comment.created_at)}
                 </time>
                 {edited ? <span className="text-xs text-[#8595a8]">Edited</span> : null}
+                {/* How else it went out, as Support shows it (9 Dec). BCA only, like Support. */}
+                {comments?.side === "bca" && (comment.via_email || comment.via_whatsapp) ? (
+                  <span className="inline-flex items-center gap-1 self-center text-[#8595a8]">
+                    {comment.via_email ? <SupportViaEmailMark label="Also sent by email" /> : null}
+                    {comment.via_whatsapp ? (
+                      <SupportViaWhatsAppMark
+                        label={comment.whatsapp_with ? `Also sent on WhatsApp from ${comment.whatsapp_with}'s phone` : "Also sent on WhatsApp"}
+                      />
+                    ) : null}
+                  </span>
+                ) : null}
               </div>
               {editing ? null : (
                 <CommentMenu comment={comment} open={menuOpen} onOpenChange={onMenu} onEdit={() => setEditing(true)} />
@@ -655,11 +668,13 @@ export function CommentsPanel({ framed = false }: { framed?: boolean } = {}) {
   const inThread = (k: string | null | undefined) => Boolean(k) && (chatSlug ? commentPage(k!) === chatSlug : k === key);
   const side = comments?.side ?? null;
   const count = comments ? comments.comments.filter((c) => inThread(c.section_key)).length : 0;
+  // BCA: Ava's message to the coach after a release, at the bottom of the chat until it goes (9 Dec).
+  const { message, reload: reloadMessage } = usePageMessage(chatSlug, count);
 
   useEffect(() => {
     const el = feedRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [count, side]);
+  }, [count, side, message?.id]);
 
   if (!comments || !key || (!ref && !chatPage)) return null;
 
@@ -707,7 +722,7 @@ export function CommentsPanel({ framed = false }: { framed?: boolean } = {}) {
           <p className="flex items-center gap-2 text-sm text-[var(--bp-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading the chat
           </p>
-        ) : feed.length ? (
+        ) : feed.length || message ? (
           <ol className="bp-chat-list space-y-3">
             {feed.map((entry) => {
               if (entry.kind === "move") {
@@ -745,6 +760,7 @@ export function CommentsPanel({ framed = false }: { framed?: boolean } = {}) {
               }
               return null;
             })}
+            {message ? <ScheduledMessageCard key={message.id} message={message} onChange={reloadMessage} /> : null}
           </ol>
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">

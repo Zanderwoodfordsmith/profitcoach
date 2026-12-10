@@ -43,8 +43,9 @@ export function campaignToOpen(detail: JobDetail): string | null {
 }
 
 /** The coach's account and the campaign's Steps. The coach is in the address, so Back and a refresh stay on the right one. */
+/** check=1 shows BCA's check bar. Without it ("Use as"), the page is just what the coach sees. */
 export function campaignHref(coachId: string, campaignId: string): string {
-  return `/coach/campaigns/${encodeURIComponent(campaignId)}?impersonate=${encodeURIComponent(coachId)}&tab=steps`;
+  return `/coach/campaigns/${encodeURIComponent(campaignId)}?impersonate=${encodeURIComponent(coachId)}&check=1&tab=steps`;
 }
 
 /** Straight to the campaign when it's known already; the card's own address finds it otherwise. */

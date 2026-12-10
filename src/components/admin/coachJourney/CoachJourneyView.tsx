@@ -13,6 +13,7 @@ import { BUILD_STATUS_LABEL, JOURNEY_MOMENTS, JOURNEY_PHASES, type BuildStatus }
 import { COACH_JOURNEY_NOTES } from "@/lib/activation/coachJourneyNotes";
 
 import { JourneyOutputs } from "./JourneyOutputs";
+import { timelineVersion } from "./JourneyTimelineVersionSwitch";
 import { JourneyTable, STATUS_DOT } from "./JourneyTable";
 import { LaunchChecklist } from "./LaunchChecklist";
 import { isSopId, LaunchSops, type SopId } from "./LaunchSops";
@@ -156,7 +157,7 @@ export function CoachJourneyView() {
           ) : null}
         </div>
 
-        {view === "timeline" ? <LaunchTimeline onOpenCall={(id) => setView("sops", id)} /> : null}
+        {view === "timeline" ? <LaunchTimeline onOpenCall={(id) => setView("sops", id)} version={timelineVersion(params.get("v"))} /> : null}
         {view === "sops" ? <LaunchSops open={isSopId(step) ? step : "overview"} onOpen={(id) => setView("sops", id)} /> : null}
         {view === "workflow" ? <LaunchWorkflow /> : null}
         {view === "audiences" ? (

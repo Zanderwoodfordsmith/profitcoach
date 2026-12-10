@@ -9,6 +9,8 @@ import { cardClass } from "@/components/ui/Card";
 
 import { requestAvaOpen } from "@/components/ava/avaPageLink";
 
+import { announcePageMessage } from "./comments/ScheduledMessage";
+import { useSectionComments } from "./comments/SectionCommentsContext";
 import { useDraftLayer, type DraftMissing } from "./DraftLayer";
 import { usePractice } from "./PracticeProvider";
 
@@ -21,11 +23,14 @@ import { usePractice } from "./PracticeProvider";
 export function DraftStrip() {
   const layer = useDraftLayer();
   const { reload, coachName } = usePractice();
+  const comments = useSectionComments();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const first = coachName.split(/\s+/)[0] || "the coach";
 
   if (!layer || (!layer.items.length && !note)) return null;
+  // About You is all the coach's (9 Dec, Zander): Ava's voice guide is written for the tools, nothing to release here.
+  if (layer.scope === "page:about") return null;
   const latest = layer.items.map((item) => item.created_at).sort().at(-1);
   const edited = layer.items.some((item) => item.edited);
 
@@ -45,7 +50,10 @@ export function DraftStrip() {
     await layer.refresh();
     reload();
     setBusy(false);
-    setNote(`Released. ${first} can see it now, and Ava starts on the next step.`);
+    setNote(`Released. ${first} can see it now, and Ava starts on the next step. Her message to ${first} is in the chat.`);
+    // Ava's message to the coach is in the page's chat, sending itself in 15 minutes (9 Dec).
+    announcePageMessage();
+    comments?.openChat(layer.scope.replace(/^page:/, ""));
   }
 
   if (!layer.items.length) {

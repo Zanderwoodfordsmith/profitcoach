@@ -10,13 +10,15 @@ import { CoachToolsHubTabs } from "@/components/layout/CoachToolsHubTabs";
 import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 
-// BCA's bar for a coach being launched. Coaches never load it.
+// BCA's bar for a coach being launched, only when opened from Launch Jobs (?check=1). Coaches never load it.
 const LaunchCampaignFrame = dynamic(() => import("@/components/admin/LaunchCampaignFrame").then((m) => m.LaunchCampaignFrame));
 const OldCardLink = dynamic(() => import("@/components/admin/LaunchCampaignFrame").then((m) => m.OldCardLink));
 
 export default function CoachCampaignDetailPage() {
   const campaignId = String(useParams().id || "");
-  const asked = useSearchParams().get("impersonate");
+  const params = useSearchParams();
+  const asked = params.get("impersonate");
+  const checking = params.get("check") === "1";
   const { profile, profileLoading } = useDashboardProfile();
   const { impersonatingCoachId, setImpersonatingCoachId } = useImpersonation();
   const admin = profile?.role === "admin";
@@ -33,7 +35,7 @@ export default function CoachCampaignDetailPage() {
   }, [address, admin, asked, setImpersonatingCoachId, settled]);
   const switching = Boolean(address) && (profileLoading || (admin && settled !== address));
 
-  const bcaCoach = admin && impersonatingCoachId ? impersonatingCoachId : null;
+  const bcaCoach = admin && checking && impersonatingCoachId ? impersonatingCoachId : null;
   const key = `${impersonatingCoachId ?? "self"}:${campaignId}`;
   return (
     <DashboardPageSection

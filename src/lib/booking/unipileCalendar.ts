@@ -30,6 +30,8 @@ export type BusyInterval = {
   id?: string;
   title?: string;
   all_day?: boolean;
+  /** Guests, for finding calls with a client. Never sent to the browser. */
+  attendee_emails?: string[];
 };
 
 export type UnipileCalendarPrefs = {
@@ -457,14 +459,11 @@ export async function loadUnipileBusyForRange(input: {
   );
   const calendars = calendarList.ok ? calendarList.data ?? [] : [];
   const byId = new Map(calendars.map((cal) => [cal.id, cal]));
+  // Every calendar ticked under "Calendars that block availability" counts,
+  // shared ones too (Pam's sales calls sit on a shared calendar). Defaults only
+  // tick calendars the coach owns, so a shared one blocks only if someone ticked it.
   const busyIds = calendarList.ok
-    ? ctx.busyCalendarIds.filter((id) => {
-        const cal = byId.get(id);
-        if (!cal) return false;
-        if (cal.is_primary || cal.is_default) return true;
-        // Shared calendars on this Google account are someone else's events.
-        return cal.is_owned_by_user !== false;
-      })
+    ? ctx.busyCalendarIds.filter((id) => byId.has(id))
     : ctx.busyCalendarIds;
   if (busyIds.length === 0) {
     return {
@@ -525,6 +524,7 @@ export async function loadUnipileBusyForRange(input: {
             : true
         ),
         all_day: allDay,
+        attendee_emails: (event.attendees ?? []).flatMap((guest) => guest.email?.trim() || []),
       });
     }
   }

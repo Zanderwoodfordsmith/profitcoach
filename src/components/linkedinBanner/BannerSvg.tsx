@@ -56,12 +56,18 @@ const WHEEL = { size: 560, focus: 7 };
 const WHEEL_X = BANNER_W + 150 - WHEEL.size;
 const WHEEL_Y = (BANNER_H - WHEEL.size) / 2;
 /** Where the words must stop so they never run into the picture. */
-const WORDS_END = { offer: CARDS_X - 24, score: CARDS_X - 24, wheel: 1150 };
+const WORDS_END = { offer: CARDS_X - 24, score: CARDS_X - 24, wheel: 1150, photo: 1180 };
+
+/** Photo designs: the photo fills the right from here, fading in. No button, so the words sit lower. */
+const PHOTO_X = 729;
+const PHOTO_DROP = 30;
+/** The coach's own brand name, top left where the Profit Coach logo sits. */
+const BRAND = { x: 52, y: 62, size: 26, weight: 700, bar: { gap: 9, h: 3, share: 0.46 } };
 
 /** Where an editable line sits, in banner units, after any shrinking. */
 export type FieldBox = { x: number; y: number; size: number; weight: number; color: string; scale: number };
 
-type Widths = { eyebrow: number; light: number; bold: number; boldPart: number; cta: number; note: number };
+type Widths = { brand: number; eyebrow: number; light: number; bold: number; boldPart: number; cta: number; note: number };
 
 function scaleAt(x: number, y: number, k: number) {
   return k === 1 ? undefined : `translate(${x} ${y}) scale(${k}) translate(${-x} ${-y})`;
@@ -163,6 +169,48 @@ function Cards({ cards, uid }: { cards: Card[]; uid: string }) {
   );
 }
 
+/** A photo on the right that fades in, over a navy diagonal (dark) or the pale ground (light). */
+function Photo({ href, dark, uid }: { href: string; dark: boolean; uid: string }) {
+  const w = BANNER_W - PHOTO_X;
+  // How much of the photo shows, left to right: none at its left edge, all of it by about 60%.
+  const fade = dark
+    ? [[0, 0], [0.18, 0.35], [0.4, 0.85], [0.58, 1]]
+    : [[0, 0], [0.2, 0.3], [0.44, 0.85], [0.62, 1]];
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`${uid}-pfade`} x1="0" y1="0" x2="1" y2="0">
+          {fade.map(([at, a]) => (
+            <stop key={at} offset={at} stopColor="#fff" stopOpacity={a} />
+          ))}
+        </linearGradient>
+        <mask id={`${uid}-pmask`} maskUnits="userSpaceOnUse" x={PHOTO_X} y={0} width={w} height={BANNER_H}>
+          <rect x={PHOTO_X} y={0} width={w} height={BANNER_H} fill={`url(#${uid}-pfade)`} />
+        </mask>
+        <linearGradient id={`${uid}-ptop`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#04142c" stopOpacity={0.4} />
+          <stop offset="0.36" stopColor="#04142c" stopOpacity={0} />
+        </linearGradient>
+        <radialGradient id={`${uid}-pglow`}>
+          <stop offset="0" stopColor={dark ? "#78beff" : "#2f80e4"} stopOpacity={dark ? 0.38 : 0.12} />
+          {dark ? <stop offset="0.46" stopColor="#2f80e4" stopOpacity={0.2} /> : null}
+          <stop offset="1" stopColor="#2f80e4" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      {dark ? <ellipse cx={301} cy={495} rx={491} ry={396} fill={`url(#${uid}-pglow)`} /> : <ellipse cx={427} cy={99} rx={554} ry={376} fill={`url(#${uid}-pglow)`} />}
+      <g mask={`url(#${uid}-pmask)`}>
+        <image href={href} x={PHOTO_X} y={0} width={w} height={BANNER_H} preserveAspectRatio="xMaxYMid slice" />
+        {dark ? (
+          <>
+            <rect x={PHOTO_X} y={0} width={w} height={BANNER_H} fill={`url(#${uid}-ptop)`} />
+            <rect x={PHOTO_X} y={0} width={w} height={BANNER_H} fill="#082650" fillOpacity={0.12} />
+          </>
+        ) : null}
+      </g>
+    </g>
+  );
+}
+
 type Props = {
   option: BannerOption;
   /** Discreet coaches are never called a coach, so no Profit Coach logo. */
@@ -186,7 +234,10 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
   const design = bannerDesign(option.design);
   const w = option.words;
   const dark = design.dark;
+  const photo = design.picture === "photo";
+  const drop = photo ? PHOTO_DROP : 0;
   const textRefs = {
+    brand: useRef<SVGTextElement>(null),
     eyebrow: useRef<SVGTextElement>(null),
     light: useRef<SVGTextElement>(null),
     bold: useRef<SVGTextElement>(null),
@@ -203,6 +254,7 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
       if (cancelled) return;
       const len = (el: SVGTextContentElement | null) => (el && el.textContent ? el.getComputedTextLength() : 0);
       setWidths({
+        brand: len(textRefs.brand.current),
         eyebrow: len(textRefs.eyebrow.current),
         light: len(textRefs.light.current),
         bold: len(textRefs.bold.current),
@@ -217,7 +269,7 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs are stable; re-measure when the words change
-  }, [w.eyebrow, w.light, w.bold, w.accent, w.cta, w.note, option.design]);
+  }, [w.brand, w.eyebrow, w.light, w.bold, w.accent, w.cta, w.note, option.design, editable]);
 
   const room = WORDS_END[design.picture] - COPY_X;
   const fit = (width: number) => (width > room ? room / width : 1);
@@ -231,6 +283,7 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
 
   const ink = dark ? "#fff" : C.ink;
   const colours = {
+    brand: ink,
     eyebrow: dark ? "#8FD0FF" : C.navy,
     light: dark ? "rgba(255,255,255,.78)" : C.slate,
     bold: ink,
@@ -239,13 +292,16 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
     note: dark ? "rgba(255,255,255,.7)" : C.slate,
   };
 
+  const y = { eyebrow: LINE.eyebrow.y + drop, light: LINE.light.y + drop, bold: LINE.bold.y + drop };
+
   const boxes: Record<BannerField, FieldBox> = {
-    eyebrow: { x: COPY_X, y: LINE.eyebrow.y, size: LINE.eyebrow.size, weight: LINE.eyebrow.weight, color: colours.eyebrow, scale: kEyebrow },
-    light: { x: COPY_X, y: LINE.light.y, size: LINE.light.size, weight: LINE.light.weight, color: colours.light, scale: kHead },
-    bold: { x: COPY_X, y: LINE.bold.y, size: LINE.bold.size, weight: LINE.bold.weight, color: colours.bold, scale: kHead },
+    brand: { x: BRAND.x, y: BRAND.y, size: BRAND.size, weight: BRAND.weight, color: colours.brand, scale: 1 },
+    eyebrow: { x: COPY_X, y: y.eyebrow, size: LINE.eyebrow.size, weight: LINE.eyebrow.weight, color: colours.eyebrow, scale: kEyebrow },
+    light: { x: COPY_X, y: y.light, size: LINE.light.size, weight: LINE.light.weight, color: colours.light, scale: kHead },
+    bold: { x: COPY_X, y: y.bold, size: LINE.bold.size, weight: LINE.bold.weight, color: colours.bold, scale: kHead },
     accent: {
       x: COPY_X + (widths?.boldPart ?? 0) * kHead,
-      y: LINE.bold.y,
+      y: y.bold,
       size: LINE.bold.size,
       weight: LINE.bold.weight,
       color: colours.accent,
@@ -295,26 +351,65 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
           <stop offset="0.55" stopColor={C.navy} />
           <stop offset="1" stopColor={C.sky} />
         </linearGradient>
+        {/* Photo designs: deep navy top left, a little lighter towards the bottom right, at 45 degrees */}
+        <linearGradient id={`${uid}-diag`} gradientUnits="userSpaceOnUse" x1={297} y1={-297} x2={1287} y2={693}>
+          <stop offset="0" stopColor="#041733" />
+          <stop offset="0.38" stopColor="#06224a" />
+          <stop offset="0.72" stopColor="#0a3468" />
+          <stop offset="1" stopColor="#11497f" />
+        </linearGradient>
       </defs>
-      <rect width={BANNER_W} height={BANNER_H} fill={dark ? `url(#${uid}-ground)` : C.ground} />
+      <rect width={BANNER_W} height={BANNER_H} fill={dark ? `url(#${uid}-${photo ? "diag" : "ground"})` : C.ground} />
 
-      {design.picture === "wheel" ? (
+      {photo ? (
+        <Photo href={design.photo ?? ""} dark={dark} uid={uid} />
+      ) : design.picture === "wheel" ? (
         <Wheel dark={dark} hot={HOT[design.hot ?? "red"]} />
       ) : (
         <Cards cards={design.picture === "offer" ? OFFER : SCORE} uid={uid} />
       )}
 
-      {discreet ? null : <g dangerouslySetInnerHTML={{ __html: logo(52, 40, 190, `${uid}l`, dark ? "white" : "colour") }} />}
+      {/* Photo designs carry the coach's own brand name when they have one; otherwise the Profit Coach logo. */}
+      {photo && (w.brand || editable) ? (
+        <g fontFamily={FONT}>
+          <text
+            ref={textRefs.brand}
+            x={BRAND.x}
+            y={BRAND.y}
+            fontSize={BRAND.size}
+            fontWeight={BRAND.weight}
+            letterSpacing={-0.4}
+            fill={colours.brand}
+            {...faint("brand")}
+            {...hide("brand")}
+            {...click("brand")}
+          >
+            {shown("brand", "Your brand")}
+          </text>
+          {w.brand && hiddenField !== "brand" ? (
+            <rect
+              x={BRAND.x}
+              y={BRAND.y + BRAND.bar.gap}
+              width={(widths?.brand ?? estimate(w.brand, BRAND.size)) * BRAND.bar.share}
+              height={BRAND.bar.h}
+              rx={BRAND.bar.h / 2}
+              fill="#2f80e4"
+            />
+          ) : null}
+        </g>
+      ) : discreet ? null : (
+        <g dangerouslySetInnerHTML={{ __html: logo(52, 40, 190, `${uid}l`, dark ? "white" : "colour") }} />
+      )}
 
       <g fontFamily={FONT}>
         <text
           ref={textRefs.eyebrow}
           x={COPY_X}
-          y={LINE.eyebrow.y}
+          y={y.eyebrow}
           fontSize={LINE.eyebrow.size}
           fontWeight={LINE.eyebrow.weight}
           fill={colours.eyebrow}
-          transform={scaleAt(COPY_X, LINE.eyebrow.y, kEyebrow)}
+          transform={scaleAt(COPY_X, y.eyebrow, kEyebrow)}
           {...faint("eyebrow")}
           {...hide("eyebrow")}
           {...click("eyebrow")}
@@ -324,12 +419,12 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
         <text
           ref={textRefs.light}
           x={COPY_X}
-          y={LINE.light.y}
+          y={y.light}
           fontSize={LINE.light.size}
           fontWeight={LINE.light.weight}
           letterSpacing={-0.8}
           fill={colours.light}
-          transform={scaleAt(COPY_X, LINE.light.y, kHead)}
+          transform={scaleAt(COPY_X, y.light, kHead)}
           {...faint("light")}
           {...hide("light")}
           {...click("light")}
@@ -339,21 +434,21 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
         <text
           ref={textRefs.bold}
           x={COPY_X}
-          y={LINE.bold.y}
+          y={y.bold}
           fontSize={LINE.bold.size}
           fontWeight={LINE.bold.weight}
           letterSpacing={-1.1}
-          transform={scaleAt(COPY_X, LINE.bold.y, kHead)}
+          transform={scaleAt(COPY_X, y.bold, kHead)}
           xmlSpace="preserve"
         >
           <tspan ref={textRefs.boldPart} fill={colours.bold} {...hide("bold")} {...click("bold")}>
             {w.bold}
           </tspan>
           <tspan fill={colours.accent} {...faint("accent")} {...hide("accent")} {...click("accent")}>
-            {shown("accent", "Words in colour")}
+            {photo ? w.accent : shown("accent", "Words in colour")}
           </tspan>
         </text>
-        <g transform={scaleAt(COPY_X, LINE.cta.y, kRow)}>
+        {photo ? null : <g transform={scaleAt(COPY_X, LINE.cta.y, kRow)}>
           <rect x={COPY_X} y={PILL.y} width={pillW} height={PILL.h} rx={PILL.h / 2} fill={dark ? "#fff" : C.navy} />
           <text
             ref={textRefs.cta}
@@ -383,7 +478,7 @@ export const BannerSvg = forwardRef<SVGSVGElement, Props>(function BannerSvg(
           >
             {shown("note", "Add a short line")}
           </text>
-        </g>
+        </g>}
       </g>
     </svg>
   );

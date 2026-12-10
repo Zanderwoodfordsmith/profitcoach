@@ -100,7 +100,10 @@ export async function loadLaunchJobs(): Promise<LaunchJobCoach[]> {
   const rowOf = new Map(((knowledge.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.coach_id), mapKnowledgeRow(r)]));
   const chainOf = new Map(chains);
   const today = dayString(new Date());
-  const waiting = await withRealWords((openRows.data ?? []) as Pick<ActivityItem, "coach_id" | "job_key" | "kind" | "payload" | "created_at">[]);
+  // A message that sends itself isn't waiting for BCA (9 Dec).
+  const waiting = await withRealWords(
+    ((openRows.data ?? []) as Pick<ActivityItem, "coach_id" | "job_key" | "kind" | "payload" | "created_at">[]).filter((r) => !(r.kind === "message" && r.payload?.send_at))
+  );
 
   return coaches
     .filter((c) => c.launching && c.launch_move !== "later")
@@ -422,5 +425,5 @@ export async function approveJob(opts: {
   const partial = mine.length > 0 && mine.length < keys.length;
   await releaseSections(draft, mine.length ? mine : keys, userId);
   // A whole release queues the message to the coach itself; a part of one does it here.
-  if (partial) await queueWhatNext(coachId, spec.scope);
+  if (partial) await queueWhatNext(coachId, spec.scope, userId);
 }

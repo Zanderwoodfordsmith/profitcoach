@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, Copy, Video } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Copy, Phone } from "lucide-react";
 
 import { buttonClass } from "@/components/ui/Button";
 import {
@@ -268,7 +268,7 @@ export function LaunchSops({ open, onOpen }: { open: SopId; onOpen: (id: SopId) 
         className={`flex w-full items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm ${call ? "font-semibold" : ""} ${id === open ? "bg-sky-600 text-white" : call ? "text-slate-900 hover:bg-slate-100" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
       >
         {label}
-        {call ? <Video className="h-4 w-4 opacity-70" aria-hidden /> : null}
+        {call ? <Phone className="h-4 w-4 opacity-70" aria-hidden /> : null}
       </button>
     </li>
   );

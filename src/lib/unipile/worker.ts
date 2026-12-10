@@ -1839,16 +1839,19 @@ export async function processOutreachJobsTick(options?: {
             meta.open_profile_sent === true && !blockedLead?.connected_at;
         }
         if (openProfileFollowUpBlocked) {
+          // No error on the send: the coach sees LinkedIn's raw wording in red
+          // otherwise (SUP-0845). The lead's note says why it stopped.
           await supabaseAdmin
             .from("linkedin_send_jobs")
-            .update({ status: "cancelled", last_error: message })
+            .update({ status: "cancelled", last_error: null })
             .eq("id", job.id);
+          const { OPEN_PROFILE_LIMIT_NOTE } = await import("@/lib/unipile/campaignLeadActivity");
           await supabaseAdmin
             .from("linkedin_campaign_leads")
             .update({
               status: "completed",
               next_action_at: null,
-              last_error: "Open Profile message sent. LinkedIn allows no more until they reply.",
+              last_error: OPEN_PROFILE_LIMIT_NOTE,
             })
             .eq("id", job.lead_id)
             .not("status", "in", "(replied,interested,call_offered,assessment_sent,assessment_done)");

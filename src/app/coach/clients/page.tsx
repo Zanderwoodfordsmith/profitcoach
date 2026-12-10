@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
@@ -11,8 +11,8 @@ import {
   CoachClientRoster,
   type CoachClientRosterItem,
 } from "@/components/clients/CoachClientRoster";
-import { CoachClients } from "@/components/clients/CoachClients";
-import { ClientsListSkeleton } from "@/components/clients/ClientsListSkeleton";
+import { ClientsDashboard } from "@/components/clients/ClientsDashboard";
+import { ClientsDashboardSkeleton } from "@/components/clients/ClientsDashboardSkeleton";
 import { CLIENT_PAGE_RELEASED } from "@/lib/coachAccess/adminPreviewRoutes";
 import type { RosterClientRow } from "@/lib/clientRoster/load";
 import { getValidSupabaseAccessToken } from "@/lib/supabaseAccessToken";
@@ -118,7 +118,7 @@ export default function CoachClientsPage() {
 
   const items = useMemo(() => clients.map(toRosterItem), [clients]);
 
-  async function authHeaders() {
+  const authHeaders = useCallback(async () => {
     const token = await getValidSupabaseAccessToken();
     if (!token) return null;
     const headers: Record<string, string> = {
@@ -128,12 +128,16 @@ export default function CoachClientsPage() {
       headers["x-impersonate-coach-id"] = impersonatingCoachId;
     }
     return headers;
-  }
+  }, [impersonatingCoachId]);
 
   const header = (
     <StickyPageHeader
       title="Keep Clients"
-      description="Everyone you coach, with their price and join date. Open a client to see their BOSS Score and your work together."
+      description={
+        CLIENT_PAGE_RELEASED
+          ? "Your week, everyone you coach and what needs doing. Open a client to see your work together."
+          : "Everyone you coach, with their price and join date. Open a client to see their BOSS Score and your work together."
+      }
       tabs={<CoachToolsHubTabs hub="coach-clients" />}
     />
   );
@@ -145,9 +149,9 @@ export default function CoachClientsPage() {
         <div className="flex flex-col">
           {header}
           {error ? <p className="py-6 text-ui text-rose-700">{error}</p> : null}
-          {loading ? <ClientsListSkeleton /> : null}
+          {loading ? <ClientsDashboardSkeleton /> : null}
           {!loading && !error ? (
-            <CoachClients clients={clients} authHeaders={authHeaders} onChanged={onChanged} />
+            <ClientsDashboard clients={clients} authHeaders={authHeaders} onChanged={onChanged} />
           ) : null}
         </div>
       </CoachClientHubGate>

@@ -185,3 +185,111 @@ export const LAUNCH_CHECKLIST: { title: string; hint: string; parts: ChecklistPa
     ],
   },
 ];
+
+/**
+ * The launch as one checklist in time order (9 Dec, Zander: "a really nice
+ * checklist timeline"): a short video before each call, then what gets done,
+ * warm and cold outreach made ready before the Launch call. Days come from
+ * LAUNCH_DAYS. Written to the coach.
+ */
+export type StageRow = { text: string; video?: boolean; note?: string };
+export type LaunchStage = { when: string; title: string; text: string; minutes?: number; call?: LaunchCallId; groups: { title?: string; rows: StageRow[] }[] };
+
+const callDay = (id: LaunchCallId) => LAUNCH_DAYS.find((d) => d.call === id)?.day ?? 0;
+const VIDEO_FIRST: StageRow = { text: "Watch the short video before the call", video: true };
+
+export const LAUNCH_STAGES: LaunchStage[] = [
+  {
+    when: "Day 1",
+    title: "You join",
+    text: "Your part, about an hour.",
+    groups: [
+      {
+        rows: [
+          { text: "Talk to Ava for 30 minutes" },
+          { text: "Connect LinkedIn and Sales Navigator" },
+          { text: "Connect your calendar" },
+        ],
+      },
+    ],
+  },
+  {
+    when: `Day ${callDay("kickoff")}`,
+    title: "Kick-off call",
+    minutes: 45,
+    call: "kickoff",
+    text: "We choose who you help.",
+    groups: [
+      {
+        rows: [
+          { ...VIDEO_FIRST, note: "It shows the whole launch" },
+          { text: "Choose one market" },
+          { text: "Get to know that owner" },
+          { text: "Pick your first newsletter topic" },
+          { text: "Book your Launch call" },
+        ],
+      },
+    ],
+  },
+  {
+    when: `Days ${callDay("kickoff")} to ${callDay("launch")}`,
+    title: "We get it ready",
+    text: "We build it, then you check it.",
+    groups: [
+      { title: "Warm: owners you know", rows: [{ text: "Your LinkedIn connections brought in" }, { text: "The owners among them, ready for your VIPs" }] },
+      {
+        title: "Cold: new owners",
+        rows: [
+          { text: "Your new LinkedIn profile" },
+          { text: `Lists of new owners: ${PEOPLE_GOAL.toLocaleString("en-GB")} good ones`, note: `${ENOUGH_PEOPLE} at least` },
+          { text: "Your Connect campaign" },
+          { text: "Your first newsletter" },
+        ],
+      },
+      { title: "You", rows: [{ text: "Check it all in Support" }, { text: "Copy your new profile to LinkedIn" }] },
+    ],
+  },
+  {
+    when: `Day ${callDay("launch")}`,
+    title: "Launch call",
+    minutes: 45,
+    call: "launch",
+    text: `${callDay("launch") - callDay("kickoff")} days after Kick-off. You switch it on.`,
+    groups: [
+      {
+        rows: [
+          VIDEO_FIRST,
+          { text: "You switch Connect on" },
+          { text: "Reply alerts on your phone" },
+          { text: "Your first newsletter, ready to go out" },
+          { text: "Your first VIP message" },
+          { text: "Book your Check-in call" },
+        ],
+      },
+    ],
+  },
+  {
+    when: `Days ${callDay("launch")} to ${callDay("check-in")}`,
+    title: "Get going",
+    text: "Connect sends by itself. You talk to people.",
+    groups: [
+      {
+        title: "You",
+        rows: [
+          { text: "Answer replies the same day" },
+          { text: `Message a few VIPs each week, up to ${LAUNCH_VIPS}` },
+          { text: "A newsletter every two weeks", note: "Ava writes it with you" },
+        ],
+      },
+      { title: "Done for you", rows: [{ text: "Invites and follow-ups, a few more each week" }, { text: "Posts, three a week", note: "If they're in your package" }] },
+    ],
+  },
+  {
+    when: `Day ${callDay("check-in")}`,
+    title: "Check-in call",
+    minutes: 30,
+    call: "check-in",
+    text: `${callDay("check-in") - callDay("launch")} days after launch.`,
+    groups: [{ rows: [VIDEO_FIRST, { text: "Look at your results" }, { text: "Change one thing" }, { text: "Choose what's next" }] }],
+  },
+];

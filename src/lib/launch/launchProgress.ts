@@ -58,13 +58,7 @@ export function launchPieces(c: LaunchProgressFacts): LaunchPiece[] {
     { id: "calendar", label: "Calendar", stage: 1, share: calendar ? 1 : 0, note: calendar ? "Connected" : o.calendar_connected ? "No booking page" : "Not connected" },
     { id: "about", label: "About You", stage: 1, share: page("about"), note: pageNote("about") },
     { id: "market", label: "Ideal Client", stage: 1, share: page("market"), note: pageNote("market") },
-    {
-      id: "voice",
-      label: "Voice guide",
-      stage: 1,
-      share: c.voice === "released" ? 1 : c.voice === "check" ? 0.6 : 0,
-      note: c.voice === "released" ? "Released" : c.voice === "check" ? "Ava's draft to check" : "Not written",
-    },
+    // No voice guide piece (9 Dec, Zander): Ava writes it for the tools, nobody checks or releases it.
     { id: "profile", label: "LinkedIn profile", stage: 1, share: page("linkedin"), note: pageNote("linkedin") },
     {
       id: "prospects",

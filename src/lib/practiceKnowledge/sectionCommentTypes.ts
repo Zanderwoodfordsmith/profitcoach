@@ -24,6 +24,11 @@ export type SectionComment = {
   created_at: string;
   /** Set when the author edits the wording. */
   updated_at: string | null;
+  /** BCA's message also went by email (9 Dec). */
+  via_email: boolean;
+  /** And on WhatsApp, from this person's phone. */
+  via_whatsapp: boolean;
+  whatsapp_with: string | null;
 };
 
 /** A message BCA has written to send later. Only BCA sees these. */
@@ -33,6 +38,7 @@ export type ScheduledComment = {
   body: string;
   media: CommunityPostMediaItem[];
   email_notify: boolean;
+  whatsapp_notify: boolean;
   scheduled_for: string;
   status: "scheduled" | "failed";
   last_error: string | null;

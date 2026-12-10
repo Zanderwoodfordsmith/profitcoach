@@ -17,6 +17,8 @@ import {
 
 /** How often an open Blueprint checks for new comments. */
 const POLL_MS = 60_000;
+/** The chat's comments load again now, not at the next poll (Ava's message just went). */
+export const COMMENTS_REFRESH_EVENT = "bp-comments-refresh";
 
 type SectionCommentsValue = {
   /** Which side this viewer writes as. Null until loaded. */
@@ -54,8 +56,8 @@ type SectionCommentsValue = {
   assign: (id: string, assigneeId: string | null) => Promise<string | null>;
 };
 
-/** Attachments, and (BCA only) an email to the coach about it. */
-export type PostExtra = { media?: CommunityPostMediaItem[]; email?: boolean };
+/** Attachments, and (BCA only) also by email or on WhatsApp to the coach. */
+export type PostExtra = { media?: CommunityPostMediaItem[]; email?: boolean; whatsapp?: boolean };
 
 const SectionCommentsContext = createContext<SectionCommentsValue | null>(null);
 
@@ -144,10 +146,13 @@ export function SectionCommentsProvider({
       if (document.visibilityState === "visible") refresh();
     }, POLL_MS);
     window.addEventListener("focus", refresh);
+    // Ava's message went from the chat (ScheduledMessage): show it now, not at the next poll.
+    window.addEventListener(COMMENTS_REFRESH_EVENT, refresh);
     return () => {
       live = false;
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener(COMMENTS_REFRESH_EVENT, refresh);
     };
   }, [coachId, enabled]);
 
@@ -197,22 +202,25 @@ export function SectionCommentsProvider({
   const post = useCallback(
     async (key: string, body: string, extra?: PostExtra): Promise<{ error: string | null; note: string | null }> => {
       try {
-        const data = await commentsCall<{ comment: SectionComment; emailed?: string; email_error?: string }>(
+        const data = await commentsCall<{ comment: SectionComment; send_errors?: string[] }>(
           coachId,
           "/api/coach/practice/comments",
           {
             method: "POST",
-            body: { section_key: key, body, media: extra?.media?.length ? extra.media : undefined, email: extra?.email || undefined },
+            body: {
+              section_key: key,
+              body,
+              media: extra?.media?.length ? extra.media : undefined,
+              email: extra?.email || undefined,
+              whatsapp: extra?.whatsapp || undefined,
+            },
           }
         );
         if (!data) return { error: "Not signed in.", note: null };
         setComments((prev) => [...prev, data.comment]);
         setReads((prev) => ({ ...prev, [key]: data.comment.created_at }));
-        const note = data.emailed
-          ? `Emailed ${data.emailed}.`
-          : data.email_error
-            ? `Sent, but the email didn't go: ${data.email_error}`
-            : null;
+        // What went shows as icons on the message; only what didn't go needs saying.
+        const note = data.send_errors?.length ? `Sent here, but ${data.send_errors.join("; ")}` : null;
         return { error: null, note };
       } catch (err) {
         return { error: err instanceof Error ? err.message : "Could not send.", note: null };

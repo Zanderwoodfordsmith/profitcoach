@@ -75,7 +75,7 @@ Blocks, in this order:
   "market:pains": {
     file: "pain-points.md",
     maxTokens: 6000,
-    task: `Write the pain points for the avatar above. When the coach has filled what they are going through and what makes them act, use those lines in the coach's order. Do not invent a different problem.
+    task: `Write the pain points for the ideal client in the coach's answers. When the coach has filled what they are going through and what makes them act, use those lines in the coach's order. Do not invent a different problem.
 Blocks, in this order:
 1. lede: the one pain that sits under all the others, in the owner's words.
 2. table with columns Pain, What they say out loud, What it costs, What they want instead, Lever. Five to seven rows, most common first.
@@ -347,7 +347,8 @@ export function writerUpstream(key: string): string[] {
   }
   const order = buildOrder();
   const position = order.indexOf(key);
-  for (const extra of ["story:bio", "voice:sound", "market:avatar", "market:pains", "offer:direction"]) {
+  // Not the walkthrough or Pain points: writers read the Ideal Client boxes themselves (9 Dec, job 360).
+  for (const extra of ["story:bio", "voice:sound", "offer:direction"]) {
     if (extra !== key && order.indexOf(extra) < position) wanted.add(extra);
   }
   return [...wanted];

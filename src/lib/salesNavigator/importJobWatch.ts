@@ -13,6 +13,8 @@ export type WatchedSalesNavImport = {
   resumeHref?: string | null;
   saveListId?: string | null;
   kind?: PoolImportKind;
+  /** It was queued behind another import. */
+  waiting?: boolean;
 };
 
 export function poolImportStatusPath(
@@ -103,6 +105,7 @@ export function watchSalesNavImport(job: {
   resumeHref?: string | null;
   saveListId?: string | null;
   kind?: PoolImportKind;
+  waiting?: boolean;
 }): void {
   const id = job.id.trim();
   if (!id) return;
@@ -119,6 +122,7 @@ export function watchSalesNavImport(job: {
     resumeHref: job.resumeHref?.trim() || null,
     saveListId: job.saveListId?.trim() || null,
     kind,
+    ...(job.waiting ? { waiting: true } : {}),
   });
   // Re-show progress toast if they start / resume this job.
   const dismissed = readDismissed();

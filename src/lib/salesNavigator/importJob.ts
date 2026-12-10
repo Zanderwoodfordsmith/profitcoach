@@ -661,26 +661,69 @@ async function releaseImportSyncLock(jobId: string, until: string) {
     .eq("sync_lock_until", until);
 }
 
-/** Stop older in-flight imports for this coach so retries don't share one Unipile account. */
-export async function supersedeRunningSalesNavImports(opts: {
-  coachId: string;
-  exceptJobId?: string;
-}): Promise<void> {
-  const now = new Date().toISOString();
-  let q = supabaseAdmin
+export type CurrentSalesNavImport = { id: string; name: string | null; progressCount: number };
+
+/**
+ * The import a new one would run into: the one running now, or the next in
+ * line. One runs at a time per coach; "pending" ones wait their turn (8 Dec).
+ */
+export async function currentSalesNavImport(coachId: string): Promise<CurrentSalesNavImport | null> {
+  const { data, error } = await supabaseAdmin
+    .from("sales_nav_import_runs")
+    .select("id, name, status, progress_count")
+    .eq("coach_id", coachId)
+    .in("status", ["pending", "running"])
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  const row = data?.find((r) => r.status === "running") ?? data?.[0];
+  return row ? { id: String(row.id), name: row.name?.trim() || null, progressCount: Number(row.progress_count ?? 0) } : null;
+}
+
+/** On a cancelled import until the minute tick has saved the people it found. */
+export const CANCELLED_SAVING = "Cancelled to start another import. Saving the people it found.";
+
+/** The coach chose to cancel it for a newer one. saveCancelledImports then keeps the people it found. */
+export async function cancelSalesNavImport(jobId: string): Promise<void> {
+  const { error } = await supabaseAdmin
     .from("sales_nav_import_runs")
     .update({
       status: "failed",
-      error_message: "Replaced by a newer import.",
-      finished_at: now,
+      error_message: CANCELLED_SAVING,
+      finished_at: new Date().toISOString(),
       sync_lock_until: null,
     })
-    .eq("coach_id", opts.coachId)
+    .eq("id", jobId)
     .in("status", ["pending", "running"]);
-  if (opts.exceptJobId) {
-    q = q.neq("id", opts.exceptJobId);
+  if (error) throw new Error(error.message);
+}
+
+/** Start the oldest waiting import of every coach who has none running. */
+async function startWaitingSalesNavImports(): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("sales_nav_import_runs")
+    .select("id, coach_id, status")
+    .in("status", ["pending", "running"])
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  for (const id of nextToStart(data ?? [])) {
+    await supabaseAdmin
+      .from("sales_nav_import_runs")
+      .update({ status: "running", started_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("status", "pending");
   }
-  await q;
+}
+
+/** Oldest first in, so the first waiting one of each coach with nothing running. */
+export function nextToStart(rows: { id: string; coach_id: string; status: string }[]): string[] {
+  const busy = new Set(rows.filter((r) => r.status === "running").map((r) => r.coach_id));
+  const out: string[] = [];
+  for (const r of rows) {
+    if (r.status !== "pending" || busy.has(r.coach_id)) continue;
+    busy.add(r.coach_id);
+    out.push(r.id);
+  }
+  return out;
 }
 
 /**
@@ -695,7 +738,8 @@ export async function syncSalesNavImportJob(
     throw new Error("Import job not found.");
   }
 
-  if (job.status === "succeeded" || job.status === "failed") {
+  // Waiting its turn: the minute tick starts it.
+  if (job.status !== "running") {
     return job;
   }
 
@@ -811,17 +855,18 @@ async function syncSalesNavImportJobLocked(
   return finalizeSucceeded({ job, datasetId });
 }
 
-/** Cron helper: advance all non-terminal jobs. */
+/** Cron helper: start the next waiting imports, then advance the running ones. */
 export async function syncAllRunningSalesNavImportJobs(limit = 20): Promise<{
   checked: number;
   succeeded: number;
   failed: number;
   stillRunning: number;
 }> {
+  await startWaitingSalesNavImports();
   const { data, error } = await supabaseAdmin
     .from("sales_nav_import_runs")
     .select("id")
-    .in("status", ["pending", "running"])
+    .eq("status", "running")
     .order("created_at", { ascending: true })
     .limit(limit);
 

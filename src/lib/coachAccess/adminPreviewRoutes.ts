@@ -10,7 +10,7 @@ const CLIENT_WORKSPACE_PATH =
 /**
  * The client page (job 87, released with job 60). While this is false coaches
  * keep the old Clients list, which edits in the row. Set it to true and they get
- * the new list and can open each client's page.
+ * the new dashboard and can open each client's page.
  */
 export const CLIENT_PAGE_RELEASED: boolean = false;
 

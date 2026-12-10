@@ -9,7 +9,7 @@ import { changesText, sectionPrompt, writeSectionBlocks } from "@/lib/practiceKn
 import { ensureCoachLinkedIn } from "@/lib/practiceKnowledge/coachLinkedIn";
 import { commentPage, pageChatKey } from "@/lib/practiceKnowledge/pageChat";
 import { emailCoachAboutComment } from "@/lib/practiceKnowledge/commentMessaging";
-import { addSectionComment } from "@/lib/practiceKnowledge/sectionComments";
+import { addSectionComment, markCommentSent } from "@/lib/practiceKnowledge/sectionComments";
 import { SECTION_SKILLS, writerContract } from "@/lib/practiceKnowledge/skills";
 import { sourced } from "@/lib/practiceKnowledge/sourced";
 import { ensurePracticeKnowledge, patchPracticeKnowledge, saveBuiltSection } from "@/lib/practiceKnowledge/store";
@@ -133,6 +133,11 @@ export type ActivityItem = {
     imported?: { label: string; list: string }[];
     /** A fingerprint of what Ava read (inputPrint): when it changes, the launch chain writes this again. */
     inputs?: string;
+    /** A message to the coach that sends itself at this time (9 Dec), as the admin who released the page. */
+    send_at?: string | null;
+    send_by?: string | null;
+    /** BCA is changing the words: the time it was going to send, held until they save. */
+    paused_send_at?: string | null;
   };
   status: ActivityStatus | null;
   edited: boolean;
@@ -368,19 +373,21 @@ export async function saveDraft(id: string, userId: string | null): Promise<Acti
     body: `Saved ${sections.map((s) => s.title).join(", ")} to the Blueprint${draft.edited ? ", after changes" : ", as Ava wrote it"}. ${noSignOff(scopePage(draft.job_key) ?? "") ? "It's done: nothing for the coach to sign off." : "It's now with the coach to check."}`,
     createdBy: userId,
   });
-  await queueWhatNext(draft.coach_id, draft.job_key);
+  await queueWhatNext(draft.coach_id, draft.job_key, userId);
   return event;
 }
 
 /**
- * After a release, the message telling the coach what to do next, waiting
- * for BCA's Send (16 Nov). Only on pages the coach can see and check.
+ * After a release, the message telling the coach what to do next (16 Nov).
+ * It sits in the page's chat and sends itself after 15 minutes, unless BCA
+ * changes it, sends it now, stops it or writes their own (9 Dec). Only on
+ * pages the coach can see and check.
  */
-export async function queueWhatNext(coachId: string, jobKey: string): Promise<void> {
+export async function queueWhatNext(coachId: string, jobKey: string, userId: string | null = null): Promise<void> {
   const slug = scopePage(jobKey);
   if (!slug) return;
   const text = whatNextMessage(slug, await coachFirstName(coachId));
-  if (text) await queueCoachMessage(coachId, jobKey, text).catch(() => null);
+  if (text) await queueCoachMessage(coachId, jobKey, text, userId).catch(() => null);
 }
 
 export async function dismiss(id: string, userId: string | null): Promise<void> {
@@ -606,12 +613,89 @@ export async function changeOpenDraft(
   return redraft(draft, changes.trim().slice(0, 4_000), picked.length ? picked : all, userId);
 }
 
-/** A message from Ava to the coach, waiting in the strip at the top of Ava's panel until BCA presses Send. */
-export async function queueCoachMessage(coachId: string, jobKey: string, text: string): Promise<ActivityItem> {
+/** How long a message after a release waits before it sends itself (9 Dec): time for BCA to change it. */
+export const MESSAGE_SEND_AFTER_MS = 15 * 60_000;
+
+/**
+ * A message from Ava to the coach. With `scheduledBy` (a release) it sends
+ * itself in 15 minutes as that admin; without, it waits for BCA's Send.
+ */
+export async function queueCoachMessage(coachId: string, jobKey: string, text: string, scheduledBy: string | null = null): Promise<ActivityItem> {
   const body = text.trim().slice(0, 2_000);
   if (!body) throw new Error("The message is empty.");
   await replaceOpen(coachId, jobKey, "message");
-  return add({ coachId, jobKey, kind: "message", body, status: "open", createdBy: null });
+  const payload = scheduledBy ? { send_at: new Date(Date.now() + MESSAGE_SEND_AFTER_MS).toISOString(), send_by: scheduledBy } : {};
+  return add({ coachId, jobKey, kind: "message", body, payload, status: "open", createdBy: null });
+}
+
+/** BCA started changing a scheduled message: it holds until they save, so half-changed words never go. */
+export async function pauseMessage(id: string): Promise<void> {
+  const item = await getItem(id);
+  if (item.kind !== "message" || item.status !== "open" || !item.payload.send_at) return;
+  const { error } = await supabaseAdmin
+    .from("launch_job_activity")
+    .update({ payload: { ...item.payload, send_at: null, paused_send_at: item.payload.send_at } })
+    .eq("id", id)
+    .eq("status", "open");
+  if (error) throw new Error(error.message);
+}
+
+/** BCA saved their words: a held message goes back on its timer, at the time it showed (or the next minute, if that's gone). */
+export async function editMessage(id: string, text: string): Promise<void> {
+  const item = await getItem(id);
+  if (item.kind !== "message" || item.status !== "open") throw new Error("This message isn't waiting any more.");
+  const body = text.trim().slice(0, 2_000);
+  if (!body) throw new Error("The message is empty.");
+  const held = item.payload.paused_send_at;
+  const payload = held ? { ...item.payload, send_at: held, paused_send_at: null } : item.payload;
+  const { error } = await supabaseAdmin
+    .from("launch_job_activity")
+    .update({ body, payload, edited: item.edited || body !== item.body.trim() })
+    .eq("id", id)
+    .eq("status", "open");
+  if (error) throw new Error(error.message);
+}
+
+/** BCA wrote to the coach on the page themselves: Ava's message there would say it twice, so it doesn't go. */
+export async function dropForOwnMessage(coachId: string, page: string, userId: string): Promise<void> {
+  const jobKey = `page:${page}`;
+  const open = await openOf(coachId, jobKey, "message");
+  if (!open) return;
+  await resolve(open.id, "dismissed", userId);
+  await add({ coachId, jobKey, kind: "event", body: "You wrote to the coach in the chat, so Ava's message wasn't sent.", createdBy: userId });
+}
+
+/** The cron (every minute): send the messages whose time has come, as the admin who released the page. */
+export async function sendDueMessages(): Promise<{ sent: number; failed: number }> {
+  const { data, error } = await supabaseAdmin
+    .from("launch_job_activity")
+    .select("id, body, payload")
+    .eq("kind", "message")
+    .eq("status", "open")
+    .limit(200);
+  if (error) throw new Error(error.message);
+  const now = Date.now();
+  const due = ((data ?? []) as Pick<ActivityItem, "id" | "body" | "payload">[]).filter(
+    (m) => m.payload.send_at && m.payload.send_by && Date.parse(m.payload.send_at) <= now
+  );
+  let sent = 0;
+  let failed = 0;
+  for (const m of due) {
+    try {
+      await sendMessage(m.id, m.payload.send_by!, m.body);
+      sent += 1;
+    } catch (err) {
+      failed += 1;
+      console.error("scheduled coach message:", err instanceof Error ? err.message : "failed");
+      // It waits for BCA's Send instead, so the Launch board shows it again.
+      await supabaseAdmin
+        .from("launch_job_activity")
+        .update({ payload: { ...m.payload, send_at: null } })
+        .eq("id", m.id)
+        .eq("status", "open");
+    }
+  }
+  return { sent, failed };
 }
 
 /**
@@ -797,12 +881,37 @@ export async function sendMessage(id: string, userId: string, body: string, camp
   if (item.kind !== "message" || item.status !== "open") throw new Error("This message isn't waiting any more.");
   const text = body.trim();
   if (!text) throw new Error("The message is empty.");
+  // Claimed before it goes, so the 15-minute timer and a Send press can never both send it (9 Dec).
+  const { data: claimed, error: claimError } = await supabaseAdmin
+    .from("launch_job_activity")
+    .update({ status: "sent", body: text, edited: item.edited || text !== item.body.trim(), resolved_at: new Date().toISOString(), resolved_by: userId })
+    .eq("id", id)
+    .eq("status", "open")
+    .select("id");
+  if (claimError) throw new Error(claimError.message);
+  if (!claimed?.length) throw new Error("This message isn't waiting any more.");
+  const state = { went: false };
+  try {
+    return await deliverMessage(item, userId, text, campaignId ?? null, state);
+  } catch (err) {
+    // Nothing reached the coach: it waits again.
+    if (!state.went) {
+      await supabaseAdmin
+        .from("launch_job_activity")
+        .update({ status: "open", body: item.body, edited: item.edited, resolved_at: null, resolved_by: null })
+        .eq("id", id);
+    }
+    throw err;
+  }
+}
+
+async function deliverMessage(item: ActivityItem, userId: string, text: string, campaignId: string | null, state: { went: boolean }): Promise<ActivityItem> {
   const slug = scopePage(item.job_key);
-  const campaign = slug === "campaigns" ? await campaignToTellAbout(item.coach_id, campaignId ?? null) : null;
+  const campaign = slug === "campaigns" ? await campaignToTellAbout(item.coach_id, campaignId) : null;
   if (campaign) {
     // It's about a campaign in Get Calls, so the chat is about that campaign, not the Blueprint page (Zander, 7 Dec).
     const { reportId, emailed } = await tellCoachAbout({ coachId: item.coach_id, path: `/coach/campaigns/${campaign.id}`, name: campaign.name, userId, text });
-    await resolve(id, "sent", userId, { body: text, edited: item.edited || text !== item.body.trim() });
+    state.went = true;
     return add({
       coachId: item.coach_id,
       jobKey: item.job_key,
@@ -814,15 +923,19 @@ export async function sendMessage(id: string, userId: string, body: string, camp
   }
   if (slug) {
     // Into the page's chat as Ava, and by email so the coach knows (16 Nov).
-    await addSectionComment({ coachId: item.coach_id, sectionKey: pageChatKey(slug), authorId: userId, side: "ava", body: text });
-    await resolve(id, "sent", userId, { body: text, edited: item.edited || text !== item.body.trim() });
+    const posted = await addSectionComment({ coachId: item.coach_id, sectionKey: pageChatKey(slug), authorId: userId, side: "ava", body: text });
+    state.went = true;
     const mailed = await emailCoachAboutComment({
       coachId: item.coach_id,
       sectionKey: pageChatKey(slug),
       authorId: userId,
       body: text,
       media: [],
+      // A release's message (it sends itself): the email says the page is ready.
+      ready: Boolean(item.payload.send_by),
     }).catch(() => null);
+    // The message shows it went by email too (9 Dec).
+    if (mailed?.ok) await markCommentSent(item.coach_id, posted.id, { email: true }).catch(() => null);
     return add({
       coachId: item.coach_id,
       jobKey: item.job_key,
@@ -836,7 +949,7 @@ export async function sendMessage(id: string, userId: string, body: string, camp
     .from("community_feedback_replies")
     .insert({ report_id: threadId, created_by: userId, body: text, as_ava: true });
   if (error) throw new Error(error.message);
-  await resolve(id, "sent", userId, { body: text, edited: item.edited || text !== item.body.trim() });
+  state.went = true;
 
   // Email, like any BCA reply, when the thread is set to notify.
   const { data: report } = await supabaseAdmin
@@ -929,7 +1042,7 @@ export async function saveAnswers(id: string, userId: string | null, edits?: Ans
         : `Put the coach's answers into the Blueprint: ${answers.map((a) => a.label).join(", ")}.`,
     createdBy: userId,
   });
-  if (item.payload.by === "ava") await queueWhatNext(item.coach_id, item.job_key);
+  if (item.payload.by === "ava") await queueWhatNext(item.coach_id, item.job_key, userId);
   return event;
 }
 

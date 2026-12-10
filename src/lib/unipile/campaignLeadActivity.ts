@@ -26,7 +26,13 @@ export type CampaignActivityLead = {
   current_step_position?: number;
   next_action_at?: string | null;
   created_at?: string | null;
+  /** Their first step went as a free Open Profile message, not a connection request. */
+  open_profile_sent?: boolean | null;
 };
+
+/** Why an Open Profile lead's sequence ends after the first message. Not an error. */
+export const OPEN_PROFILE_LIMIT_NOTE =
+  "Open Profile message sent. LinkedIn allows no more until they reply.";
 
 export type CampaignActivityStep = {
   id?: string;
@@ -412,6 +418,17 @@ export function leadStartedAt(jobs: CampaignActivityJob[]): string | null {
   return started;
 }
 
+/** The step's name for this person: an Open Profile lead got a message, not a request. */
+export function leadStepLabel(
+  lead: CampaignActivityLead,
+  step: CampaignActivityStep
+): string {
+  if (step.step_type === "invite" && lead.open_profile_sent === true) {
+    return "Open Profile message";
+  }
+  return campaignStepTypeLabel(step.step_type);
+}
+
 export function leadProgressDots(
   lead: CampaignActivityLead,
   steps: CampaignActivityStep[],
@@ -424,7 +441,7 @@ export function leadProgressDots(
 
   return actionSteps(steps).map((step) => {
     const job = latestJobForStep(leadJobs, step.id);
-    const label = campaignStepTypeLabel(step.step_type);
+    const label = leadStepLabel(lead, step);
     if (job?.status === "failed" || (failed && next?.position === step.position)) {
       return { position: step.position, stepType: step.step_type, label, state: "error" };
     }

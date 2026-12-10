@@ -49,6 +49,8 @@ export type LaunchSop = CallGuide | BetweenGuide;
 
 const JOBS: GuideLink = { label: "Launch Jobs", href: "/admin?view=jobs" };
 const SUPPORT: GuideLink = { label: "Support", href: "/admin/support" };
+/** Where each call is marked held, with its recording (9 Dec). */
+const CALLS: GuideLink = { label: "Launch view", href: "/admin?view=launch" };
 
 export const LAUNCH_SOPS: LaunchSop[] = [
   {
@@ -99,6 +101,7 @@ export const LAUNCH_SOPS: LaunchSop[] = [
     after: [
       { text: "Give Ava the call first, so she writes from it. Open the coach in All coaches, go to Sources, press Add a source and paste the Zoom transcript.", link: { label: "All coaches", href: "/admin" } },
       { text: "On their Ideal Client card, finish any changes and press Good. Ava then writes the rest from what you agreed." },
+      { text: "On the Launch view, under Calls, mark their Kick-off held and paste the Zoom recording link.", link: CALLS },
       { text: "Send the second message below." },
     ],
     messages: [
@@ -227,6 +230,7 @@ export const LAUNCH_SOPS: LaunchSop[] = [
     ],
     after: [
       { text: "Check their Go live card says Sending.", link: JOBS },
+      { text: "On the Launch view, under Calls, mark their Launch call held and paste the Zoom recording link. Their Check-in then shows as due in 30 days.", link: CALLS },
       { text: "Send the second message below." },
     ],
     messages: [
@@ -336,6 +340,7 @@ export const LAUNCH_SOPS: LaunchSop[] = [
     ],
     after: [
       { text: "Make the change with Ava the same day." },
+      { text: "On the Launch view, under Calls, mark their Check-in held.", link: CALLS },
       { text: "Send the message below." },
       { text: "If it isn't working, tell Zander that day, with the numbers." },
       { text: "From here they use the group calls and Support." },
@@ -359,10 +364,14 @@ export const LAUNCH_DECISIONS: { decided: string[]; open: string[] } = {
     "Every coach picks one type of business. We can't build a list from a skill, and choosing by area hasn't worked for us yet.",
     "Coaches don't build their own lists. Ava finds the new owners, and their connections come in by themselves.",
     "Zander and Pam check campaigns together until Pam can do it alone.",
+    "A short video before each call, so the coach knows what's coming. The first one shows the whole launch (9 Dec).",
+    "The Launch call is 14 days after the Kick-off, and the Check-in 30 days after the Launch call (9 Dec).",
   ],
   open: [
     "Should Ava draft the Ideal Client before the Kick-off call, or wait until after it? For now she does it before, and you change it together on the call.",
     "The video that shows new coaches round. Zander makes it over Christmas, from a recording of how Pam does it.",
+    "The three short videos, one before each call. None is made yet.",
+    "Are posts part of the main package? For now the timeline says \"If they're in your package\".",
   ],
 };
 

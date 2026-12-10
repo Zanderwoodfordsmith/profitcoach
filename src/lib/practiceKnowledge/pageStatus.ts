@@ -34,14 +34,14 @@ export const PAGE_STATUS_COPY: Record<PageStatusId, { label: string; title: stri
     body: "We have everything we need from you. We are writing it now, then it comes back to you to review.",
   },
   review: {
-    label: "Review",
+    label: "Coach review",
     title: "Something here is ready for you to review.",
     body: "We have written this. Read it, sign it off, or ask for a change.",
   },
   done: {
     label: "Done",
     title: "This page is done.",
-    body: "Nothing left to do here. You can still edit it. If you signed it off, a later change brings it back to Review.",
+    body: "Nothing left to do here. You can still edit it. If you signed it off, a later change brings it back to Coach review.",
   },
 };
 

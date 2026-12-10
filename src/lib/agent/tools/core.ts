@@ -1,4 +1,6 @@
 import { CAMPAIGN_HANDOFFS } from "@/lib/practiceKnowledge/campaignHandoff";
+import { listValue } from "@/lib/practiceKnowledge/sourced";
+import type { PracticeKnowledgePayload } from "@/lib/practiceKnowledge/types";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getOkLinkedInAccount } from "@/lib/unipile/outreachAccounts";
 
@@ -79,7 +81,7 @@ export const coreTools: AgentToolDef[] = [
           .limit(3),
         supabaseAdmin
           .from("coach_practice_knowledge")
-          .select("built_sections")
+          .select("built_sections, payload")
           .eq("coach_id", coach.id)
           .maybeSingle(),
       ]);
@@ -98,6 +100,7 @@ export const coreTools: AgentToolDef[] = [
       );
 
       const built = (practice.data?.built_sections ?? {}) as Record<string, unknown>;
+      const payload = practice.data?.payload as PracticeKnowledgePayload | undefined;
       return {
         coach: coach.name,
         linkedin: linkedIn
@@ -123,7 +126,8 @@ export const coreTools: AgentToolDef[] = [
           ...(searchRuns.data ?? []).map((row) => ({ kind: "google_search", id: row.id, progress: row.progress_count })),
         ],
         blueprint: {
-          targeting: Boolean(built["market:criteria"] || built["market:avatar"]),
+          // The Ideal Client's list box, not the walkthrough (job 360).
+          targeting: Boolean(built["market:criteria"] || listValue(payload?.market?.list_sectors).length),
           campaign_messaging: Boolean(built["campaigns:messaging"]),
           campaigns_written: CAMPAIGN_HANDOFFS.filter((h) => built[h.section]).map((h) => h.id),
         },

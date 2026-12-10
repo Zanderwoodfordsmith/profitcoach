@@ -202,7 +202,7 @@ export function ClientPage({ contactId }: { contactId: string }) {
 
       <div className="-mx-4 flex flex-wrap items-center gap-x-8 border-b border-slate-200 bg-white px-4 md:-mx-8 md:px-8">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 py-2 text-ui">
-          <Link href={admin ? "/admin/clients" : "/coach/clients"} className="shrink-0 font-medium text-slate-500 hover:text-slate-900">
+          <Link href={admin ? `/admin/clients${coach ? `?coach=${coach.id}` : ""}` : "/coach/clients"} className="shrink-0 font-medium text-slate-500 hover:text-slate-900">
             Clients
           </Link>
           <ChevronRight className="size-3.5 shrink-0 text-slate-300" aria-hidden />

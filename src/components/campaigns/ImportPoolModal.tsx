@@ -394,6 +394,8 @@ export function ImportPoolModal({
   const [notice, setNotice] = useState<string | null>(null);
 
   const [searchUrl, setSearchUrl] = useState("");
+  /** Another Sales Navigator import is going: ask whether to wait for it or cancel it. */
+  const [busyImport, setBusyImport] = useState<{ id: string; name: string | null; progressCount: number } | null>(null);
   const [salesNavSource, setSalesNavSource] = useState<SalesNavSource | null>(
     null
   );
@@ -568,6 +570,7 @@ export function ImportPoolModal({
     setError(null);
     setNotice(null);
     setSearchUrl("");
+    setBusyImport(null);
     setSalesNavSource(null);
     setPoolSize("all");
     setExtraTeamSizes([]);
@@ -606,7 +609,7 @@ export function ImportPoolModal({
     onClose();
   }
 
-  async function startSalesNavImport() {
+  async function startSalesNavImport(ifRunning?: "queue" | "stop") {
     const url = searchUrl.trim();
     const paste = classifySalesNavUrl(url);
     if (paste.kind === "rejected") {
@@ -640,10 +643,13 @@ export function ImportPoolModal({
           salesNavUrl: importUrl,
           ...(cap ? { poolLimit: cap } : {}),
           ...(fillListId ? { saveListId: fillListId } : {}),
+          ...(ifRunning ? { ifRunning } : {}),
         }),
       });
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
+        busy?: { id: string; name: string | null; progressCount: number };
+        status?: string;
         jobId?: string;
         targetCount?: number;
         segmented?: boolean;
@@ -652,11 +658,19 @@ export function ImportPoolModal({
         saveListId?: string | null;
         saveListName?: string | null;
       };
+      if (res.status === 409 && body.busy) {
+        setBusyImport(body.busy);
+        setBusy(false);
+        return;
+      }
       if (!res.ok) throw new Error(body.error || "Import failed.");
       if (!body.jobId) throw new Error("Import started but no job id was returned.");
       if (!body.saveListId) {
         throw new Error("Import started but no list was created.");
       }
+      // They chose to cancel it, so don't tell them it failed.
+      if (ifRunning === "stop" && busyImport) unwatchSalesNavImport(busyImport.id);
+      setBusyImport(null);
       const prefix = pathname.startsWith("/admin") ? "/admin" : "/coach";
       const saveListName = body.saveListName?.trim() || "Sales Nav import";
       watchSalesNavImport({
@@ -666,6 +680,7 @@ export function ImportPoolModal({
         resumeHref: `${prefix}/contacts`,
         saveListId: body.saveListId,
         kind: "sales_nav",
+        waiting: body.status === "pending",
       });
       onImportStartedRef.current?.({
         jobId: body.jobId,
@@ -1201,7 +1216,10 @@ export function ImportPoolModal({
                 <div className="space-y-2">
                   <textarea
                     value={searchUrl}
-                    onChange={(e) => setSearchUrl(e.target.value)}
+                    onChange={(e) => {
+                      setSearchUrl(e.target.value);
+                      setBusyImport(null);
+                    }}
                     rows={3}
                     placeholder="https://www.linkedin.com/sales/search/people?…"
                     className={fieldClass("textarea", "normal", "resize-y font-mono")}
@@ -1273,7 +1291,25 @@ export function ImportPoolModal({
                 </div>
               ) : null}
 
-              {salesNavSource ? (
+              {salesNavSource && busyImport ? (
+                <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {busyImport.name ? `${busyImport.name} is still importing` : "Another import is still running"}
+                    {busyImport.progressCount ? ` (${busyImport.progressCount.toLocaleString("en-GB")} people so far)` : ""}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-700">
+                    Start this one when it finishes, or cancel it and start this one now? If you cancel it, we keep the people it has found so far.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" disabled={busy} onClick={() => void startSalesNavImport("queue")} className={buttonClass("main", "small")}>
+                      Start this one after it
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => void startSalesNavImport("stop")} className={buttonClass("second", "small")}>
+                      Cancel it and start this one
+                    </button>
+                  </div>
+                </div>
+              ) : salesNavSource ? (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <label className="inline-flex items-center gap-2 text-sm text-slate-700">
                     <span className="whitespace-nowrap text-slate-900">

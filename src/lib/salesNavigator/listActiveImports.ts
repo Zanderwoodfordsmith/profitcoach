@@ -47,5 +47,6 @@ export async function listActiveSalesNavImports(
     seen.add(view.id);
     views.push(view);
   }
-  return views;
+  const first = views.find((v) => !v.waiting)?.name ?? null;
+  return views.map((v) => (v.waiting ? { ...v, waitingFor: first } : v));
 }

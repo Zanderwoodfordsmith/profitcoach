@@ -1,5 +1,6 @@
 import { labelMissingField } from "./completeness";
 import { BLUEPRINT_OUTPUTS, type BlueprintOutput } from "./outputs";
+import { IDEAL_CLIENT_PATHS } from "./idealClient";
 import { isFilledSourced } from "./sourced";
 import type { PracticeKnowledgePayload, PracticeKnowledgeRow, Sourced } from "./types";
 
@@ -617,7 +618,7 @@ const GROUPS: BlueprintGroup[] = [
             title: "Who they are",
             source: "from_you",
             about: "The person every message is written to: who they are, where they spend their time, and how they think.",
-            feeds: "The walkthrough, campaign messaging",
+            feeds: "Campaign messaging, LinkedIn, newsletters, call script",
             fields: [
               { path: "client.characteristics", label: "Who they are", kind: "list", required: true, example: "Early 50s, founder and MD of a 30-person engineering firm\nOn LinkedIn most days, plays golf at the weekend\nProud of what they have built, and wants it to run without them", help: "Age, role, family and money, where they spend their time, and what they value. Strongest first.", ask: "Describe the person you most want to help. Age, role, family, what they earn, and how they spend their time, in a few short lines." },
             ],
@@ -675,7 +676,7 @@ const GROUPS: BlueprintGroup[] = [
             fields: [
               { path: "market.list_sectors", label: "What their business does", kind: "list", required: true, example: "Independent gyms\nPadel, tennis and squash clubs\nClimbing centres", help: "The kinds of business to search for, one per line, in the words owners use about themselves. Each line can become its own list." },
               { path: "market.list_size", label: "How big", kind: "text", required: true, example: "Best: 11 to 50 staff, £2m to £20m turnover. Good: 51 to 200 staff. OK: 1 to 10 staff, or £1m to £2m", help: "Turnover and staff. Many owners never link their staff to the company page, so we also search the size band below." },
-              { path: "market.list_where", label: "Where", kind: "text", example: "United Kingdom", help: "Country or region. Left blank, we search the UK." },
+              { path: "market.list_where", label: "Where", kind: "text", example: "United Kingdom", help: "We search the whole UK. Name somewhere smaller only for a market that is in one place." },
               { path: "market.buyer_roles", label: "Job titles", kind: "list", example: "Owner\nFounder\nManaging Director\nCommercial Director", help: "Who says yes to hiring you. Owner, founder, CEO and MD are always searched; add any others." },
               { path: "market.list_leave_out", label: "Leave out", kind: "list", example: "Franchises and big chains\nCouncil-run leisure centres\nAnyone you already compete with", help: "Kinds of business to leave off the list." },
             ],
@@ -685,9 +686,8 @@ const GROUPS: BlueprintGroup[] = [
             title: "The walkthrough",
             source: "we_build",
             face: "stored",
-            about: "A written picture pulled from the boxes on this page. Kept for campaigns. The boxes are the working copy.",
+            about: "A written picture pulled from the boxes on this page. Nothing reads it now (9 Dec, job 360): every writer reads the boxes.",
             from: ["Who they are", "What they are going through", "In their words", "Market options"],
-            feeds: "Pain points, then campaign messaging",
             needs: ["market:options"],
             uses: { fields: ["client.characteristics", "client.pains_now", "client.desires_now", "client.says", "client.words_avoid", "client.buying_triggers", "client.objections", "client.why_you", "market.buyer_roles", "market.industries_credibility", "proof.career_results"], sources: ["library", "transcript", "preread"] },
           },
@@ -695,10 +695,9 @@ const GROUPS: BlueprintGroup[] = [
             id: "pains",
             title: "Pain points",
             source: "we_build",
-            about: "Written from the pains and what makes them act. Campaigns, newsletters and your call script all use it, so check it sounds like your clients.",
+            about: "A summary of what they are going through and what makes them act, to read through. Everything we write for you comes from the boxes above, so change a box, not this.",
             from: ["What they are going through", "What makes them act"],
-            feeds: "Campaign messaging, newsletters, call script",
-            needs: ["market:avatar"],
+            needs: [],
             uses: { fields: ["client.pains_now", "client.desires_now", "client.says", "client.buying_triggers", "client.objections"], sources: ["library", "transcript"] },
           },
         ],
@@ -763,10 +762,10 @@ const GROUPS: BlueprintGroup[] = [
             title: "Connection campaign",
             source: "we_build",
             about: "For new owners from your list, 2nd and 3rd degree. A connection request with a short note, then five follow-ups over two weeks. The main way coaches get calls.",
-            from: ["Pain points", "Commercial achievements", "Your voice"],
+            from: ["Your ideal client", "Commercial achievements", "Your voice"],
             feeds: "Get Calls connection campaign",
-            needs: ["market:pains", "voice:sound"],
-            uses: { fields: ["proof.career_results", "market.industries_credibility", "client.says", "client.words_avoid", ...VOICE_STYLE_PATHS], sources: ["linkedin", "library", "preread"] },
+            needs: ["voice:sound"],
+            uses: { fields: ["proof.career_results", "market.industries_credibility", ...IDEAL_CLIENT_PATHS, ...VOICE_STYLE_PATHS], sources: ["linkedin", "library", "preread"] },
             link: { href: "/coach/campaigns", label: "Open your campaigns" },
           },
           {
@@ -776,10 +775,10 @@ const GROUPS: BlueprintGroup[] = [
             source: "we_build",
             face: "stored",
             about: "For people you're already connected with on LinkedIn but have never spoken to. Four short messages that start a chat and offer the free BOSS Score.",
-            from: ["Pain points", "Commercial achievements", "Your voice"],
+            from: ["Your ideal client", "Commercial achievements", "Your voice"],
             feeds: "Get Calls message campaign",
-            needs: ["market:pains", "voice:sound"],
-            uses: { fields: ["proof.career_results", "market.industries_credibility", "client.says", "client.words_avoid", ...VOICE_STYLE_PATHS], sources: ["library", "preread"] },
+            needs: ["voice:sound"],
+            uses: { fields: ["proof.career_results", "market.industries_credibility", ...IDEAL_CLIENT_PATHS, ...VOICE_STYLE_PATHS], sources: ["library", "preread"] },
             link: { href: "/coach/campaigns", label: "Open your campaigns" },
           },
           {
@@ -853,11 +852,12 @@ const GROUPS: BlueprintGroup[] = [
             source: "we_build",
             face: "stored",
             about: "Content pillars, twelve post ideas, and two posts ready to go.",
-            from: ["Story and proof", "Pain points", "Your voice"],
+            from: ["Story and proof", "Your ideal client", "Your voice"],
             feeds: "LinkedIn posts",
-            needs: ["market:pains", "voice:sound"],
+            needs: ["voice:sound"],
             uses: {
               fields: [
+                ...IDEAL_CLIENT_PATHS,
                 "proof.career_results",
                 "proof.superpowers",
                 "practice.method_name",
@@ -877,17 +877,15 @@ const GROUPS: BlueprintGroup[] = [
             source: "we_build",
             face: "stored",
             about: "Five strategies, three things to avoid, a seven-point checklist, and a call to book a Discovery call.",
-            from: ["Pain points", "Commercial achievements", "Your voice"],
+            from: ["Your ideal client", "Commercial achievements", "Your voice"],
             feeds: "LinkedIn newsletter",
-            needs: ["market:pains", "voice:sound"],
+            needs: ["voice:sound"],
             uses: {
               fields: [
                 "proof.career_results",
                 "identity.phone",
                 "identity.website",
-                "client.pains_now",
-                "client.says",
-                "client.words_avoid",
+                ...IDEAL_CLIENT_PATHS,
                 "market.industries_credibility",
                 "practice.newsletter_cadence",
                 "practice.newsletter_name",
@@ -953,7 +951,7 @@ const GROUPS: BlueprintGroup[] = [
             source: "we_build",
             face: "stored",
             about: "A longer piece on the same topic. It points back to the newsletter and the Discovery call.",
-            from: ["Newsletter", "Pain points", "Your voice"],
+            from: ["Newsletter", "Your ideal client", "Your voice"],
             feeds: "LinkedIn articles",
             needs: ["content:newsletter"],
             uses: {
@@ -968,12 +966,11 @@ const GROUPS: BlueprintGroup[] = [
             about: "The same 5-3-7 shape, taught through a sport, hobby, book or film they already named.",
             from: ["Your ideal client", "Your voice"],
             feeds: "A later LinkedIn newsletter",
-            needs: ["market:pains", "voice:sound"],
+            needs: ["voice:sound"],
             uses: {
               fields: [
                 "market.industries_credibility",
-                "client.characteristics",
-                "client.pains_now",
+                ...IDEAL_CLIENT_PATHS,
                 "proof.career_results",
                 "identity.phone",
                 "identity.website",
@@ -991,14 +988,13 @@ const GROUPS: BlueprintGroup[] = [
             source: "we_build",
             face: "stored",
             about: "What a good week looks like in the hobby, set next to what a good week looks like in the business.",
-            from: ["Pain points", "Your voice"],
+            from: ["Your ideal client", "Your voice"],
             feeds: "A later LinkedIn newsletter",
-            needs: ["market:pains", "voice:sound"],
+            needs: ["voice:sound"],
             uses: {
               fields: [
                 "market.industries_credibility",
-                "client.pains_now",
-                "client.desires_now",
+                ...IDEAL_CLIENT_PATHS,
                 "proof.career_results",
                 "identity.phone",
                 "identity.website",
@@ -1117,8 +1113,8 @@ const GROUPS: BlueprintGroup[] = [
             tip: "Same skeleton as Imperium's finalised offer. The words should sound like James Baker, John McCarthy or Will Walsh, not like EasyGrow.",
             from: ["The destination", "What you help with", "Your ideal client", "Story and proof", "Guarantee"],
             feeds: "Decision Call, call script, LinkedIn rewrite, three lengths",
-            // Not the bio: the offer reads the proof answers directly.
-            needs: ["market:pains"],
+            // Not the bio: the offer reads the proof answers and the Ideal Client boxes directly.
+            needs: [],
             uses: {
               fields: [
                 "practice.more_of",
@@ -1133,10 +1129,7 @@ const GROUPS: BlueprintGroup[] = [
                 "proof.uniqueness",
                 "proof.problems_asked",
                 "proof.career_results",
-                "client.why_you",
-                "client.characteristics",
-                "client.pains_now",
-                "client.desires_now",
+                ...IDEAL_CLIENT_PATHS,
                 "market.avoid",
               ],
               sources: ["preread"],
@@ -1190,10 +1183,10 @@ const GROUPS: BlueprintGroup[] = [
             source: "we_build",
             face: "stored",
             about: "What to say on the sales call, from the opening to the price and close, with your clients' objections answered. Ava can tailor it to each prospect before a call.",
-            from: ["BCA sales conversation", "Your avatar", "Pain points", "Your offer"],
+            from: ["BCA sales conversation", "Your ideal client", "Your offer"],
             feeds: "Your sales calls",
-            needs: ["offer:direction", "market:pains"],
-            uses: { fields: ["proof.career_results", "client.objections", "practice.min_fee"] },
+            needs: ["offer:direction"],
+            uses: { fields: ["proof.career_results", ...IDEAL_CLIENT_PATHS, "practice.min_fee"] },
             link: { href: "/coach/calls", label: "Open your call reviews" },
           },
         ],

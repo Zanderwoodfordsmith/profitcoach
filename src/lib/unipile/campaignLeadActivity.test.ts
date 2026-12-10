@@ -11,6 +11,7 @@ import {
   nextStepLabel,
   groupLeadsForDrawer,
   drawerTimingSummary,
+  leadStepLabel,
   type CampaignActivityJob,
   type CampaignActivityLead,
   type CampaignActivityStep,
@@ -358,5 +359,20 @@ describe("groupLeadsForDrawer", () => {
       },
     ]);
     assert.equal(summary, "Next sends: Today 2 · Tomorrow 1 · later 3");
+  });
+});
+
+describe("leadStepLabel", () => {
+  const invite: CampaignActivityStep = { position: 1, step_type: "invite" };
+  const message: CampaignActivityStep = { position: 2, step_type: "message" };
+
+  it("names the first step a message for an Open Profile lead (SUP-0845)", () => {
+    const op = lead({ id: "a", status: "completed", open_profile_sent: true });
+    assert.equal(leadStepLabel(op, invite), "Open Profile message");
+    assert.notEqual(leadStepLabel(op, message), "Open Profile message");
+  });
+
+  it("keeps Connection request for everyone else", () => {
+    assert.equal(leadStepLabel(lead({ id: "b", status: "invited" }), invite), "Connection request");
   });
 });

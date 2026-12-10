@@ -1,4 +1,5 @@
 import type { SectionUses } from "./blueprint";
+import { IDEAL_CLIENT_PATHS } from "./idealClient";
 
 /**
  * What the coach gets from the Blueprint: the finished things that leave it
@@ -26,7 +27,8 @@ export type BlueprintOutput = {
   goesTo: string;
 };
 
-const SHARED_SUMMARY = ["voice:sound", "market:avatar", "market:pains", "offer:lines", "offer:direction", "story:bio"];
+// The Ideal Client is read from its boxes, not the walkthrough or Pain points (9 Dec, job 360).
+const SHARED_SUMMARY = ["voice:sound", "offer:lines", "offer:direction", "story:bio"];
 
 export const BLUEPRINT_OUTPUTS: BlueprintOutput[] = [
   {
@@ -35,7 +37,7 @@ export const BLUEPRINT_OUTPUTS: BlueprintOutput[] = [
     section: "linkedin:rewrite",
     needs: SHARED_SUMMARY,
     uses: {
-      fields: ["identity.linkedin_visibility", "identity.linkedin_headline", "identity.linkedin_about", "proof.career_results"],
+      fields: ["identity.linkedin_visibility", "identity.linkedin_headline", "identity.linkedin_about", "proof.career_results", ...IDEAL_CLIENT_PATHS],
       sources: ["linkedin"],
     },
     method: "content/practice-skills/linkedin-profile.md",
