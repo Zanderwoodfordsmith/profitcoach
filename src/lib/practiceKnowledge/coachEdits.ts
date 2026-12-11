@@ -7,7 +7,7 @@ import { RECOMMENDED_PAGES } from "./sectionWorkflow";
 import type { PracticeKnowledgeRow } from "./types";
 
 /**
- * A page that's Done on release (Ideal Client) stays Done when the coach
+ * A page that's Done on release (none since 11 Dec) stays Done when the coach
  * changes it, so the change is noted for BCA instead (7 Dec): a line in the
  * page's Activity, and a dot on the Launch view for two weeks.
  */

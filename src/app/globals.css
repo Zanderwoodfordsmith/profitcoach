@@ -612,6 +612,22 @@ body {
   .nf-wedge { animation: none; }
 }
 
+/* BOSS Score assessment: question text slides on each new question (QuestionSlide). */
+.question-slide-out-left { animation: question-slide-out-left 320ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+.question-slide-out-right { animation: question-slide-out-right 320ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+.question-slide-in-right { animation: question-slide-in-right 480ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both; }
+.question-slide-in-left { animation: question-slide-in-left 480ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both; }
+
+@keyframes question-slide-out-left { to { transform: translateX(-100%); opacity: 0; } }
+@keyframes question-slide-out-right { to { transform: translateX(100%); opacity: 0; } }
+@keyframes question-slide-in-right { from { transform: translateX(100%); opacity: 0; } }
+@keyframes question-slide-in-left { from { transform: translateX(-100%); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .question-slide-in-right,
+  .question-slide-in-left { animation: none; }
+}
+
 @keyframes scorecard-confetti-up {
   0% {
     transform: translate(0, 16px) rotate(0deg) scale(0.45);

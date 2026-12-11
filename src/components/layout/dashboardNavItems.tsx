@@ -646,18 +646,18 @@ export function coachClientsTabActive(
 }
 
 export const adminSectionNavItems: AdminSectionNavItem[] = [
+  {
+    href: "/admin/roadmap",
+    label: "Projects & Jobs",
+    icon: IconLessonImport,
+    academyHub: true,
+  },
   { href: "/admin", label: "Coaches", icon: IconUsers, coachesHub: true },
   {
     href: "/admin/payments",
     label: "Financials",
     icon: IconWallet,
     financialsHub: true,
-  },
-  {
-    href: "/admin/roadmap",
-    label: "Product",
-    icon: IconLessonImport,
-    academyHub: true,
   },
   {
     href: "/admin/brand",

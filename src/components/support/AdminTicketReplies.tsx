@@ -68,10 +68,7 @@ import { SupportTypingLine, useSupportTyping } from "@/components/support/useSup
 import { ScheduleMessageModal } from "@/components/messaging/ComposerMediaTools";
 import { assertFutureSchedule } from "@/lib/support/scheduleTime";
 import {
-  COMMUNITY_COMMENT_MEDIA_MAX,
-} from "@/lib/communityCommentMedia";
-import {
-  COMMUNITY_POST_MEDIA_MAX,
+  SUPPORT_REPLY_MEDIA_MAX,
   uploadSupportMediaFile,
   validateSupportMediaFile,
   type CommunityPostMediaItem,
@@ -570,6 +567,8 @@ export function AdminTicketReplies({
     ]);
     if (generation !== loadGenerationRef.current) return;
 
+    // A newer load (even a silent one) drops the older one, so whichever load
+    // finishes last must end "Loading conversation…", or it sticks for good.
     if (repliesResult.error) {
       if (isSupabaseAbortError(repliesResult.error)) return;
       if (!opts?.silent) {
@@ -577,8 +576,8 @@ export function AdminTicketReplies({
         setInternalNotes([]);
         setScheduledReplies([]);
         setError(repliesResult.error.message);
-        setLoading(false);
       }
+      setLoading(false);
       return;
     }
 
@@ -590,7 +589,7 @@ export function AdminTicketReplies({
     if (notesResult.error && !opts?.silent) {
       setError(notesResult.error);
     }
-    if (!opts?.silent) setLoading(false);
+    setLoading(false);
   }, [reportId]);
 
   useEffect(() => {
@@ -1095,7 +1094,10 @@ export function AdminTicketReplies({
 
   function addPendingImages(files: FileList | File[] | null) {
     if (!files?.length) return;
-    const room = COMMUNITY_COMMENT_MEDIA_MAX - pendingImages.length;
+    const room = SUPPORT_REPLY_MEDIA_MAX - attachmentSlotsUsed();
+    if (files.length > room) {
+      setError(`One reply holds ${SUPPORT_REPLY_MEDIA_MAX} files. ${files.length - Math.max(room, 0)} didn't fit: send them in another reply.`);
+    }
     if (room <= 0) return;
     const next = [...pendingImages];
     for (const file of Array.from(files).slice(0, room)) {
@@ -1151,7 +1153,7 @@ export function AdminTicketReplies({
   }
 
   function addPendingDocuments(files: FileList | File[] | null) {
-    const room = COMMUNITY_POST_MEDIA_MAX - attachmentSlotsUsed();
+    const room = SUPPORT_REPLY_MEDIA_MAX - attachmentSlotsUsed();
     const { accepted, error: fileError } = takeSupportDocuments(files, room);
     if (fileError) setError(fileError);
     else setError(null);
@@ -1193,17 +1195,8 @@ export function AdminTicketReplies({
     setError(null);
 
     try {
+      // Voice note or video first, then pictures and documents (WhatsApp sends them in this order).
       const uploaded: CommunityPostMediaItem[] = [];
-      for (const item of pendingImages) {
-        const up = await uploadSupportMediaFile(item.file);
-        if ("error" in up) throw new Error(up.error);
-        uploaded.push(up.media);
-      }
-      for (const item of pendingFiles) {
-        const up = await uploadSupportMediaFile(item.file);
-        if ("error" in up) throw new Error(up.error);
-        uploaded.push(up.media);
-      }
       if (pendingVoice) {
         const up = await uploadSupportMediaFile(
           pendingSupportVoiceToFile(pendingVoice)
@@ -1213,6 +1206,16 @@ export function AdminTicketReplies({
       }
       if (pendingVideo) {
         const up = await uploadSupportMediaFile(pendingVideo.file);
+        if ("error" in up) throw new Error(up.error);
+        uploaded.push(up.media);
+      }
+      for (const item of pendingImages) {
+        const up = await uploadSupportMediaFile(item.file);
+        if ("error" in up) throw new Error(up.error);
+        uploaded.push(up.media);
+      }
+      for (const item of pendingFiles) {
+        const up = await uploadSupportMediaFile(item.file);
         if ("error" in up) throw new Error(up.error);
         uploaded.push(up.media);
       }
@@ -2281,7 +2284,7 @@ export function AdminTicketReplies({
                       className="hidden"
                       disabled={
                         busy ||
-                        pendingImages.length >= COMMUNITY_COMMENT_MEDIA_MAX
+                        attachmentSlotsUsed() >= SUPPORT_REPLY_MEDIA_MAX
                       }
                       onChange={(e) => {
                         addPendingImages(e.target.files);
@@ -2293,7 +2296,7 @@ export function AdminTicketReplies({
                       title="Add image"
                       disabled={
                         busy ||
-                        pendingImages.length >= COMMUNITY_COMMENT_MEDIA_MAX
+                        attachmentSlotsUsed() >= SUPPORT_REPLY_MEDIA_MAX
                       }
                       onClick={() => imageInputRef.current?.click()}
                       className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40"
@@ -2325,7 +2328,7 @@ export function AdminTicketReplies({
                       disabled={busy}
                     />
                     <SupportDocumentAttachButton
-                      disabled={busy || attachmentSlotsUsed() >= COMMUNITY_POST_MEDIA_MAX}
+                      disabled={busy || attachmentSlotsUsed() >= SUPPORT_REPLY_MEDIA_MAX}
                       onPick={addPendingDocuments}
                     />
                     {micButton}
@@ -2479,7 +2482,7 @@ export function AdminTicketReplies({
               size="sm"
             />
             <SupportDocumentAttachButton
-              disabled={busy || attachmentSlotsUsed() >= COMMUNITY_POST_MEDIA_MAX}
+              disabled={busy || attachmentSlotsUsed() >= SUPPORT_REPLY_MEDIA_MAX}
               onPick={addPendingDocuments}
             />
             <div className="flex shrink-0">

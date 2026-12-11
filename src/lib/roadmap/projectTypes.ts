@@ -1,13 +1,51 @@
 /** A roadmap project's own fields (table roadmap_projects); its jobs are roadmap_jobs with project = name. */
-/** Projects are work with an end (28 Oct): Now, Next, then Done. Ideas without an end live in the backlog by area. */
-export const PROJECT_STAGES = ["now", "next", "done"] as const;
+/**
+ * Project statuses, as in Linear (11 Dec): Backlog, Planned, In Progress, Completed, Canceled.
+ * The stored values now, next and done are older names kept so nothing breaks:
+ * now = In Progress, next = Planned, done = Completed. Menu and board order.
+ */
+export const PROJECT_STAGES = ["backlog", "next", "now", "done", "canceled"] as const;
 export type ProjectStage = (typeof PROJECT_STAGES)[number];
 
 export const PROJECT_STAGE_META: Record<ProjectStage, { label: string; hint: string }> = {
-  now: { label: "Now", hint: "Being built. Overnight work comes from here first." },
-  next: { label: "Next", hint: "Up after Now. Small jobs here are fine." },
-  done: { label: "Done", hint: "Finished. Pick the next project from the backlog." },
+  backlog: { label: "Backlog", hint: "Ideas with an end, not planned yet." },
+  next: { label: "Planned", hint: "Up after what's in progress. Small jobs here are fine." },
+  now: { label: "In Progress", hint: "Being built. Overnight work comes from here first." },
+  done: { label: "Completed", hint: "Finished." },
+  canceled: { label: "Canceled", hint: "Stopped. Kept for the record." },
 };
+
+/** Lists put what's moving first: In Progress, Planned, Backlog, then the closed ones. */
+export const PROJECT_LIST_ORDER: ProjectStage[] = ["now", "next", "backlog", "done", "canceled"];
+
+/** Completed and Canceled projects are closed ("Show closed projects"). */
+export function isClosedStage(stage: ProjectStage): boolean {
+  return stage === "done" || stage === "canceled";
+}
+
+/** Areas (11 Dec; Operations added the same day). Personal is Zander's own: other admins never get those projects or their jobs. */
+export const DEPARTMENTS = ["Acquisition", "Product", "Client Success", "Operations", "Personal"] as const;
+export type Department = (typeof DEPARTMENTS)[number];
+export const PERSONAL_DEPARTMENT: Department = "Personal";
+export function isDepartment(v: unknown): v is Department {
+  return typeof v === "string" && (DEPARTMENTS as readonly string[]).includes(v);
+}
+
+/** An area's own page (table roadmap_areas, 11 Dec): its write-up. */
+export type RoadmapArea = { name: Department; brief: string | null; updated_at: string | null };
+
+/** Priority, as in Linear (11 Dec): Urgent, then High, Medium, Low. Null is No priority. */
+export const PROJECT_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
+export type ProjectPriority = (typeof PROJECT_PRIORITIES)[number];
+export const PROJECT_PRIORITY_LABEL: Record<ProjectPriority, string> = {
+  urgent: "Urgent",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+export function isProjectPriority(v: unknown): v is ProjectPriority {
+  return typeof v === "string" && (PROJECT_PRIORITIES as readonly string[]).includes(v);
+}
 
 export type RoadmapProject = {
   name: string;
@@ -20,93 +58,17 @@ export type RoadmapProject = {
   target_on: string | null;
   sort_order: number;
   updated_at: string;
-  /** The initiative this project sits under (table roadmap_initiatives), if any. */
+  /** Initiatives were retired on 11 Dec (Areas took their place); the column stays, unused. */
   initiative_id: string | null;
   /** The write-up on the project's own page (markdown). */
   brief: string | null;
+  /** When it was closed (Completed or Canceled; null while open): for "Show closed projects". */
+  done_at?: string | null;
+  /** Set on the project; null means guessed from its name (see projectSpace). */
+  department?: Department | null;
+  /** Null is No priority. */
+  priority?: ProjectPriority | null;
 };
-
-/** Above projects, like Linear: initiatives, then projects, then jobs. */
-export type RoadmapInitiative = {
-  id: string;
-  name: string;
-  goal: string | null;
-  sort_order: number;
-  /** The write-up on the initiative's own page (markdown). */
-  brief: string | null;
-  status: InitiativeStatus;
-  /** A quarter ("2026-Q4") or a year ("2027"). */
-  target: string | null;
-  /** The admin who owns it (profiles.id). */
-  owner_id: string | null;
-  /** One of INITIATIVE_ICONS, shown in a circle of one of INITIATIVE_COLORS. */
-  icon: string | null;
-  color: string | null;
-};
-
-/** Icons an initiative can have (lucide names); the picker shows them in this order. */
-export const INITIATIVE_ICONS = [
-  "rocket",
-  "trending-up",
-  "target",
-  "sparkles",
-  "heart",
-  "users",
-  "handshake",
-  "briefcase",
-  "graduation-cap",
-  "megaphone",
-  "globe",
-  "compass",
-  "flag",
-  "shield",
-  "wrench",
-  "zap",
-  "star",
-  "layers",
-] as const;
-
-export const INITIATIVE_COLORS = ["sky", "violet", "emerald", "amber", "rose", "orange", "teal", "slate"] as const;
-
-/** Like Linear: Planned (being shaped), Active (the dashboard), Completed. */
-export const INITIATIVE_STATUSES = ["active", "planned", "completed"] as const;
-export type InitiativeStatus = (typeof INITIATIVE_STATUSES)[number];
-export const INITIATIVE_STATUS_LABEL: Record<InitiativeStatus, string> = {
-  active: "Active",
-  planned: "Planned",
-  completed: "Completed",
-};
-
-export function isInitiativeStatus(v: unknown): v is InitiativeStatus {
-  return typeof v === "string" && (INITIATIVE_STATUSES as readonly string[]).includes(v);
-}
-
-/** "2026-Q4" reads "Q4 2026"; a year reads as itself. */
-export function targetLabel(target: string | null): string | null {
-  if (!target) return null;
-  const m = target.match(/^(\d{4})-(Q[1-4])$/);
-  return m ? `${m[2]} ${m[1]}` : target;
-}
-
-/** Targets to pick from: this quarter and the next five, then this year and the next two. */
-export function targetChoices(now = new Date()): string[] {
-  const year = now.getFullYear();
-  let q = Math.floor(now.getMonth() / 3) + 1;
-  let y = year;
-  const out: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    out.push(`${y}-Q${q}`);
-    q += 1;
-    if (q > 4) {
-      q = 1;
-      y += 1;
-    }
-  }
-  return [...out, String(year), String(year + 1), String(year + 2)];
-}
-
-/** An admin who can own an initiative. */
-export type RoadmapOwner = { id: string; name: string; avatar_url: string | null };
 
 /** How a project is going, from its latest update; "missing" when there's been none for a week. */
 export const PROJECT_HEALTHS = ["on_track", "at_risk", "off_track"] as const;

@@ -73,7 +73,7 @@ export function PageStatusControl({ page }: { page: BlueprintLink }) {
             className={buttonClass("main", "small")}
           >
             <Check className="h-4 w-4" aria-hidden />
-            {profileWaits ? "It's on my LinkedIn" : "Sign off this page"}
+            {profileWaits ? "It's on my LinkedIn" : "Looks good"}
           </button>
         ) : null}
       </span>

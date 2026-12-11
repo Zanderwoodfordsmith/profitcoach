@@ -7,8 +7,9 @@ import type { PracticeKnowledgePayload, PracticeKnowledgeRow } from "./types";
  * To do: someone still has to produce it.
  * Review: it exists, and this version has not been signed off.
  * Done: signed off against the current version. A later edit returns it to Review.
- * Two exceptions, never signed off: Ideal Client is Done once it's released
- * (RECOMMENDED_PAGES), About You once it's answered (noSignOff).
+ * One exception, never signed off: About You is Done once it's answered
+ * (noSignOff). Everything BCA writes, Ideal Client included (11 Dec), goes to
+ * Review when it's released and is Done once the coach presses Looks good.
  */
 export type WorkflowStatus = "todo" | "review" | "done";
 /**
@@ -52,11 +53,10 @@ export type SectionWorkflow = {
 const BCA_GATE = new Set(["linkedin:rewrite"]);
 
 /**
- * Pages that are BCA's recommendation (7 Dec): BCA's check before Release is
- * the review, so what's on them is Done without the coach signing it off, and
- * a later change doesn't reopen them.
+ * Pages Done on release without the coach's check. Ideal Client was one
+ * (7 Dec); since 11 Dec the coach checks it too, so there are none.
  */
-export const RECOMMENDED_PAGES = new Set(["market"]);
+export const RECOMMENDED_PAGES = new Set<string>();
 
 /** About You: the coach's own answers, so it only ever Needs coach or is Done (7 Dec). */
 export const COACH_PAGES = new Set(BLUEPRINT_GROUPS.filter((group) => group.yours).flatMap((group) => group.pages.map((page) => page.slug)));

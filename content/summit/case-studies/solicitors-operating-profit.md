@@ -1,43 +1,57 @@
 ---
-title: "60% more operating profit, with no extra staff"
+title: "Operating profit from £191k to £305k in 6 months, with no extra staff"
 slug: "solicitors-operating-profit"
 client: "Mackenzie Jones Solicitors"
 sector: "Legal: solicitors"
 status: "Delivered"
-figure: "+60%"
-figureLabel: "operating profit in a year"
-summary: "Four partners ran their departments like islands. Within a year, operating profit was up 60% with the same headcount."
-timeframe: "12 months"
+figure: "£191k to £305k"
+figureLabel: "operating profit in 6 months, up 60%"
+summary: "Two senior partners wanted to step back, but the firm couldn't run without them. Six months later, operating profit had gone from £191k to £305k with no extra staff, and they could see the way out."
+timeframe: "6 months"
 photo: "/summit/stock/solicitors-office.jpg"
-order: "2"
-confirm: "The page says £600k+ more operating profit, £500k+ more net profit and £800k+ more cash a year, and also a six-month comparison of £191,260 to £305,345 (60%). The directory says '£600k in less than 6 months'. We lead with 60%, which Andrew says himself, and keep the £600k figures in At a glance."
+order: "3"
+confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 4 partners, 23 staff, £2.8m revenue, £571k starting net profit (20%); operating profit first half-year £191,260 to £305,345 (60%); £800k profit found as department plans (residential £500k, private client £100k, commercial £200k). His old web page also says £600k+ more operating profit, £500k+ more net profit and £800k+ more cash a year: left off until John confirms they were banked. The introducer story and 'series of islands' are from his web page."
 ---
 
 ## At a glance
 
-- **60%** more operating profit in a year
-- **£600k+** more operating profit
-- **£800k+** more cash
-- **0** extra staff
+- **£191k to £305k** operating profit in 6 months, up 60%
+- **£800k** of profit found across three departments
+- **£2.8m** firm with 4 partners and 23 staff
+- **0** extra staff, hours or marketing
 
 ## The problem
 
-Mackenzie Jones Solicitors has offices in St Asaph, Menai Bridge and Chester, and grew from five people to about 30. Four partners each ran their own department, with little time to run the firm together.
+Mackenzie Jones has offices in St Asaph, Menai Bridge and Chester: four partners, 23 staff and £2.8m in revenue. On paper it was a healthy firm.
 
-Andrew Foley-Jones called them "a series of islands". Management talks kept getting put off, and the partners' plans to step back went nowhere.
+Two of the senior partners were ready to move on. One wanted to retire. The other wanted to step back and work part time. But the firm couldn't run without them, so retirement slipped another year, and then another.
+
+Each partner ran their own department. Andrew Foley-Jones called them "a series of islands". Everyone worked flat out, management talks kept getting put off, and nobody could see which departments made money and which quietly lost it.
 
 ## What we did
 
-John set up regular partner sessions, with actions between meetings and someone holding the partners to them. The firm started monthly team meetings, and each partner took the role that suited them best.
+John started with the Profit Dashboard, which shows what each department makes once salaries and overheads are paid. In week one it showed four departments making £440,587 between them, and two losing £58,068. Departments that looked healthy on revenue were draining profit.
 
-In residential property, they ended a deal with an introducer who had come to dominate the department, went back to their own independent introducers, and raised the average fee.
+Then the quick wins. The firm cut spending it didn't need and hired a full-time Practice Manager at no extra cost. That freed one partner to do more fee-earning and more strategy, and the firm didn't need to replace two people who left, saving £30,000.
+
+In weeks two to four, each department got its own plan:
+
+- **Residential property** moved away from low-margin work and an introducer who had come to dominate it, towards better clients at a higher fee. Fewer cases, less stress, and £500,000 more profit in the plan.
+- **Private client** went after its best clients with focused marketing: £100,000.
+- **Commercial** got more of a director's hours: £200,000.
+
+John set up regular partner sessions, with actions between meetings and someone holding the partners to them.
 
 ## What changed
 
-Operating profit grew 60% within a year, with no extra headcount. That came to more than £600,000 more operating profit, more than £500,000 more net profit and more than £800,000 more cash.
+Operating profit for the first six months rose from £191,260 the year before to £305,345. That's 60% more, with no extra hours, staff or marketing.
 
-> "We're not working harder. We're working smarter." Andrew Foley-Jones
+> "We're not working harder, we're working smarter. We've achieved that extra 60% without extra headcount, which is obviously incredible." Andrew Foley-Jones
+
+The two senior partners now have a clear path to step back, and the two who stay run a smoother, more profitable firm.
+
+> "We're not just chasing revenue anymore. We're actively managing profitability." Anna Morgan-Mills
 
 ## What an owner can take from this
 
-When every partner runs their own patch, nobody runs the business. A fixed time to meet, clear roles and someone to hold you to the actions can be worth more than another fee earner.
+Revenue hides the departments that lose money. Look at profit department by department, and fix the ones that only look healthy before you hire another fee earner.

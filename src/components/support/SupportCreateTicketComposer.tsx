@@ -263,6 +263,8 @@ type Props = {
   onCreated: (ticket: SupportTicket, result?: SupportCreateTicketResult) => void;
   /** "column": fills the inbox's middle column instead of sitting in a pop-up card. */
   layout?: "card" | "column";
+  /** Start with this coach picked (the Timeline's New chat, 11 Dec). */
+  initialCoachId?: string | null;
 };
 
 export function SupportCreateTicketComposer({
@@ -273,9 +275,10 @@ export function SupportCreateTicketComposer({
   onClose,
   onCreated,
   layout = "card",
+  initialCoachId = null,
 }: Props) {
   const isAdminCreate = Boolean(coachOptions && coachOptions.length > 0);
-  const [coachId, setCoachId] = useState("");
+  const [coachId, setCoachId] = useState(initialCoachId ?? "");
   const [assignedTo, setAssignedTo] = useState(DEFAULT_SUPPORT_ASSIGNEE_ID);
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
@@ -875,7 +878,7 @@ export function SupportCreateTicketComposer({
                 coaches={coachOptions ?? []}
                 value={coachId}
                 onChange={setCoachId}
-                autoOpen
+                autoOpen={!initialCoachId}
               />
             </div>
             {sendAsPicker ? (

@@ -42,6 +42,7 @@ import {
   notifySupportCountsChanged,
 } from "@/components/layout/useNewFeedbackCount";
 import { AdminTicketReplies } from "@/components/support/AdminTicketReplies";
+import { CoachTimeline, type TimelineChat } from "@/components/support/CoachTimeline";
 import { JobStatusChip, JobStatusCircle } from "@/components/jobs/jobParts";
 import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock } from "@/components/support/AdminSupportDock";
 import type { SupportThreadLayout } from "@/components/support/SupportChatBubbles";
@@ -175,7 +176,8 @@ type CoachOption = {
   access_removed_at?: string | null;
 };
 
-type GroupMode = "tickets" | "people";
+/** Timeline (11 Dec): trial beside By coach, every chat with one coach in one line of messages. */
+type GroupMode = "tickets" | "people" | "timeline";
 
 type PersonGroup = {
   key: string;
@@ -715,6 +717,7 @@ export function AdminSupportPage() {
   const [statusFilter, setStatusFilter] =
     useState<SupportStatusFilter>("open");
   const [groupMode, setGroupMode] = useState<GroupMode>("tickets");
+  const [timelineKey, setTimelineKey] = useState<string | null>(null);
   const desktop = useMatchesBreakpoint("lg");
   const dock = useAdminSupportDock();
   // V2 (picked 11 Nov) on wide screens. Phones keep the stacked layout.
@@ -1193,6 +1196,18 @@ export function AdminSupportPage() {
       justLinkedRef.current = false;
       return;
     }
+    if (groupMode === "timeline") {
+      // The chat open on the right is always one of this coach's, Done ones included.
+      if (!timelineKey) {
+        setSelectedId(null);
+        return;
+      }
+      const mine = rows.filter((r) => ticketPersonKey(r) === timelineKey);
+      if (!selectedId || !mine.some((r) => r.id === selectedId)) {
+        setSelectedId((mine.find(ticketNeedsStaffReply) ?? mine.find((r) => r.status !== "resolved") ?? mine[0])?.id ?? null);
+      }
+      return;
+    }
     if (groupMode === "people" && !selectedPersonKey) {
       setSelectedId(null);
       return;
@@ -1211,7 +1226,7 @@ export function AdminSupportPage() {
     if (!selectedId || !listTickets.some((r) => r.id === selectedId)) {
       setSelectedId(listTickets[0].id);
     }
-  }, [groupMode, inCoach, rows, selectedPersonKey, listTickets, selectedId]);
+  }, [groupMode, timelineKey, inCoach, rows, selectedPersonKey, listTickets, selectedId]);
 
   function openCoach(key: string, ticketId: string | null) {
     coachReturnRef.current = { groupMode, statusFilter, assigneeFilter, searchQuery };
@@ -1398,7 +1413,50 @@ export function AdminSupportPage() {
     notifySupportCountsChanged();
   }
 
+  const timelineMode = groupMode === "timeline";
   const showPeopleList = groupMode === "people" && !selectedPersonKey;
+  /** Timeline: the coach's chats, Done ones too, and the one open on the right (even if the filters hide it). */
+  const timelineRows = timelineMode && timelineKey ? rows.filter((r) => ticketPersonKey(r) === timelineKey) : [];
+  /** Everyone with a chat, for the Timeline's coach picker. */
+  const timelineCoachOptions = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; avatarUrl: string | null }>();
+    for (const row of rows) {
+      if (row.author?.role === "admin") continue; // staff aren't coaches
+      const key = ticketPersonKey(row);
+      const existing = map.get(key);
+      if (!existing) map.set(key, { key, label: ticketAuthorLabel(row), avatarUrl: ticketAuthorAvatarUrl(row) });
+      else if (!existing.avatarUrl) existing.avatarUrl = ticketAuthorAvatarUrl(row);
+    }
+    return Array.from(map.values());
+  }, [rows]);
+  const timelineSelected = timelineMode ? timelineRows.find((r) => r.id === selectedId) ?? null : null;
+  const timelineChats: TimelineChat[] = timelineRows.map((row) => ({
+    id: row.id,
+    ticketNumber: row.ticket_number,
+    title: ticketTitle(row) || ticketAuthorLabel(row),
+    source: row.source,
+    createdAt: row.created_at,
+    openerLabel: supportChatOpenedByBca(row)
+      ? row.opener
+        ? authorDisplayName(row.opener)
+        : "BCA"
+      : ticketAuthorLabel(row),
+    openerAvatarUrl: supportChatOpenedByBca(row)
+      ? row.opener?.avatar_url?.trim() || null
+      : ticketAuthorAvatarUrl(row),
+    phoneOwner:
+      row.source === "whatsapp"
+        ? whatsAppOwner(row)?.first_name?.trim() || /^WhatsApp with (\S+)/.exec(row.title ?? "")?.[1] || null
+        : null,
+    needsUs: ticketNeedsStaffReply(row),
+    done: row.status === "resolved",
+    status: shownTicketStatus(row),
+    owner: (() => {
+      const id = ticketOwnerId(row);
+      const a = id ? assignees.find((x) => x.id === id) : null;
+      return a ? { label: a.first_name?.trim() || a.full_name?.trim() || "BCA", avatarUrl: a.avatar_url?.trim() || null } : null;
+    })(),
+  }));
   const coachRow = inCoach ? rows.find((r) => ticketPersonKey(r) === selectedPersonKey) : undefined;
   const coachLabel = coachRow ? ticketAuthorLabel(coachRow) : null;
   const selectedKey = selected ? ticketPersonKey(selected) : null;
@@ -2152,7 +2210,7 @@ export function AdminSupportPage() {
                 </p>
               ) : null}
 
-              {showPeopleList ? (
+              {showPeopleList || timelineMode ? (
                 <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
                   {loading && personGroups.length === 0 ? (
                     <li className="px-4 py-8 text-sm text-slate-500">
@@ -2195,10 +2253,18 @@ export function AdminSupportPage() {
                             <button
                               type="button"
                               onClick={() => {
+                                if (timelineMode) {
+                                  setTimelineKey(group.key);
+                                  setSelectedId(null);
+                                  return;
+                                }
                                 openCoach(group.key, group.tickets[0]?.id ?? null);
                               }}
+                              aria-current={timelineMode && timelineKey === group.key ? "true" : undefined}
                               className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left ${
-                                allPam
+                                timelineMode && timelineKey === group.key
+                                  ? "bg-sky-50 ring-1 ring-sky-200"
+                                  : allPam
                                   ? isWaiting
                                     ? "bg-[#fae8f7] opacity-65 hover:bg-[#f5dcf1] hover:opacity-100"
                                     : "bg-[#fae8f7] hover:bg-[#f5dcf1]"
@@ -2408,7 +2474,7 @@ export function AdminSupportPage() {
               )}
             </aside>
 
-            {createOpen ? (
+            {createOpen && !timelineMode ? (
               // New ticket opens here, in the middle, drawn like an open ticket.
               <section className="bp-doc bp-clean-side bp-chat-side flex min-h-0 min-w-0 flex-col overflow-hidden">
                 <SupportCreateTicketComposer
@@ -2420,6 +2486,37 @@ export function AdminSupportPage() {
                   onCreated={onTicketCreated}
                 />
               </section>
+            ) : timelineMode ? (
+            // Timeline: everything with this coach in one line; the chat picked opens on the right to reply.
+            <section className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-slate-50/60">
+              {timelineKey && timelineChats.length > 0 ? (
+                <CoachTimeline
+                  coach={{
+                    key: timelineKey,
+                    label: ticketAuthorLabel(timelineRows[0]),
+                    avatarUrl: ticketAuthorAvatarUrl(timelineRows[0]),
+                  }}
+                  coachOptions={timelineCoachOptions}
+                  onPickCoach={(key) => {
+                    setTimelineKey(key);
+                    setSelectedId(null);
+                    setCreateOpen(false);
+                  }}
+                  onNewChat={timelineRows[0]?.created_by ? () => setCreateOpen(true) : null}
+                  chats={timelineChats}
+                  selectedChatId={selectedId}
+                  onOpenChat={setSelectedId}
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+                  <Users className="h-8 w-8 text-slate-400" aria-hidden />
+                  <p className="text-sm font-medium text-slate-900">Choose a coach</p>
+                  <p className="max-w-sm text-xs text-slate-600">
+                    See every chat with them in one line, then reply in the chat on the right.
+                  </p>
+                </div>
+              )}
+            </section>
             ) : v2 ? (
             // V2: the chat in the middle, drawn as coaches see it. Its page pill moves it to the right beside that page.
             <section className="bp-doc bp-clean-side bp-chat-side flex min-h-0 min-w-0 flex-col">
@@ -2577,7 +2674,35 @@ export function AdminSupportPage() {
             )}
 
             {/* Right: ticket details */}
-            {v2 ? (
+            {timelineMode ? (
+              <aside className="bp-doc bp-clean-side bp-chat-side hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white xl:flex">
+                {createOpen ? (
+                  // New chat with this coach: the form on the right, coach already picked.
+                  <SupportCreateTicketComposer
+                    key={timelineKey ?? "new"}
+                    layout="column"
+                    coachOptions={coaches}
+                    assigneeOptions={assignees}
+                    createdByAdminId={adminUserId}
+                    initialCoachId={timelineRows[0]?.created_by ?? null}
+                    onClose={() => setCreateOpen(false)}
+                    onCreated={onTicketCreated}
+                  />
+                ) : timelineSelected ? (
+                  <AdminChatPanel
+                    key={timelineSelected.id}
+                    title={ticketTitle(timelineSelected) || ticketAuthorLabel(timelineSelected)}
+                    icon={timelineSelected.source === "whatsapp" ? <WhatsAppPhoneMark owner={whatsAppOwner(timelineSelected)} /> : undefined}
+                    status={shownTicketStatus(timelineSelected)}
+                    onStatus={(next) => void updateRow(timelineSelected.id, { status: next })}
+                    link={null}
+                    rename={{ value: timelineSelected.title ?? "", onSave: (next) => void updateRow(timelineSelected.id, { title: next }) }}
+                  >
+                    {ticketThread(timelineSelected, "cards")}
+                  </AdminChatPanel>
+                ) : null}
+              </aside>
+            ) : v2 ? (
               <aside className="hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white xl:flex">
                 {selected && !showPeopleList && !createOpen ? v2Details(selected) : null}
               </aside>
@@ -2740,6 +2865,7 @@ function QueueToolbar({
                 [
                   ["tickets", "Tickets"],
                   ["people", "By coach"],
+                  ["timeline", "Timeline"],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -2747,7 +2873,7 @@ function QueueToolbar({
                   type="button"
                   aria-pressed={groupMode === mode}
                   onClick={() => onGroupMode(mode)}
-                  className={`min-w-0 flex-auto truncate rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-w-0 flex-auto truncate rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${
                     groupMode === mode
                       ? "bg-sky-700 text-white shadow-sm"
                       : "text-slate-500 hover:bg-white hover:text-slate-800"

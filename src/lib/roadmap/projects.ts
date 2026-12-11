@@ -1,20 +1,18 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 import {
-  INITIATIVE_COLORS,
-  INITIATIVE_ICONS,
-  isInitiativeStatus,
+  isClosedStage,
+  isDepartment,
   isProjectHealth,
+  isProjectPriority,
   isProjectStage,
-  type RoadmapInitiative,
-  type RoadmapOwner,
   type RoadmapProject,
   type RoadmapProjectUpdate,
 } from "./projectTypes";
 
-export { PROJECT_STAGE_META, PROJECT_STAGES, isProjectStage, type ProjectStage, type RoadmapInitiative, type RoadmapProject } from "./projectTypes";
+export { PROJECT_STAGE_META, PROJECT_STAGES, isProjectStage, type ProjectStage, type RoadmapProject } from "./projectTypes";
 
-const COLUMNS = "name, stage, goal, impact, ease, start_on, target_on, sort_order, updated_at, initiative_id, brief";
+const COLUMNS = "name, stage, goal, impact, ease, start_on, target_on, sort_order, updated_at, initiative_id, brief, done_at, department, priority";
 
 export async function listRoadmapProjects(): Promise<RoadmapProject[]> {
   const { data, error } = await supabaseAdmin.from("roadmap_projects").select(COLUMNS).order("sort_order");
@@ -22,7 +20,7 @@ export async function listRoadmapProjects(): Promise<RoadmapProject[]> {
   return (data ?? []) as RoadmapProject[];
 }
 
-export type ProjectPatch = Partial<Pick<RoadmapProject, "stage" | "goal" | "impact" | "ease" | "start_on" | "target_on" | "sort_order" | "initiative_id" | "brief">>;
+export type ProjectPatch = Partial<Pick<RoadmapProject, "stage" | "goal" | "impact" | "ease" | "start_on" | "target_on" | "sort_order" | "brief" | "department" | "priority">>;
 
 function score(v: unknown): number | null | undefined {
   if (v === null) return null;
@@ -39,6 +37,8 @@ function day(v: unknown): string | null | undefined {
 export function cleanProjectPatch(body: Record<string, unknown>): ProjectPatch {
   const out: ProjectPatch = {};
   if (isProjectStage(body.stage)) out.stage = body.stage;
+  if (isDepartment(body.department)) out.department = body.department;
+  if (body.priority === null || isProjectPriority(body.priority)) out.priority = body.priority;
   if (typeof body.goal === "string" || body.goal === null) out.goal = typeof body.goal === "string" ? body.goal.trim().slice(0, 200) || null : null;
   for (const k of ["impact", "ease"] as const) {
     if (k in body) {
@@ -53,13 +53,8 @@ export function cleanProjectPatch(body: Record<string, unknown>): ProjectPatch {
     }
   }
   if (Number.isInteger(body.sort_order)) out.sort_order = body.sort_order as number;
-  if (body.initiative_id === null || isUuid(body.initiative_id)) out.initiative_id = body.initiative_id as string | null;
   if (typeof body.brief === "string" || body.brief === null) out.brief = typeof body.brief === "string" ? body.brief.slice(0, 50_000) || null : null;
   return out;
-}
-
-function isUuid(v: unknown): v is string {
-  return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 }
 
 /** A brand-new project (New project sheet). Refuses a name that's already a project or on a job. */
@@ -81,86 +76,27 @@ export async function createRoadmapProject(name: string, patch: ProjectPatch): P
 }
 
 export async function saveRoadmapProject(name: string, patch: ProjectPatch): Promise<RoadmapProject> {
+  const now = new Date().toISOString();
+  // Closing (Completed or Canceled) stamps the day; reopening clears it. Closed to closed keeps the first day.
+  let doneAt: { done_at: string | null } | null = null;
+  if (patch.stage) {
+    const { data: current } = await supabaseAdmin.from("roadmap_projects").select("stage").eq("name", name).maybeSingle();
+    const wasClosed = isProjectStage(current?.stage) && isClosedStage(current.stage);
+    if (isClosedStage(patch.stage) && !wasClosed) doneAt = { done_at: now };
+    if (!isClosedStage(patch.stage)) doneAt = { done_at: null };
+  }
   const { data, error } = await supabaseAdmin
     .from("roadmap_projects")
-    .upsert({ name, ...patch, updated_at: new Date().toISOString() }, { onConflict: "name" })
+    .upsert({ name, ...patch, ...doneAt, updated_at: now }, { onConflict: "name" })
     .select(COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data as RoadmapProject;
 }
 
-const INITIATIVE_COLUMNS = "id, name, goal, sort_order, brief, status, target, owner_id, icon, color";
-
-export async function listRoadmapInitiatives(): Promise<RoadmapInitiative[]> {
-  const { data, error } = await supabaseAdmin.from("roadmap_initiatives").select(INITIATIVE_COLUMNS).order("sort_order");
-  if (error) throw new Error(error.message);
-  return (data ?? []) as RoadmapInitiative[];
-}
-
-/** New initiatives go to the bottom, in the status they were added from (Active by default). */
-export async function createRoadmapInitiative(name: string, status?: unknown): Promise<RoadmapInitiative> {
-  const { data: last } = await supabaseAdmin
-    .from("roadmap_initiatives")
-    .select("sort_order")
-    .order("sort_order", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const { data, error } = await supabaseAdmin
-    .from("roadmap_initiatives")
-    .insert({
-      name: name.trim().slice(0, 80),
-      sort_order: (last?.sort_order ?? 0) + 1,
-      ...(isInitiativeStatus(status) ? { status } : {}),
-    })
-    .select(INITIATIVE_COLUMNS)
-    .single();
-  if (error) throw new Error(error.message);
-  return data as RoadmapInitiative;
-}
-
-export async function saveRoadmapInitiative(
-  id: string,
-  body: Record<string, unknown>,
-): Promise<RoadmapInitiative> {
-  const patch: Partial<RoadmapInitiative> = {};
-  if (typeof body.name === "string" && body.name.trim()) patch.name = body.name.trim().slice(0, 80);
-  if (typeof body.goal === "string" || body.goal === null) patch.goal = typeof body.goal === "string" ? body.goal.trim().slice(0, 200) || null : null;
-  if (Number.isInteger(body.sort_order)) patch.sort_order = body.sort_order as number;
-  if (typeof body.brief === "string" || body.brief === null) patch.brief = typeof body.brief === "string" ? body.brief.slice(0, 50_000) || null : null;
-  if (isInitiativeStatus(body.status)) patch.status = body.status;
-  if (body.target === null || (typeof body.target === "string" && /^\d{4}(-Q[1-4])?$/.test(body.target))) patch.target = body.target as string | null;
-  if (body.owner_id === null || isUuid(body.owner_id)) patch.owner_id = body.owner_id as string | null;
-  if ((INITIATIVE_ICONS as readonly unknown[]).includes(body.icon)) patch.icon = body.icon as string;
-  if ((INITIATIVE_COLORS as readonly unknown[]).includes(body.color)) patch.color = body.color as string;
-  const { data, error } = await supabaseAdmin
-    .from("roadmap_initiatives")
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq("id", id)
-    .select(INITIATIVE_COLUMNS)
-    .single();
-  if (error) throw new Error(error.message);
-  return data as RoadmapInitiative;
-}
-
-/** Admins, who can own an initiative. */
-export async function listRoadmapOwners(): Promise<RoadmapOwner[]> {
-  const { data, error } = await supabaseAdmin
-    .from("profiles")
-    .select("id, full_name, first_name, avatar_url")
-    .eq("role", "admin")
-    .order("full_name");
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((p) => ({
-    id: p.id as string,
-    name: ((p.full_name as string | null) || (p.first_name as string | null) || "Admin").trim(),
-    avatar_url: (p.avatar_url as string | null) ?? null,
-  }));
-}
-
 const UPDATE_COLUMNS = "id, project, health, body, author_name, created_at";
 
-/** The updates of one or more projects (an initiative's), newest first. */
+/** The updates of one or more projects, newest first. */
 export async function listProjectUpdates(projects: string[]): Promise<RoadmapProjectUpdate[]> {
   const { data, error } = await supabaseAdmin
     .from("roadmap_project_updates")

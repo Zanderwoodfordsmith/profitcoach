@@ -338,8 +338,8 @@ export default function ConstraintCallPage() {
                 At Mackenzie Jones Solicitors, four partners ran their
                 departments like islands. We set up regular partner sessions
                 with actions between them, and fixed how one department priced
-                its work. Operating profit rose 60% in a year, with no extra
-                staff.
+                its work. Six-month operating profit went from £191k to £305k,
+                with no extra staff.
               </p>
               <footer>
                 <Image

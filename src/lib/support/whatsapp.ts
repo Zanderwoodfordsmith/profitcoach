@@ -22,8 +22,10 @@ import { supportComposerFallbackBody } from "@/lib/support/supportTicketMedia";
 import { couldBeBlast, undoBlastStatus } from "@/lib/support/whatsappBlasts";
 import { isDoneReaction, reactionFromBca } from "@/lib/support/whatsappTickRules";
 import { transcribeAudio } from "@/lib/support/voiceTranscript";
+import { voiceNoteAsM4a } from "@/lib/support/voiceNoteM4a";
 import {
   SUPPORT_MAX_VIDEO_BYTES,
+  SUPPORT_REPLY_MEDIA_MAX,
   maxBytesForCommunityPostMime,
   mediaKindForMime,
   resolveMediaMimeFromName,
@@ -330,6 +332,11 @@ function messageFromUnipile(raw: Record<string, unknown>): IncomingMessage | nul
   if (isUnipileReactionEvent(flags) || flags.isEvent || flags.hidden) return null;
   const attachments = Array.isArray(raw.attachments) ? raw.attachments : [];
   if (!flags.text && attachments.length === 0) return null;
+  // WhatsApp's album header (sent before a group of pictures) comes through as
+  // Unipile's placeholder line; the pictures follow as their own messages.
+  if (attachments.length === 0 && /^-- Unipile cannot display this type of message/i.test(flags.text.trim())) {
+    return null;
+  }
   const stamp = String(raw.timestamp || raw.date || "").trim();
   const parsed = stamp ? Date.parse(stamp) : NaN;
   return {
@@ -1002,10 +1009,19 @@ async function setDoneFromTick(input: {
   coachWrote: boolean;
   done: boolean;
 }): Promise<boolean> {
+  // Only a newer message from the coach blocks it: BCA's own later messages
+  // (group broadcasts, replies) don't leave a question open (Todd, 11 Dec).
+  const { data: chat } = await supabaseAdmin
+    .from("community_feedback_reports")
+    .select("created_by")
+    .eq("id", input.reportId)
+    .maybeSingle();
+  if (!chat?.created_by) return false;
   const { data: newer } = await supabaseAdmin
     .from("community_feedback_replies")
     .select("id")
     .eq("report_id", input.reportId)
+    .eq("created_by", chat.created_by)
     .gt("created_at", input.messageAt)
     .limit(1);
   if (newer?.length) return false;
@@ -1148,11 +1164,18 @@ export async function supportWhatsAppRouteForCoach(input: {
 
 type WhatsAppFile = { blob: Blob; filename: string };
 
-/** The reply's files, with its voice note (if any) kept apart so it can go as a real voice note. */
+/**
+ * All the reply's files: its voice note (if any) kept apart so it can go as a
+ * real voice note, and any video put first so it leads the pictures.
+ */
 async function filesForMedia(
   media: unknown
 ): Promise<{ files: WhatsAppFile[]; voice: WhatsAppFile | null }> {
-  const items = Array.isArray(media) ? media.slice(0, 5) : [];
+  const items = Array.isArray(media)
+    ? [...media]
+        .slice(0, SUPPORT_REPLY_MEDIA_MAX)
+        .sort((a, b) => Number(b?.kind === "video") - Number(a?.kind === "video"))
+    : [];
   const files: WhatsAppFile[] = [];
   let voice: WhatsAppFile | null = null;
   for (const item of items) {
@@ -1165,6 +1188,12 @@ async function filesForMedia(
     const file = { blob, filename: (typeof item.name === "string" && item.name) || fromUrl };
     if (item.kind === "audio" && !voice) voice = file;
     else files.push(file);
+  }
+  // WhatsApp plays voice notes only as a standard .m4a; Chrome's recording
+  // arrives "no longer available", so every voice note is re-saved first.
+  if (voice) {
+    const m4a = await voiceNoteAsM4a(voice);
+    if (m4a) voice = m4a;
   }
   return { files, voice };
 }
@@ -1341,9 +1370,31 @@ async function sendOnWhatsApp(
     .eq("coach_id", coachId)
     .maybeSingle();
 
+  // The voice note goes on its own, as a real WhatsApp voice note (play button,
+  // not a file), and first, so the coach hears it before the text and pictures.
+  // If WhatsApp won't take the format, it goes as a file instead.
+  const sendVoice = async (toChat: string) => {
+    if (!voice) return null;
+    let sent = await sendUnipileChatMessage({
+      chat_id: toChat,
+      account_id: line.unipile_account_id,
+      voice_message: voice,
+    }).catch(() => null);
+    if (!sent?.ok) {
+      sent = await sendUnipileChatMessage({
+        chat_id: toChat,
+        account_id: line.unipile_account_id,
+        attachments: [voice],
+      }).catch(() => null);
+    }
+    return sent;
+  };
+
   let chatId = (chatRow?.unipile_chat_id as string | undefined) ?? null;
   let messageId: string | null = null;
+  let voiceSent: Awaited<ReturnType<typeof sendVoice>> = null;
   if (chatId) {
+    voiceSent = await sendVoice(chatId);
     if (text || attachments.length) {
       const sent = await sendUnipileChatMessage({
         chat_id: chatId,
@@ -1365,6 +1416,8 @@ async function sendOnWhatsApp(
     }
     chatId = started.data.chat_id;
     messageId = started.data.message_id ?? null;
+    // A brand-new chat has to open with text, so here the voice note comes straight after it.
+    voiceSent = await sendVoice(chatId);
     if (attachments.length) {
       await sendUnipileChatMessage({
         chat_id: chatId,
@@ -1374,25 +1427,9 @@ async function sendOnWhatsApp(
     }
   }
 
-  // The voice note goes on its own, as a real WhatsApp voice note (play button,
-  // not a file). If WhatsApp won't take the format, it goes as a file instead.
-  if (voice) {
-    let sent = await sendUnipileChatMessage({
-      chat_id: chatId,
-      account_id: line.unipile_account_id,
-      voice_message: voice,
-    }).catch(() => null);
-    if (!sent?.ok) {
-      sent = await sendUnipileChatMessage({
-        chat_id: chatId,
-        account_id: line.unipile_account_id,
-        attachments: [voice],
-      }).catch(() => null);
-    }
-    if (!sent?.ok && !messageId) {
-      return { ok: false, error: sent?.error || "WhatsApp did not send the voice note." };
-    }
-    messageId = messageId ?? sent?.data?.message_id ?? null;
+  if (voice && !voiceSent?.ok && !messageId) {
+    return { ok: false, error: voiceSent?.error || "WhatsApp did not send the voice note." };
   }
+  messageId = messageId ?? voiceSent?.data?.message_id ?? null;
   return { ok: true, chatId, messageId };
 }

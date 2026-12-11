@@ -1,7 +1,9 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { cleanRecurrence } from "@/lib/roadmap/recurrence";
 import {
   ROADMAP_STATUSES,
   ROADMAP_VISIBILITIES,
+  isTeamMember,
   parseRoadmapJobNumber,
   type RoadmapChecklistItem,
   type RoadmapComment,
@@ -36,7 +38,7 @@ export {
 export const ROADMAP_IMAGES_BUCKET = "roadmap-images";
 
 const JOB_COLUMNS =
-  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error";
+  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error, parent_id, assignee, planned_on, planned_time, planned_minutes, recurrence";
 
 function sanitizeChecklist(value: unknown): RoadmapChecklistItem[] {
   if (!Array.isArray(value)) return [];
@@ -173,6 +175,15 @@ export type CreateRoadmapJobInput = {
   impact?: number | null;
   ease?: number | null;
   sortOrder?: number | null;
+  /** The job this one sits under (Sub jobs). */
+  parentId?: string | null;
+  /** Who it's for (one of TEAM_MEMBERS). */
+  assignee?: string | null;
+  /** The Planner day it's planned for (YYYY-MM-DD). */
+  plannedOn?: string | null;
+  /** Start time on that day (HH:MM), for the Planner's hour grid. */
+  plannedTime?: string | null;
+  plannedMinutes?: number | null;
 };
 
 export async function createRoadmapJob(
@@ -199,6 +210,11 @@ export async function createRoadmapJob(
       impact: sanitizeScore(input.impact) ?? null,
       ease: sanitizeScore(input.ease) ?? null,
       ...(typeof input.sortOrder === "number" ? { sort_order: input.sortOrder } : {}),
+      ...(typeof input.parentId === "string" && /^[0-9a-f-]{36}$/i.test(input.parentId) ? { parent_id: input.parentId } : {}),
+      ...(isTeamMember(input.assignee) ? { assignee: input.assignee } : {}),
+      ...(isDay(input.plannedOn) ? { planned_on: input.plannedOn } : {}),
+      ...(isDay(input.plannedOn) && isClock(input.plannedTime) ? { planned_time: input.plannedTime } : {}),
+      ...(isMinutes(input.plannedMinutes) ? { planned_minutes: input.plannedMinutes } : {}),
     })
     .select(JOB_COLUMNS)
     .single();
@@ -226,7 +242,27 @@ export type UpdateRoadmapJobInput = {
   checklist?: RoadmapChecklistItem[];
   comments?: RoadmapComment[];
   images?: RoadmapJobImage[];
+  /** One of TEAM_MEMBERS, or null for nobody. */
+  assignee?: string | null;
+  /** YYYY-MM-DD, or null to take it off the Planner. */
+  plannedOn?: string | null;
+  /** Start time (HH:MM) on the planned day, or null for any time that day. */
+  plannedTime?: string | null;
+  /** How long it's blocked out for, in minutes. */
+  plannedMinutes?: number | null;
+  /** How it repeats, or null to stop it repeating. */
+  recurrence?: unknown;
 };
+
+function isDay(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+function isClock(v: unknown): v is string {
+  return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+}
+function isMinutes(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 5 && v <= 720;
+}
 
 export async function updateRoadmapJob(
   id: string,
@@ -287,6 +323,37 @@ export async function updateRoadmapJob(
   }
   if (patch.images !== undefined) {
     update.images = sanitizeImages(patch.images);
+  }
+  if (patch.assignee !== undefined) {
+    if (patch.assignee !== null && !isTeamMember(patch.assignee)) {
+      throw new Error(`updateRoadmapJob: unknown owner "${patch.assignee}".`);
+    }
+    update.assignee = patch.assignee;
+  }
+  if (patch.plannedOn !== undefined) {
+    if (patch.plannedOn !== null && !isDay(patch.plannedOn)) {
+      throw new Error("updateRoadmapJob: plannedOn must be YYYY-MM-DD.");
+    }
+    update.planned_on = patch.plannedOn;
+    // Off the Planner means off the clock too.
+    if (patch.plannedOn === null) update.planned_time = null;
+  }
+  if (patch.plannedTime !== undefined) {
+    if (patch.plannedTime !== null && !isClock(patch.plannedTime)) {
+      throw new Error("updateRoadmapJob: plannedTime must be HH:MM.");
+    }
+    update.planned_time = patch.plannedTime;
+  }
+  if (patch.plannedMinutes !== undefined) {
+    if (patch.plannedMinutes !== null && !isMinutes(patch.plannedMinutes)) {
+      throw new Error("updateRoadmapJob: plannedMinutes must be 5 to 720.");
+    }
+    update.planned_minutes = patch.plannedMinutes;
+  }
+  if (patch.recurrence !== undefined) {
+    const rec = cleanRecurrence(patch.recurrence);
+    if (rec === undefined) throw new Error("updateRoadmapJob: that repeat isn't valid.");
+    update.recurrence = rec;
   }
 
   const { data, error } = await supabaseAdmin

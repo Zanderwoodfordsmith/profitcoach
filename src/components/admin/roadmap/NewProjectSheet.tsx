@@ -8,12 +8,16 @@ import {
   PROJECT_EASE_LEVELS,
   PROJECT_STAGE_META,
   PROJECT_STAGES,
+  type Department,
+  type ProjectPriority,
   type ProjectStage,
 } from "@/lib/roadmap/projectTypes";
 import { ROADMAP_IMPACT_LEVELS } from "@/lib/roadmap/types";
 import { ProjectIcon } from "./roadmapIcons";
 import { PropertyPill, ScorePillDropdown } from "./roadmapPills";
-import { STAGE_TONE, StagePill } from "./RoadmapProjectsView";
+import { StageIcon, StagePill } from "./RoadmapProjectsView";
+import { DepartmentDropdown } from "./DepartmentDropdown";
+import { PriorityDropdown } from "./ProjectPriority";
 import { MetaDropdown } from "./roadmapUi";
 import { projectHref, roadmapAuthHeaders } from "./useRoadmapData";
 
@@ -22,10 +26,11 @@ import { projectHref, roadmapAuthHeaders } from "./useRoadmapData";
  * properties as pills, then an open space for the brief.
  */
 export function NewProjectSheet({
-  defaultInitiativeId = null,
+  canSeePersonal = false,
   onClose,
 }: {
-  defaultInitiativeId?: string | null;
+  /** Only Zander can put a project in Personal. */
+  canSeePersonal?: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -33,7 +38,8 @@ export function NewProjectSheet({
   const [goal, setGoal] = useState("");
   const [brief, setBrief] = useState("");
   const [stage, setStage] = useState<ProjectStage>("next");
-  const [initiativeId] = useState<string | null>(defaultInitiativeId);
+  const [department, setDepartment] = useState<Department | null>(null);
+  const [priority, setPriority] = useState<ProjectPriority | null>(null);
   const [impact, setImpact] = useState<number | null>(null);
   const [ease, setEase] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -58,10 +64,11 @@ export function NewProjectSheet({
           headers,
           body: JSON.stringify({
             name: name.trim(),
+            department,
+            priority,
             goal: goal.trim() || null,
             brief: brief.trim() ? brief : null,
             stage,
-            initiative_id: initiativeId,
             ...(impact ? { impact } : {}),
             ...(ease ? { ease } : {}),
           }),
@@ -119,7 +126,7 @@ export function NewProjectSheet({
               bare
               display={
                 <PropertyPill>
-                  <span className={`h-2 w-2 rounded-full ${STAGE_TONE[stage].dot}`} aria-hidden />
+                  <StageIcon stage={stage} />
                   {PROJECT_STAGE_META[stage].label}
                 </PropertyPill>
               }
@@ -130,6 +137,8 @@ export function NewProjectSheet({
                 node: <StagePill stage={st} />,
               }))}
             />
+            <PriorityDropdown look="pill" value={priority} onChange={setPriority} />
+            <DepartmentDropdown value={department} canSeePersonal={canSeePersonal} onChange={setDepartment} />
             <ScorePillDropdown label="Impact" icon={Zap} value={impact} names={ROADMAP_IMPACT_LEVELS} onChange={setImpact} />
             <ScorePillDropdown label="Ease" icon={Gauge} value={ease} names={PROJECT_EASE_LEVELS} onChange={setEase} />
           </div>

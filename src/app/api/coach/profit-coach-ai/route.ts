@@ -288,7 +288,7 @@ export async function POST(request: Request) {
 
           const results: Anthropic.Messages.ToolResultBlockParam[] = [];
           for (const toolUse of toolUses) {
-            const output = await executeRoadmapTool(toolUse.name, toolUse.input);
+            const output = await executeRoadmapTool(toolUse.name, toolUse.input, coachId);
             results.push({
               type: "tool_result",
               tool_use_id: toolUse.id,

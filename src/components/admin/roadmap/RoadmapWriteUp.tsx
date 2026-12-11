@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import { academyGuideProseClassName } from "@/components/academy/academyProseClassName";
 
 /**
- * The write-up on a project's or initiative's page, like Linear's: an open
+ * The write-up on a project's or area's page, like Linear's: an open
  * page you type straight into (no box, no Edit button). It saves a moment
  * after you stop typing, and shows headings and lists formatted once you
  * click away. Markdown: # heading, - list, **bold**, [link](https://…).

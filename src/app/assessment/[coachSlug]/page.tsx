@@ -17,6 +17,7 @@ import { ScorecardAssessmentIntro } from "@/components/scorecard/ScorecardAssess
 import { ScorecardProgressBar } from "@/components/scorecard/ScorecardProgressBar";
 import { ScorecardResultsContactStep } from "@/components/scorecard/ScorecardResultsContactStep";
 import { SmileyRatingScale } from "@/components/scorecard/SmileyRatingScale";
+import { QuestionSlide } from "@/components/scorecard/QuestionSlide";
 import { SCORECARD_INTRO } from "@/lib/bossScorecardCopy";
 import {
   BEST_PRACTICE_QUESTIONS,
@@ -768,33 +769,17 @@ export default function ScorecardAssessmentPage({
             />
           ) : null}
 
-          {currentScreen.kind === "question" && question ? (
+          {(currentScreen.kind === "question" || currentScreen.kind === "outcome") &&
+          question ? (
             <div className="rounded-3xl bg-white p-7 shadow-xl ring-1 ring-slate-200 md:p-11 lg:p-14">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">
-                {question.areaName}
-              </p>
-              <h2 className="mt-4 text-2xl font-normal leading-snug text-slate-800 md:text-[1.75rem] lg:text-[2rem]">
-                {question.question}
-              </h2>
-              <div className="mt-6 md:mt-8">
-                <SmileyRatingScale
-                  value={answers[question.id]}
-                  onSelect={(score) => handleScoreSelect(question.id, score)}
-                  disabled={submitting}
-                  layout="horizontal"
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {currentScreen.kind === "outcome" && question ? (
-            <div className="rounded-3xl bg-white p-7 shadow-xl ring-1 ring-slate-200 md:p-11 lg:p-14">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">
-                Outcomes
-              </p>
-              <h2 className="mt-4 text-2xl font-normal leading-snug text-slate-800 md:text-[1.75rem] lg:text-[2rem]">
-                {question.question}
-              </h2>
+              <QuestionSlide slideKey={question.id} index={screenIndex}>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">
+                  {currentScreen.kind === "outcome" ? "Outcomes" : question.areaName}
+                </p>
+                <h2 className="mt-4 text-2xl font-normal leading-snug text-slate-800 md:text-[1.75rem] lg:text-[2rem]">
+                  {question.question}
+                </h2>
+              </QuestionSlide>
               <div className="mt-6 md:mt-8">
                 <SmileyRatingScale
                   value={answers[question.id]}

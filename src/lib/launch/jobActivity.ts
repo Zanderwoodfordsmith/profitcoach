@@ -379,9 +379,8 @@ export async function saveDraft(id: string, userId: string | null): Promise<Acti
 
 /**
  * After a release, the message telling the coach what to do next (16 Nov).
- * It sits in the page's chat and sends itself after 15 minutes, unless BCA
- * changes it, sends it now, stops it or writes their own (9 Dec). Only on
- * pages the coach can see and check.
+ * It waits in the page's chat until BCA sends it, changes it or stops it
+ * (10 Dec: never by itself). Only on pages the coach can see and check.
  */
 export async function queueWhatNext(coachId: string, jobKey: string, userId: string | null = null): Promise<void> {
   const slug = scopePage(jobKey);
@@ -613,18 +612,16 @@ export async function changeOpenDraft(
   return redraft(draft, changes.trim().slice(0, 4_000), picked.length ? picked : all, userId);
 }
 
-/** How long a message after a release waits before it sends itself (9 Dec): time for BCA to change it. */
-export const MESSAGE_SEND_AFTER_MS = 15 * 60_000;
-
 /**
- * A message from Ava to the coach. With `scheduledBy` (a release) it sends
- * itself in 15 minutes as that admin; without, it waits for BCA's Send.
+ * A message from Ava to the coach. It waits in the page's chat for BCA's Send:
+ * nothing sends itself (Zander, 10 Dec, after Liam got a day-old release
+ * message). `releasedBy` only marks it as a release's message for the email.
  */
-export async function queueCoachMessage(coachId: string, jobKey: string, text: string, scheduledBy: string | null = null): Promise<ActivityItem> {
+export async function queueCoachMessage(coachId: string, jobKey: string, text: string, releasedBy: string | null = null): Promise<ActivityItem> {
   const body = text.trim().slice(0, 2_000);
   if (!body) throw new Error("The message is empty.");
   await replaceOpen(coachId, jobKey, "message");
-  const payload = scheduledBy ? { send_at: new Date(Date.now() + MESSAGE_SEND_AFTER_MS).toISOString(), send_by: scheduledBy } : {};
+  const payload = releasedBy ? { send_by: releasedBy } : {};
   return add({ coachId, jobKey, kind: "message", body, payload, status: "open", createdBy: null });
 }
 

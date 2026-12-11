@@ -2,28 +2,30 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarRange, Loader2, Plus } from "lucide-react";
+import { AlignLeft, CalendarRange, ChevronDown, Loader2, Lock } from "lucide-react";
 import {
   PROJECT_EASE_LEVELS,
+  PERSONAL_DEPARTMENT,
+  PROJECT_LIST_ORDER,
+  PROJECT_PRIORITIES,
+  PROJECT_PRIORITY_LABEL,
   PROJECT_STAGE_META,
   PROJECT_STAGES,
+  isClosedStage,
+  type ProjectPriority,
   type ProjectStage,
   healthOf,
-  type RoadmapInitiative,
   type RoadmapProject,
   type RoadmapProjectUpdate,
 } from "@/lib/roadmap/projectTypes";
-import { ROADMAP_IMPACT_LEVELS, type RoadmapJob } from "@/lib/roadmap/types";
-import { buttonClass } from "@/components/ui/Button";
+import { ROADMAP_IMPACT_LEVELS, type RoadmapJob, type RoadmapStatus } from "@/lib/roadmap/types";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
-import { InitiativeIcon } from "./InitiativeIcon";
 import { HealthChip } from "./roadmapHealth";
-import { JobIcon, ProjectIcon } from "./roadmapIcons";
-import { Caret, MetaDropdown, ScoreBarsPair, ScoreDropdown, StatusIcon, useDismiss } from "./roadmapUi";
-import { RoadmapProjectsViewV1 } from "./RoadmapProjectsViewV1";
-import type { SpaceChoice } from "./RoadmapSpacePicker";
-import { projectSpace } from "./spaces";
+import { ProjectIcon } from "./roadmapIcons";
+import { PriorityDropdown, PriorityIcon } from "./ProjectPriority";
+import { Caret, JobStatusMenu, MetaDropdown, ScoreBarsPair, ScoreDropdown, StatusIcon, useDismiss } from "./roadmapUi";
+import { SPACE_TAG, projectSpace, visibleSpaces, type RoadmapSpace } from "./spaces";
 
 /**
  * Projects view: one row per project, in the List view's look (sticky column
@@ -35,11 +37,38 @@ import { projectSpace } from "./spaces";
 /** Which piece the Projects tab shows: the table, the impact and ease grid, or the 12-week timeline. */
 export type ProjectsShow = "list" | "board" | "graph" | "timeline";
 
+/** "Show closed projects" (Filter menu): Done projects closed within this window. */
+export type ClosedWindow = "all" | "week" | "month" | "quarter" | "year" | "none";
+export const CLOSED_OPTIONS: { key: ClosedWindow; label: string; days: number | null }[] = [
+  { key: "all", label: "All", days: null },
+  { key: "week", label: "Past week", days: 7 },
+  { key: "month", label: "Past month", days: 30 },
+  { key: "quarter", label: "Past 3 months", days: 91 },
+  { key: "year", label: "Past 12 months", days: 365 },
+  { key: "none", label: "None", days: 0 },
+];
+
+/** How the List view is grouped (the Area | Status | Priority switch). Area is the default. */
+export type ProjectsGroup = "department" | "status" | "priority";
+export const PROJECT_GROUP_OPTIONS: { key: ProjectsGroup; label: string }[] = [
+  { key: "department", label: "Area" },
+  { key: "status", label: "Status" },
+  { key: "priority", label: "Priority" },
+];
+/** Urgent first, No priority last. */
+const PRIORITY_GROUPS: (ProjectPriority | null)[] = [...PROJECT_PRIORITIES, null];
+
 type Props = {
   show: ProjectsShow;
-  /** The space picked in the toolbar: only its projects show (all when "all"). */
-  space?: SpaceChoice;
+  /** Departments ticked in the Filter menu: only their projects show (all when none ticked). */
+  departments: RoadmapSpace[];
+  closed: ClosedWindow;
+  group: ProjectsGroup;
+  /** Only Zander: whether to show the Personal department (the API already leaves it out for others). */
+  canSeePersonal: boolean;
   jobs: RoadmapJob[];
+  /** Change a job's status from its icon in an open project row. */
+  onJobStatus: (id: string, status: RoadmapStatus) => void;
   authHeaders: () => Promise<Record<string, string> | null>;
   onOpenProject: (name: string) => void;
   /** Height of the sticky page header, so the column headings stick under it. */
@@ -50,25 +79,46 @@ type Row = RoadmapProject & { saved: boolean };
 
 const DAY = 86_400_000;
 const WEEKS = 12;
-const LAYOUT_KEY = "roadmap-projects-layout";
 
-/** Now is the brand navy, Next the sky, Done green. */
+/** Each status in the colour of its circle (see StageIcon): Completed green, Canceled grey. */
 export const STAGE_TONE: Record<ProjectStage, { dot: string; bar: string; pill: string; chip: string }> = {
-  now: { dot: "bg-[#0c5290]", bar: "bg-[#0c5290]", pill: "bg-[#0c5290] text-white", chip: "bg-[#0c5290] text-white" },
-  next: { dot: "bg-sky-500", bar: "bg-sky-500", pill: "bg-sky-100 text-sky-800", chip: "bg-sky-100 text-sky-900" },
+  backlog: { dot: "bg-orange-400", bar: "bg-orange-300", pill: "bg-orange-50 text-orange-800", chip: "bg-orange-50 text-orange-900" },
+  next: { dot: "bg-slate-400", bar: "bg-slate-400", pill: "bg-slate-100 text-slate-700", chip: "bg-slate-100 text-slate-800" },
+  now: { dot: "bg-amber-500", bar: "bg-amber-400", pill: "bg-amber-50 text-amber-800", chip: "bg-amber-50 text-amber-900" },
   done: { dot: "bg-emerald-500", bar: "bg-emerald-400", pill: "bg-emerald-100 text-emerald-800", chip: "bg-emerald-50 text-emerald-900" },
+  canceled: { dot: "bg-slate-300", bar: "bg-slate-300", pill: "bg-slate-100 text-slate-500", chip: "bg-slate-50 text-slate-500" },
+};
+
+/** Group headings when grouped by status: a stronger tint of each status's colour, so they stand out from the rows. */
+const STAGE_GROUP_TAG: Record<ProjectStage, string> = {
+  backlog: "bg-orange-100 text-orange-900",
+  next: "bg-slate-200 text-slate-800",
+  now: "bg-amber-100 text-amber-900",
+  done: "bg-emerald-100 text-emerald-800",
+  canceled: "bg-slate-200 text-slate-600",
+};
+
+/** Priority group headings (11 Dec): Urgent red, High orange, Medium yellow, Low blue, none grey. The bars stay grey. */
+const PRIORITY_GROUP_TAG: Record<ProjectPriority | "none", string> = {
+  urgent: "bg-red-100 text-red-800",
+  high: "bg-orange-100 text-orange-900",
+  medium: "bg-yellow-100 text-yellow-900",
+  low: "bg-sky-100 text-sky-900",
+  none: "bg-slate-200 text-slate-800",
 };
 
 const COLUMNS = [
+  // Order (11 Dec): what it is and how it stands first (priority, status, when), then the scores, then its jobs.
   { key: "project", label: "Project", width: 300 },
-  // Open jobs as one number, like Projects on Initiatives; beside "Where it stands" until Zander picks.
-  { key: "count", label: "Jobs", width: 70 },
-  { key: "jobs", label: "Where it stands", width: 290 },
+  { key: "priority", label: "Priority", width: 72 },
+  { key: "stage", label: "Status", width: 150 },
+  { key: "dates", label: "When", width: 200 },
   // Impact and ease sit side by side, each just wide enough for its bars.
   { key: "impact", label: "Impact", width: 64 },
   { key: "ease", label: "Ease", width: 64 },
-  { key: "dates", label: "When", width: 200 },
-  { key: "stage", label: "Stage", width: 110 },
+  // Open jobs as one number, then where they stand.
+  { key: "count", label: "Jobs", width: 70 },
+  { key: "jobs", label: "Where it stands", width: 260 },
 ] as const;
 const TABLE_WIDTH = COLUMNS.reduce((sum, c) => sum + c.width, 0);
 
@@ -99,71 +149,31 @@ export function counts(jobs: RoadmapJob[]) {
 }
 
 export function RoadmapProjectsView(props: Props) {
-  const [layout, setLayout] = useState<"new" | "v1">(() => {
-    try {
-      return typeof window !== "undefined" && window.localStorage.getItem(LAYOUT_KEY) === "v1" ? "v1" : "new";
-    } catch {
-      return "new";
-    }
-  });
-  const pick = (next: "new" | "v1") => {
-    setLayout(next);
-    try {
-      window.localStorage.setItem(LAYOUT_KEY, next);
-    } catch {
-      // Remembering the layout is only a convenience.
-    }
-  };
-  const toggle = (
-    <p className="mt-6 text-xs text-slate-400">
-      {layout === "new" ? "Comparing? " : "This is the first version. "}
-      <button type="button" onClick={() => pick(layout === "new" ? "v1" : "new")} className="font-medium text-slate-500 underline underline-offset-2 hover:text-slate-800">
-        {layout === "new" ? "See the first version" : "Back to the new layout"}
-      </button>
-    </p>
-  );
-  if (props.show !== "list") return <ProjectsTable {...props} />;
-  if (layout === "v1") {
-    return (
-      <>
-        <RoadmapProjectsViewV1 jobs={props.jobs} authHeaders={props.authHeaders} onOpenProject={props.onOpenProject} />
-        {toggle}
-      </>
-    );
-  }
-  return (
-    <>
-      <ProjectsTable {...props} />
-      {toggle}
-    </>
-  );
+  return <ProjectsTable {...props} />;
 }
 
-function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, stickyTop }: Props) {
+function ProjectsTable({ show, departments, closed, group, canSeePersonal, jobs, onJobStatus, authHeaders, onOpenProject, stickyTop }: Props) {
   const [saved, setSaved] = useState<RoadmapProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [initiatives, setInitiatives] = useState<RoadmapInitiative[]>([]);
   /** Each project's latest update, for the health chip on board cards. */
   const [latest, setLatest] = useState<Map<string, RoadmapProjectUpdate>>(() => new Map());
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(["done"]));
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [now] = useState(() => Date.now());
   const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const headers = await authHeaders();
       if (!headers || cancelled) return;
-      const [res, iniRes, updRes] = await Promise.all([
+      const [res, updRes] = await Promise.all([
         fetch("/api/admin/roadmap/projects", { headers }).catch(() => null),
-        fetch("/api/admin/roadmap/initiatives", { headers }).catch(() => null),
         fetch("/api/admin/roadmap/projects/updates", { headers }).catch(() => null),
       ]);
       const body = (await res?.json().catch(() => null)) as { projects?: RoadmapProject[]; error?: string } | null;
-      const iniBody = (await iniRes?.json().catch(() => null)) as { initiatives?: RoadmapInitiative[] } | null;
       const updBody = (await updRes?.json().catch(() => null)) as { updates?: RoadmapProjectUpdate[] } | null;
       if (cancelled) return;
       if (!res?.ok || !body?.projects) setError(body?.error ?? "Could not load projects.");
       else setSaved(body.projects);
-      setInitiatives(iniBody?.initiatives ?? []);
       setLatest(new Map((updBody?.updates ?? []).map((u) => [u.project, u])));
     })();
     return () => {
@@ -176,14 +186,14 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
     const byName = new Map(saved.map((p) => [p.name, p]));
     const names = new Set([...saved.map((p) => p.name), ...jobs.map((j) => j.project).filter((p): p is string => Boolean(p))]);
     return [...names]
-      .filter((name) => space === "all" || projectSpace(name) === space)
+      .filter((name) => !departments.length || departments.includes(projectSpace(name, byName.get(name)?.department)))
       .map((name) => {
         const p = byName.get(name);
         return p
           ? { ...p, saved: true }
           : { name, stage: "next" as const, goal: null, impact: null, ease: null, start_on: null, target_on: null, sort_order: 999, updated_at: "", initiative_id: null, brief: null, saved: false };
       });
-  }, [saved, jobs, space]);
+  }, [saved, jobs, departments]);
 
   const jobsBy = useMemo(() => {
     const map = new Map<string, RoadmapJob[]>();
@@ -195,7 +205,18 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
     setSaved((prev) => {
       const list = prev ?? [];
       return list.some((p) => p.name === name)
-        ? list.map((p) => (p.name === name ? { ...p, ...patch } : p))
+        ? list.map((p) =>
+            p.name === name
+              ? {
+                  ...p,
+                  ...patch,
+                  // Same rule as the server: Done stamps the day it closed, Now or Next clears it.
+                  ...(patch.stage
+                    ? { done_at: isClosedStage(patch.stage) ? (isClosedStage(p.stage) ? p.done_at : new Date().toISOString()) : null }
+                    : {}),
+                }
+              : p,
+          )
         : [...list, { name, stage: "next", goal: null, impact: null, ease: null, start_on: null, target_on: null, sort_order: 999, updated_at: "", initiative_id: null, brief: null, ...patch }];
     });
     const headers = await authHeaders();
@@ -213,28 +234,77 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
     );
   }
 
-  const inStage = (stage: ProjectStage) =>
-    rows.filter((r) => r.stage === stage).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
-  type Group = { key: string; rows: Row[]; heading: (open: boolean, toggle: () => void) => React.ReactNode };
-  const groups: Group[] = PROJECT_STAGES.map((stage) => ({
-          key: stage,
-          rows: inStage(stage),
-          heading: (open, toggle) => (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={toggle}
-              title={PROJECT_STAGE_META[stage].hint}
-              className="inline-flex items-center gap-2.5 py-1 text-left"
-            >
-              <Caret open={open} />
-              <span className={`h-2 w-2 rounded-full ${STAGE_TONE[stage].dot}`} />
-              <span className="text-lg font-medium tracking-[-0.01em] text-slate-950">{PROJECT_STAGE_META[stage].label}</span>
-              <span className="text-sm tabular-nums text-slate-400">{inStage(stage).length}</span>
-              <span className="hidden text-xs text-slate-400 sm:inline">{PROJECT_STAGE_META[stage].hint}</span>
-            </button>
-          ),
-        }));
+  // Closed projects (Completed, Canceled) show only if they closed inside the window under "Show closed projects".
+  const days = CLOSED_OPTIONS.find((o) => o.key === closed)?.days ?? null;
+  const visible = rows.filter(
+    (r) => !isClosedStage(r.stage) || days === null || (days > 0 && Boolean(r.done_at) && now - Date.parse(r.done_at!) <= days * DAY),
+  );
+  const byOrder = (a: Row, b: Row) => a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+  const inStage = (stage: ProjectStage) => visible.filter((r) => r.stage === stage).sort(byOrder);
+  /** In Progress, Planned, Backlog, then closed: for groups that mix statuses. */
+  const byStage = (list: Row[]) =>
+    [...list].sort((a, b) => PROJECT_LIST_ORDER.indexOf(a.stage) - PROJECT_LIST_ORDER.indexOf(b.stage) || byOrder(a, b));
+  type Group = { key: string; rows: Row[]; heading: ((open: boolean, toggle: () => void) => React.ReactNode) | null };
+  /** Like ClickUp's group headings (11 Dec): a small grey arrow, a coloured tag, then how many. Rows' icons line up with the tag. */
+  const groupHeading = (label: React.ReactNode, tag: string, count: number, open: boolean, toggle: () => void, hint?: string) => (
+    <button type="button" aria-expanded={open} onClick={toggle} title={hint} className="inline-flex items-center py-1 text-left">
+      <span className="flex w-5 shrink-0 justify-center">
+        <Caret open={open} className="h-2.5 w-2.5 text-slate-400" />
+      </span>
+      <span className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold ${tag}`}>{label}</span>
+      <span className="ml-3 text-sm tabular-nums text-slate-400">{count}</span>
+      {hint ? <span className="ml-3 hidden text-xs text-slate-400 sm:inline">{hint}</span> : null}
+    </button>
+  );
+  const departmentGroups: Group[] = visibleSpaces(canSeePersonal)
+    .filter((d) => !departments.length || departments.includes(d))
+    .map((d) => {
+      const list = byStage(visible.filter((r) => projectSpace(r.name, r.department) === d));
+      const label = d === PERSONAL_DEPARTMENT ? (
+        <>
+          <Lock className="h-3.5 w-3.5" aria-hidden />
+          {d}
+        </>
+      ) : (
+        d
+      );
+      const hint = d === PERSONAL_DEPARTMENT ? "Only you can see these." : undefined;
+      return { key: `department:${d}`, rows: list, heading: (open, toggle) => groupHeading(label, SPACE_TAG[d], list.length, open, toggle, hint) };
+    });
+  const statusGroups: Group[] = PROJECT_LIST_ORDER.map((stage) => ({
+    key: stage,
+    rows: inStage(stage),
+    heading: (open, toggle) =>
+      groupHeading(
+        <>
+          <StageIcon stage={stage} />
+          {PROJECT_STAGE_META[stage].label}
+        </>,
+        STAGE_GROUP_TAG[stage],
+        inStage(stage).length,
+        open,
+        toggle,
+      ),
+  }));
+  const priorityGroups: Group[] = PRIORITY_GROUPS.map((p) => {
+    const list = byStage(visible.filter((r) => (r.priority ?? null) === p));
+    return {
+      key: `priority:${p ?? "none"}`,
+      rows: list,
+      heading: (open, toggle) =>
+        groupHeading(
+          <>
+            <PriorityIcon priority={p} />
+            {p ? PROJECT_PRIORITY_LABEL[p] : "No priority"}
+          </>,
+          PRIORITY_GROUP_TAG[p ?? "none"],
+          list.length,
+          open,
+          toggle,
+        ),
+    };
+  });
+  const groups: Group[] = group === "status" ? statusGroups : group === "priority" ? priorityGroups : departmentGroups;
 
   return (
     <div className="mt-4 pb-6">
@@ -245,13 +315,12 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
         <ProjectBoard
           columns={PROJECT_STAGES.map((stage) => ({ stage, rows: inStage(stage) }))}
           jobsBy={jobsBy}
-          initiatives={initiatives}
           latest={latest}
           onOpen={onOpenProject}
           onMove={(name, stage) => void save(name, { stage })}
         />
       ) : null}
-      {show === "graph" ? <ProjectGrid rows={rows.filter((r) => r.stage !== "done")} onOpen={onOpenProject} /> : null}
+      {show === "graph" ? <ProjectGrid rows={rows.filter((r) => !isClosedStage(r.stage))} onOpen={onOpenProject} /> : null}
       {show === "list" ? (
         <>
 
@@ -269,7 +338,7 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
                     <th
                       key={c.key}
                       style={{ top: stickyTop }}
-                      className={`sticky z-10 bg-[var(--app-canvas-base)] py-2.5 shadow-[inset_0_-1px_0_rgb(226_232_240)] ${i === 0 ? "pl-[1.625rem] pr-4" : "px-3"}`}
+                      className={`sticky z-10 bg-[var(--app-canvas-base)] py-2.5 shadow-[inset_0_-1px_0_rgb(226_232_240)] ${i === 0 ? "pl-6 pr-4" : "px-3"}`}
                     >
                       {c.label}
                     </th>
@@ -277,7 +346,7 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
                 </tr>
               </thead>
               {groups.map((group, gi) => {
-                const open = !collapsed.has(group.key);
+                const open = !group.heading || !collapsed.has(group.key);
                 const toggle = () =>
                   setCollapsed((prev) => {
                     const next = new Set(prev);
@@ -287,11 +356,13 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
                   });
                 return (
                   <tbody key={group.key}>
-                    <tr>
-                      <td colSpan={COLUMNS.length} className={`pb-0.5 ${gi === 0 ? "pt-2" : "pt-5"}`}>
-                        {group.heading(open, toggle)}
-                      </td>
-                    </tr>
+                    {group.heading ? (
+                      <tr>
+                        <td colSpan={COLUMNS.length} className={`pb-2 pl-1 ${gi === 0 ? "pt-3" : "pt-9"}`}>
+                          {group.heading(open, toggle)}
+                        </td>
+                      </tr>
+                    ) : null}
                     {open
                       ? group.rows.map((row) => (
                           <ProjectRows
@@ -308,13 +379,14 @@ function ProjectsTable({ show, space = "all", jobs, authHeaders, onOpenProject, 
                               })
                             }
                             onSave={save}
+                            onJobStatus={onJobStatus}
                             onOpenJobs={() => onOpenProject(row.name)}
                           />
                         ))
                       : null}
                     {open && !group.rows.length ? (
                       <tr className="border-t border-slate-200">
-                        <td colSpan={COLUMNS.length} className="py-3 pl-[1.625rem] text-sm text-slate-400">
+                        <td colSpan={COLUMNS.length} className="py-3 pl-6 text-sm text-slate-400">
                           Nothing here.
                         </td>
                       </tr>
@@ -340,6 +412,7 @@ function ProjectRows({
   expanded,
   onToggle,
   onSave,
+  onJobStatus,
   onOpenJobs,
 }: {
   row: Row;
@@ -347,6 +420,7 @@ function ProjectRows({
   expanded: boolean;
   onToggle: () => void;
   onSave: (name: string, patch: Partial<RoadmapProject>) => void;
+  onJobStatus: (id: string, status: RoadmapStatus) => void;
   onOpenJobs: () => void;
 }) {
   const c = counts(jobs);
@@ -358,18 +432,22 @@ function ProjectRows({
   const parked = jobs.filter((j) => j.status === "parked").length;
   return (
     <>
-      <tr className="border-t border-slate-200 align-middle transition hover:bg-white/70">
+      <tr className="group/row border-t border-slate-200 align-middle transition hover:bg-white/70">
         <td className="py-2.5 pl-1 pr-4">
-          <div className="flex min-w-0 items-center gap-1.5">
+          {/* Like ClickUp: the project icon lines up with the group tag; the arrow to show its jobs appears on hover. */}
+          <div className="flex min-w-0 items-center">
             <button
               type="button"
               aria-expanded={expanded}
               aria-label={expanded ? `Hide ${row.name}'s jobs` : `Show ${row.name}'s jobs`}
               onClick={onToggle}
-              className="rounded p-1 hover:bg-slate-200/60"
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded transition hover:bg-slate-200/70 focus-visible:opacity-100 ${
+                expanded ? "" : "opacity-0 group-hover/row:opacity-100"
+              }`}
             >
-              <Caret open={expanded} />
+              <Caret open={expanded} className="h-2.5 w-2.5 text-slate-400" />
             </button>
+            <ProjectIcon className="mr-2 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             <button
               type="button"
               onClick={onOpenJobs}
@@ -378,34 +456,26 @@ function ProjectRows({
             >
               {row.name}
             </button>
-            {!row.saved ? <span className="shrink-0 text-caption text-slate-400">new</span> : null}
+            {row.brief?.trim() ? (
+              <span title="Has a description" className="ml-2 shrink-0 text-slate-400">
+                <AlignLeft className="h-3 w-3" aria-label="Has a description" />
+              </span>
+            ) : null}
+            {!row.saved ? <span className="ml-1.5 shrink-0 text-caption text-slate-400">new</span> : null}
           </div>
         </td>
-        <td className="px-3 py-2.5">
-          <span
-            title={`${c.todo + c.building + c.review + c.ready} to do or under way, ${ideas} ideas, ${parked} parked, ${c.live} live`}
-            className="inline-flex items-center gap-1.5 text-sm tabular-nums text-slate-700"
-          >
-            <JobIcon className="h-4 w-4 text-slate-400" aria-hidden />
-            {openJobs.length}
-          </span>
-        </td>
-        <td className="px-3 py-2.5">
-          <JobCounts c={c} />
-        </td>
         <td className="px-2 py-2">
-          <ScoreDropdown label="Impact" value={row.impact} names={ROADMAP_IMPACT_LEVELS} onChange={(v) => onSave(row.name, { impact: v })} />
-        </td>
-        <td className="px-2 py-2">
-          <ScoreDropdown label="Ease" value={row.ease} names={PROJECT_EASE_LEVELS} onChange={(v) => onSave(row.name, { ease: v })} />
-        </td>
-        <td className="px-2 py-2">
-          <DatesPicker row={row} onSave={onSave} />
+          <PriorityDropdown look="icon" value={row.priority ?? null} onChange={(priority) => onSave(row.name, { priority })} />
         </td>
         <td className="px-2 py-2">
           <MetaDropdown
             bare
-            display={<StagePill stage={row.stage} />}
+            display={
+              <span className={`inline-flex items-center gap-1 rounded-md py-0.5 pl-2 pr-1.5 ${STAGE_GROUP_TAG[row.stage]}`} title="Change status">
+                <StagePill stage={row.stage} tone="inherit" />
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden />
+              </span>
+            }
             options={PROJECT_STAGES.map((st) => ({
               key: st,
               selected: row.stage === st,
@@ -414,25 +484,47 @@ function ProjectRows({
             }))}
           />
         </td>
+        <td className="px-2 py-2">
+          <DatesPicker row={row} onSave={onSave} />
+        </td>
+        <td className="px-2 py-2">
+          <ScoreDropdown label="Impact" value={row.impact} names={ROADMAP_IMPACT_LEVELS} onChange={(v) => onSave(row.name, { impact: v })} />
+        </td>
+        <td className="px-2 py-2">
+          <ScoreDropdown label="Ease" value={row.ease} names={PROJECT_EASE_LEVELS} onChange={(v) => onSave(row.name, { ease: v })} />
+        </td>
+        <td className="px-3 py-2.5">
+          <span
+            title={`${c.todo + c.building + c.review + c.ready} to do or under way, ${ideas} ideas, ${parked} parked, ${c.live} live`}
+            className="text-sm tabular-nums text-slate-700"
+          >
+            {openJobs.length}
+          </span>
+        </td>
+        <td className="px-3 py-2.5">
+          <JobCounts c={c} />
+        </td>
       </tr>
       {expanded
         ? openJobs.map((j) => (
             <tr key={j.id} className="align-middle transition hover:bg-white/70">
-              <td colSpan={COLUMNS.length} className="py-1.5 pl-[2.75rem] pr-4">
-                <Link href={`/admin/roadmap/jobs/${j.job_number}`} className="group/job flex min-w-0 items-center gap-2 text-sm">
-                  <StatusIcon status={j.status} />
-                  <span className="w-8 shrink-0 tabular-nums text-slate-400">{j.job_number}</span>
-                  <span className="truncate text-slate-700 group-hover/job:text-[#0c5290]">{j.title}</span>
-                </Link>
+              <td colSpan={COLUMNS.length} className="py-1 pl-11 pr-4">
+                {/* The status icon opens a status menu; the rest of the row opens the job. */}
+                <div className="flex min-w-0 items-center gap-1.5 text-sm">
+                  <JobStatusMenu status={j.status} onChange={(st) => onJobStatus(j.id, st)} />
+                  <Link href={`/admin/roadmap/jobs/${j.job_number}`} className="group/job flex min-w-0 flex-1 items-center gap-2 py-0.5">
+                    <span className="w-8 shrink-0 tabular-nums text-slate-400">{j.job_number}</span>
+                    <span className="truncate text-slate-700 group-hover/job:text-[#0c5290]">{j.title}</span>
+                  </Link>
+                </div>
               </td>
             </tr>
           ))
         : null}
       {expanded ? (
         <tr>
-          <td colSpan={COLUMNS.length} className="pb-2.5 pl-[2.75rem] pr-4 pt-0.5 text-sm text-slate-400">
+          <td colSpan={COLUMNS.length} className="pb-2.5 pl-12 pr-4 pt-0.5 text-sm text-slate-400">
             {openJobs.length ? null : "No open jobs. "}
-            {c.live ? `${c.live} live. ` : null}
             <button type="button" onClick={onOpenJobs} className="font-medium text-[#0c5290] hover:underline">
               Open the project
             </button>
@@ -443,60 +535,17 @@ function ProjectRows({
   );
 }
 
-export function AddInitiative({ onAdd }: { onAdd: (name: string) => void }) {
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  if (!adding) {
-    return (
-      <button type="button" onClick={() => setAdding(true)} className="mt-4 inline-flex items-center gap-1.5 pl-[1.625rem] text-sm font-medium text-slate-500 hover:text-slate-900">
-        <Plus className="h-4 w-4" aria-hidden />
-        Add initiative
-      </button>
-    );
-  }
-  return (
-    <form
-      className="mt-4 flex items-center gap-2 pl-[1.625rem]"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) onAdd(name.trim());
-        setName("");
-        setAdding(false);
-      }}
-    >
-      <input
-        autoFocus
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setAdding(false);
-        }}
-        placeholder="Initiative name"
-        className={fieldClass("input", "small", "w-72!")}
-      />
-      <button type="submit" className={buttonClass("main", "small")}>
-        Add
-      </button>
-      <button type="button" onClick={() => setAdding(false)} className={buttonClass("quiet", "small")}>
-        Cancel
-      </button>
-    </form>
-  );
-}
-
-/** Where a project's jobs stand, most urgent first: yours to review, building, to do, shipped. */
-/** Where a project's jobs stand: a status icon and a count each, always in workflow order. */
+/** Where a project's jobs stand: a status icon and a count each, in workflow order. Live jobs are left out (11 Dec). */
 export function JobCounts({ c }: { c: ReturnType<typeof counts> }) {
   const parts = (
     [
       { n: c.todo, status: "todo", label: "to do" },
       { n: c.building, status: "in_progress", label: "in progress" },
       { n: c.review, status: "review", label: "to review" },
-      { n: c.ready, status: "done", label: "ready or on staging" },
-      { n: c.live, status: "live", label: "live" },
+      { n: c.ready, status: "done", label: "ready" },
     ] as const
   ).filter((p) => p.n > 0);
-  if (!parts.length) return <span className="text-xs text-slate-400">No jobs yet</span>;
+  if (!parts.length) return <span className="text-xs text-slate-400">{c.live ? "Nothing open" : "No jobs yet"}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       {parts.map((p) => (
@@ -509,11 +558,41 @@ export function JobCounts({ c }: { c: ReturnType<typeof counts> }) {
   );
 }
 
-export function StagePill({ stage }: { stage: ProjectStage }) {
+/** A status as Linear shows it: its circle, then its name. */
+export function StagePill({ stage, tone = "plain" }: { stage: ProjectStage; tone?: "plain" | "inherit" }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${STAGE_TONE[stage].pill}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium ${tone === "plain" ? "text-slate-800" : ""}`}>
+      <StageIcon stage={stage} />
       {PROJECT_STAGE_META[stage].label}
     </span>
+  );
+}
+
+/** Linear's status circles: Backlog dashed, Planned empty, In Progress half full, Completed green tick, Canceled grey cross. */
+export function StageIcon({ stage, className = "h-3.5 w-3.5" }: { stage: ProjectStage; className?: string }) {
+  return (
+    <svg viewBox="0 0 14 14" className={`shrink-0 ${className}`} aria-hidden>
+      {stage === "backlog" ? <circle cx="7" cy="7" r="5.75" fill="none" stroke="#f97316" strokeWidth="1.5" strokeDasharray="2.2 2" /> : null}
+      {stage === "next" ? <circle cx="7" cy="7" r="5.75" fill="none" stroke="#94a3b8" strokeWidth="1.5" /> : null}
+      {stage === "now" ? (
+        <>
+          <circle cx="7" cy="7" r="5.75" fill="none" stroke="#f59e0b" strokeWidth="1.5" />
+          <path d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z" fill="#f59e0b" />
+        </>
+      ) : null}
+      {stage === "done" ? (
+        <>
+          <circle cx="7" cy="7" r="6.5" fill="#10b981" />
+          <path d="M4.3 7.2 6.2 9 9.8 5.2" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : null}
+      {stage === "canceled" ? (
+        <>
+          <circle cx="7" cy="7" r="6.5" fill="#94a3b8" />
+          <path d="M5 5l4 4M9 5l-4 4" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+        </>
+      ) : null}
+    </svg>
   );
 }
 
@@ -673,21 +752,19 @@ function Timeline({ rows, onOpen }: { rows: Row[]; onOpen: (name: string) => voi
 function ProjectBoard({
   columns,
   jobsBy,
-  initiatives,
   latest,
   onOpen,
   onMove,
 }: {
   columns: { stage: ProjectStage; rows: Row[] }[];
   jobsBy: Map<string, RoadmapJob[]>;
-  initiatives: RoadmapInitiative[];
   latest: Map<string, RoadmapProjectUpdate>;
   onOpen: (name: string) => void;
   onMove: (name: string, stage: ProjectStage) => void;
 }) {
   const [over, setOver] = useState<ProjectStage | null>(null);
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {columns.map(({ stage, rows }) => (
         <section
           key={stage}
@@ -705,13 +782,12 @@ function ProjectBoard({
           className={`flex min-h-40 flex-col rounded-xl p-2 transition ${over === stage ? "bg-sky-50 ring-2 ring-sky-200" : "bg-slate-100/70"}`}
         >
           <h2 className="flex items-center gap-2 px-1.5 pb-2 pt-1 text-sm font-medium text-slate-900" title={PROJECT_STAGE_META[stage].hint}>
-            <span className={`h-2 w-2 rounded-full ${STAGE_TONE[stage].dot}`} aria-hidden />
+            <StageIcon stage={stage} />
             {PROJECT_STAGE_META[stage].label}
             <span className="tabular-nums text-slate-400">{rows.length}</span>
           </h2>
           <div className="flex flex-col gap-2">
             {rows.map((row) => {
-              const initiative = initiatives.find((i) => i.id === row.initiative_id);
               const c = counts(jobsBy.get(row.name) ?? []);
               const open = c.review + c.building + c.todo;
               return (
@@ -727,11 +803,7 @@ function ProjectBoard({
                   className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-slate-300 hover:shadow-sm active:cursor-grabbing"
                 >
                   <span className="flex items-start gap-2">
-                    {initiative ? (
-                      <InitiativeIcon initiative={initiative} size="sm" />
-                    ) : (
-                      <ProjectIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                    )}
+                    <ProjectIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
                     <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-slate-900">{row.name}</span>
                   </span>
                   {row.goal ? <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-slate-500">{row.goal}</span> : null}
@@ -795,7 +867,7 @@ function ProjectGrid({ rows, onOpen }: { rows: Row[]; onOpen: (name: string) => 
       <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
         {(["now", "next"] as const).map((st) => (
           <span key={st} className="inline-flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${STAGE_TONE[st].dot}`} />
+            <StageIcon stage={st} />
             {PROJECT_STAGE_META[st].label}
           </span>
         ))}

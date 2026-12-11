@@ -400,8 +400,8 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     topic: "blueprint",
     question: "I've done About You. What happens next?",
     answer:
-      "Next is your Blueprint Call. Book it from Get set up on your [Blueprint](/coach/blueprint). On the call we agree your market and your offer, and then we write the rest of your Blueprint.\n\nEach page shows a label. BCA to do and In progress mean we are writing it, so there is nothing for you to do. Review means it is ready for you. Read it, change anything that is off, then press Sign off this page.\n\nWhile you wait, work through Get set up: connect LinkedIn and your email, put the app on your phone and turn on reply alerts. Once you sign off your campaign, we switch it on.",
-    aliases: ["finished about you", "about me done", "what do I do now", "blueprint next step", "anything else you need from me", "when does my campaign start", "sign off this page"],
+      "Next is your Blueprint Call. Book it from Get set up on your [Blueprint](/coach/blueprint). On the call we agree your market and your offer, and then we write the rest of your Blueprint.\n\nEach page shows a label. BCA to do and In progress mean we are writing it, so there is nothing for you to do. Review means it is ready for you. Read it, change anything that is off, then press Looks good.\n\nWhile you wait, work through Get set up: connect LinkedIn and your email, put the app on your phone and turn on reply alerts. Once you say your campaign looks good, we switch it on.",
+    aliases: ["finished about you", "about me done", "what do I do now", "blueprint next step", "anything else you need from me", "when does my campaign start", "sign off this page", "looks good"],
     sources: ["ticket 1 Nov", "ticket 21 Oct", "app"],
   },
   {

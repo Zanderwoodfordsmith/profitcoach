@@ -2,6 +2,9 @@
  * Roadmap constants and types, safe for the browser (database access stays in core.ts).
  */
 
+import type { JobRecurrence } from "./recurrence";
+import type { Department } from "./projectTypes";
+
 /**
  * Workflow order: todo -> up_next -> in_progress -> review -> done -> live.
  * Review = built, waiting for Zander to check it on 3002. done (shown as
@@ -177,7 +180,31 @@ export type RoadmapJobImage = {
   created_at: string;
 };
 
+/**
+ * Who a job is for (11 Dec): one name from the team. Names, not logins: Alex and
+ * Jan Christian (Delta IQ) share one admin login.
+ */
+export const TEAM_MEMBERS = ["Zander", "Pam", "Jesse", "Jay", "Alex", "Jan Christian"] as const;
+export type TeamMember = (typeof TEAM_MEMBERS)[number];
+export function isTeamMember(v: unknown): v is TeamMember {
+  return typeof v === "string" && (TEAM_MEMBERS as readonly string[]).includes(v);
+}
+
 export type RoadmapJob = {
+  /** Who it's for (one of TEAM_MEMBERS), if anyone. */
+  assignee?: string | null;
+  /** The day it's planned for on the Planner (YYYY-MM-DD). */
+  planned_on?: string | null;
+  /** Start time that day ("HH:MM:SS" from Postgres), for the Planner's hour grid. */
+  planned_time?: string | null;
+  /** Length of the block on the grid, in minutes (30 if not set). */
+  planned_minutes?: number | null;
+  /** Repeats on set days (see lib/roadmap/recurrence); null = once. */
+  recurrence?: JobRecurrence | null;
+  /** Its project's department, added by the admin API (not a column on the job). */
+  department?: Department | null;
+  /** The job this one sits under, if it's a sub job. */
+  parent_id?: string | null;
   id: string;
   job_number: number;
   title: string;

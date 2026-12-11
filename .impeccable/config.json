@@ -404,6 +404,51 @@
         ],
         "createdAt": "2026-12-09T05:29:59.224Z",
         "reason": "Claude: false positive, gray text is the unselected option on white; sky-600 fill is only the selected one (same pattern as TodayVersionSwitch)"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/support/CoachTimeline.tsx"
+        ],
+        "createdAt": "2026-12-11T05:59:59.215Z",
+        "reason": "Claude: L190 is a ternary; grey text only on the unselected button over slate-100, the sky-600 selected state uses white text"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/support/CoachSwitcher.tsx"
+        ],
+        "createdAt": "2026-12-11T06:27:26.948Z",
+        "reason": "Claude: L94 ternary; slate text only on unselected rows over white, selected row is sky-800 on sky-50"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/admin/roadmap/JobPlanFields.tsx"
+        ],
+        "createdAt": "2026-12-11T08:44:03.581Z",
+        "reason": "Claude: L144 is slate text on a slate-100 (grey) chip, grey on grey, not on a colour"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/admin/roadmap/RoadmapPlanner.tsx"
+        ],
+        "createdAt": "2026-12-11T08:56:11.636Z",
+        "reason": "Claude: L356 is a Mine/Anyone's toggle; slate text sits on white when off, white text on sky-600 when on, never grey on colour"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/admin/roadmap/RoadmapPlannerV2.tsx"
+        ],
+        "createdAt": "2026-12-11T09:05:28.834Z",
+        "reason": "Claude: flagged lines are on/off ternaries; slate text only when off (white or no background), white text on sky-600 when on"
       }
     ]
   }

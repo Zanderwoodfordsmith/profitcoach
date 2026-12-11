@@ -74,7 +74,12 @@ const nextConfig: NextConfig = {
     "/api/coach/sales-call/**": ["./content/agent/references/**/*"],
     // Newsletter covers: fonts and backgrounds read at render time.
     "/api/coach/newsletter/cover/**": ["./src/lib/newsletterCover/assets/**/*"],
+    // WhatsApp voice notes are re-saved as standard .m4a with ffmpeg before they go.
+    "/api/admin/support/**": ["./node_modules/ffmpeg-static/ffmpeg"],
+    "/api/coach/practice/comments/**": ["./node_modules/ffmpeg-static/ffmpeg"],
+    "/api/cron/support-reply-notify": ["./node_modules/ffmpeg-static/ffmpeg"],
   },
+  serverExternalPackages: ["ffmpeg-static"],
   // Routes that read files by a runtime path (Ava, practice flow) make tracing pull in the whole
   // project, videos included, which takes functions over Vercel's 250 MB limit. No server code
   // reads these folders (only public/theprofitcoach-mirror is read at runtime).

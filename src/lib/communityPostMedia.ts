@@ -17,6 +17,9 @@ export type CommunityPostMediaItem = {
 
 export const COMMUNITY_POST_MEDIA_MAX = 6;
 
+/** Files on one admin Support reply (pictures, documents, voice note, video together). */
+export const SUPPORT_REPLY_MEDIA_MAX = 15;
+
 export const COMMUNITY_POST_MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
 export const COMMUNITY_POST_MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50MB
 export const COMMUNITY_POST_MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25MB

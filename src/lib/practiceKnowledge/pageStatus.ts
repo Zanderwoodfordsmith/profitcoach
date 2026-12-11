@@ -36,12 +36,12 @@ export const PAGE_STATUS_COPY: Record<PageStatusId, { label: string; title: stri
   review: {
     label: "Coach review",
     title: "Something here is ready for you to review.",
-    body: "We have written this. Read it, sign it off, or ask for a change.",
+    body: "We have written this. Read it. If it's right, press Looks good. If not, ask for a change.",
   },
   done: {
     label: "Done",
     title: "This page is done.",
-    body: "Nothing left to do here. You can still edit it. If you signed it off, a later change brings it back to Coach review.",
+    body: "Nothing left to do here. You can still edit it. If you pressed Looks good, a later change brings it back to Coach review.",
   },
 };
 

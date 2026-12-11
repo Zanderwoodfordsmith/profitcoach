@@ -1,40 +1,51 @@
 ---
-title: "£600k of profit found across two businesses"
+title: "£600k of profit found in 4 weeks"
 slug: "legal-firm-600k-profit-found"
 client: "Law 365 and Cloud Contracts 365"
 sector: "Legal: law firm and legal tech"
 status: "Found"
-figure: "£600k+"
-figureLabel: "profit found across two businesses"
-summary: "Law 365 had been stuck at about £1.5m for three years. A hard look at costs, roles and prices found more than £600,000 of profit."
-timeframe: "12 months"
+figure: "£600k"
+figureLabel: "profit found in 4 weeks"
+summary: "Kim Simmonds hired senior people on big salaries, and the profit disappeared. Four weeks with John found £600,000 across her two businesses."
+timeframe: "4 weeks"
 photo: "/summit/stock/documents-review.jpg"
-order: "3"
-confirm: "Body says the £600k was found 'within weeks' (Kim: 'in just four weeks'), headline says 'in 12 months'. Combined revenue is 'around £3m' in one place, Law 365 'about £1.5m' in another. We say found, not saved."
+order: "2"
+confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 1 owner, 14 staff, £1.5m revenue, starting net profit 'minimal'; legal tech business also £1.5m; dashboard showed one department making £226,695, one losing £37,284; profit increase £300k law firm + £300k legal tech, under 'Actual results (within 6 months)'. Ask John: was the £600k banked within 6 months? If yes, status Delivered and 'made', not 'found'. 'One month now makes the profit a year used to' and '3 years stuck at £1.5m' were on his old web page, not in the PDF: left off until he confirms."
 ---
 
 ## At a glance
 
-- **£600k+** profit found across two businesses
-- **3 years** stuck at about £1.5m before
-- **1 month** now makes the profit a year used to
+- **£600k** of profit found across two businesses
+- **4 weeks** to find it
+- **£300k** in each business
+- **£1.5m** law firm with 14 staff
 
 ## The problem
 
-Kim Simmonds founded Law 365 and runs a second business, Cloud Contracts 365. Law 365 reached about £1.5m in its first few years, then stalled for three. Kim wanted £3m, and kept asking why the firm still wasn't profitable.
+Kim Simmonds founded Law 365 and grew it over ten years to £1.5m, with 14 staff and good clients. She also runs a legal tech business, Cloud Contracts 365, about the same size.
 
-Coaches she'd used before gave general advice that didn't fit a law firm.
+To grow, Kim hired senior people on big salaries. They didn't bring in the work to pay for themselves. Profit started to vanish, cash dried up, and the firm slid towards the red. She had tried new hires, other coaches and fresh plans, and nothing moved.
+
+Nobody could answer the big questions. Where is the profit going? What should the team deliver? What needs to change?
 
 ## What we did
 
-John looked at both businesses from the top. Together they went through costs, structure, team roles, prices and overheads. They built a marketing plan around Kim's ideal client, the first she had worked through properly in ten years. Kim handed more work to her team and spent her time where it counts.
+John started with a business review and the Profit Dashboard, which shows what each department makes once salaries and overheads are paid. It took under an hour. One department made £226,695. Another lost £37,284. For the first time Kim could see what the management salaries cost her.
+
+In week one they worked through the Cash Flow Maximiser and picked from its 43 ways to free up cash: cut spending the firm didn't need, chase old debts and manage cash week by week. They reshaped the team so everyone did the most useful work, and Kim took back the big decisions.
+
+In weeks two to four, each department got its own plan, with a marketing plan aimed at better clients and numbers that show what's working. Then Kim used the same steps in her legal tech business.
 
 ## What changed
 
-They found more than £600,000 of profit across the two businesses. Law 365 now makes more profit in a month than it used to make in a year.
+They found £300,000 of profit in the law firm and £300,000 in the legal tech business: £600,000 in all.
 
-> "I found £600,000 worth of cost savings between the two businesses." Kim Simmonds
+> "I found £600,000 in cost savings across two businesses in just four weeks. Before working with John, I was hoping to double the business. Now I can see how to 3x or even 5x it." Kim Simmonds
+
+The team works smarter, client service is better, and Kim has stepped out of the weeds.
+
+> "I'm now feeling far more confident. Everything is working in the right way. I can finally see a pathway to move the business forward." Kim Simmonds
 
 ## What an owner can take from this
 
-A business that has stalled often has the profit already, hidden in costs, roles and prices nobody has checked in years. Look there before you chase more sales.
+Expensive hires can eat the profit they were meant to make. Look at what each department and each senior role brings in after their cost, before you hire again.

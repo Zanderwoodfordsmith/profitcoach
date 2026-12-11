@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { handRoadmapJobToClaude } from "@/lib/roadmap/agent";
+import { getRoadmapJob } from "@/lib/roadmap/core";
+import { canSeePersonal, jobHiddenFrom } from "@/lib/roadmap/personal";
 
 export const runtime = "nodejs";
 
@@ -14,6 +16,9 @@ export async function POST(
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
   const { id } = await params;
+  if (await jobHiddenFrom(await getRoadmapJob(id), await canSeePersonal(auth.userId))) {
+    return NextResponse.json({ error: "Job not found." }, { status: 404 });
+  }
   try {
     const job = await handRoadmapJobToClaude(id);
     return NextResponse.json({ job });

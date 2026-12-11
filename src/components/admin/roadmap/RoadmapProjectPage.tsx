@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Gauge, Zap } from "lucide-react";
-import { cardClass } from "@/components/ui/Card";
+import { CalendarRange, ChevronRight, CircleDot, Gauge, Shapes, SignalHigh, Zap } from "lucide-react";
 import { LessonImportTabs } from "@/components/admin/LessonImportTabs";
 import { StickyPageHeader } from "@/components/layout/StickyPageHeader";
 import {
@@ -17,11 +16,16 @@ import { ProjectUpdates } from "./ProjectUpdates";
 import { RoadmapJobsBoard } from "./RoadmapJobsBoard";
 import { ProjectNav } from "./RoadmapPageHeaders";
 import { ProjectIcon } from "./roadmapIcons";
-import { DatesPicker, JOB_ORDER, STAGE_TONE, StagePill, counts } from "./RoadmapProjectsView";
+import { DatesPicker, JOB_ORDER, StageIcon, StagePill, counts } from "./RoadmapProjectsView";
+import { DepartmentDropdown } from "./DepartmentDropdown";
+import { PriorityDropdown } from "./ProjectPriority";
+import { projectSpace } from "./spaces";
 import { RoadmapWriteUp } from "./RoadmapWriteUp";
-import { MetaDropdown, StatusIcon } from "./roadmapUi";
-import { PropertyPill, ScorePillDropdown } from "./roadmapPills";
-import { blankProject, projectHref, useRoadmapData } from "./useRoadmapData";
+import { MetaDropdown, ScoreDropdown } from "./roadmapUi";
+import { QuickAddJobs } from "./QuickAddJobs";
+import { PropertyPill } from "./roadmapPills";
+import { JobPageBar, MetaRow, PAGE_HEADING, SidePanel } from "./roadmapPage";
+import { areaHref, blankProject, projectHref, useRoadmapData } from "./useRoadmapData";
 
 function useProject(name: string) {
   const data = useRoadmapData();
@@ -36,35 +40,48 @@ function useProject(name: string) {
   return { ...data, project, mine, loading, unknown };
 }
 
-/** Product's top bar and the loading or not-found states. */
-function ProjectShell({ state, children }: { state: ReturnType<typeof useProject>; children: React.ReactNode }) {
+/** The top menu, then one flat white page under it, as on a job's page. */
+function ProjectShell({ state, children }: { state: ReturnType<typeof useProject>; children: (stickyTop: number) => React.ReactNode }) {
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setHeaderHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
     <div className="w-full">
-      <StickyPageHeader title="Product" tabs={<LessonImportTabs />} />
-      {state.error ? <p className="mt-4 text-sm font-medium text-rose-600">{state.error}</p> : null}
-      {state.loading ? <p className="py-10 text-sm text-slate-500">Loading the project…</p> : null}
-      {state.unknown ? (
-        <p className="py-10 text-sm text-slate-500">
-          No project has that name.{" "}
-          <Link href="/admin/roadmap/projects" className="font-medium text-[#0c5290] hover:underline">
-            See all projects
-          </Link>
-        </p>
-      ) : null}
-      {!state.loading && !state.unknown ? children : null}
+      <StickyPageHeader rootRef={headerRef} title="Projects & Jobs" tabs={<LessonImportTabs />} />
+      <div className="-mx-4 bg-white px-4 md:-mx-8 md:-mb-6 md:px-8" style={{ minHeight: `calc(100dvh - ${headerHeight}px)` }}>
+        {state.error ? <p className="pt-4 text-sm font-medium text-rose-600">{state.error}</p> : null}
+        {state.loading ? <p className="py-10 text-sm text-slate-500">Loading the project…</p> : null}
+        {state.unknown ? (
+          <p className="py-10 text-sm text-slate-500">
+            No project has that name.{" "}
+            <Link href="/admin/roadmap/projects" className="font-medium text-[#0c5290] hover:underline">
+              See all projects
+            </Link>
+          </p>
+        ) : null}
+        {!state.loading && !state.unknown ? children(headerHeight) : null}
+      </div>
     </div>
   );
 }
 
 /**
- * One page per project (28 Oct): the name and its properties over the
- * description on the left; one panel on the right with its jobs, then its
- * updates as a comment thread. No tabs; Zander is a team of one.
+ * One page per project, laid out like a job's page (11 Dec): the slim bar
+ * with department › project, the writing on the left, then Properties and
+ * Jobs in the side panel on the right.
  */
 export function RoadmapProjectOverview({ name }: { name: string }) {
   const state = useProject(name);
   const { project, mine, saveProject, noteUpdate } = state;
   const save = (patch: Partial<RoadmapProject>) => void saveProject(name, patch);
+  const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [jobsOpen, setJobsOpen] = useState(true);
 
   // The box follows the saved goal (it arrives after the first load).
   const [goal, setGoal] = useState(project.goal ?? "");
@@ -78,31 +95,115 @@ export function RoadmapProjectOverview({ name }: { name: string }) {
   const openJobs = mine
     .filter((j) => j.status !== "live" && j.status !== "vetoed")
     .sort((a, b) => JOB_ORDER.indexOf(a.status) - JOB_ORDER.indexOf(b.status) || a.sort_order - b.sort_order);
-  const stageTone = STAGE_TONE[project.stage];
+  const department = projectSpace(project.name, project.department);
+
+  const trail = (
+    <nav aria-label="Where you are" className="flex min-w-0 items-center gap-1.5 text-sm text-slate-500">
+      <Link href={areaHref(department)} className="shrink-0 font-medium text-slate-700 hover:text-slate-900 max-sm:hidden">
+        {department}
+      </Link>
+      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 max-sm:hidden" aria-hidden />
+      <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-900">
+        <ProjectIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span className="truncate">{name}</span>
+      </span>
+    </nav>
+  );
+
+  const statusMenu = (
+    <MetaDropdown
+      bare
+      alignRight
+      display={
+        <PropertyPill>
+          <StageIcon stage={project.stage} />
+          {PROJECT_STAGE_META[project.stage].label}
+        </PropertyPill>
+      }
+      options={PROJECT_STAGES.map((st) => ({
+        key: st,
+        selected: project.stage === st,
+        onSelect: () => save({ stage: st }),
+        node: <StagePill stage={st} />,
+      }))}
+    />
+  );
+
+  const properties = (
+    <div className="flex flex-col gap-1">
+      <MetaRow narrow icon={CircleDot} label="Status">
+        <MetaDropdown
+          display={<StagePill stage={project.stage} />}
+          options={PROJECT_STAGES.map((st) => ({
+            key: st,
+            selected: project.stage === st,
+            onSelect: () => save({ stage: st }),
+            node: <StagePill stage={st} />,
+          }))}
+        />
+      </MetaRow>
+      <MetaRow narrow icon={SignalHigh} label="Priority">
+        <PriorityDropdown value={project.priority ?? null} onChange={(priority) => save({ priority })} />
+      </MetaRow>
+      <MetaRow narrow icon={Shapes} label="Area">
+        <DepartmentDropdown value={department} canSeePersonal={state.canSeePersonal} onChange={(d) => save({ department: d })} />
+      </MetaRow>
+      <MetaRow narrow icon={Zap} label="Impact">
+        <ScoreDropdown label="Impact" value={project.impact} names={ROADMAP_IMPACT_LEVELS} onChange={(impact) => save({ impact })} />
+      </MetaRow>
+      <MetaRow narrow icon={Gauge} label="Ease">
+        <ScoreDropdown label="Ease" value={project.ease} names={PROJECT_EASE_LEVELS} onChange={(ease) => save({ ease })} />
+      </MetaRow>
+      <MetaRow narrow icon={CalendarRange} label="Dates">
+        <DatesPicker row={project} onSave={(_, patch) => save(patch)} />
+      </MetaRow>
+    </div>
+  );
+
+  const jobsList = (
+    <div>
+      <QuickAddJobs jobs={openJobs} onAdd={(title) => state.addJob(name, title)} empty="No open jobs." />
+      <p className="mt-2 flex items-center justify-between text-caption text-slate-400">
+        <span className="tabular-nums">{c.live ? `${c.live} live` : null}</span>
+        <Link href={projectHref(name, "jobs")} className="font-medium text-[#0c5290] hover:underline">
+          Open on the board
+        </Link>
+      </p>
+    </div>
+  );
+
+  const sidePanels = (
+    <>
+      <SidePanel title="Properties" open={propertiesOpen} onToggle={() => setPropertiesOpen((o) => !o)}>
+        {properties}
+      </SidePanel>
+      <SidePanel title="Jobs" meta={String(openJobs.length)} open={jobsOpen} onToggle={() => setJobsOpen((o) => !o)}>
+        {jobsList}
+      </SidePanel>
+    </>
+  );
 
   return (
     <ProjectShell state={state}>
-      <div className="mt-6 grid gap-8 pb-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
-        <div className="min-w-0">
-          <Link
-            href="/admin/roadmap/projects"
-            className="inline-flex items-center gap-1 text-caption font-medium text-slate-500 transition hover:text-slate-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            All projects
-          </Link>
-
-          <div className="mt-4 flex items-start gap-3.5">
-            <span
-              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                project.stage === "done" ? "bg-emerald-50 text-emerald-700" : "bg-[#0c5290]/[0.08] text-[#0c5290]"
-              }`}
-              aria-hidden
-            >
-              <ProjectIcon className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-title leading-tight text-slate-950">{name}</h1>
+      {(stickyTop) => (
+        <>
+          <JobPageBar trail={trail} actions={statusMenu} stickyTop={stickyTop} />
+          {/* Like a job's page: the writing on the left, Properties and Jobs right beside it. */}
+          <div className="mt-8 grid gap-10 pb-16 lg:grid-cols-[minmax(0,46rem)_20rem] lg:gap-12">
+            <main className="min-w-0">
+              <span
+                className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${
+                  project.stage === "done"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : project.stage === "canceled"
+                      ? "bg-slate-100 text-slate-500"
+                      : "bg-[#0c5290]/[0.08] text-[#0c5290]"
+                }`}
+                aria-hidden
+              >
+                <ProjectIcon className="h-5 w-5" />
+              </span>
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 md:text-heading">{name}</h1>
               <input
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
@@ -112,78 +213,32 @@ export function RoadmapProjectOverview({ name }: { name: string }) {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") (e.target as HTMLInputElement).blur();
                 }}
-                placeholder="What finished looks like, in one line…"
-                aria-label="Goal"
-                className="mt-1 w-full border-0 bg-transparent p-0 text-ui text-slate-600 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                placeholder="Add a short summary…"
+                aria-label="Summary"
+                className="mt-1 w-full border-0 bg-transparent p-0 text-[15px] text-slate-600 placeholder:text-slate-400 focus:outline-none focus:ring-0"
               />
-            </div>
-          </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-1.5 border-b border-slate-300/60 pb-5 sm:pl-[3.625rem]">
-            <MetaDropdown
-              bare
-              display={
-                <PropertyPill>
-                  <span className={`h-2 w-2 rounded-full ${stageTone.dot}`} aria-hidden />
-                  {PROJECT_STAGE_META[project.stage].label}
-                </PropertyPill>
-              }
-              options={PROJECT_STAGES.map((st) => ({
-                key: st,
-                selected: project.stage === st,
-                onSelect: () => save({ stage: st }),
-                node: <StagePill stage={st} />,
-              }))}
-            />
-            <ScorePillDropdown label="Impact" icon={Zap} value={project.impact} names={ROADMAP_IMPACT_LEVELS} onChange={(impact) => save({ impact })} />
-            <ScorePillDropdown label="Ease" icon={Gauge} value={project.ease} names={PROJECT_EASE_LEVELS} onChange={(ease) => save({ ease })} />
-            <DatesPicker row={project} onSave={(_, patch) => save(patch)} />
-          </div>
+              <h3 className={PAGE_HEADING}>Description</h3>
+              <div className="mt-2">
+                <RoadmapWriteUp
+                  value={project.brief}
+                  onSave={(brief) => save({ brief })}
+                  placeholder="Write a description, a project brief, or collect ideas…"
+                />
+              </div>
 
-          <div className="mt-6">
-            <RoadmapWriteUp
-              value={project.brief}
-              onSave={(brief) => save({ brief })}
-              placeholder="Write a description, a project brief, or collect ideas…"
-            />
-          </div>
-        </div>
+              {/* Phones: Properties and Jobs come after the writing, before the updates. */}
+              <div className="mt-8 border-t border-slate-200 pt-4 lg:hidden">{sidePanels}</div>
 
-        <aside className={cardClass("plain", "divide-y divide-slate-100 self-start lg:sticky lg:top-24")}>
-          <section className="p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-ui font-medium text-slate-950">
-                Jobs <span className="ml-1 font-normal tabular-nums text-slate-400">{openJobs.length}</span>
-              </h2>
-              <Link href={projectHref(name, "jobs")} className="text-caption font-medium text-[#0c5290] hover:underline">
-                Open on the board
-              </Link>
-            </div>
-            {openJobs.length ? (
-              <ul className="-mx-1.5 mt-2">
-                {openJobs.map((j) => (
-                  <li key={j.id}>
-                    <Link
-                      href={`/admin/roadmap/jobs/${j.job_number}`}
-                      className="group/job flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-sm transition hover:bg-slate-50"
-                    >
-                      <StatusIcon status={j.status} />
-                      <span className="truncate text-slate-700 group-hover/job:text-[#0c5290]">{j.title}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-slate-400">No open jobs.</p>
-            )}
-            {c.live ? <p className="mt-2 text-caption tabular-nums text-slate-400">{c.live} live</p> : null}
-          </section>
-
-          <div className="p-4">
-            <ProjectUpdates project={name} onPosted={noteUpdate} />
+              {/* ProjectUpdates brings its own "Updates" heading. */}
+              <section className="mt-10 border-t border-slate-200 pt-6">
+                <ProjectUpdates project={name} onPosted={noteUpdate} />
+              </section>
+            </main>
+            <aside className="min-w-0 self-start border-l border-slate-200 pl-8 max-lg:hidden">{sidePanels}</aside>
           </div>
-        </aside>
-      </div>
+        </>
+      )}
     </ProjectShell>
   );
 }

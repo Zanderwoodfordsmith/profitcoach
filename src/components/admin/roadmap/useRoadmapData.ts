@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
-import type { RoadmapInitiative, RoadmapOwner, RoadmapProject, RoadmapProjectUpdate } from "@/lib/roadmap/projectTypes";
+import type { RoadmapProject, RoadmapProjectUpdate } from "@/lib/roadmap/projectTypes";
 import type { RoadmapJob } from "@/lib/roadmap/types";
 
 /** Signed-in admin headers for the roadmap API, or null when signed out. */
@@ -31,15 +31,15 @@ export function blankProject(name: string): RoadmapProject {
   };
 }
 
-/** Jobs, projects and initiatives for the Initiatives and Projects pages, with saves that show at once. */
+/** Jobs and projects for the Areas and Projects pages, with saves that show at once. */
 export function useRoadmapData() {
   const [jobs, setJobs] = useState<RoadmapJob[] | null>(null);
   const [projects, setProjects] = useState<RoadmapProject[] | null>(null);
-  const [initiatives, setInitiatives] = useState<RoadmapInitiative[] | null>(null);
-  const [owners, setOwners] = useState<RoadmapOwner[]>([]);
   /** Each project's latest update, by project name (for health). */
   const [latest, setLatest] = useState<Map<string, RoadmapProjectUpdate>>(() => new Map());
   const [error, setError] = useState<string | null>(null);
+  /** Only Zander: the projects API says whether this viewer gets the Personal department. */
+  const [canSeePersonal, setCanSeePersonal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,18 +50,16 @@ export function useRoadmapData() {
         const res = await fetch(url, { headers }).catch(() => null);
         return res?.ok ? ((await res.json().catch(() => null)) as T | null) : null;
       };
-      const [j, p, i, u] = await Promise.all([
+      const [j, p, u] = await Promise.all([
         get<{ jobs: RoadmapJob[] }>("/api/admin/roadmap"),
-        get<{ projects: RoadmapProject[] }>("/api/admin/roadmap/projects"),
-        get<{ initiatives: RoadmapInitiative[]; owners: RoadmapOwner[] }>("/api/admin/roadmap/initiatives"),
+        get<{ projects: RoadmapProject[]; personal?: boolean }>("/api/admin/roadmap/projects"),
         get<{ updates: RoadmapProjectUpdate[] }>("/api/admin/roadmap/projects/updates"),
       ]);
       if (cancelled) return;
-      if (!j || !p || !i) setError("Could not load the roadmap. Refresh to try again.");
+      if (!j || !p) setError("Could not load the roadmap. Refresh to try again.");
       setJobs(j?.jobs ?? []);
       setProjects(p?.projects ?? []);
-      setInitiatives(i?.initiatives ?? []);
-      setOwners(i?.owners ?? []);
+      setCanSeePersonal(p?.personal === true);
       setLatest(new Map((u?.updates ?? []).map((x) => [x.project, x])));
     })();
     return () => {
@@ -82,21 +80,56 @@ export function useRoadmapData() {
     if (!res?.ok) setError("That change didn't save. Refresh and try again.");
   }, []);
 
-  const saveInitiative = useCallback(async (id: string, patch: Partial<RoadmapInitiative>) => {
-    setInitiatives((prev) => (prev ?? []).map((i) => (i.id === id ? { ...i, ...patch } : i)));
+  /** A new job in a project (quick add on a project or the Planner), as To do. Null if it didn't save. */
+  const addJob = useCallback(async (project: string, title: string, extra?: { assignee?: string | null; plannedOn?: string | null; plannedTime?: string | null; plannedMinutes?: number | null }): Promise<RoadmapJob | null> => {
     const headers = await roadmapAuthHeaders();
-    if (!headers) return;
-    const res = await fetch("/api/admin/roadmap/initiatives", { method: "PATCH", headers, body: JSON.stringify({ id, ...patch }) }).catch(() => null);
-    if (!res?.ok) setError("That change didn't save. Refresh and try again.");
+    if (!headers) return null;
+    const res = await fetch("/api/admin/roadmap", { method: "POST", headers, body: JSON.stringify({ title, project, status: "todo", ...extra }) }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { job?: RoadmapJob } | null;
+    if (!res?.ok || !body?.job) return null;
+    setJobs((prev) => [...(prev ?? []), body.job!]);
+    return body.job;
   }, []);
 
-  const addInitiative = useCallback(async (name: string, status?: RoadmapInitiative["status"]) => {
+  /** Planner changes (11 Dec): owner, planned day and time, status. Shown at once, then saved. */
+  const patchJob = useCallback(
+    async (
+      id: string,
+      patch: { assignee?: string | null; plannedOn?: string | null; plannedTime?: string | null; plannedMinutes?: number | null; status?: RoadmapJob["status"] },
+    ) => {
+      setJobs(
+        (prev) =>
+          prev?.map((j) =>
+            j.id === id
+              ? {
+                  ...j,
+                  ...(patch.assignee !== undefined ? { assignee: patch.assignee } : {}),
+                  ...(patch.plannedOn !== undefined ? { planned_on: patch.plannedOn } : {}),
+                  ...(patch.plannedOn === null ? { planned_time: null } : {}),
+                  ...(patch.plannedTime !== undefined ? { planned_time: patch.plannedTime } : {}),
+                  ...(patch.plannedMinutes !== undefined ? { planned_minutes: patch.plannedMinutes } : {}),
+                  ...(patch.status ? { status: patch.status } : {}),
+                }
+              : j,
+          ) ?? prev,
+      );
+      const headers = await roadmapAuthHeaders();
+      const res = headers
+        ? await fetch(`/api/admin/roadmap/${id}`, { method: "PATCH", headers, body: JSON.stringify(patch) }).catch(() => null)
+        : null;
+      if (!res?.ok) setError("That change didn't save. Refresh and try again.");
+    },
+    [],
+  );
+
+  /** A job's status from the Projects list (11 Dec): shown at once, then saved. */
+  const setJobStatus = useCallback(async (id: string, status: RoadmapJob["status"]) => {
+    setJobs((prev) => prev?.map((j) => (j.id === id ? { ...j, status } : j)) ?? prev);
     const headers = await roadmapAuthHeaders();
-    if (!headers) return;
-    const res = await fetch("/api/admin/roadmap/initiatives", { method: "POST", headers, body: JSON.stringify({ name, status }) }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { initiative?: RoadmapInitiative } | null;
-    if (!res?.ok || !body?.initiative) setError("Could not add the initiative.");
-    else setInitiatives((prev) => [...(prev ?? []), body.initiative!]);
+    const res = headers
+      ? await fetch(`/api/admin/roadmap/${id}`, { method: "PATCH", headers, body: JSON.stringify({ status }) }).catch(() => null)
+      : null;
+    if (!res?.ok) setError("That status didn't save. Refresh and try again.");
   }, []);
 
   /** A new update becomes the project's latest straight away. */
@@ -104,7 +137,7 @@ export function useRoadmapData() {
     setLatest((prev) => new Map(prev).set(update.project, update));
   }, []);
 
-  return { jobs, projects, initiatives, owners, latest, error, saveProject, saveInitiative, addInitiative, noteUpdate };
+  return { jobs, projects, latest, error, canSeePersonal, saveProject, addJob, patchJob, setJobStatus, noteUpdate };
 }
 
 /** A project's page, or one of its tabs (updates, jobs). */
@@ -112,7 +145,8 @@ export function projectHref(name: string, tab?: "updates" | "jobs"): string {
   return `/admin/roadmap/projects/${encodeURIComponent(name)}${tab ? `/${tab}` : ""}`;
 }
 
-/** An initiative's page, or one of its tabs (updates, projects). */
-export function initiativeHref(id: string, tab?: "updates" | "projects"): string {
-  return `/admin/roadmap/initiatives/${id}${tab ? `/${tab}` : ""}`;
+/** An area's page (Acquisition, Product, Client Success, Personal). */
+export function areaHref(name: string): string {
+  return `/admin/roadmap/areas/${encodeURIComponent(name)}`;
 }
+

@@ -31,16 +31,16 @@ const SECTORS = [
 /** Glass tabs under the hero: each opens on hover to the page that proves it, in the same order as the menu. */
 const TABS = [
   {
-    figure: "10x profit",
-    label: "for a barristers' chambers, £200k to over £2m",
+    figure: "£200k to £2m",
+    label: "profit for a barristers' chambers in 5 years",
     links: [
       { href: `${HOME}/case-studies/barristers-chambers-10x-profit`, label: "Read this one" },
       { href: `${HOME}/case-studies`, label: "All case studies" },
     ],
   },
   {
-    figure: "+60%",
-    label: "operating profit in a year, with no extra staff",
+    figure: "£191k to £305k",
+    label: "operating profit for a law firm in 6 months, no extra staff",
     links: [
       { href: `${HOME}/case-studies/solicitors-operating-profit`, label: "Read this one" },
       { href: `${HOME}/case-studies`, label: "All case studies" },
@@ -331,11 +331,11 @@ function About() {
           </ul>
           <div className="v5-stat-cards">
             <div>
-              <span className="v5-stat-num">10x</span>
+              <span className="v5-stat-num">£200k to £2m</span>
               <span>profit for a barristers&apos; chambers in 5 years</span>
             </div>
             <div>
-              <span className="v5-stat-num">£600k+</span>
+              <span className="v5-stat-num">£600k</span>
               <span>profit found across a client&apos;s two businesses</span>
             </div>
           </div>

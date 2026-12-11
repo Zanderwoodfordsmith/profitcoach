@@ -9,7 +9,9 @@ import {
   resolveRoadmapJobId,
   updateRoadmapJob,
   type RoadmapJob,
+  getRoadmapJob,
 } from "@/lib/roadmap/core";
+import { canSeePersonal, jobHiddenFrom, jobsForViewer, personalProjectNames } from "@/lib/roadmap/personal";
 
 /**
  * Admin-only AI tools over the roadmap mutation cores. Thin wrappers only —
@@ -230,22 +232,28 @@ function score(input: ToolInput, key: string): number | null {
 
 export async function executeRoadmapTool(
   name: string,
-  rawInput: unknown
+  rawInput: unknown,
+  /** Who is asking Ava: Personal projects and their jobs are Zander's alone. */
+  viewerId: string | null = null
 ): Promise<string> {
   const input = (rawInput ?? {}) as ToolInput;
   try {
+    const seePersonal = await canSeePersonal(viewerId);
+    const personalNames = seePersonal ? new Set<string>() : await personalProjectNames();
     if (name === "list_roadmap_jobs") {
       const statusRaw = str(input, "status");
       const jobs = await listRoadmapJobs({
         area: str(input, "area") ?? null,
         status: statusRaw && isRoadmapStatus(statusRaw) ? statusRaw : null,
       });
-      return JSON.stringify({ count: jobs.length, jobs: jobs.map(compactJob) });
+      const visible = await jobsForViewer(jobs, seePersonal);
+      return JSON.stringify({ count: visible.length, jobs: visible.map(compactJob) });
     }
 
     if (name === "create_roadmap_job") {
       const title = str(input, "title");
       if (!title) return JSON.stringify({ error: "title is required" });
+      if (personalNames.has(str(input, "project") ?? "")) return JSON.stringify({ error: "No project with that name." });
       const statusRaw = str(input, "status");
       const job = await createRoadmapJob({
         title,
@@ -275,6 +283,8 @@ export async function executeRoadmapTool(
       if (!ref) return JSON.stringify({ error: "id is required" });
       const id = await resolveRoadmapJobId(ref);
       if (!id) return JSON.stringify({ error: `No job ${ref}.` });
+      if (await jobHiddenFrom(await getRoadmapJob(id), seePersonal)) return JSON.stringify({ error: `No job ${ref}.` });
+      if (personalNames.has(str(input, "project") ?? "")) return JSON.stringify({ error: "No project with that name." });
       const statusRaw = str(input, "status");
       const visibilityRaw = str(input, "visibility");
 

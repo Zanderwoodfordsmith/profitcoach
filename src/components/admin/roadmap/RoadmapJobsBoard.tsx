@@ -11,11 +11,16 @@ import {
 } from "react";
 import {
   AlignLeft,
+  CalendarDays,
+  Repeat,
+  UserRound,
+  CornerLeftUp,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   Check,
   CheckSquare,
+  ListTree,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -45,10 +50,13 @@ import {
 import { LessonImportTabs } from "@/components/admin/LessonImportTabs";
 import { ClaudePanel, HandToClaudeButton, claudeIsBusy, claudeWaitingFor3002 } from "@/components/admin/roadmap/ClaudePanel";
 import { NewJobComposer } from "@/components/admin/roadmap/NewJobComposer";
-import { JobIcon, ProjectIcon } from "@/components/admin/roadmap/roadmapIcons";
-import { ROADMAP_SPACES, jobSpace } from "@/components/admin/roadmap/spaces";
-import { projectHref } from "@/components/admin/roadmap/useRoadmapData";
-import { Caret, MetaDropdown, ROADMAP_STATUS_META, SCORE_TONE, ScoreBarsPair, ScoreDropdown, StatusIcon, useDismiss } from "@/components/admin/roadmap/roadmapUi";
+import { ProjectIcon } from "@/components/admin/roadmap/roadmapIcons";
+import { JobPageBar, MetaRow, PAGE_HEADING, SidePanel } from "@/components/admin/roadmap/roadmapPage";
+import { QuickAddJobs } from "@/components/admin/roadmap/QuickAddJobs";
+import { jobSpace, visibleSpaces } from "@/components/admin/roadmap/spaces";
+import { areaHref, projectHref } from "@/components/admin/roadmap/useRoadmapData";
+import { OwnerDropdown, PlannedDayField, RepeatField } from "@/components/admin/roadmap/JobPlanFields";
+import { Caret, JOB_STATUS_MENU_LABEL, JOB_STATUS_SECTIONS, JobStatusMenu, MetaDropdown, ROADMAP_STATUS_META, SCORE_TONE, ScoreBarsPair, ScoreDropdown, StatusIcon, useDismiss } from "@/components/admin/roadmap/roadmapUi";
 import { FilterSlidersIcon } from "@/components/icons/FilterSlidersIcon";
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
 import { buttonClass } from "@/components/ui/Button";
@@ -271,7 +279,8 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
   >(null);
   const [boardSort, setBoardSort] = useState<BoardSort>("total");
   const [cardStyle, setCardStyle] = useState<CardStyle>("clean");
-  const [listGroup, setListGroup] = useState<ListGroup>("area");
+  // Grouped by project (11 Dec); Category is a small tag on each job.
+  const [listGroup, setListGroup] = useState<ListGroup>("project");
   const [listSort, setListSort] = useState<ListSort>(DEFAULT_LIST_SORT);
   /** Statuses unticked in Filter: hidden on every view. */
   const [hiddenStatuses, setHiddenStatuses] = useState<Set<RoadmapStatus>>(
@@ -318,8 +327,10 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
           group?: ListGroup;
           sort?: ListSort;
           hidden?: RoadmapStatus[];
+          projectDefault?: boolean;
         };
-        if (parsed.group) setListGroup(parsed.group);
+        // A Category grouping saved before Project became the default (11 Dec) gives way to it once.
+        if (parsed.group && (parsed.projectDefault || parsed.group !== "area")) setListGroup(parsed.group);
         if (parsed.sort) setListSort(parsed.sort);
         if (parsed.hidden) setHiddenStatuses(new Set(parsed.hidden));
       }
@@ -371,6 +382,7 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
           group: next.group ?? listGroup,
           sort: next.sort ?? listSort,
           hidden: [...(next.hidden ?? hiddenStatuses)],
+          projectDefault: true,
         })
       );
     } catch {
@@ -438,6 +450,8 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
   const pendingSavesRef = useRef(0);
   /** Only the newest reload may replace the jobs. */
   const loadSeqRef = useRef(0);
+  /** Only Zander gets the Personal department (the jobs API says which). */
+  const [canSeePersonal, setCanSeePersonal] = useState(false);
 
   const load = useCallback(async () => {
     const headers = await authHeaders();
@@ -450,10 +464,11 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
       setLoading(false);
       return;
     }
-    const body = (await res.json()) as { jobs?: RoadmapJob[] };
+    const body = (await res.json()) as { jobs?: RoadmapJob[]; personal?: boolean };
     // Stale answer (a newer reload started, or a save is still in flight): skip it.
     if (seq !== loadSeqRef.current || pendingSavesRef.current > 0) return;
     setJobs(body.jobs ?? []);
+    setCanSeePersonal(body.personal === true);
     setLoading(false);
   }, [authHeaders]);
 
@@ -513,6 +528,24 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
       if (res.ok) await load();
     },
     [authHeaders, jobs, load]
+  );
+
+  /** A sub job from a job's page: same project and category as its parent, as To do, shown at once. */
+  const addSubJob = useCallback(
+    async (parent: RoadmapJob, title: string): Promise<RoadmapJob | null> => {
+      const headers = await authHeaders();
+      if (!headers) return null;
+      const res = await fetch("/api/admin/roadmap", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ title, parentId: parent.id, project: parent.project, area: parent.area, status: "todo" }),
+      }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as { job?: RoadmapJob } | null;
+      if (!res?.ok || !body?.job) return null;
+      setJobs((prev) => [...prev, body.job!]);
+      return body.job;
+    },
+    [authHeaders]
   );
 
   /** The New job composer: everything at once, landing at the bottom of its lane. */
@@ -630,6 +663,19 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
       else await load();
     },
     [authHeaders, load, jobNumber, router]
+  );
+
+  /** Several jobs at once, from the list's bottom bar (it asks first). */
+  const removeJobs = useCallback(
+    async (ids: string[]) => {
+      const headers = await authHeaders();
+      if (!headers || !ids.length) return;
+      const gone = new Set(ids);
+      setJobs((prev) => prev.filter((j) => !gone.has(j.id)));
+      await Promise.all(ids.map((id) => fetch(`/api/admin/roadmap/${id}`, { method: "DELETE", headers }).catch(() => null)));
+      await load();
+    },
+    [authHeaders, load]
   );
 
   function handleDrop(e: React.DragEvent, status: RoadmapStatus) {
@@ -1049,17 +1095,14 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
       <nav aria-label="Where you are" className="flex min-w-0 items-center gap-1.5 text-sm text-slate-500">
         {pageJob ? (
           <>
-            <span className="shrink-0 font-medium text-slate-700 max-sm:hidden">{jobSpace(pageJob)}</span>
+            <Link href={areaHref(jobSpace(pageJob))} className="shrink-0 font-medium text-slate-700 hover:text-slate-900 max-sm:hidden">
+              {jobSpace(pageJob)}
+            </Link>
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 max-sm:hidden" aria-hidden />
           </>
         ) : null}
-        <Link href="/admin/roadmap" className="inline-flex shrink-0 items-center gap-1.5 font-medium hover:text-slate-900">
-          <JobIcon className="h-3.5 w-3.5" aria-hidden />
-          <span className="max-sm:sr-only">Jobs</span>
-        </Link>
         {pageJob?.project ? (
           <>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 max-sm:hidden" aria-hidden />
             <Link
               href={projectHref(pageJob.project)}
               className="inline-flex min-w-0 items-center gap-1.5 hover:text-slate-900 max-sm:hidden"
@@ -1067,9 +1110,9 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
               <ProjectIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="truncate">{pageJob.project}</span>
             </Link>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 max-sm:hidden" aria-hidden />
           </>
         ) : null}
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden />
         <span className="shrink-0 font-medium text-slate-900">
           <JobNumber n={jobNumber} />
         </span>
@@ -1078,7 +1121,7 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
     );
     return (
       <div className="w-full">
-        <StickyPageHeader rootRef={headerRef} title="Product" tabs={<LessonImportTabs />} />
+        <StickyPageHeader rootRef={headerRef} title="Projects & Jobs" tabs={<LessonImportTabs />} />
         {/* One flat white page under the top menu, like Linear. */}
         <div
           className="-mx-4 bg-white px-4 md:-mx-8 md:-mb-6 md:px-8"
@@ -1101,6 +1144,9 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
             onDeleteImage={deleteImage}
             areas={areas}
             projects={projects}
+            parentJob={pageJob.parent_id ? (jobs.find((j) => j.id === pageJob.parent_id) ?? null) : null}
+            subJobs={jobs.filter((j) => j.parent_id === pageJob.id).sort((a, b) => a.job_number - b.job_number)}
+            onAddSubJob={(title) => addSubJob(pageJob, title)}
           />
         ) : (
           <p className="py-10 text-sm text-slate-500">
@@ -1119,7 +1165,7 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
     <div className="w-full">
       <StickyPageHeader
         rootRef={headerRef}
-        title="Product"
+        title="Projects & Jobs"
         description="In progress = being built. Review = built, check it on 3002. Ready = checked, goes out with the next ship. Live = coaches have it. Projects group related jobs. Ask the AI panel to add or update jobs from any screen."
         tabs={<LessonImportTabs />}
       />
@@ -1143,8 +1189,8 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
                 {/* Space first: the biggest cut. A project's own board is already in one space. */}
                 {project ? null : (
                   <>
-                    <p className="mb-1 px-2 text-xs font-semibold text-slate-700">Space</p>
-                    {ROADMAP_SPACES.map((s) => (
+                    <p className="mb-1 px-2 text-xs font-semibold text-slate-700">Department</p>
+                    {visibleSpaces(canSeePersonal).map((s) => (
                       <label
                         key={s}
                         className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
@@ -1502,6 +1548,8 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
           areas={areas}
           onOpen={openJobView}
           onPatch={patchJob}
+          onDeleteMany={removeJobs}
+          allJobs={jobs}
           addSlot={addSlot}
           stickyTop={headerHeight}
           projects={projects}
@@ -1546,9 +1594,12 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
 function JobMetaBadges({
   job,
   showBlocked = true,
+  subJobs,
 }: {
   job: RoadmapJob;
   showBlocked?: boolean;
+  /** Its sub jobs (11 Dec): how many are ready or live, of how many. */
+  subJobs?: { done: number; total: number };
 }) {
   const checklistDone = job.checklist?.filter((c) => c.done).length ?? 0;
   const checklistTotal = job.checklist?.length ?? 0;
@@ -1573,9 +1624,15 @@ function JobMetaBadges({
         </span>
       ) : null}
       {checklistTotal > 0 ? (
-        <span className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-slate-400">
+        <span title={`Checklist: ${checklistDone} of ${checklistTotal} done`} className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-slate-400">
           <CheckSquare className="h-3 w-3" />
           {checklistDone}/{checklistTotal}
+        </span>
+      ) : null}
+      {subJobs && subJobs.total > 0 ? (
+        <span title={`Sub jobs: ${subJobs.done} of ${subJobs.total} ready or live`} className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-slate-400">
+          <ListTree className="h-3 w-3" />
+          {subJobs.done}/{subJobs.total}
         </span>
       ) : null}
       {commentCount > 0 ? (
@@ -1797,20 +1854,9 @@ function JobCard({
   );
 }
 
-/** The status menu: board columns in order, with Ideas, To do and Ready split into their parts. */
-const STATUS_MENU: { label: string | null; items: RoadmapStatus[] }[] = [
-  { label: "Ideas", items: ["evaluate", "parked", "vetoed"] },
-  { label: "To do", items: ["up_next", "todo"] },
-  { label: null, items: ["in_progress"] },
-  { label: null, items: ["review"] },
-  { label: null, items: ["done"] },
-  { label: null, items: ["live"] },
-];
-
-/** Menu names where a status reads differently inside its group. */
-const STATUS_MENU_LABEL: Partial<Record<RoadmapStatus, string>> = {
-  todo: "Later",
-};
+/** The status menu: board columns in order, with Ideas and To do split into their parts (shared with JobStatusMenu). */
+const STATUS_MENU = JOB_STATUS_SECTIONS;
+const STATUS_MENU_LABEL = JOB_STATUS_MENU_LABEL;
 
 /** Closes a popover when the pointer goes down outside it. */
 function StatusDropdown({
@@ -1867,30 +1913,6 @@ function StatusDropdown({
           ))}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** ClickUp-style property row: grey icon and label, then the value. */
-function MetaRow({
-  icon: Icon,
-  label,
-  children,
-  narrow = false,
-}: {
-  icon: typeof Folder;
-  label: string;
-  children: React.ReactNode;
-  /** A job page's side panel: a shorter label column so values fit on one line. */
-  narrow?: boolean;
-}) {
-  return (
-    <div className={`grid min-h-9 ${narrow ? "grid-cols-[6.25rem_minmax(0,1fr)]" : "grid-cols-[7.5rem_minmax(0,1fr)]"} items-center gap-x-3 text-sm`}>
-      <span className="flex items-center gap-2 text-slate-400">
-        <Icon className="h-4 w-4 shrink-0" aria-hidden />
-        {label}
-      </span>
-      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -2008,6 +2030,9 @@ function JobPageView({
   projects,
   trail,
   stickyTop = 0,
+  parentJob = null,
+  subJobs = [],
+  onAddSubJob,
 }: {
   job: RoadmapJob;
   authorName: string;
@@ -2022,6 +2047,11 @@ function JobPageView({
   trail?: React.ReactNode;
   /** The top menu's height, so the slim bar sits just under it. */
   stickyTop?: number;
+  /** The job this one sits under, if it's a sub job. */
+  parentJob?: RoadmapJob | null;
+  /** Jobs under this one (Sub jobs panel). */
+  subJobs?: RoadmapJob[];
+  onAddSubJob?: (title: string) => Promise<RoadmapJob | null>;
 }) {
   const [title, setTitle] = useState(job.title);
   const [notes, setNotes] = useState(job.notes ?? "");
@@ -2078,6 +2108,7 @@ function JobPageView({
   const checklist = job.checklist ?? [];
   // Side panels: Checklist starts folded once every item is ticked.
   const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [subJobsOpen, setSubJobsOpen] = useState(true);
   const [checklistOpen, setChecklistOpen] = useState(
     () => !(checklist.length > 0 && checklist.every((c) => c.done))
   );
@@ -2149,11 +2180,35 @@ function JobPageView({
   const properties = (
               <div className="grid gap-x-10 gap-y-1">
                 <div className="flex flex-col gap-1">
+                  {parentJob ? (
+                    <MetaRow narrow icon={CornerLeftUp} label="Part of">
+                      <Link
+                        href={`/admin/roadmap/jobs/${parentJob.job_number}`}
+                        title={parentJob.title}
+                        className="block truncate px-2 font-medium text-slate-800 hover:text-[#0c5290]"
+                      >
+                        <span className="tabular-nums text-slate-400">#{parentJob.job_number}</span> {parentJob.title}
+                      </Link>
+                    </MetaRow>
+                  ) : null}
                   <MetaRow narrow icon={Folder} label="Project">
                     <ProjectDropdown
                       value={job.project}
                       projects={projects}
                       onChange={(next) => void onPatch(job.id, { project: next ?? "" })}
+                    />
+                  </MetaRow>
+                  <MetaRow narrow icon={UserRound} label="Owner">
+                    <OwnerDropdown value={job.assignee ?? null} onChange={(assignee) => void onPatch(job.id, { assignee })} />
+                  </MetaRow>
+                  <MetaRow narrow icon={CalendarDays} label="Planned">
+                    <PlannedDayField value={job.planned_on ?? null} onChange={(plannedOn) => void onPatch(job.id, { plannedOn })} />
+                  </MetaRow>
+                  <MetaRow narrow icon={Repeat} label="Repeats">
+                    <RepeatField
+                      value={job.recurrence ?? null}
+                      plannedOn={job.planned_on ?? null}
+                      onChange={(recurrence) => void onPatch(job.id, { recurrence })}
                     />
                   </MetaRow>
                   <MetaRow narrow icon={Tag} label="Category">
@@ -2440,6 +2495,16 @@ function JobPageView({
       >
         {checklistItems}
       </SidePanel>
+      {onAddSubJob ? (
+        <SidePanel
+          title="Sub jobs"
+          meta={subJobs.length ? String(subJobs.length) : undefined}
+          open={subJobsOpen}
+          onToggle={() => setSubJobsOpen((o) => !o)}
+        >
+          <QuickAddJobs jobs={subJobs} onAdd={onAddSubJob} empty="No sub jobs yet." addLabel="Add sub job" />
+        </SidePanel>
+      ) : null}
     </>
   );
   return (
@@ -2466,9 +2531,6 @@ function JobPageView({
   );
 }
 
-/** Headings on a job's page (Done when, Scope). */
-const PAGE_HEADING = "mt-8 text-base font-semibold text-slate-900";
-
 /** Text you click to edit, sized to its words with no box, like Linear's issue page. */
 function PlainTextarea({
   value,
@@ -2490,63 +2552,6 @@ function PlainTextarea({
       {...rest}
       className={`mt-2 block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[15px] leading-relaxed text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-0 ${className}`}
     />
-  );
-}
-
-/** A job page's side section (Properties, Checklist) that folds, with the arrow after its name. */
-function SidePanel({
-  title,
-  meta,
-  open,
-  onToggle,
-  children,
-}: {
-  title: string;
-  meta?: string;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border-b border-slate-200 py-4 first:pt-0 last:border-b-0">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
-      >
-        {title}
-        {meta ? <span className="font-normal text-slate-400">{meta}</span> : null}
-        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "" : "-rotate-90"}`} aria-hidden />
-      </button>
-      {open ? <div className="mt-2">{children}</div> : null}
-    </section>
-  );
-}
-
-/**
- * A job page's slim bar, like Linear's: just under the top menu (which never
- * changes), the way back on the left and the job's buttons on the right. It
- * stays put as you scroll.
- */
-function JobPageBar({
-  trail,
-  actions,
-  stickyTop,
-}: {
-  trail: React.ReactNode;
-  actions?: React.ReactNode;
-  stickyTop: number;
-}) {
-  return (
-    <div
-      style={{ top: stickyTop }}
-      className="sticky z-20 -mx-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-1.5 md:-mx-8 md:px-8"
-    >
-      {/* Phones show "Jobs › #154" only, so it keeps its width; wide screens truncate the title. */}
-      <div className="min-w-0 flex-1 max-md:min-w-fit">{trail}</div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-    </div>
   );
 }
 
@@ -3209,7 +3214,8 @@ type ListSort = { key: ListSortKey; dir: "asc" | "desc" };
 // v2 (21 Oct): new status order and Live hidden by default; older saved prefs are ignored.
 const LIST_PREFS_KEY = "roadmap-list-prefs-v2";
 const DEFAULT_LIST_SORT: ListSort = { key: "status", dir: "asc" };
-const LIST_JOB_WIDTH_KEY = "roadmap-list-job-width";
+// v2 (11 Dec): Status and Category columns went, so the Job column starts wider.
+const LIST_JOB_WIDTH_KEY = "roadmap-list-job-width-v2";
 
 const LIST_SORT_OPTIONS: { key: ListSortKey; label: string }[] = [
   { key: "total", label: "Total" },
@@ -3239,6 +3245,8 @@ function RoadmapListTable({
   areas,
   onOpen,
   onPatch,
+  onDeleteMany,
+  allJobs,
   addSlot,
   stickyTop,
   projects,
@@ -3250,6 +3258,9 @@ function RoadmapListTable({
   areas: string[];
   onOpen: (id: string) => void;
   onPatch: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onDeleteMany: (ids: string[]) => Promise<void>;
+  /** Every job, filtered or not, to count each job's sub jobs. */
+  allJobs: RoadmapJob[];
   addSlot: (
     key: string,
     status: RoadmapStatus,
@@ -3263,13 +3274,30 @@ function RoadmapListTable({
   onSortBy: (key: ListSortKey) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  /** Jobs ticked for the bottom bar (11 Dec), like ClickUp; shift-click ticks everything in between. */
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const clearSelection = useCallback(() => {
+    setSelected(new Set());
+    setAnchor(null);
+    setConfirmDelete(false);
+  }, []);
+  useEffect(() => {
+    if (!selected.size) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearSelection();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected.size, clearSelection]);
   /** The Job column's width; drag its right edge to stretch it. */
   const [jobWidth, setJobWidth] = useState(() => {
     try {
       const saved = Number(window.localStorage.getItem(LIST_JOB_WIDTH_KEY));
-      return saved >= 240 && saved <= 960 ? saved : 440;
+      return saved >= 240 && saved <= 960 ? saved : 680;
     } catch {
-      return 440;
+      return 680;
     }
   });
 
@@ -3394,11 +3422,37 @@ function RoadmapListTable({
   }, [group, areas, projects, sorted]);
 
   const scoredCount = jobs.filter((j) => jobTotal(j) !== null).length;
+  const subJobCounts = new Map<string, { done: number; total: number }>();
+  for (const j of allJobs) {
+    if (!j.parent_id || j.status === "vetoed") continue;
+    const c = subJobCounts.get(j.parent_id) ?? { done: 0, total: 0 };
+    c.total += 1;
+    if (j.status === "done" || j.status === "live") c.done += 1;
+    subJobCounts.set(j.parent_id, c);
+  }
+  // Ticked jobs still on screen (a filter can hide some), in the order shown, for shift-click ranges.
+  const onScreen = new Set(jobs.map((j) => j.id));
+  const picked = [...selected].filter((id) => onScreen.has(id));
+  const shownOrder = groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.rows.map((j) => j.id)));
+  const tick = (id: string, shift: boolean) => {
+    setConfirmDelete(false);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const from = anchor ? shownOrder.indexOf(anchor) : -1;
+      const to = shownOrder.indexOf(id);
+      if (shift && from >= 0 && to >= 0) {
+        for (const rid of shownOrder.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(rid);
+      } else if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    setAnchor(id);
+  };
   const columns: { key: ListSortKey; label: string; width: number; right?: boolean }[] = [
+    // Status is the icon before each job's number (11 Dec), as in an open project row; sort by it from Sort.
     { key: "title", label: "Job", width: jobWidth },
-    { key: "status", label: "Status", width: 130 },
-    ...(group === "project" ? [] : [{ key: "project" as const, label: "Project", width: 180 }]),
     ...(group === "area" ? [] : [{ key: "area" as const, label: "Category", width: 150 }]),
+    ...(group === "project" ? [] : [{ key: "project" as const, label: "Project", width: 180 }]),
     // Impact and ease sit side by side, each just wide enough for its bars.
     { key: "impact", label: "Impact", width: 60, right: true },
     { key: "ease", label: "Ease", width: 60, right: true },
@@ -3408,6 +3462,54 @@ function RoadmapListTable({
 
   return (
     <div className="mt-4 pb-16">
+      {picked.length ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[80] flex justify-center px-4">
+          <div
+            role="toolbar"
+            aria-label="Selected jobs"
+            className="pointer-events-auto flex items-center gap-1 rounded-lg bg-slate-900 py-1.5 pl-3 pr-1.5 text-sm text-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.6)]"
+          >
+            <span className="pr-2 font-medium tabular-nums">{picked.length} selected</span>
+            {confirmDelete ? (
+              <>
+                <span className="px-2 text-slate-300">Delete {picked.length === 1 ? "this job" : `these ${picked.length} jobs`}?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ids = picked;
+                    clearSelection();
+                    void onDeleteMany(ids);
+                  }}
+                  className="rounded-md bg-rose-600 px-2.5 py-1 font-medium hover:bg-rose-500"
+                >
+                  Delete
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-md px-2.5 py-1 text-slate-300 hover:bg-white/10">
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <JobStatusMenu
+                  status={null}
+                  up
+                  onChange={(status) => {
+                    for (const id of picked) void onPatch(id, { status });
+                    clearSelection();
+                  }}
+                  trigger={<span className="rounded-md px-2.5 py-1 hover:bg-white/10">Status</span>}
+                />
+                <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-md px-2.5 py-1 text-rose-300 hover:bg-white/10">
+                  Delete
+                </button>
+                <button type="button" aria-label="Clear selection" title="Clear (Esc)" onClick={clearSelection} className="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white">
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-xs text-slate-500">
           <span className="font-semibold tabular-nums text-slate-700">
@@ -3518,10 +3620,30 @@ function RoadmapListTable({
                           <tr
                             key={job.id}
                             onClick={() => onOpen(job.id)}
-                            className="cursor-pointer border-t border-slate-200 align-middle transition hover:bg-white/70"
+                            className={`group/row cursor-pointer border-t border-slate-200 align-middle transition ${
+                              selected.has(job.id) ? "bg-sky-50 hover:bg-sky-50" : "hover:bg-white/70"
+                            }`}
                           >
-                            <td className="py-2.5 pl-[1.625rem] pr-4">
+                            <td className="relative py-2.5 pl-[1.625rem] pr-4">
+                              {/* Hover to tick; once anything is ticked every box shows. */}
+                              <input
+                                type="checkbox"
+                                aria-label={`Select job ${job.job_number}`}
+                                checked={selected.has(job.id)}
+                                onChange={() => {}}
+                                onMouseDown={(e) => {
+                                  if (e.shiftKey) e.preventDefault();
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  tick(job.id, e.shiftKey);
+                                }}
+                                className={`absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 cursor-pointer rounded border-slate-300 text-sky-600 transition focus:ring-sky-400 ${
+                                  picked.length || selected.has(job.id) ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+                                }`}
+                              />
                               <div className="flex min-w-0 items-center gap-2">
+                                <JobStatusMenu status={job.status} onChange={(status) => void onPatch(job.id, { status })} />
                                 {/* Fixed, right-aligned slot so titles line up whatever the digit count. */}
                                 <span className="w-8 shrink-0 text-right text-xs font-medium text-slate-400">
                                   <JobNumber n={job.job_number} />
@@ -3532,32 +3654,22 @@ function RoadmapListTable({
                                   {job.title}
                                 </span>
                                 <span className="flex shrink-0 items-center gap-2">
-                                  <JobMetaBadges job={job} />
+                                  <JobMetaBadges job={job} subJobs={subJobCounts.get(job.id)} />
                                 </span>
                               </div>
                             </td>
-                            <td className="px-3 py-2.5">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold ${STATUS_META[job.status].chip}`}
-                              >
-                                <StatusIcon status={job.status} className="h-3 w-3" />
-                                {STATUS_META[job.status].label}
-                              </span>
-                            </td>
+                            {group === "area" ? null : (
+                              <td className="px-3 py-2.5">
+                                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${areaMeta(job.area).dot}`} />
+                                  <span className="truncate">{areaMeta(job.area).label}</span>
+                                </span>
+                              </td>
+                            )}
                             {group === "project" ? null : (
                               <td className="px-3 py-2.5">
                                 <span className="block truncate text-xs text-slate-600">
                                   {job.project ?? <span className="text-slate-300">–</span>}
-                                </span>
-                              </td>
-                            )}
-                            {group === "area" ? null : (
-                              <td className="px-3 py-2.5">
-                                <span className="flex items-center gap-1.5 text-xs text-slate-500">
-                                  <span
-                                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${areaMeta(job.area).dot}`}
-                                  />
-                                  <span className="truncate">{areaMeta(job.area).label}</span>
                                 </span>
                               </td>
                             )}

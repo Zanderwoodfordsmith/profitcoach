@@ -12,6 +12,7 @@ import { AvaChatsVersionSwitch } from "@/components/admin/ava/AvaChatsVersionSwi
 import { TodayVersionSwitch } from "@/components/today/TodayVersionSwitch";
 import { ClientsVersionSwitch } from "@/components/clients/ClientsVersionSwitch";
 import { JourneyTimelineVersionSwitch } from "@/components/admin/coachJourney/JourneyTimelineVersionSwitch";
+import { PlannerVersionSwitch } from "@/components/admin/roadmap/PlannerVersionSwitch";
 import { BcaChatTopBarButton } from "@/components/support/BcaChatTopBarButton";
 import { useDashboardProfile } from "./useDashboardProfile";
 import { profileInitialsFromName } from "@/lib/communityProfile";
@@ -46,6 +47,7 @@ export function DashboardChromeActions({
           <TodayVersionSwitch />
           <ClientsVersionSwitch />
           <JourneyTimelineVersionSwitch />
+          <PlannerVersionSwitch />
         </Suspense>
       ) : null}
       {/* Phones open search from the photo sheet, which leaves room for the page tabs. */}

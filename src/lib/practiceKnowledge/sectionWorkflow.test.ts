@@ -59,7 +59,7 @@ describe("section workflow", () => {
     assert.equal(again.changed, true);
   });
 
-  it("counts Ideal Client as Done once it is written, and keeps it Done after an edit", () => {
+  it("sends Ideal Client to the coach to check once it is written, Done when they say it looks good", () => {
     const ref = sectionByKey("market:pains")!;
     assert.equal(sectionWorkflow(ref, row()).status, "todo");
     const written = row({
@@ -67,10 +67,12 @@ describe("section workflow", () => {
         "market:pains": { blocks: [{ type: "lede", text: "Cash" }], generated_at: "2026-03-01T00:00:00.000Z", model: "m" },
       },
     });
-    assert.equal(sectionWorkflow(ref, written).status, "done");
+    assert.equal(sectionWorkflow(ref, written).status, "review");
+    assert.equal(sectionWorkflow(ref, written).owner, "coach");
     written.payload.review.approved_sections = sourced({ "market:pains": "2026-03-02T00:00:00.000Z" }, "coach_edit");
-    written.built_sections["market:pains"].edited_at = "2026-03-03T00:00:00.000Z";
     assert.equal(sectionWorkflow(ref, written).status, "done");
+    written.built_sections["market:pains"].edited_at = "2026-03-03T00:00:00.000Z";
+    assert.equal(sectionWorkflow(ref, written).status, "review");
 
     // Asking for a change still sends it back to BCA, and BCA can still set it to Coach review by hand.
     written.payload.review.notes = sourced([{ id: "n1", body: "Wrong", at: "2026-03-04T00:00:00.000Z", page: "market", section: "market:pains" }], "coach_edit");

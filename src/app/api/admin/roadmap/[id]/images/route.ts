@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
+import { canSeePersonal, jobHiddenFrom } from "@/lib/roadmap/personal";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   getRoadmapJob,
@@ -30,7 +31,7 @@ export async function POST(
   const { id } = await params;
 
   const job = await getRoadmapJob(id);
-  if (!job) {
+  if (!job || (await jobHiddenFrom(job, await canSeePersonal(auth.userId)))) {
     return NextResponse.json({ error: "Job not found." }, { status: 404 });
   }
 
@@ -119,7 +120,7 @@ export async function DELETE(
   }
 
   const job = await getRoadmapJob(id);
-  if (!job) {
+  if (!job || (await jobHiddenFrom(job, await canSeePersonal(auth.userId)))) {
     return NextResponse.json({ error: "Job not found." }, { status: 404 });
   }
   const image = (job.images ?? []).find((i) => i.id === imageId);
