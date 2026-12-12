@@ -153,6 +153,51 @@ async function loadCampaignLeadCounts(
   return countRowsByCampaign;
 }
 
+/**
+ * Per campaign: people who got an Open Profile message instead of a connection
+ * request, by status. Connect rates leave them out: there was nothing to accept.
+ */
+async function loadOpenProfileCounts(
+  campaignIds: string[]
+): Promise<Map<string, Record<string, number>>> {
+  const counts = new Map<string, Record<string, number>>();
+  if (!campaignIds.length) return counts;
+  const { data, error } = await fetchAllSupabasePages<{
+    campaign_id: string;
+    status: string | null;
+  }>(async (from, to) =>
+    supabaseAdmin
+      .from("linkedin_campaign_leads")
+      .select("campaign_id, status")
+      .in("campaign_id", campaignIds)
+      .eq("metadata->>open_profile_sent", "true")
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+  if (error) throw new Error(error.message ?? "Unable to load leads.");
+  for (const row of data) {
+    const byStatus = counts.get(row.campaign_id) ?? {};
+    const status = row.status || "queued";
+    byStatus[status] = (byStatus[status] || 0) + 1;
+    counts.set(row.campaign_id, byStatus);
+  }
+  return counts;
+}
+
+/** People past the first step, by status counts. */
+function connectedOrBeyond(counts: Record<string, number>): number {
+  return [
+    "connected",
+    "in_sequence",
+    "replied",
+    "interested",
+    "assessment_sent",
+    "assessment_done",
+    "call_offered",
+    "completed",
+  ].reduce((sum, status) => sum + (counts[status] || 0), 0);
+}
+
 async function withCampaignListCounts(campaigns: CampaignListRow[]) {
   const campaignIds = campaigns.map((c) => c.id);
   const stepTypesByCampaign = new Map<string, string[]>();
@@ -160,6 +205,8 @@ async function withCampaignListCounts(campaigns: CampaignListRow[]) {
   const countsPromise = loadCampaignLeadCounts(campaignIds);
   // Awaited below; this stops a failure counting as unhandled meanwhile.
   countsPromise.catch(() => undefined);
+  const openProfilePromise = loadOpenProfileCounts(campaignIds);
+  openProfilePromise.catch(() => undefined);
   if (campaignIds.length > 0) {
     const { data: stepRows } = await supabaseAdmin
       .from("linkedin_campaign_steps")
@@ -175,6 +222,7 @@ async function withCampaignListCounts(campaigns: CampaignListRow[]) {
   }
 
   const countRowsByCampaign = await countsPromise;
+  const openProfileByCampaign = await openProfilePromise;
 
   return Promise.all(
     campaigns.map(async (c) => {
@@ -195,13 +243,12 @@ async function withCampaignListCounts(campaigns: CampaignListRow[]) {
         (status_counts.assessment_done || 0) +
         (status_counts.call_offered || 0);
       const failed = (status_counts.failed || 0) + (status_counts.skipped || 0);
-      const connected =
-        (status_counts.connected || 0) +
-        (status_counts.in_sequence || 0) +
-        (status_counts.replied || 0) +
-        interested +
-        (status_counts.completed || 0);
-      const sent = (status_counts.invited || 0) + connected;
+      const reached = connectedOrBeyond(status_counts);
+      const sent = (status_counts.invited || 0) + reached;
+      const openProfile = openProfileByCampaign.get(c.id) ?? {};
+      const openReached = connectedOrBeyond(openProfile);
+      const connected = reached - openReached;
+      const requests = sent - openReached - (openProfile.invited || 0);
 
       const stepTypes = stepTypesByCampaign.get(c.id) ?? [];
       return {
@@ -215,6 +262,8 @@ async function withCampaignListCounts(campaigns: CampaignListRow[]) {
         status_counts,
         progress: {
           sent,
+          /** Connection requests only: what connect rate is out of. */
+          requests,
           connected,
           replied: replied + interested,
           interested,

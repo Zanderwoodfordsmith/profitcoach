@@ -9,7 +9,7 @@ figureLabel: "turnover in 4 years"
 summary: "Two founders were still doing the delivery and fighting fires as the team hit 35. Four years on, the business turns over £3.5m with 120 staff, and they switch their phones off on holiday."
 timeframe: "4 years"
 photo: "/summit/stock/outdoor-education.jpg"
-order: "6"
+order: "2"
 confirm: "From John's case study PDF on Drive (ticket 858, Dec 2026): turnover about £300k to £3.5m in 4 years; team 35 to 120 (it had grown from about 8 to 35 before John); £1m additional assets. No profit figure: ask John if he has one, as every other study leads on profit."
 ---
 

@@ -178,22 +178,23 @@ Blocks, in this order:
 Blocks, in this order:
 1. lede: what "running the newsletter" means for this coach, one sentence.
 2. heading "The week you publish", then steps: publish the issue, send the VIP inbox note to the top 100 (first line personal), turn on the LinkedIn bell for that list, check notifications, and comment on VIP posts.
-3. heading "Stretch the issue", then bullets: one article or post per strategy, a carousel from the five strategies or the seven-point checklist, invite readers to a workshop (never say webinar).
+3. heading "Stretch the issue", then bullets: a post on one point from the issue, a carousel when the issue has a list or steps, invite readers to a workshop (never say webinar).
 4. heading "VIP nurture", then a paragraph: personalise the first line from one of their posts, then use the template. Two to four times a month.
 5. callout (tone "tip") on soft CTAs most weeks, and the Discovery call as the close of the issue.`,
   },
   "content:newsletter": {
     file: "linkedin-newsletter.md",
     maxTokens: 8000,
-    task: `Write this coach's LinkedIn newsletter issue in the 5-3-7 shape, for their avatar, in their voice.
+    task: `Write this coach's LinkedIn newsletter issue on one topic, for their avatar, in their voice.
 500 to 1500 words. Language a 12-year-old would understand. Headings an owner can skim. Intriguing, not hype. Write as the kind of coach they are (boot camp, hugs, a mix). Open with a real story they gave us, or an analogy from a book, film, hobby or sport they named on Your Voice. If none fits, leave a square-bracket prompt for them to add one. Never invent one. The close should sound like how they want to be known.
 The newsletter name, who it is for, how often and the closing wording already live in Newsletter info. Use them. Do not repeat them, and do not describe the newsletter (no "short read", no "one idea per issue", no line about who it is for). Start with this week's topic.
 Blocks, in this order:
-1. heading with the topic, then two or three short paragraphs that open the problem in the owner's words.
-2. heading "Five strategies you can do", then for each strategy a heading and a short paragraph (specific to this market).
-3. heading "Three things to avoid", then for each a heading and a short paragraph (costly, common, specific).
-4. heading "This week's checklist", then numbered (exactly seven, doable this week).
-5. heading "If you want a hand", then a paragraph. If they wrote call-to-action wording, use that sentence. If they did not, book a Discovery call with the coach by name, as a Business Profit Coach, with [calendar link] and their mobile if we have it. Never invent a number or a URL.
+1. heading with the title: the best of at least five you weighed up. Never a bare topic label or an issue number.
+2. Two or three short paragraphs: the hook. Open with the strongest true story, number or moment, and pay off the title.
+3. Two to four headings, each with short paragraphs, that teach one clear point through a real example. Add bullets or a numbered list only where the topic needs it.
+4. heading for the one thing to do or ask themselves this week, then a short paragraph, bullets or numbered.
+5. heading "If you want a hand", then a paragraph with one ask only. If they wrote call-to-action wording, use that sentence. If they did not, book a Discovery call with the coach by name, as a Business Profit Coach, with [calendar link] and their mobile if we have it. Never invent a number or a URL.
+5-3-7 is a bank of topics, not the shape of this issue. Only write five strategies, three things to avoid and a seven-point checklist if the coach asked for that overview.
 Write this issue only. Do not plan later issues, and do not add a table of future topics.
 Write the issue as headings, paragraphs, bullets and numbered lists. Do not put the whole issue in one message block.`,
   },
@@ -210,12 +211,12 @@ Blocks, in this order:
     task: `Write the VIP inbox note for the issue already written. One note only.
 Blocks, in this order:
 1. lede: who this goes to, one sentence (the top 100).
-2. A message block (label "Inbox"). First line in square brackets for the coach to personalise from one of that person's posts. Then what the newsletter is, two strategies from this issue, why it helps, and [link to the issue].
+2. A message block (label "Inbox"). First line in square brackets for the coach to personalise from one of that person's posts. Then what the newsletter is, two useful points from this issue, why it helps, and [link to the issue].
 Use only these tokens in curly brackets: {first_name}, {company}. Anything the coach fills in by hand goes in square brackets.`,
   },
   "content:post": {
     file: "linkedin-newsletter.md",
-    task: `Write the feed post for the issue already written. One post only. It is about the three things to avoid in that issue, and it points people to the newsletter for the strategies and the checklist.
+    task: `Write the feed post for the issue already written. One post only. It takes the strongest idea or story from that issue, opens with its own hook, and points people to the newsletter for the rest.
 Blocks, in this order:
 1. lede: what the post is doing, one sentence.
 2. A message block (label "Post") of 120 to 220 words. End with a pointer to the newsletter.`,
@@ -225,7 +226,7 @@ Blocks, in this order:
     task: `Write the LinkedIn InMail for the issue already written. One InMail only.
 Blocks, in this order:
 1. lede: who this is for, one sentence.
-2. A message block (label "InMail") with a subject line on the first line, the five strategies from the issue, why the rest is worth reading, [link to the issue], and [calendar link].
+2. A message block (label "InMail") with a subject line on the first line, the main point and one useful thing from the issue, why the rest is worth reading, [link to the issue], and [calendar link].
 Use only these tokens in curly brackets: {first_name}, {company}. Anything the coach fills in by hand goes in square brackets.`,
   },
   "content:article": {
@@ -236,7 +237,7 @@ Use only these tokens in curly brackets: {first_name}, {company}. Anything the c
 Blocks, in this order:
 1. lede: the article's promise, two sentences.
 2. The article as headings and short paragraphs, with one real proof point if we have one.
-3. heading "The newsletter", then a paragraph pointing to the issue and what they will get there (the five strategies, the three to avoid, the checklist).
+3. heading "The newsletter", then a paragraph pointing to the issue and what they will get there.
 4. heading "Talk to me", then a paragraph with the coach's name, Business Profit Coach, [calendar link] and their mobile if we have it.
 Do not put the article in one message block.`,
   },
@@ -255,15 +256,14 @@ Blocks, in this order:
     file: "linkedin-newsletter.md",
     maxTokens: 7000,
     task: `Write a LinkedIn newsletter that teaches through an analogy: this avatar's business paired with a sport, hobby, book or film the coach named on Your Voice. If they named none, do not pick one. Write the issue without a personal analogy and add a callout asking them to name a book, film or hobby.
-Same 5-3-7 bones as the main issue. Specific strategies, not a cute metaphor that never lands.
+Same rules as any issue: one topic, a strong title and hook, one clear point. Specific, not a cute metaphor that never lands.
 Blocks, in this order:
 1. lede: the pairing in one sentence.
 2. pairs: Name, The analogy, Who it is for, Call to action.
 3. Two short paragraphs that set the pairing.
-4. heading "Five strategies you can do", then a heading and a short paragraph for each, each one tied to both sides of the pairing.
-5. heading "Three things to avoid", then the same.
-6. heading "This week's checklist", then numbered (exactly seven).
-7. heading "If you want a hand", then the Discovery call close with the coach's name, Business Profit Coach, [calendar link] and mobile if we have it.`,
+4. Two to four headings, each with short paragraphs, teaching one clear point tied to both sides of the pairing.
+5. heading for the one thing to do this week, then a short paragraph, bullets or numbered.
+6. heading "If you want a hand", then the Discovery call close with the coach's name, Business Profit Coach, [calendar link] and mobile if we have it.`,
   },
   "content:kpis": {
     file: "linkedin-newsletter.md",

@@ -1088,7 +1088,7 @@ export function LinkedInCampaignEditor({
     };
     for (const lead of leads) {
       const slice = inviteFunnelSliceForLead(lead, pos);
-      if (names[slice].length < 6) names[slice].push(leadName(lead));
+      if (slice && names[slice].length < 6) names[slice].push(leadName(lead));
     }
     return { here: 0, invite: { ...funnel, names } };
   }

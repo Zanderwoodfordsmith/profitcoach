@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 import {
   inviteFunnelCounts,
   inviteFunnelSliceForLead,
+  leadJobsToShow,
+  leadStatusLabelFor,
+  stepHistoryLabel,
   leadIsHeldBeforeAction,
   leadIsHeldByWait,
   leadStartedAt,
@@ -374,5 +377,28 @@ describe("leadStepLabel", () => {
 
   it("keeps Connection request for everyone else", () => {
     assert.equal(leadStepLabel(lead({ id: "b", status: "invited" }), invite), "Connection request");
+  });
+});
+
+describe("waiting on an Open Profile message", () => {
+  const waiting = lead({ id: "op", status: "invited", open_profile_sent: true });
+  const invite: CampaignActivityStep = { position: 0, step_type: "invite" };
+
+  it("says reply, not accept, and sits with the pending requests", () => {
+    assert.equal(leadStatusLabelFor(waiting), "Waiting for reply");
+    assert.equal(leadStatusLabelFor(lead({ id: "b", status: "invited" })), "Connection pending");
+    assert.equal(inviteFunnelSliceForLead(waiting, 0), "waiting");
+    assert.equal(stepHistoryLabel({ lead: waiting, step: invite, job: null }), "Sent · waiting for reply");
+  });
+
+  it("is not counted as connected once they reply", () => {
+    const replied = lead({ id: "r", status: "replied", open_profile_sent: true });
+    assert.equal(inviteFunnelSliceForLead(replied, 0), null);
+    assert.equal(inviteFunnelCounts([replied, waiting], 0).total, 1);
+  });
+
+  it("hides follow-ups LinkedIn refused", () => {
+    const jobs = [{ status: "succeeded" }, { status: "cancelled" }, { status: "failed" }];
+    assert.deepEqual(leadJobsToShow(waiting, jobs), [{ status: "succeeded" }]);
   });
 });

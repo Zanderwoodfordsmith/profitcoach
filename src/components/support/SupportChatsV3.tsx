@@ -216,7 +216,17 @@ function SupportChatsBody({ startNew }: { startNew: boolean }) {
           coach={coach}
           coachId={coachId}
           onClose={() => show(null)}
-          onChange={(next) => setThreads((current) => current.map((t) => (t.id === next.id ? next : t)))}
+          onChange={(next) => {
+            // Typed in a WhatsApp chat: it started a new one, so show that.
+            if (next.id !== chat.id) {
+              setThreads((current) => [...current, next]);
+              show({ kind: "chat", id: next.id });
+              notifyCoachSupportReadChanged();
+              void nameChat(next.id);
+              return;
+            }
+            setThreads((current) => current.map((t) => (t.id === next.id ? next : t)));
+          }}
         />
       ) : (
         <p className="px-4 py-6 text-sm text-slate-500">Opening…</p>

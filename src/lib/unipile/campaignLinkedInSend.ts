@@ -14,6 +14,7 @@ import {
   isOwnedCampaignStepMediaPath,
 } from "@/lib/unipile/campaignStepMedia";
 import { messageMediaFrom } from "@/lib/unipile/campaignStepTypes";
+import { followUpChatId } from "@/lib/unipile/openProfileInvite";
 import { matchesCampaignWording } from "@/lib/unipile/campaignWordingMatch";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -46,6 +47,8 @@ export async function chatStopReasonBeforeSend(input: {
   accountId: string;
   coachId: string;
   leadJoinedAt: string | null;
+  /** The chat opened with the campaign's own Open Profile message, however long. */
+  firstMessageIsCampaigns?: boolean;
 }): Promise<ChatStopReason | null> {
   let chatId = input.chatId;
   if (!chatId && input.providerId) {
@@ -113,7 +116,10 @@ export async function chatStopReasonBeforeSend(input: {
   const wording = await coachCampaignWording(input.coachId);
   const byHand = maybeByHand.filter(
     (m) =>
-      !(m.id === firstMine?.id && m.text.length <= NOTE_MAX_CHARS) &&
+      !(
+        m.id === firstMine?.id &&
+        (input.firstMessageIsCampaigns || m.text.length <= NOTE_MAX_CHARS)
+      ) &&
       !wording.some((template) => matchesCampaignWording(template, m.text))
   );
   return byHand.length ? "coach_wrote" : null;
@@ -171,7 +177,7 @@ export async function sendCampaignLinkedInMessage(input: {
   const text = input.text.trim();
   if (!text && !media) throw new Error("Empty message body.");
 
-  let chatId = (input.lead.unipile_chat_id as string | null) ?? null;
+  let chatId = followUpChatId(input.lead);
   let startedWithText = false;
 
   if (!chatId) {

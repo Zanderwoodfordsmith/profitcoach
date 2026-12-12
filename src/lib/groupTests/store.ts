@@ -189,7 +189,7 @@ export async function groupTestResults(testId: string): Promise<{ arms: ArmStats
     for (let from = 0; ; from += 1000) {
       const { data: leads } = await supabaseAdmin
         .from("linkedin_campaign_leads")
-        .select("status, interest_outcome, ab_assignments")
+        .select("status, interest_outcome, ab_assignments, open_profile_sent:metadata->open_profile_sent")
         .eq("campaign_id", e.campaign_id)
         .not("ab_assignments", "is", null)
         .range(from, from + 999);
@@ -197,6 +197,8 @@ export async function groupTestResults(testId: string): Promise<{ arms: ArmStats
         const key = ((lead.ab_assignments ?? {}) as Record<string, string>)[e.step_id as string];
         const row = key ? stats.get(key) : undefined;
         if (!row) continue;
+        // An Open Profile person got a message, not the request being tested.
+        if (lead.open_profile_sent === true) continue;
         const st = String(lead.status);
         row.people += 1;
         row.coachSet.add(e.coach_id as string);

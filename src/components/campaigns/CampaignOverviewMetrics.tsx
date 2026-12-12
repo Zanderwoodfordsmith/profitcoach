@@ -1099,12 +1099,24 @@ export function CampaignDailyStackChart({
 
 /** Conversion dials only. Volume belongs on the queue card, not a fill ring. */
 export function buildCampaignDials(input: {
-  leads: Array<{ status: string; interest_outcome?: string | null }>;
+  leads: Array<{
+    status: string;
+    interest_outcome?: string | null;
+    open_profile_sent?: boolean | null;
+  }>;
   hasInviteStep: boolean;
 }): CampaignDialMetric[] {
   const { leads, hasInviteStep } = input;
+  // Open Profile people got a message, not a connection request, so they stay
+  // out of connect rate. They can still reply, so they count as reached.
+  const requested = leads.filter((l) => l.open_profile_sent !== true);
+  const openProfileReached = leads.filter(
+    (l) =>
+      l.open_profile_sent === true &&
+      !["queued", "failed", "skipped"].includes(l.status)
+  ).length;
 
-  const invitedOrBeyond = leads.filter((l) =>
+  const invitedOrBeyond = requested.filter((l) =>
     [
       "invited",
       "connected",
@@ -1119,7 +1131,7 @@ export function buildCampaignDials(input: {
     ].includes(l.status)
   ).length;
 
-  const connectedOrBeyond = leads.filter((l) =>
+  const connectedOrBeyond = requested.filter((l) =>
     [
       "connected",
       "in_sequence",
@@ -1173,15 +1185,17 @@ export function buildCampaignDials(input: {
   }
 
   const replyDenom = hasInviteStep
-    ? connectedOrBeyond
+    ? connectedOrBeyond + openProfileReached
     : messagedOrBeyond || invitedOrBeyond;
+
+  const replyOf = openProfileReached > 0 ? "connected or messaged" : "connected";
 
   if (interested > 0) {
     dials.push({
       id: "interest",
       label: "Interest rate",
       hint: hasInviteStep
-        ? "Interested of connected"
+        ? `Interested of ${replyOf}`
         : "Interested of reached",
       numerator: interested,
       denominator: replyDenom,
@@ -1190,7 +1204,7 @@ export function buildCampaignDials(input: {
     dials.push({
       id: "reply",
       label: "Reply rate",
-      hint: hasInviteStep ? "Replied of connected" : "Replied of reached",
+      hint: hasInviteStep ? `Replied of ${replyOf}` : "Replied of reached",
       numerator: repliedUnique,
       denominator: replyDenom,
     });

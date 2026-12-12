@@ -94,7 +94,7 @@ export const LAUNCH_SOPS: LaunchSop[] = [
       {
         minutes: "40 to 45",
         title: "Book the Launch call",
-        text: "Two weeks from today, 45 minutes, in both diaries before you hang up. In Support, open their chat and press Book a support call. The invite says support call, so tell them it's their Launch call.",
+        text: "Two weeks from today, 45 minutes, in both diaries before you hang up. In Support, open their chat, then Calls on the right, and press Book a call. The invite says support call, so tell them it's their Launch call.",
         say: "Over the next two weeks we'll send you your profile and your messages to check. Answer those quickly and we launch on time.",
       },
     ],

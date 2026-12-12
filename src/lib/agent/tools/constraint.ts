@@ -43,7 +43,9 @@ export type FunnelNumbers = {
   people_in_running_campaigns: number;
   people_waiting_for_invite: number;
   invites_30d: number;
-  /** Of the people invited in the last 30 days. */
+  /** Connection requests in that window: the invites, less Open Profile messages. */
+  requests_30d: number;
+  /** Of the people sent a connection request in the last 30 days. */
   accepted_of_invited_30d: number;
   replied_of_invited_30d: number;
   /** Anyone who replied or was marked interested in the last 30 days, from any invite date. */
@@ -173,19 +175,19 @@ export function pickConstraint(n: FunnelNumbers): ConstraintVerdict & { not_judg
   }
 
   // Invites accepted.
-  if (n.invites_30d >= R.judgeAcceptsFrom) {
-    if (n.accepted_of_invited_30d / n.invites_30d < R.minAcceptRate) {
+  if (n.requests_30d >= R.judgeAcceptsFrom) {
+    if (n.accepted_of_invited_30d / n.requests_30d < R.minAcceptRate) {
       return done({
         stage: "accepts",
         label: "Invites not accepted",
-        why: `${n.accepted_of_invited_30d} of ${n.invites_30d} people invited in the last 30 days accepted (${pct(n.accepted_of_invited_30d, n.invites_30d)}).`,
+        why: `${n.accepted_of_invited_30d} of ${n.requests_30d} people invited in the last 30 days accepted (${pct(n.accepted_of_invited_30d, n.requests_30d)}).`,
         open: "campaign-messaging",
         next_job: "Fix the invite note (no links, short, about them) and check the list is the right people.",
         check_first: "People invited in the last week may not have answered yet.",
       });
     }
   } else {
-    notJudged.push(`Accepts: ${n.invites_30d} invites in 30 days (need ${R.judgeAcceptsFrom}).`);
+    notJudged.push(`Accepts: ${n.requests_30d} invites in 30 days (need ${R.judgeAcceptsFrom}).`);
   }
 
   // People going in.
@@ -220,7 +222,7 @@ export function pickConstraint(n: FunnelNumbers): ConstraintVerdict & { not_judg
   return done({
     stage: "on_track",
     label: "No stage is clearly stuck",
-    why: `${n.invites_30d} invites, ${pct(n.accepted_of_invited_30d, n.invites_30d)} accepted, ${n.replies_30d} replies and ${n.calls_booked_30d} calls in the last 30 days.`,
+    why: `${n.invites_30d} invites, ${pct(n.accepted_of_invited_30d, n.requests_30d)} accepted, ${n.replies_30d} replies and ${n.calls_booked_30d} calls in the last 30 days.`,
     open: "find-prospects",
     next_job: "More people in campaigns grows every number after it. Add a list.",
     check_first: null,
@@ -340,13 +342,19 @@ export async function loadFunnelNumbers(coachId: string): Promise<FunnelNumbers>
   const invitedLeadIds = [...new Set(inviteJobs.map((j) => j.lead_id).filter((id): id is string => Boolean(id)))];
   let accepted = 0;
   let replied = 0;
+  let openProfileSends = 0;
   for (let i = 0; i < invitedLeadIds.length; i += 300) {
     const { data, error } = await supabaseAdmin
       .from("linkedin_campaign_leads")
-      .select("status, interest_outcome")
+      .select("status, interest_outcome, open_profile_sent:metadata->open_profile_sent")
       .in("id", invitedLeadIds.slice(i, i + 300));
     if (error) throw new Error(error.message);
     for (const l of data ?? []) {
+      // An Open Profile message is not a connection request: nothing to accept.
+      if (l.open_profile_sent === true) {
+        openProfileSends += 1;
+        continue;
+      }
       const status = String(l.status);
       if (ACCEPTED.has(status)) accepted += 1;
       if (status === "replied" || INTERESTED.has(status) || l.interest_outcome === "positive") replied += 1;
@@ -387,6 +395,7 @@ export async function loadFunnelNumbers(coachId: string): Promise<FunnelNumbers>
     people_in_running_campaigns: inRunning,
     people_waiting_for_invite: waiting,
     invites_30d: inviteJobs.length,
+    requests_30d: Math.max(0, inviteJobs.length - openProfileSends),
     accepted_of_invited_30d: accepted,
     replied_of_invited_30d: replied,
     replies_30d: replies,

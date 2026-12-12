@@ -49,6 +49,23 @@ export function isDeltaIqContractor(
   return hay.includes("delta iq") || hay.replace(/\s/g, "").includes("deltaiq");
 }
 
+/**
+ * Admins who work behind the scenes (11 Dec: Alex, fractional head of client
+ * success). They see everything but never show to coaches: not a Support
+ * reply author, not in the member directory or @mention picker.
+ */
+const BEHIND_THE_SCENES_ADMIN_IDS = new Set<string>([
+  "c5812f2c-8149-419d-9277-b9f65890b355", // Alex, alex@clientsuccess.solutions
+]);
+
+/** Delta IQ contractor or a behind-the-scenes admin: never shown to coaches. */
+export function isBehindTheScenesStaff(
+  assignee: SupportAssignee | null | undefined
+): boolean {
+  if (!assignee) return false;
+  return BEHIND_THE_SCENES_ADMIN_IDS.has(assignee.id) || isDeltaIqContractor(assignee);
+}
+
 /** Who tickets can be assigned to: Pam and Zander only (7 Dec), not every admin. */
 export function isSupportAssignable(
   assignee: SupportAssignee | null | undefined
@@ -61,7 +78,7 @@ export function isSupportMessageSender(
   assignee: SupportAssignee | null | undefined
 ): boolean {
   if (!assignee) return false;
-  return !isDeltaIqContractor(assignee);
+  return !isBehindTheScenesStaff(assignee);
 }
 
 /** Admin queue: who the ticket is for (assignee or @mention). */

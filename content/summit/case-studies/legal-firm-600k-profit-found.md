@@ -9,7 +9,7 @@ figureLabel: "profit found in 4 weeks"
 summary: "Kim Simmonds hired senior people on big salaries, and the profit disappeared. Four weeks with John found £600,000 across her two businesses."
 timeframe: "4 weeks"
 photo: "/summit/stock/documents-review.jpg"
-order: "2"
+order: "4"
 confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 1 owner, 14 staff, £1.5m revenue, starting net profit 'minimal'; legal tech business also £1.5m; dashboard showed one department making £226,695, one losing £37,284; profit increase £300k law firm + £300k legal tech, under 'Actual results (within 6 months)'. Ask John: was the £600k banked within 6 months? If yes, status Delivered and 'made', not 'found'. 'One month now makes the profit a year used to' and '3 years stuck at £1.5m' were on his old web page, not in the PDF: left off until he confirms."
 ---
 

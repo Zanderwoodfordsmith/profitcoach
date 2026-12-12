@@ -74,6 +74,9 @@ export function BcaChat({
   const { ref: panelRef, half } = useHalfHeight<HTMLDivElement>();
   const feedRef = useRef<HTMLDivElement>(null);
   const messages = thread ? [openingMessage(thread), ...thread.replies] : [];
+  // A WhatsApp chat is only for reading here: what the coach types starts a new chat (12 Dec),
+  // as it would never reach the phone the WhatsApp chat is on.
+  const startsNew = !asBca && thread?.source === "whatsapp";
   // Live "typing…" both ways; BCA's send reloads the coach's chats so it shows straight away.
   const typing = useSupportTyping(thread?.id, notifyCoachSupportReadChanged);
   const [tickError, setTickError] = useState<string | null>(null);
@@ -199,7 +202,7 @@ export function BcaChat({
 
   async function post(body: string, media: CommunityPostMediaItem[]): Promise<string | null> {
     const error = await postMessage(body, media);
-    if (!error) typing.notifySent();
+    if (!error && !startsNew) typing.notifySent();
     return error;
   }
 
@@ -207,7 +210,7 @@ export function BcaChat({
     if (asBca) return postAsBca(body, media);
     // A chat started on a page is about that page (a tab, a prospect): its button goes back there.
     const aboutPath = about?.startsWith("/coach/") ? about : null;
-    if (!thread) {
+    if (!thread || startsNew) {
       const { data, error } = await supabaseClient
         .from("community_feedback_reports")
         .insert({
@@ -291,7 +294,12 @@ export function BcaChat({
         {sendNote ? <p className="mt-2 text-xs text-[var(--bp-muted)]">{sendNote}</p> : null}
         <SupportTypingLine names={typing.typingNames} className="mt-3" />
       </div>
-      <div className="contents" onInput={typing.notifyTyping}>
+      {startsNew ? (
+        <p className="shrink-0 px-4 pt-3 text-xs leading-5 text-[var(--bp-muted)]">
+          This is your WhatsApp chat. To carry it on, reply in WhatsApp. Anything you send here starts a new chat with BCA.
+        </p>
+      ) : null}
+      <div className="contents" onInput={startsNew ? undefined : typing.notifyTyping}>
       <ChatComposer
         chatKey={thread ? `bca:${thread.id}` : "bca:new"}
         other={asBca ? coach?.first_name?.trim() || "the coach" : "BCA"}

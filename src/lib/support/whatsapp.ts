@@ -531,9 +531,11 @@ async function ingestCoachMessage(input: {
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(5);
-    const echo = (sentFromApp ?? []).find(
-      (r) => String(r.body || "").trim() === msg.text.trim()
-    );
+    // The "About your question" line isn't saved in the reply, so it's left out of the match.
+    const sentText = msg.text.trim().replace(LEAD_LINE, "").trim();
+    // That line on its own, sent just ahead of a voice note.
+    if (!sentText && !msg.hasFiles && sentFromApp?.length) return "echo_linked";
+    const echo = (sentFromApp ?? []).find((r) => String(r.body || "").trim() === sentText);
     if (echo) {
       if (!echo.whatsapp_message_id) {
         await supabaseAdmin
@@ -1203,6 +1205,9 @@ function hasVoiceNote(media: unknown): boolean {
   return Array.isArray(media) && media.some((item) => item?.kind === "audio");
 }
 
+/** Matches the line supportWhatsAppLeadLine writes. */
+const LEAD_LINE = /^\*About (?:your email|our message in the app|your question in the app)(?:: [^\n]*)?\*(?=\n|$)/;
+
 /**
  * The first WhatsApp message on a chat that began in the app or by email
  * starts with a bold line saying what it's about, so it doesn't land out of
@@ -1265,9 +1270,23 @@ export async function sendSupportReplyOnWhatsApp(input: {
     body = "";
   }
   const lead = await supportWhatsAppLeadLine(reply.report_id as string, reply.id as string);
-  const text = lead ? (body ? `${lead}\n\n${body}` : lead) : body;
-  const sent = await sendOnWhatsApp(route, text, reply.media);
-  if (!sent.ok) return sent;
+  // Marked before it goes: WhatsApp echoes each message back within a second,
+  // and an echo of an unmarked reply is saved as a second copy.
+  await supabaseAdmin
+    .from("community_feedback_replies")
+    .update({ via_whatsapp: true, whatsapp_with: route.fromName })
+    .eq("id", reply.id);
+  const sent = await sendOnWhatsApp(route, body, reply.media, lead).catch((err) => ({
+    ok: false as const,
+    error: err instanceof Error ? err.message : "WhatsApp did not send.",
+  }));
+  if (!sent.ok) {
+    await supabaseAdmin
+      .from("community_feedback_replies")
+      .update({ via_whatsapp: false, whatsapp_with: null })
+      .eq("id", reply.id);
+    return sent;
+  }
 
   await supabaseAdmin
     .from("community_feedback_replies")
@@ -1354,14 +1373,60 @@ export async function sendCoachMessageOnWhatsApp(input: {
   return { ok: true, fromName: route.fromName };
 }
 
-/** Send text and files to the coach on WhatsApp: their existing chat, or a new one. */
+/**
+ * Send an internal note from one BCA person's phone to another's. It only goes
+ * out: BCA's own numbers are never matched to a coach, so nothing in that
+ * private chat is read or saved.
+ */
+export async function sendStaffMessageOnWhatsApp(input: {
+  fromAdminId: string;
+  toAdminId: string;
+  text: string;
+  media?: unknown;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const lines = await listSupportWhatsAppLines();
+  const from = lines.find((l) => l.admin_id === input.fromAdminId && l.status === "OK");
+  if (!from) return { ok: false, error: "link your WhatsApp first (Support → Settings)." };
+  const to = lines.find((l) => l.admin_id === input.toAdminId)?.phone;
+  if (!to) return { ok: false, error: "their WhatsApp isn't linked to Support." };
+
+  const { voice } = await filesForMedia(input.media);
+  const started = await startUnipileChat({
+    account_id: from.unipile_account_id,
+    attendees_ids: [`${to}@s.whatsapp.net`],
+    text: input.text,
+  });
+  if (!started.ok || !started.data?.chat_id) {
+    return { ok: false, error: started.error || "try again." };
+  }
+  if (hasVoiceNote(input.media)) {
+    const sent = voice
+      ? await sendUnipileChatMessage({
+          chat_id: started.data.chat_id,
+          account_id: from.unipile_account_id,
+          voice_message: voice,
+        })
+      : null;
+    if (!sent?.ok) return { ok: false, error: "the text went, but the voice note didn't." };
+  }
+  return { ok: true };
+}
+
+/**
+ * Send text and files to the coach on WhatsApp: their existing chat, or a new one.
+ * `lead` (what the chat is about) always comes first: on its own ahead of a
+ * voice note, otherwise at the top of the text.
+ */
 async function sendOnWhatsApp(
   route: Extract<SupportWhatsAppRoute, { ok: true }>,
-  text: string,
-  media: unknown
+  body: string,
+  media: unknown,
+  lead: string | null = null
 ): Promise<{ ok: true; chatId: string; messageId: string | null } | { ok: false; error: string }> {
   const { line, coachId, to } = route;
   const { files: attachments, voice } = await filesForMedia(media);
+  const leadAlone = voice ? lead : null;
+  const text = lead && !leadAlone ? (body ? `${lead}\n\n${body}` : lead) : body;
 
   const { data: chatRow } = await supabaseAdmin
     .from("support_whatsapp_chats")
@@ -1394,6 +1459,14 @@ async function sendOnWhatsApp(
   let messageId: string | null = null;
   let voiceSent: Awaited<ReturnType<typeof sendVoice>> = null;
   if (chatId) {
+    if (leadAlone) {
+      const sent = await sendUnipileChatMessage({
+        chat_id: chatId,
+        account_id: line.unipile_account_id,
+        text: leadAlone,
+      });
+      if (!sent.ok) return { ok: false, error: sent.error || "WhatsApp did not send." };
+    }
     voiceSent = await sendVoice(chatId);
     if (text || attachments.length) {
       const sent = await sendUnipileChatMessage({
@@ -1409,21 +1482,27 @@ async function sendOnWhatsApp(
     const started = await startUnipileChat({
       account_id: line.unipile_account_id,
       attendees_ids: [`${to}@s.whatsapp.net`],
-      text,
+      text: leadAlone ?? text,
     });
     if (!started.ok || !started.data?.chat_id) {
       return { ok: false, error: started.error || "WhatsApp did not send." };
     }
     chatId = started.data.chat_id;
-    messageId = started.data.message_id ?? null;
+    if (!leadAlone) messageId = started.data.message_id ?? null;
     // A brand-new chat has to open with text, so here the voice note comes straight after it.
     voiceSent = await sendVoice(chatId);
-    if (attachments.length) {
-      await sendUnipileChatMessage({
+    const textAfter = leadAlone ? text : "";
+    if (textAfter || attachments.length) {
+      const sent = await sendUnipileChatMessage({
         chat_id: chatId,
         account_id: line.unipile_account_id,
-        attachments,
+        text: textAfter || undefined,
+        attachments: attachments.length ? attachments : undefined,
       }).catch(() => null);
+      if (textAfter && !sent?.ok) {
+        return { ok: false, error: sent?.error || "WhatsApp did not send." };
+      }
+      messageId = messageId ?? sent?.data?.message_id ?? null;
     }
   }
 

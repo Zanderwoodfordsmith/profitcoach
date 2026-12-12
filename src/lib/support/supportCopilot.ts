@@ -19,7 +19,6 @@ export const SUPPORT_COPILOT_MAX_TOKENS = 900;
 
 const ROUTER_CAP = 12_000;
 const PLAYBOOK_CAP = 16_000;
-const HELP_CAP = 20_000;
 const MESSAGE_CLIP = 2_000;
 const OPENING_CLIP = 4_000;
 const NOTE_CLIP = 1_000;
@@ -83,7 +82,8 @@ export function composeSupportCopilotSystem(
   const parts = [router];
   if (playbook) parts.push(playbook);
   // Help centre answers (job 211): the same words the coach can read on Support → Help.
-  const help = capText(helpAnswersAsMarkdown(), HELP_CAP);
+  // All of them, never cut short: at 20,000 characters she saw 36 of 114 and missed Sales Navigator (12 Dec).
+  const help = helpAnswersAsMarkdown();
   if (help) parts.push(`# Help centre answers\nUse these when they fit, and link the page the answer links.\n\n${help}`);
   parts.push(SUPPORT_COPILOT_OUTPUT_CONTRACT);
   return parts.join("\n\n");

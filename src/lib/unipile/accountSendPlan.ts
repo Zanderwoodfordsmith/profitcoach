@@ -165,7 +165,7 @@ export async function loadInviteAcceptStats(coachId: string): Promise<{
 }> {
   const { data: leads } = await supabaseAdmin
     .from("linkedin_campaign_leads")
-    .select("status, updated_at")
+    .select("status, updated_at, open_profile_sent:metadata->open_profile_sent")
     .eq("coach_id", coachId)
     .in("status", [
       "invited",
@@ -179,12 +179,14 @@ export async function loadInviteAcceptStats(coachId: string): Promise<{
       "skipped",
     ])
     .order("updated_at", { ascending: false })
-    .limit(80);
+    .limit(200);
 
   // Count leads that have moved past invite or are still waiting.
   let sent = 0;
   let accepted = 0;
   for (const lead of leads ?? []) {
+    // An Open Profile message is not a connection request: nothing to accept.
+    if (lead.open_profile_sent === true) continue;
     const status = String(lead.status || "");
     if (status === "invited") {
       sent += 1;

@@ -9,7 +9,7 @@ figureLabel: "revenue in 3 years"
 summary: "Adam Robbins worked 80 to 90 hours a week on his own and made 2% profit. Three years on, revenue is £440k, he leads a full team and works 36 to 40 hours a week."
 timeframe: "3 years"
 photo: "/summit/stock/ecology-survey.jpg"
-order: "4"
+order: "6"
 confirm: "From John's case study PDF (ticket 858, Dec 2026; not on his website until 18 Dec): revenue about £40k to 'almost £500k' (+1,000%). We use £40k to £440k (what 1,000% comes to) with no hedge words, per Zander 11 Dec; ask John for the exact figure; margin under 2% to over 10%; 'profit up 400%' in the PDF doesn't match those numbers (2% of £40k to 10% of £500k is far more than 400%), so we leave the 400% off. Ask John what the 400% measures and what profit is now in pounds."
 ---
 

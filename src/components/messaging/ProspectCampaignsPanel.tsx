@@ -8,7 +8,7 @@ import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import {
   isOpenLeadStatus,
-  leadStatusLabel,
+  leadStatusLabelFor,
 } from "@/lib/unipile/campaignLeadActivity";
 
 export type ProspectCampaignChip = {
@@ -16,6 +16,7 @@ export type ProspectCampaignChip = {
   campaignId: string;
   name: string;
   leadStatus: string;
+  openProfileSent?: boolean;
 };
 
 type CatalogCampaign = {
@@ -192,7 +193,7 @@ export function ProspectCampaignsPanel({
       <div className="flex flex-wrap items-center gap-1.5">
         {active.map((campaign) => {
           const removing = busyKey === `remove:${campaign.id}`;
-          const status = leadStatusLabel(campaign.leadStatus);
+          const status = leadStatusLabelFor({ status: campaign.leadStatus, open_profile_sent: campaign.openProfileSent });
           return (
             <span
               key={campaign.id}
@@ -293,13 +294,13 @@ export function ProspectCampaignsPanel({
               <li key={campaign.id}>
                 <Link
                   href={`${campaignBase}/campaigns/${encodeURIComponent(campaign.campaignId)}`}
-                  title={`${campaign.name} · ${leadStatusLabel(campaign.leadStatus)}`}
+                  title={`${campaign.name} · ${leadStatusLabelFor({ status: campaign.leadStatus, open_profile_sent: campaign.openProfileSent })}`}
                   className="inline-flex max-w-full truncate rounded-full border border-dashed border-slate-300 bg-white px-2.5 py-0.5 text-ui text-slate-700 hover:text-slate-900"
                 >
                   {campaign.name}
                   <span>
                     {" "}
-                    · {leadStatusLabel(campaign.leadStatus)}
+                    · {leadStatusLabelFor({ status: campaign.leadStatus, open_profile_sent: campaign.openProfileSent })}
                   </span>
                 </Link>
               </li>

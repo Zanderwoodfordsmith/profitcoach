@@ -61,7 +61,8 @@ import {
   leadProgressDots,
   leadStartedAt,
   leadStatusIcon,
-  leadStatusLabel,
+  leadJobsToShow,
+  leadStatusLabelFor,
   leadStatusTone,
   leadStepLabel,
   leadWhenLabel,
@@ -369,7 +370,7 @@ export function CampaignProspectsActivityTable({
         cmp = progressDoneCount(a.dots) - progressDoneCount(b.dots);
         if (cmp === 0) cmp = a.dots.length - b.dots.length;
       } else if (sortField === "status") {
-        cmp = leadStatusLabel(a.status).localeCompare(leadStatusLabel(b.status));
+        cmp = leadStatusLabelFor(a.lead).localeCompare(leadStatusLabelFor(b.lead));
       } else if (sortField === "nextStep") cmp = a.nextStep.localeCompare(b.nextStep);
       else if (sortField === "started") {
         cmp = (a.startedAt || "").localeCompare(b.startedAt || "");
@@ -408,7 +409,7 @@ export function CampaignProspectsActivityTable({
     for (const row of pagedRows) {
       const key =
         groupField === "status"
-          ? leadStatusLabel(row.status)
+          ? leadStatusLabelFor(row.lead)
           : groupField === "nextStep"
             ? row.nextStep
             : row.when;
@@ -889,7 +890,7 @@ export function CampaignProspectsActivityTable({
                               className={badgeClass(TONE_BADGE[leadStatusTone(row.lead.status)], "gap-1.5")}
                             >
                               <StatusIcon kind={leadStatusIcon(row.lead.status)} />
-                              {leadStatusLabel(row.lead.status)}
+                              {leadStatusLabelFor(row.lead)}
                             </span>
                           </span>
                           <span
@@ -1143,7 +1144,7 @@ function ContactCell({
             className={badgeClass(TONE_BADGE[leadStatusTone(lead.status)], "shrink-0 gap-1.5")}
           >
             <StatusIcon kind={leadStatusIcon(lead.status)} />
-            {leadStatusLabel(lead.status)}
+            {leadStatusLabelFor(lead)}
           </span>
         </div>
         {profile === undefined && loadProfile ? (
@@ -1507,7 +1508,7 @@ function LeadActivityDetail({
       ) : null}
       <ol className={cardClass("plain", "divide-y divide-slate-200")}>
         {action.map((step) => {
-          const job = [...jobs]
+          const job = [...leadJobsToShow(lead, jobs)]
             .filter((j) => j.step_id === step.id)
             .sort((a, b) => b.scheduled_for.localeCompare(a.scheduled_for))[0];
           return (

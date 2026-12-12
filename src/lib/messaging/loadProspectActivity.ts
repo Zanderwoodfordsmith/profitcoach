@@ -27,6 +27,8 @@ export type ProspectCampaignMembership = {
   campaignId: string;
   name: string;
   leadStatus: string;
+  /** They got an Open Profile message, not a connection request. */
+  openProfileSent?: boolean;
   addedAt: string;
 };
 
@@ -56,6 +58,7 @@ type CampaignLeadRow = {
   id: string;
   campaign_id: string;
   status: string | null;
+  open_profile_sent?: boolean | null;
   created_at: string;
   updated_at: string | null;
   linkedin_campaigns?:
@@ -76,6 +79,7 @@ function membershipFromLead(row: CampaignLeadRow): ProspectCampaignMembership {
     campaignId,
     name,
     leadStatus: status,
+    openProfileSent: row.open_profile_sent === true,
     addedAt: row.created_at,
   };
 }
@@ -89,7 +93,7 @@ export async function loadProspectCampaignMemberships(
   const { data, error } = await supabaseAdmin
     .from("linkedin_campaign_leads")
     .select(
-      "id, campaign_id, status, created_at, updated_at, linkedin_campaigns(id, name)"
+      "id, campaign_id, status, created_at, updated_at, open_profile_sent:metadata->open_profile_sent, linkedin_campaigns(id, name)"
     )
     .eq("contact_id", id)
     .order("created_at", { ascending: true });
@@ -213,7 +217,7 @@ export async function loadProspectRecord(
       supabaseAdmin
         .from("linkedin_campaign_leads")
         .select(
-          "id, campaign_id, status, created_at, updated_at, linkedin_campaigns(id, name)"
+          "id, campaign_id, status, created_at, updated_at, open_profile_sent:metadata->open_profile_sent, linkedin_campaigns(id, name)"
         )
         .eq("contact_id", id)
         .order("created_at", { ascending: true }),

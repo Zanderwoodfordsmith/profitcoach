@@ -53,6 +53,31 @@ export function useAdminSupportDock(): AdminDockValue | null {
   return useContext(AdminDockContext);
 }
 
+/** The coach page a ticket is about: the one linked to it, else where the coach wrote it from. */
+function ticketPagePath(row: { context_path?: string | null; page_path: string | null }): string | null {
+  // A chat about any coach page (a prospect, a tab) links straight to it (18 Nov).
+  return (
+    chatPageFor(row.context_path)?.path ??
+    (row.context_path?.startsWith("/coach/") ? row.context_path : null) ??
+    contextPath(row.page_path)
+  );
+}
+
+/**
+ * The coach's name and photo in Support (12 Dec): "Use as" them, on the page
+ * the chat is about, or Community (where the app opens) when it has none.
+ */
+export function coachViewHref(row: {
+  created_by: string | null;
+  context_path?: string | null;
+  page_path: string | null;
+}): string | null {
+  if (!row.created_by) return null;
+  const url = new URL(ticketPagePath(row) ?? "/coach/community", "https://app.invalid");
+  url.searchParams.set("impersonate", row.created_by);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 /**
  * The page a ticket is about, for the chat's "Open … page" pill: the page BCA
  * or the AI linked, else where the coach wrote it from. Blueprint pages open
@@ -66,8 +91,7 @@ export function adminChatLinkFor(row: {
 }): AdminChatLink | null {
   if (!row.created_by) return null;
   const linked = chatPageFor(row.context_path);
-  // A chat about any coach page (a prospect, a tab) links straight to it (18 Nov).
-  const path = linked?.path ?? (row.context_path?.startsWith("/coach/") ? row.context_path : null) ?? contextPath(row.page_path);
+  const path = ticketPagePath(row);
   if (!path) return null;
   const [bare, query] = path.split("?");
   const blueprint = BLUEPRINT_PAGES.find((p) => !p.inApp && p.href === bare);

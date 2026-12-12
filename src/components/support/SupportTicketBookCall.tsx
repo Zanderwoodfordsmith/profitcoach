@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addDaysYmd,
@@ -34,6 +34,9 @@ type Props = {
   defaultHost: SupportCallHostSlug;
   guestLabel: string;
   guestEmail: string | null;
+  /** The button that opens it is in the Calls section. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onOpenSettings: () => void;
   onBooked: () => void;
 };
@@ -75,6 +78,8 @@ export function SupportTicketBookCall({
   defaultHost,
   guestLabel,
   guestEmail,
+  open,
+  onOpenChange,
   onOpenSettings,
   onBooked,
 }: Props) {
@@ -88,7 +93,6 @@ export function SupportTicketBookCall({
   const [viewMonth, setViewMonth] = useState<string | null>(null);
   const [timeValue, setTimeValue] = useState("");
   const [slotStartsAt, setSlotStartsAt] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +107,6 @@ export function SupportTicketBookCall({
     setSlotStartsAt(null);
     setConfirming(false);
     setBooked(null);
-    setOpen(false);
     setError(null);
   }, [ticketId]);
 
@@ -297,7 +300,7 @@ export function SupportTicketBookCall({
       email: body.guest_email || guestEmail,
     });
     setConfirming(false);
-    setOpen(false);
+    onOpenChange(false);
     setTimeValue("");
     setSlotStartsAt(null);
     onBooked();
@@ -307,8 +310,9 @@ export function SupportTicketBookCall({
   const canGoPrev = shiftMonth(month, -1) >= today.slice(0, 7);
   const canGoNext = `${shiftMonth(month, 1)}-01` <= maxDate;
 
+  if (!open && !booked) return null;
   return (
-    <section className="mt-6 border-t border-slate-200 pt-4">
+    <section>
       {booked ? (
         <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5">
           <p className="text-sm font-medium text-emerald-950">Call booked</p>
@@ -319,7 +323,7 @@ export function SupportTicketBookCall({
             type="button"
             onClick={() => {
               setBooked(null);
-              setOpen(true);
+              onOpenChange(true);
             }}
             className="mt-2 text-xs font-medium text-emerald-800 hover:underline"
           >
@@ -328,26 +332,8 @@ export function SupportTicketBookCall({
         </div>
       ) : null}
 
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Calendar className="h-3.5 w-3.5" aria-hidden />
-          {open ? "Hide booking" : "Book a support call"}
-        </span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
-          aria-hidden
-        />
-      </button>
-
       {open ? (
-        <div className="mt-3">
+        <div>
       <p className="text-xs leading-snug text-slate-600">
         Book a time for {guestLabel}. They get the same calendar invite and
         confirmation as if they booked it themselves.

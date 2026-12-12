@@ -6,6 +6,7 @@ import { addSupportTask } from "@/lib/support/tasks";
 import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 import { SupportReaction } from "@/components/support/SupportReaction";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import { extractMentionUserIds } from "@/lib/communityMentions";
 import { JobStatusCircle } from "@/components/jobs/jobParts";
 import { JOB_STATUS_META } from "@/lib/launch/jobStatus";
 import {
@@ -44,6 +45,7 @@ import {
 import {
   ScheduledSupportBubble,
   SupportChatAvatar,
+  UseAsCoachLink,
   SupportChatThread,
   SupportViaEmailMark,
   supportAuthorShortName,
@@ -104,6 +106,7 @@ import {
 } from "@/lib/support/textareaFormat";
 import {
   assigneeDisplayName,
+  isSupportAssignable,
   isSupportMessageSender,
   type SupportAssignee,
 } from "@/lib/support/assignees";
@@ -274,9 +277,14 @@ type AdminTicketRepliesProps = {
   createReport?: () => Promise<string | null>;
   /** Shown at the top of the thread in place of the opening message. */
   header?: ReactNode;
+  /** The chat's coach: their photo and name open the app as them. */
+  useAs?: { coachId: string; href: string } | null;
   /** A quiet line under the last message, e.g. "Ava marked this Done". */
   footnote?: ReactNode;
 };
+
+/** Phones keep the reply box folded until it's tapped, so the chat can be read first. */
+const onPhone = () => window.matchMedia("(max-width: 1023px)").matches;
 
 export function AdminTicketReplies({
   reportId,
@@ -298,6 +306,7 @@ export function AdminTicketReplies({
   createReport,
   header,
   footnote,
+  useAs = null,
   threadRefreshKey = 0,
 }: AdminTicketRepliesProps) {
   const [replies, setReplies] = useState<SupportReply[]>([]);
@@ -343,6 +352,11 @@ export function AdminTicketReplies({
     canEmailNotify && emailNotifyDefault
   );
   const [whatsAppNotify, setWhatsAppNotify] = useState(false);
+  // An internal note's own voice note and channels. Kept apart from the reply's,
+  // so a note to Pam can never end up in a reply to the coach.
+  const [noteVoice, setNoteVoice] = useState<PendingSupportVoice | null>(null);
+  const [noteEmail, setNoteEmail] = useState(false);
+  const [noteWhatsApp, setNoteWhatsApp] = useState(false);
   const [whatsAppRoute, setWhatsAppRoute] = useState<{
     available: boolean;
     from?: string;
@@ -415,6 +429,11 @@ export function AdminTicketReplies({
     sendAsPeople.find((a) => a.id === userId) ??
     sendAsPeople[0] ??
     null;
+  /** Whose booking page goes in the "Book a call with me" template. */
+  const sendAsHost =
+    SUPPORT_CALL_HOSTS.find(
+      (h) => h.slug === activeSendAs?.first_name?.trim().toLowerCase()
+    ) ?? null;
 
   useEffect(() => {
     setEmailNotify(canEmailNotify && emailNotifyDefault);
@@ -788,7 +807,7 @@ export function AdminTicketReplies({
         suggestionBodyRef.current = data.suggestion.body;
         setSuggestion(data.suggestion);
         setDraft(data.suggestion.body);
-        setComposerOpen(true);
+        if (!onPhone()) setComposerOpen(true);
       } else if (data.pending && attempt < 8) {
         retry = setTimeout(() => void load(attempt + 1), 4000);
       } else if (suggestionBodyRef.current) {
@@ -828,7 +847,7 @@ export function AdminTicketReplies({
 
   useEffect(() => {
     const prevId = prevReportIdRef.current;
-    if (prevId && prevId !== reportId) {
+    if (prevId && prevId !== reportId && (draftAutosaveReadyRef.current || draftRef.current.trim())) {
       void saveAdminReplyDraft(prevId, ownDraftText(draftRef.current));
     }
     prevReportIdRef.current = reportId;
@@ -848,6 +867,7 @@ export function AdminTicketReplies({
     setTemplatesOpen(false);
     setDraft("");
     setNoteDraft("");
+    clearNoteExtras();
     clearPendingCommentImages(pendingImages);
     setPendingImages([]);
     revokePendingSupportVoice(pendingVoice);
@@ -864,7 +884,7 @@ export function AdminTicketReplies({
         if (current.trim()) return current;
         return restored;
       });
-      if (restored.trim()) {
+      if (restored.trim() && !onPhone()) {
         setComposerOpen(true);
       }
       draftAutosaveReadyRef.current = true;
@@ -883,7 +903,10 @@ export function AdminTicketReplies({
 
   useEffect(() => {
     return () => {
-      void saveAdminReplyDraft(reportIdRef.current, ownDraftText(draftRef.current));
+      // Left before the saved draft loaded: the empty box must not wipe it.
+      if (draftAutosaveReadyRef.current || draftRef.current.trim()) {
+        void saveAdminReplyDraft(reportIdRef.current, ownDraftText(draftRef.current));
+      }
       revokePendingSupportVoice(pendingVoice);
       if (pendingVideo?.url) URL.revokeObjectURL(pendingVideo.url);
     };
@@ -1008,7 +1031,23 @@ export function AdminTicketReplies({
     const url = `${SUPPORT_CALL_PUBLIC_ORIGIN}${host.path}${buildSupportCallPrefillQuery(
       supportCallContact ?? {}
     )}`;
-    const snippet = `[Book a support call](${url})`;
+    insertTemplate(`[Book a support call](${url})`);
+  }
+
+  /** The whole message, from whoever the reply is being sent as, with their own link. */
+  function insertBookCallMessage(host: (typeof SUPPORT_CALL_HOSTS)[number]) {
+    const name = supportCallContact?.firstName?.trim();
+    insertTemplate(
+      [
+        name ? `Hi ${name},` : "Hi,",
+        `Please use this link to book a call with me. If you can't find a time that works, hop on the next group call and I'll help you on that.`,
+        `${SUPPORT_CALL_PUBLIC_ORIGIN}${host.path}`,
+        `Best,\n${host.displayName}`,
+      ].join("\n\n")
+    );
+  }
+
+  function insertTemplate(snippet: string) {
     const el = replyTextareaRef.current;
     const current = composerMode === "note" ? noteDraft : draft;
     const setCurrent = composerMode === "note" ? setNoteDraft : setDraft;
@@ -1583,32 +1622,100 @@ export function AdminTicketReplies({
     setScheduledReplies((current) => current.filter((row) => row.id !== id));
   }
 
+  function clearNoteExtras() {
+    revokePendingSupportVoice(noteVoice);
+    setNoteVoice(null);
+    setNoteEmail(false);
+    setNoteWhatsApp(false);
+  }
+
+  // Who an internal note also goes to: whoever is @mentioned, or the other one of Pam and Zander.
+  const noteMentioned = extractMentionUserIds(noteDraft);
+  const notePeople = sendAsPeople.filter((p) => p.id !== userId && noteMentioned.includes(p.id));
+  const noteOthers = sendAsPeople.filter((p) => p.id !== userId && isSupportAssignable(p));
+  const noteDefault = notePeople.length === 0 && noteOthers.length === 1 ? noteOthers[0]! : null;
+  const noteTo = noteDefault ? [noteDefault] : notePeople;
+  const noteToNames = noteTo
+    .map((p) => p.first_name?.trim() || assigneeDisplayName(p))
+    .join(" and ");
+
   async function sendInternalNote() {
-    const body = noteDraft.trim();
-    if (!body || busy || !userId) return;
+    const typed = noteDraft.trim();
+    if ((!typed && !noteVoice) || busy || !userId) return;
+    const channels = noteTo.length
+      ? [...(noteWhatsApp ? ["whatsapp"] : []), ...(noteEmail ? ["email"] : [])]
+      : [];
     const targetId = await ensureReportId();
     if (!targetId) return;
     setBusyKind("note");
     setError(null);
     try {
+      const media: CommunityPostMediaItem[] = [];
+      if (noteVoice) {
+        const up = await uploadSupportMediaFile(pendingSupportVoiceToFile(noteVoice));
+        if ("error" in up) throw new Error(up.error);
+        media.push(up.media);
+      }
+      // Sent to someone without an @: add it, so the note shows who it's for and lands in their list.
+      const to =
+        channels.length && noteDefault
+          ? `[@${assigneeDisplayName(noteDefault)}](mention:${noteDefault.id})`
+          : "";
+      const body =
+        [to, typed].filter(Boolean).join(" ") || supportComposerFallbackBody({ text: "", voice: true });
       const { note, error: insertError } = await insertSupportInternalNote({
         reportId: targetId,
         createdBy: userId,
         body,
+        media,
       });
       if (insertError || !note) throw new Error(insertError || "Could not save note.");
       setInternalNotes((current) => [...current, note]);
       setNoteDraft("");
+      clearNoteExtras();
       setComposerOpen(false);
       setComposerExpanded(false);
       setNotifyNote(null);
       notifySupportCountsChanged();
       onInternalNoteSaved?.();
+      if (channels.length) await sendNoteToStaff(targetId, note.id, channels);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save note.");
     } finally {
       setBusyKind(null);
     }
+  }
+
+  /** The note is saved by now, so a failed send only says so. */
+  async function sendNoteToStaff(targetId: string, noteId: string, channels: string[]) {
+    const {
+      data: { session },
+    } = await supabaseClient.auth.getSession();
+    const res = await fetch(`/api/admin/support/tickets/${encodeURIComponent(targetId)}/note-send`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session?.access_token ?? ""}`,
+      },
+      body: JSON.stringify({ noteId, channels }),
+    }).catch(() => null);
+    const data = ((await res?.json().catch(() => null)) ?? {}) as {
+      whatsappTo?: string[];
+      emailedTo?: string[];
+      errors?: string[];
+      error?: string;
+    };
+    if (reportIdRef.current !== targetId) return;
+    if (!res?.ok) {
+      setError(`Note saved, but it didn't send: ${data.error || "try again."}`);
+      return;
+    }
+    setInternalNotes((current) =>
+      current.map((n) =>
+        n.id === noteId ? { ...n, whatsapp_to: data.whatsappTo ?? [], emailed_to: data.emailedTo ?? [] } : n
+      )
+    );
+    if (data.errors?.length) setError(`Note saved. ${data.errors.join(" ")}`);
   }
 
   async function saveTask(body: string, dueOn: string) {
@@ -1641,7 +1748,7 @@ export function AdminTicketReplies({
 
   const canSend =
     composerMode === "note"
-      ? Boolean(noteDraft.trim())
+      ? Boolean(noteDraft.trim() || noteVoice)
       : Boolean(
           draft.trim() ||
             pendingImages.length > 0 ||
@@ -1778,6 +1885,39 @@ export function AdminTicketReplies({
         })}
       </div>
     ) : null;
+
+  // The same two buttons on an internal note, but they only ever go to BCA.
+  const noteSendToggle = (
+    <div className="inline-flex items-center gap-1" role="group" aria-label="Also send this note">
+      {(["email", "whatsapp"] as const).map((id) => {
+        const active = noteTo.length > 0 && (id === "email" ? noteEmail : noteWhatsApp);
+        const setActive = id === "email" ? setNoteEmail : setNoteWhatsApp;
+        const label = !noteTo.length
+          ? "Type @ to choose who gets it"
+          : `${id === "email" ? "Also email" : "Also WhatsApp"} ${noteToNames}, not the coach${active ? " (on, click to turn off)" : ""}`;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            aria-label={label}
+            title={label}
+            disabled={busy || !noteTo.length}
+            onClick={() => setActive(!active)}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+              active && id === "whatsapp"
+                ? "border-[#25D366] bg-[#25D366] text-white"
+                : active
+                  ? "border-sky-600 bg-sky-600 text-white"
+                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+            }`}
+          >
+            {id === "email" ? <Mail className="h-3.5 w-3.5" aria-hidden /> : <WhatsAppIcon className="h-3.5 w-3.5" />}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const sendAsPicker =
     sendAsPeople.length > 0 ? (
@@ -1964,9 +2104,9 @@ export function AdminTicketReplies({
                 setComposerOpen(true);
                 setSendAsMenuOpen(false);
               }}
-              className="min-w-0 flex-1 px-3 py-2 text-left text-sm text-slate-400 hover:bg-slate-50"
+              className={`min-w-0 flex-1 truncate px-3 py-2 text-left text-sm hover:bg-slate-50 ${draft.trim() ? "text-slate-700" : "text-slate-400"}`}
             >
-              Type a message
+              {draft.trim() ? `Draft: ${draft.trim()}` : "Type a message"}
             </button>
             <button
               type="button"
@@ -2187,18 +2327,44 @@ export function AdminTicketReplies({
             ) : null}
 
             {composerMode === "note" ? (
-              <div className="flex shrink-0 items-center justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={busy || !canSend}
-                  onClick={() => void sendInternalNote()}
-                  className="shrink-0 rounded-md bg-amber-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50"
-                >
-                  {busy ? "Saving…" : "Save note"}
-                </button>
-              </div>
+              // Its own key: without it, switching to Reply mid-recording would carry the recording over.
+              <SupportVoiceRecorder
+                key="note-voice"
+                pending={noteVoice}
+                onChange={(next) =>
+                  setNoteVoice((prev) => {
+                    if (prev?.url && prev.url !== next?.url) URL.revokeObjectURL(prev.url);
+                    return next;
+                  })
+                }
+                disabled={busy}
+                onError={setError}
+                toolbar={(micButton) => (
+                  <div className="flex shrink-0 items-center justify-between gap-2 max-sm:flex-wrap">
+                    {micButton}
+                    <div className="flex min-w-0 items-center gap-3 max-sm:ml-auto">
+                      {noteSendToggle}
+                      <button
+                        type="button"
+                        disabled={busy || !canSend}
+                        onClick={() => void sendInternalNote()}
+                        className="shrink-0 rounded-md bg-amber-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+                      >
+                        {noteTo.length && (noteWhatsApp || noteEmail)
+                          ? busy
+                            ? "Sending…"
+                            : `Send to ${noteToNames}`
+                          : busy
+                            ? "Saving…"
+                            : "Save note"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              />
             ) : (
             <SupportVoiceRecorder
+              key="reply-voice"
               pending={pendingVoice}
               onChange={(note) => {
                 setPendingVoice((prev) => {
@@ -2212,7 +2378,7 @@ export function AdminTicketReplies({
               onError={setError}
               onInteract={() => setComposerOpen(true)}
               toolbar={(micButton) => (
-                <div className="flex shrink-0 items-center justify-between gap-2">
+                <div className="flex shrink-0 items-center justify-between gap-2 max-sm:flex-wrap">
                   <div className="flex items-center gap-0.5">
                     <div className="relative" ref={templatesWrapRef}>
                       <button
@@ -2236,6 +2402,22 @@ export function AdminTicketReplies({
                           <p className="px-2.5 py-1.5 text-kicker font-semibold uppercase text-slate-400">
                             Templates
                           </p>
+                          {sendAsHost ? (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={busy}
+                              onClick={() => insertBookCallMessage(sendAsHost)}
+                              className="flex w-full flex-col items-start gap-0.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50 disabled:opacity-40"
+                            >
+                              <span className="text-sm font-medium text-slate-900">
+                                Book a call with me
+                              </span>
+                              <span className="text-xs text-slate-500">
+                                Full message from {sendAsHost.displayName}
+                              </span>
+                            </button>
+                          ) : null}
                           {SUPPORT_CALL_HOSTS.map((host) => (
                             <button
                               key={host.slug}
@@ -2360,7 +2542,7 @@ export function AdminTicketReplies({
                     </div>
                   </div>
 
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3 max-sm:ml-auto">
                     {notifyToggle}
                     <div className="flex shrink-0">
                       <button
@@ -2692,16 +2874,20 @@ export function AdminTicketReplies({
         <div className="group/msg mb-1">
           <article className={SUPPORT_CHAT_ROW_CLASS}>
             <div className="flex items-start gap-3">
-              <SupportChatAvatar
-                name={openingMessage.authorLabel}
-                avatarUrl={openingMessage.authorAvatarUrl}
-                size="sm"
-                tone={openingMessage.byBca ? "sky" : "slate"}
-              />
+              <UseAsCoachLink href={openingMessage.byBca ? null : useAs?.href} photo>
+                <SupportChatAvatar
+                  name={openingMessage.authorLabel}
+                  avatarUrl={openingMessage.authorAvatarUrl}
+                  size="sm"
+                  tone={openingMessage.byBca ? "sky" : "slate"}
+                />
+              </UseAsCoachLink>
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-baseline gap-x-2">
                   <span className="bp-chat-name min-w-0 truncate">
-                    {firstName(openingMessage.authorLabel) || openingMessage.authorLabel}
+                    <UseAsCoachLink href={openingMessage.byBca ? null : useAs?.href}>
+                      {firstName(openingMessage.authorLabel) || openingMessage.authorLabel}
+                    </UseAsCoachLink>
                   </span>
                   <time
                     dateTime={openingMessage.createdAt}
@@ -2868,6 +3054,7 @@ export function AdminTicketReplies({
             ) : (
               <SupportChatThread
                 layout={messageLayout}
+                useAs={useAs}
                 openedAt={slack && openingMessage && !openingMessage.pinned ? openingMessage.createdAt : undefined}
                 replies={extraReplies?.length ? [...replies, ...extraReplies] : replies}
                 notes={internalNotes}

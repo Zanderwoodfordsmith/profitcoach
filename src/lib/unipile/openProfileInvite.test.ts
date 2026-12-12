@@ -9,6 +9,8 @@ import {
   jobUsesMessageQuota,
   OPEN_INMAIL_MAX_CHARS,
   OPEN_PROFILE_MESSAGE_TEMPLATE,
+  clearedOpenProfileSend,
+  followUpChatId,
   openInmailText,
   openProfileSendRef,
   ownOpenProfileMessage,
@@ -149,5 +151,20 @@ describe("ownOpenProfileMessage", () => {
   it("keeps the template inside InMail's limit and free of em dashes", () => {
     assert.ok(OPEN_PROFILE_MESSAGE_TEMPLATE.length < OPEN_INMAIL_MAX_CHARS);
     assert.ok(!OPEN_PROFILE_MESSAGE_TEMPLATE.includes("\u2014"));
+  });
+});
+
+describe("after an Open Profile message", () => {
+  const metadata = { open_profile_sent: true, open_profile_chat_id: "inmail", city: "Leeds" };
+
+  it("starts a normal chat for follow-ups, then keeps using it", () => {
+    assert.equal(followUpChatId({ unipile_chat_id: "inmail", metadata }), null);
+    assert.equal(followUpChatId({ unipile_chat_id: "normal", metadata }), "normal");
+    assert.equal(followUpChatId({ unipile_chat_id: "normal", metadata: null }), "normal");
+  });
+
+  it("forgets the message when a real connection request goes out", () => {
+    assert.deepEqual(clearedOpenProfileSend(metadata), { metadata: { city: "Leeds" } });
+    assert.deepEqual(clearedOpenProfileSend({ city: "Leeds" }), {});
   });
 });

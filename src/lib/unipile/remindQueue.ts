@@ -2,6 +2,10 @@
  * Coach-send ("remind") campaign steps: due queue, manual send/skip/snooze, fallback auto.
  */
 
+import {
+  clearedOpenProfileSend,
+  leadGotOpenProfileMessage,
+} from "@/lib/unipile/openProfileInvite";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { bookingLinkForCoachLead } from "@/lib/booking/leadLink";
 import { buildMessageBody } from "@/lib/unipile/campaigns";
@@ -483,6 +487,7 @@ async function sendRemindInvite(input: {
           status: "invited",
           invitation_id: res.data?.invitation_id ?? null,
           last_error: null,
+          ...clearedOpenProfileSend((lead as { metadata?: unknown }).metadata),
           next_action_at:
             noConnect.on_no_connect === "other_campaign" && noConnect.no_connect_wait_hours
               ? new Date(Date.now() + noConnect.no_connect_wait_hours * 3600 * 1000).toISOString()
@@ -926,6 +931,9 @@ export async function processRemindFallbacks(): Promise<{
         accountId,
         coachId: job.coach_id as string,
         leadJoinedAt: (lead.created_at as string | null) ?? null,
+        firstMessageIsCampaigns: leadGotOpenProfileMessage(
+          (lead as { metadata?: unknown }).metadata
+        ),
       });
       if (stopReason) {
         await supabaseAdmin

@@ -13,7 +13,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { isCommunityOnline } from "@/lib/communityPresence";
-import { isDeltaIqContractor } from "@/lib/support/assignees";
+import { isBehindTheScenesStaff } from "@/lib/support/assignees";
 import { DEMO_COACH_SLUG } from "@/lib/primaryCoachConstants";
 import { fetchHighestAchievedLevelByUserIds } from "@/lib/communityAuthorLadderLevel";
 import { resolveCommunityBio } from "@/lib/profileBioFields";
@@ -170,8 +170,8 @@ function useCommunityMemberDirectoryState() {
       .is("access_removed_at", null);
 
     if (pErr) throw pErr;
-    // The Delta IQ contractor login is a third party, not a member or admin of the community.
-    const plist = (profiles ?? []).filter((p) => !isDeltaIqContractor(p));
+    // Delta IQ and behind-the-scenes admins (Alex) are not members of the community.
+    const plist = (profiles ?? []).filter((p) => !isBehindTheScenesStaff(p));
     const ids = plist.map((p) => p.id);
 
     let coaches: Array<{

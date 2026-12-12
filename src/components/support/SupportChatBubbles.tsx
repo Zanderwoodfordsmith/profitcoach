@@ -118,6 +118,10 @@ function SupportInternalNoteCard({
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const authorName = authorDisplayName(note.author) || "Admin";
+  const sentTo = [
+    note.whatsapp_to.length ? `WhatsApp to ${note.whatsapp_to.join(" and ")}` : "",
+    note.emailed_to.length ? `Email to ${note.emailed_to.join(" and ")}` : "",
+  ].filter(Boolean);
 
   useEffect(() => {
     if (!editing) setDraft(note.body);
@@ -274,10 +278,16 @@ function SupportInternalNoteCard({
           </form>
         ) : open ? (
           <div className="border-t border-amber-200/60 px-3.5 py-2.5">
-            <SupportMessageBody
-              body={note.body}
-              className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-amber-950"
-            />
+            {isMediaOnlyBody(note.body, note.media) ? null : (
+              <SupportMessageBody
+                body={note.body}
+                className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-amber-950"
+              />
+            )}
+            {note.media.length ? <CommunityPostMediaGallery items={note.media} variant="compact" /> : null}
+            {sentTo.length ? (
+              <p className="mt-1.5 text-caption text-amber-700/80">Sent: {sentTo.join(", ")}</p>
+            ) : null}
             {error ? (
               <p className="mt-1 text-caption text-rose-600">{error}</p>
             ) : null}
@@ -285,6 +295,35 @@ function SupportInternalNoteCard({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** A coach's photo or name in admin Support: opens the app as them, in a new tab. Plain when there's no link. */
+export function UseAsCoachLink({
+  href,
+  className = "",
+  photo = false,
+  children,
+}: {
+  href?: string | null;
+  className?: string;
+  /** The photo repeats the name's link, so keyboards and screen readers skip it. */
+  photo?: boolean;
+  children: ReactNode;
+}) {
+  if (!href) return <>{children}</>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Use as this coach, in a new tab"
+      tabIndex={photo ? -1 : undefined}
+      aria-hidden={photo || undefined}
+      className={`${photo ? "shrink-0 rounded-full hover:opacity-80" : "hover:underline"} ${className}`}
+    >
+      {children}
+    </a>
   );
 }
 
@@ -481,6 +520,8 @@ type BubbleProps = {
   continued?: boolean;
   /** Cards layout: drawn in the name line after the time (its reaction). */
   meta?: ReactNode;
+  /** Cards layout, admin only: the photo and name open the app as this coach. */
+  useAsHref?: string | null;
 };
 
 /**
@@ -511,6 +552,7 @@ export function SupportChatBubble({
   layout = "bubbles",
   continued = false,
   meta = null,
+  useAsHref = null,
 }: BubbleProps) {
   const name = reply.as_ava ? "Ava" : authorDisplayName(reply.author) || fallbackName;
   const avatarUrl = reply.as_ava ? null : (reply.author?.avatar_url ?? null);
@@ -696,11 +738,15 @@ export function SupportChatBubble({
           {reply.as_ava ? (
             <AvaHalo size={36} className="shrink-0" />
           ) : (
-            <SupportChatAvatar name={name} avatarUrl={avatarUrl} size="sm" tone={outbound ? "sky" : "slate"} />
+            <UseAsCoachLink href={useAsHref} photo>
+              <SupportChatAvatar name={name} avatarUrl={avatarUrl} size="sm" tone={outbound ? "sky" : "slate"} />
+            </UseAsCoachLink>
           )}
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-baseline gap-x-2">
-              <span className="bp-chat-name min-w-0 truncate">{shownName}</span>
+              <span className="bp-chat-name min-w-0 truncate">
+                <UseAsCoachLink href={useAsHref}>{shownName}</UseAsCoachLink>
+              </span>
               {reply.as_ava ? (
                 <span className="rounded bg-[#e3eef8] px-1 text-caption font-semibold tracking-[0.04em] text-[#0c5290]">AI</span>
               ) : null}
@@ -879,6 +925,8 @@ type ThreadProps = {
   openedAt?: string;
   /** BCA reacts to a coach's message instead of replying (was "Seen", 5 Nov; 19 Nov). Null takes it off. Shows reactions when given. */
   onSeen?: (replyId: string, reaction: string | null) => void;
+  /** Admin only: the chat's coach, whose photo and name open the app as them. */
+  useAs?: { coachId: string; href: string } | null;
 };
 
 /** Slack groups messages from the same person within five minutes. */
@@ -897,6 +945,7 @@ export function SupportChatThread({
   layout = "bubbles",
   openedAt,
   onSeen,
+  useAs = null,
 }: ThreadProps) {
   const slack = layout === "slack";
   const cards = layout === "cards";
@@ -1015,6 +1064,7 @@ export function SupportChatThread({
                     reply={reply}
                     outbound={outbound}
                     layout="cards"
+                    useAsHref={useAs && !bcaWrote && reply.created_by === useAs.coachId ? useAs.href : null}
                     canManage={canManageReplies && !reply.origin}
                     showEmailChannel={perspective === "admin"}
                     onUpdateBody={onUpdateReplyBody}

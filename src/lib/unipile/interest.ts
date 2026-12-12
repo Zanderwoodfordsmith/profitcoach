@@ -484,7 +484,7 @@ export async function abStatsForCampaign(campaignId: string) {
 
   const { data: leads } = await supabaseAdmin
     .from("linkedin_campaign_leads")
-    .select("id, status, interest_outcome, ab_assignments, contact_id")
+    .select("id, status, interest_outcome, ab_assignments, contact_id, open_profile_sent:metadata->open_profile_sent")
     .eq("campaign_id", campaignId);
 
   // Further down the funnel lives on the contact: a booking, the pipeline
@@ -541,6 +541,9 @@ export async function abStatsForCampaign(campaignId: string) {
     }
   }
 
+  const inviteStepIds = new Set(
+    (steps ?? []).filter((s) => s.step_type === "invite").map((s) => s.id as string)
+  );
   for (const lead of leads ?? []) {
     const assigns = (lead.ab_assignments || {}) as Record<string, string>;
     const contactId = (lead.contact_id as string | null) ?? null;
@@ -562,6 +565,8 @@ export async function abStatsForCampaign(campaignId: string) {
     const connected = replied || CONNECTED_STATUSES.has(st);
     for (const [stepId, key] of Object.entries(assigns)) {
       if (!byStep[stepId]?.[key]) continue;
+      // An Open Profile person never got this connection note as a request.
+      if (lead.open_profile_sent === true && inviteStepIds.has(stepId)) continue;
       const row = byStep[stepId][key];
       row.assigned += 1;
       if (interested) row.interested += 1;

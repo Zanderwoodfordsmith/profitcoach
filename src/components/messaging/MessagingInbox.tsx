@@ -6793,11 +6793,14 @@ export function MessagingInbox({
                             className={fieldClass(
                               "select",
                               "small",
-                              threadProspect?.prospect_status
-                                ? prospectStatusBadgeClass(
-                                    threadProspect.prospect_status
-                                  )
-                                : "text-slate-600"
+                              // SUP-0847: tight padding, or a narrow panel cuts "Booked" to "Bool".
+                              `pl-2 pr-0 lg:max-xl:-ml-5 lg:max-xl:w-[calc(100%+1.25rem)] ${
+                                threadProspect?.prospect_status
+                                  ? prospectStatusBadgeClass(
+                                      threadProspect.prospect_status
+                                    )
+                                  : "text-slate-600"
+                              }`
                             )}
                           >
                             <option value="">Auto</option>

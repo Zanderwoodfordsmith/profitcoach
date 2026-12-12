@@ -44,16 +44,16 @@ import {
 import { AdminTicketReplies } from "@/components/support/AdminTicketReplies";
 import { CoachTimeline, type TimelineChat } from "@/components/support/CoachTimeline";
 import { JobStatusChip, JobStatusCircle } from "@/components/jobs/jobParts";
-import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock } from "@/components/support/AdminSupportDock";
-import type { SupportThreadLayout } from "@/components/support/SupportChatBubbles";
+import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock, coachViewHref } from "@/components/support/AdminSupportDock";
+import { UseAsCoachLink, type SupportThreadLayout } from "@/components/support/SupportChatBubbles";
 import { useMatchesBreakpoint } from "@/hooks/useBreakpoint";
 import { useScreenRecorder } from "@/contexts/ScreenRecorderContext";
 import type { SupportCallContactPrefill } from "@/lib/support/supportCallPrefillQuery";
 import type { SupportCallHostSlug } from "@/lib/support/supportCallHosts";
 import { SupportCallAdminSettings } from "@/components/support/SupportCallAdminSettings";
-import { SupportTicketBookCall } from "@/components/support/SupportTicketBookCall";
 import { SupportSentFrom } from "@/components/support/SupportSentFrom";
 import { SupportChatPagePicker } from "@/components/support/SupportChatPagePicker";
+import { SupportTicketCalls } from "@/components/support/SupportTicketCalls";
 import { SupportTicketCoachPayments } from "@/components/support/SupportTicketCoachPayments";
 import {
   CoachSearchCombobox,
@@ -720,9 +720,11 @@ export function AdminSupportPage() {
   const [timelineKey, setTimelineKey] = useState<string | null>(null);
   const desktop = useMatchesBreakpoint("lg");
   const dock = useAdminSupportDock();
-  // V2 (picked 11 Nov) on wide screens. Phones keep the stacked layout.
+  // V2 (picked 11 Nov) on wide screens. Phones show the same ticket, one pane at a time.
   const v2 = desktop === true && Boolean(dock);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Phones show one thing at a time: the list, a coach's timeline, or the open ticket. */
+  const [phonePane, setPhonePane] = useState<"list" | "timeline" | "chat">("list");
   const [selectedPersonKey, setSelectedPersonKey] = useState<string | null>(
     null
   );
@@ -1002,6 +1004,8 @@ export function AdminSupportPage() {
 
   useEffect(() => {
     if (!selectedId) return;
+    // On a phone the first ticket is picked behind the list: it isn't read until it's opened.
+    if (!desktop && phonePane !== "chat") return;
     void markAdminSupportTicketRead(selectedId).then(() => {
       setAttentionByTicket((prev) => {
         if (!prev[selectedId]) return prev;
@@ -1011,7 +1015,7 @@ export function AdminSupportPage() {
       });
       notifySupportCountsChanged();
     });
-  }, [selectedId]);
+  }, [selectedId, desktop, phonePane]);
 
   /** Inside one coach (By coach, or All chats on a ticket): every filter stays within them, and Done shows at the bottom. */
   const inCoach = groupMode === "people" && selectedPersonKey !== null;
@@ -1157,6 +1161,7 @@ export function AdminSupportPage() {
     setStatusFilter(row.status === "resolved" ? "all" : "open");
     setSearchQuery("");
     setSelectedId(linkedTicket);
+    setPhonePane("chat");
   }, [linkedTicket, loading, rows]);
 
   // Already cut down to the coach when one is open.
@@ -1188,6 +1193,7 @@ export function AdminSupportPage() {
       : null;
     if (ticketId && listTickets.some((r) => r.id === ticketId)) {
       setSelectedId(ticketId);
+      setPhonePane("chat");
     }
   }, [recordingKey, listTickets]);
 
@@ -1225,6 +1231,8 @@ export function AdminSupportPage() {
     }
     if (!selectedId || !listTickets.some((r) => r.id === selectedId)) {
       setSelectedId(listTickets[0].id);
+      // The open ticket left the list (marked Done, deleted): a phone goes back to the list.
+      setPhonePane("list");
     }
   }, [groupMode, timelineKey, inCoach, rows, selectedPersonKey, listTickets, selectedId]);
 
@@ -1232,6 +1240,7 @@ export function AdminSupportPage() {
     coachReturnRef.current = { groupMode, statusFilter, assigneeFilter, searchQuery };
     setSelectedPersonKey(key);
     setSelectedId(ticketId);
+    setPhonePane("list");
     setCreateOpen(false);
   }
 
@@ -1324,6 +1333,8 @@ export function AdminSupportPage() {
       prev.map((r) => {
         if (r.id !== id) return r;
         const next = { ...r, ...patch };
+        // Done ends the "No reply for 5 days" reminder straight away; tasks still keep the chat in the list.
+        if (patch.status === "resolved" && next.followUp?.kind === "quiet") next.followUp = null;
         if (patch.assigned_to !== undefined) {
           next.assignee =
             assignees.find((a) => a.id === patch.assigned_to) ?? null;
@@ -1430,6 +1441,11 @@ export function AdminSupportPage() {
     return Array.from(map.values());
   }, [rows]);
   const timelineSelected = timelineMode ? timelineRows.find((r) => r.id === selectedId) ?? null : null;
+  /** The ticket open on a phone; from the Timeline it can be one the filters hide. */
+  const phoneTicket = timelineMode ? timelineSelected : selected;
+  const phoneChatOpen = phonePane === "chat" && phoneTicket !== null;
+  const phoneTimelineOpen = timelineMode && timelineKey !== null && phonePane !== "list";
+  const phoneListOpen = !createOpen && !phoneChatOpen && !phoneTimelineOpen;
   const timelineChats: TimelineChat[] = timelineRows.map((row) => ({
     id: row.id,
     ticketNumber: row.ticket_number,
@@ -1692,7 +1708,7 @@ export function AdminSupportPage() {
                 .join(" ")
                 .trim() || ticketAuthorLabel(selected);
             return (
-              <SupportTicketBookCall
+              <SupportTicketCalls
                 key={`${selected.id}:${pamAssigneeId ?? ""}`}
                 ticketId={selected.id}
                 defaultHost={defaultSupportHost(
@@ -1742,6 +1758,7 @@ export function AdminSupportPage() {
   /** V2's details: one narrow column, who it's from, then the ticket's settings, Delete at the foot. */
   function v2Details(row: AdminTicketRow) {
     const busy = savingId === row.id;
+    const useAsHref = ticketUseAs(row)?.href;
     const contact = supportCallContact ?? ticketSupportCallContact(row);
     const guestLabel = [contact.firstName, contact.lastName].filter(Boolean).join(" ").trim() || ticketAuthorLabel(row);
     const label = "mb-1.5 block text-caption font-medium text-slate-500";
@@ -1750,10 +1767,14 @@ export function AdminSupportPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
           <div className="relative flex items-start gap-3">
-            <ListAvatar label={ticketAuthorLabel(row)} avatarUrl={ticketAuthorAvatarUrl(row)} />
+            <UseAsCoachLink href={useAsHref} photo>
+              <ListAvatar label={ticketAuthorLabel(row)} avatarUrl={ticketAuthorAvatarUrl(row)} />
+            </UseAsCoachLink>
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-1">
-                <p className="truncate text-ui font-semibold text-slate-900">{ticketAuthorLabel(row)}</p>
+                <p className="truncate text-ui font-semibold text-slate-900">
+                  <UseAsCoachLink href={useAsHref}>{ticketAuthorLabel(row)}</UseAsCoachLink>
+                </p>
                 <CoachSearchCombobox
                   coaches={coaches}
                   value={row.created_by ?? ""}
@@ -1897,9 +1918,8 @@ export function AdminSupportPage() {
             ) : null}
           </div>
 
-          {/* Book a call draws its own rule above it. */}
-          <div className="space-y-2">
-            <SupportTicketBookCall
+          <div className="mt-5 border-t border-slate-100 pt-3">
+            <SupportTicketCalls
               key={`${row.id}:${pamAssigneeId ?? ""}`}
               ticketId={row.id}
               defaultHost={defaultSupportHost(row.assigned_to, pamAssigneeId)}
@@ -1929,6 +1949,12 @@ export function AdminSupportPage() {
     );
   }
 
+  /** The ticket's coach and where "Use as" opens for them; null for a guest or BCA's own ticket. */
+  function ticketUseAs(row: AdminTicketRow): { coachId: string; href: string } | null {
+    const href = row.author?.role === "admin" ? null : coachViewHref(row);
+    return href && row.created_by ? { coachId: row.created_by, href } : null;
+  }
+
   /** A ticket's thread with every admin tool: in the page (V1), or docked on the right (V2). */
   function ticketThread(row: AdminTicketRow, layout: SupportThreadLayout) {
     return (
@@ -1948,6 +1974,7 @@ export function AdminSupportPage() {
           void updateRow(row.id, { status })
         }
         messageLayout={layout}
+        useAs={ticketUseAs(row)}
         openingMessage={launchThread(row.topic) ? {
           pinned: true,
           authorLabel: "BCA",
@@ -2061,6 +2088,7 @@ export function AdminSupportPage() {
     };
     setRows((prev) => [row, ...prev]);
     setSelectedId(row.id);
+    setPhonePane("chat");
     setCreateOpen(false);
     const problems = [result?.whatsAppError, result?.emailError].filter(Boolean);
     const sent = [
@@ -2172,10 +2200,11 @@ export function AdminSupportPage() {
       ) : (
         <>
 
-      <div className="flex min-h-0 flex-1 flex-col max-lg:min-h-[calc(100dvh-8rem)]">
+      <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
           <div
-            className={`grid h-full min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
+            // 16px fields on touch phones: an iPhone zooms the page in on anything smaller.
+            className={`grid h-full min-h-0 min-w-0 grid-cols-1 max-lg:[&_:is(input,textarea,select)]:text-[16px]! grid-rows-[minmax(0,1fr)] overflow-hidden ${
               v2
                   ? // V2: the list and the details about the same width either side (the list never under 20rem, so its top row fits), the chat about chat-box width between.
                     "lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(20rem,28%)_minmax(0,1fr)_minmax(16rem,28%)]"
@@ -2184,7 +2213,10 @@ export function AdminSupportPage() {
           >
             {/* Left: queue */}
             <aside
-              className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-slate-200 max-lg:max-h-[42vh] lg:border-b-0 lg:border-r"
+              className={`flex min-h-0 min-w-0 flex-col overflow-hidden border-slate-200 max-lg:[grid-area:1/1] lg:border-r ${
+                // Out of sight, not removed, so coming back from a ticket keeps your place in the list.
+                phoneListOpen ? "" : "max-lg:invisible"
+              }`}
             >
               <QueueToolbar
                 groupMode={groupMode}
@@ -2256,6 +2288,7 @@ export function AdminSupportPage() {
                                 if (timelineMode) {
                                   setTimelineKey(group.key);
                                   setSelectedId(null);
+                                  setPhonePane("timeline");
                                   return;
                                 }
                                 openCoach(group.key, group.tickets[0]?.id ?? null);
@@ -2392,6 +2425,7 @@ export function AdminSupportPage() {
                               type="button"
                               onClick={() => {
                                 setSelectedId(row.id);
+                                setPhonePane("chat");
                                 setCreateOpen(false);
                               }}
                               className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left ${
@@ -2474,21 +2508,28 @@ export function AdminSupportPage() {
               )}
             </aside>
 
-            {createOpen && !timelineMode ? (
+            {createOpen && (!timelineMode || !desktop) ? (
               // New ticket opens here, in the middle, drawn like an open ticket.
-              <section className="bp-doc bp-clean-side bp-chat-side flex min-h-0 min-w-0 flex-col overflow-hidden">
+              <section className="bp-doc bp-clean-side bp-chat-side flex min-h-0 min-w-0 flex-col overflow-hidden max-lg:[grid-area:1/1]">
                 <SupportCreateTicketComposer
                   layout="column"
                   coachOptions={coaches}
                   assigneeOptions={assignees}
                   createdByAdminId={adminUserId}
+                  initialCoachId={timelineRows[0]?.created_by ?? null}
                   onClose={() => setCreateOpen(false)}
                   onCreated={onTicketCreated}
                 />
               </section>
-            ) : timelineMode ? (
-            // Timeline: everything with this coach in one line; the chat picked opens on the right to reply.
-            <section className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-slate-50/60">
+            ) : timelineMode && (desktop || !phoneChatOpen) ? (
+            // Timeline: everything with this coach in one line; the chat picked opens on the right to reply (on a phone, in its place).
+            <section className={`min-h-0 min-w-0 flex-col overflow-hidden bg-slate-50/60 max-lg:[grid-area:1/1] lg:flex ${phoneTimelineOpen ? "flex" : "hidden"}`}>
+              <div className="shrink-0 border-b border-slate-100 bg-white px-2 py-1.5 lg:hidden">
+                <button type="button" onClick={() => setPhonePane("list")} className={buttonClass("quiet", "small")}>
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                  All coaches
+                </button>
+              </div>
               {timelineKey && timelineChats.length > 0 ? (
                 <CoachTimeline
                   coach={{
@@ -2505,7 +2546,10 @@ export function AdminSupportPage() {
                   onNewChat={timelineRows[0]?.created_by ? () => setCreateOpen(true) : null}
                   chats={timelineChats}
                   selectedChatId={selectedId}
-                  onOpenChat={setSelectedId}
+                  onOpenChat={(id) => {
+                    setSelectedId(id);
+                    setPhonePane("chat");
+                  }}
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
@@ -2552,124 +2596,78 @@ export function AdminSupportPage() {
               )}
             </section>
             ) : (
-            <section className="flex min-h-0 min-w-0 flex-col overflow-hidden max-lg:min-h-[min(70dvh,36rem)]">
-              {showPeopleList ? (
-                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-                  <Users className="h-8 w-8 text-slate-400" aria-hidden />
-                  <p className="text-sm font-medium text-slate-900">
-                    Choose a coach
-                  </p>
-                  <p className="max-w-sm text-xs text-slate-600">
-                    Open someone to see their tickets, then reply in the thread.
-                  </p>
-                </div>
-              ) : selected ? (
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 xl:hidden">
-                    {selected.created_by ? (
-                      <span className="inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                        {allChatsCount ? (
-                          <button
-                            type="button"
-                            onClick={() => openAllChats(selected)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
-                          >
-                            <MessagesSquare className="h-3 w-3" aria-hidden />
-                            All chats ({allChatsCount})
-                          </button>
-                        ) : null}
-                        <a
-                          href={`/admin/coaches/${encodeURIComponent(selected.created_by)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Open coach profile"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
-                        >
-                          <UserRound className="h-3 w-3" aria-hidden />
-                          Profile
-                        </a>
-                        <a
-                          href={`/coach/support?impersonate=${encodeURIComponent(selected.created_by)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Open their Support inbox"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
-                        >
-                          <ExternalLink className="h-3 w-3" aria-hidden />
-                          Their inbox
-                        </a>
-                      </span>
-                    ) : (
-                      <span />
-                    )}
-                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                      <select
-                        value={selected.assigned_to ?? ""}
-                        disabled={saving}
-                        onChange={(e) =>
-                          void updateRow(selected.id, {
-                            assigned_to: e.target.value || null,
-                          })
-                        }
-                        className={fieldClass("select", "small", "w-auto! max-w-[7.5rem]")}
-                        aria-label="Assignee"
-                      >
-                        <option value="">Anyone</option>
-                        {assigneePickerOptions(assignees, selected.assignee).map(
-                          (a) => (
-                            <option key={a.id} value={a.id}>
-                              {assigneeShortName(a)}
-                            </option>
-                          )
-                        )}
-                      </select>
-                      <select
-                        value={shownTicketStatus(selected)}
-                        disabled={saving}
-                        onChange={(e) =>
-                          void updateRow(selected.id, {
-                            status: e.target.value as SupportTicketStatus,
-                          })
-                        }
-                        className={fieldClass("select", "small", "w-auto!")}
-                        aria-label="Status"
-                      >
-                        {(
-                          Object.keys(
-                            SUPPORT_STATUS_ADMIN_LABELS
-                          ) as SupportTicketStatus[]
-                        ).map((s) => (
-                          <option key={s} value={s}>
-                            {SUPPORT_STATUS_ADMIN_LABELS[s]}
-                          </option>
-                        ))}
-                      </select>
+            // Phones and small tablets: the ticket takes the whole screen, with the way back on the left.
+            <section className={`bp-doc bp-clean-side bp-chat-side min-h-0 min-w-0 flex-col overflow-hidden [grid-area:1/1] ${phoneChatOpen ? "flex" : "hidden"}`}>
+              {phoneChatOpen && phoneTicket ? (
+                <>
+                  <div className="flex shrink-0 items-center gap-1 border-b border-slate-100 bg-white px-2 py-1">
+                    <button
+                      type="button"
+                      onClick={() => setPhonePane(timelineMode ? "timeline" : "list")}
+                      className={buttonClass("quiet", "small", "mr-auto min-h-10")}
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden />
+                      {timelineMode ? "Timeline" : "Tickets"}
+                    </button>
+                    {!timelineMode && allChatsCount ? (
                       <button
                         type="button"
-                        disabled={saving}
-                        onClick={() => void deleteRow(selected)}
-                        className="rounded-md p-1.5 text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                        aria-label="Delete ticket"
+                        onClick={() => openAllChats(phoneTicket)}
+                        aria-label={`All ${allChatsCount} chats with this coach`}
+                        className="inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs font-medium text-sky-700"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <MessagesSquare className="h-4 w-4" aria-hidden />
+                        {allChatsCount}
                       </button>
-                    </div>
+                    ) : null}
+                    {phoneTicket.created_by ? (
+                      <a
+                        href={`/admin/coaches/${encodeURIComponent(phoneTicket.created_by)}`}
+                        aria-label="Open coach profile"
+                        className="grid h-10 w-10 place-items-center rounded-md text-sky-700"
+                      >
+                        <UserRound className="h-4 w-4" aria-hidden />
+                      </a>
+                    ) : null}
+                    <select
+                      value={phoneTicket.assigned_to ?? ""}
+                      disabled={savingId === phoneTicket.id}
+                      onChange={(e) => void updateRow(phoneTicket.id, { assigned_to: e.target.value || null })}
+                      className={fieldClass("select", "small", "w-auto! max-w-[7.5rem]")}
+                      aria-label="Assignee"
+                    >
+                      <option value="">Anyone</option>
+                      {assigneePickerOptions(assignees, phoneTicket.assignee).map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {assigneeShortName(a)}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={savingId === phoneTicket.id}
+                      onClick={() => void deleteRow(phoneTicket)}
+                      className="grid h-10 w-10 place-items-center rounded-md text-rose-700 disabled:opacity-50"
+                      aria-label="Delete ticket"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    </button>
                   </div>
-
-                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    {ticketThread(selected, "bubbles")}
+                  <div className="min-h-0 flex-1">
+                    <AdminChatPanel
+                      key={phoneTicket.id}
+                      title={ticketTitle(phoneTicket) || ticketAuthorLabel(phoneTicket)}
+                      icon={phoneTicket.source === "whatsapp" ? <WhatsAppPhoneMark owner={whatsAppOwner(phoneTicket)} /> : undefined}
+                      status={shownTicketStatus(phoneTicket)}
+                      onStatus={(next) => void updateRow(phoneTicket.id, { status: next })}
+                      link={null}
+                      rename={{ value: phoneTicket.title ?? "", onSave: (next) => void updateRow(phoneTicket.id, { title: next }) }}
+                    >
+                      {ticketThread(phoneTicket, "cards")}
+                    </AdminChatPanel>
                   </div>
-                </div>
-              ) : (
-                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-white px-6 text-center">
-                  <p className="text-sm font-medium text-slate-900">
-                    No ticket selected
-                  </p>
-                  <p className="max-w-sm text-xs text-slate-600">
-                    Pick a ticket from the queue to read and reply.
-                  </p>
-                </div>
-              )}
+                </>
+              ) : null}
             </section>
             )}
 

@@ -4,6 +4,8 @@ import {
   type SupportTicketAuthor,
 } from "@/lib/support/tickets";
 import { extractMentionUserIds } from "@/lib/communityMentions";
+import type { CommunityPostMediaItem } from "@/lib/communityPostMedia";
+import { parseSupportReplyMedia } from "@/lib/support/supportTicketMedia";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 export const SUPPORT_INTERNAL_NOTE_BODY_MAX = 10_000;
@@ -16,19 +18,16 @@ export type SupportInternalNote = {
   created_by: string;
   body: string;
   mentioned_user_ids: string[];
+  /** A voice note, if one was recorded. */
+  media: CommunityPostMediaItem[];
+  /** First names of who it also went to. */
+  whatsapp_to: string[];
+  emailed_to: string[];
   author: SupportTicketAuthor | null;
 };
 
-const NOTE_SELECT = `
-  id,
-  created_at,
-  edited_at,
-  report_id,
-  created_by,
-  body,
-  mentioned_user_ids,
-  author:profiles!created_by (${SUPPORT_AUTHOR_SELECT})
-`;
+// "*" rather than names: still loads before the voice note columns are added.
+const NOTE_SELECT = `*, author:profiles!created_by (${SUPPORT_AUTHOR_SELECT})`;
 
 type NoteRow = {
   id: string;
@@ -38,6 +37,9 @@ type NoteRow = {
   created_by: string;
   body: string;
   mentioned_user_ids?: string[] | null;
+  media?: unknown;
+  whatsapp_to?: string[] | null;
+  emailed_to?: string[] | null;
   author?: SupportTicketAuthor | SupportTicketAuthor[] | null;
 };
 
@@ -52,6 +54,9 @@ export function mapSupportInternalNote(row: NoteRow): SupportInternalNote {
     mentioned_user_ids: Array.isArray(row.mentioned_user_ids)
       ? row.mentioned_user_ids
       : [],
+    media: parseSupportReplyMedia(row.media),
+    whatsapp_to: row.whatsapp_to ?? [],
+    emailed_to: row.emailed_to ?? [],
     author: normalizeSupportAuthor(row.author),
   };
 }
@@ -79,6 +84,7 @@ export async function insertSupportInternalNote(input: {
   reportId: string;
   createdBy: string;
   body: string;
+  media?: CommunityPostMediaItem[];
 }): Promise<{ note: SupportInternalNote | null; error: string | null }> {
   const body = input.body.trim();
   if (!body) {
@@ -100,6 +106,7 @@ export async function insertSupportInternalNote(input: {
       created_by: input.createdBy,
       body,
       mentioned_user_ids,
+      ...(input.media?.length ? { media: input.media } : {}),
     })
     .select(NOTE_SELECT)
     .single();

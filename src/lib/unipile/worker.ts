@@ -35,6 +35,8 @@ import {
   ownOpenProfileMessage,
   shouldSendOpenProfileInmail,
   unipileProfileIsOpen,
+  clearedOpenProfileSend,
+  leadGotOpenProfileMessage,
 } from "@/lib/unipile/openProfileInvite";
 import {
   engageInstagramLatestPost,
@@ -1339,19 +1341,22 @@ export async function processOutreachJobsTick(options?: {
               ...((lead.metadata as Record<string, unknown>) || {}),
               open_profile_sent: true,
               open_profile: true,
+              ...(chatId ? { open_profile_chat_id: chatId } : {}),
             };
-            await advanceLeadAfterStep({
-              lead,
-              campaignId: job.campaign_id,
-              coachId: job.coach_id,
-              nextPosition: (step.position as number) + 1,
-              patch: {
-                status: "in_sequence",
+            // Wait on this step, the same as a connection request: LinkedIn
+            // allows nothing more until they reply (the campaign stops) or
+            // connect (the follow-ups start).
+            await supabaseAdmin
+              .from("linkedin_campaign_leads")
+              .update({
+                status: "invited",
+                next_action_at: null,
+                last_error: null,
                 metadata,
                 open_profile: true,
                 ...(chatId ? { unipile_chat_id: chatId } : {}),
-              },
-            });
+              })
+              .eq("id", lead.id);
           } else if (!isInmailRejected(res)) {
             throw new Error(res.error || "Open Profile message failed");
           }
@@ -1414,6 +1419,7 @@ export async function processOutreachJobsTick(options?: {
               invitation_id: providerRef,
               last_error: null,
               ...(openProfile != null ? { open_profile: openProfile } : {}),
+              ...clearedOpenProfileSend(lead.metadata),
               next_action_at: timeoutAt,
             })
             .eq("id", lead.id);
@@ -1428,6 +1434,7 @@ export async function processOutreachJobsTick(options?: {
           accountId,
           coachId: job.coach_id,
           leadJoinedAt: (lead.created_at as string | null) ?? null,
+          firstMessageIsCampaigns: leadGotOpenProfileMessage(lead.metadata),
         });
         if (stopReason) {
           await supabaseAdmin
@@ -1824,7 +1831,7 @@ export async function processOutreachJobsTick(options?: {
         }
 
         // Their Open Profile message went out; LinkedIn allows nothing more
-        // until they answer. That's the end of the sequence, not a failure.
+        // until they answer. They go back to waiting; it isn't a failure.
         // LinkedIn now also words this as "invalid message" (SUP-0747), so
         // that wording counts only for an Open Profile lead who isn't connected.
         let openProfileFollowUpBlocked = isInmailNotAccepted(err);
@@ -1846,12 +1853,34 @@ export async function processOutreachJobsTick(options?: {
             .update({ status: "cancelled", last_error: null })
             .eq("id", job.id);
           const { OPEN_PROFILE_LIMIT_NOTE } = await import("@/lib/unipile/campaignLeadActivity");
+          const [{ data: blocked }, { data: firstStep }] = await Promise.all([
+            supabaseAdmin
+              .from("linkedin_campaign_leads")
+              .select("connected_at")
+              .eq("id", job.lead_id)
+              .maybeSingle(),
+            supabaseAdmin
+              .from("linkedin_campaign_steps")
+              .select("position")
+              .eq("campaign_id", job.campaign_id)
+              .eq("step_type", "invite")
+              .order("position", { ascending: true })
+              .limit(1)
+              .maybeSingle(),
+          ]);
+          // Already connected and still refused: waiting again would only loop.
+          const backToWaiting = firstStep != null && !blocked?.connected_at;
           await supabaseAdmin
             .from("linkedin_campaign_leads")
             .update({
-              status: "completed",
               next_action_at: null,
-              last_error: OPEN_PROFILE_LIMIT_NOTE,
+              ...(backToWaiting
+                ? {
+                    status: "invited",
+                    current_step_position: firstStep.position,
+                    last_error: null,
+                  }
+                : { status: "completed", last_error: OPEN_PROFILE_LIMIT_NOTE }),
             })
             .eq("id", job.lead_id)
             .not("status", "in", "(replied,interested,call_offered,assessment_sent,assessment_done)");

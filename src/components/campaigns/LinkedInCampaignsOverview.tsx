@@ -105,6 +105,8 @@ type Account = {
 
 type CampaignProgress = {
   sent: number;
+  /** Connection requests only, without Open Profile messages. */
+  requests?: number;
   connected: number;
   replied: number;
   interested?: number;
@@ -582,7 +584,7 @@ function CampaignTableRow({
         <CampaignCompactDial
           label="Connect"
           numerator={progress.connected}
-          denominator={progress.sent}
+          denominator={progress.requests ?? progress.sent}
           queued={progress.queued}
           muted={!hasInvite}
         />
@@ -754,7 +756,7 @@ export function LinkedInCampaignsOverview() {
     for (const campaign of source) {
       const next = campaignRates(campaign);
       connected += next.progress.connected;
-      sent += next.progress.sent;
+      sent += next.progress.requests ?? next.progress.sent;
       replies.positive += next.replies.positive;
       replies.negative += next.replies.negative;
       replies.other += next.replies.other;

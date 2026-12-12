@@ -72,6 +72,42 @@ export function openProfileSendRef(chatId: string | null, messageId: string | nu
   return `${OPEN_PROFILE_SEND_PREFIX}${chatId || messageId || "sent"}`;
 }
 
+function metadataRecord(metadata: unknown): Record<string, unknown> {
+  return metadata && typeof metadata === "object" && !Array.isArray(metadata)
+    ? (metadata as Record<string, unknown>)
+    : {};
+}
+
+/** Their first step went as an Open Profile message, not a connection request. */
+export function leadGotOpenProfileMessage(metadata: unknown): boolean {
+  return metadataRecord(metadata).open_profile_sent === true;
+}
+
+/**
+ * A real connection request is going out now, so an Open Profile message from
+ * an earlier run no longer describes this person. Empty when there was none.
+ */
+export function clearedOpenProfileSend(
+  metadata: unknown
+): { metadata?: Record<string, unknown> } {
+  if (!leadGotOpenProfileMessage(metadata)) return {};
+  const rest = { ...metadataRecord(metadata) };
+  delete rest.open_profile_sent;
+  delete rest.open_profile_chat_id;
+  return { metadata: rest };
+}
+
+/**
+ * The chat a follow-up should go in, or null to start one. The Open Profile
+ * message sits in its own InMail chat, which LinkedIn can refuse to reopen, so
+ * once they connect the follow-ups go in a normal chat.
+ */
+export function followUpChatId(lead: Record<string, unknown>): string | null {
+  const chatId = (lead.unipile_chat_id as string | null) ?? null;
+  const inmailChat = metadataRecord(lead.metadata).open_profile_chat_id;
+  return chatId && chatId === inmailChat ? null : chatId;
+}
+
 export function isInmailRejected(err: {
   error?: string;
   raw?: unknown;

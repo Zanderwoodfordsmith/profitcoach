@@ -4,18 +4,18 @@ slug: "clinic-profit-doubled"
 client: "Taunton Chiropractic Clinic"
 sector: "Healthcare: private clinic"
 status: "Delivered"
-figure: "2x"
-figureLabel: "profit in 2 years"
+figure: "Profit doubled"
+figureLabel: "in 2 years"
 summary: "Phil and Jo Jones ran a clinic that needed them both there every day, weekends too. Two years on, profit has doubled, turnover is up 300% and the clinic runs without them."
 timeframe: "2 years"
 photo: "/summit/stock/chiropractic-clinic.jpg"
-order: "5"
+order: "3"
 confirm: "From John's case study PDF (ticket 858, Dec 2026): turnover +300% and profit more than doubled in 2 years; Phil's hours -50%, Jo's -80% by choice; team more than doubled; 5-year goals in 3 years, 10-year goals in 5; three small children."
 ---
 
 ## At a glance
 
-- **2x** profit in 2 years
+- **Double** the profit in 2 years
 - **300%** more turnover
 - **50%** fewer hours for Phil
 - **80%** fewer hours for Jo, by choice

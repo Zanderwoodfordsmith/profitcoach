@@ -414,7 +414,14 @@ function DockedChat({
           onClose={onClose}
           asBca={asBca}
           onChange={(next) => {
-            setThreads((current) => current.map((t) => (t.id === next.id ? next : t)));
+            // Typed in a WhatsApp chat: it started a new one, so show that.
+            if (next.id !== thread.id) {
+              setThreads((current) => [...current, next]);
+              setChat({ kind: "chat", id: next.id });
+              void nameChat(next.id);
+            } else {
+              setThreads((current) => current.map((t) => (t.id === next.id ? next : t)));
+            }
             notifyCoachSupportReadChanged();
           }}
         />

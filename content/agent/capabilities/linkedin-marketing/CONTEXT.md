@@ -3,7 +3,7 @@ id: linkedin-marketing
 title: LinkedIn marketing
 summary: Write one LinkedIn newsletter issue, then its cover, inbox note, post, article and InMail.
 tools: [blueprint_overview, read_section, propose_copy, undo_copy, show_section]
-references: [practice-skills/_shared.md, practice-skills/linkedin-newsletter.md, practice-skills/nurture.md, ai-knowledge/writing-rules.md, code:blueprint-blocks]
+references: [practice-skills/_shared.md, practice-skills/linkedin-newsletter.md, practice-skills/nurture.md, ai-knowledge/writing-rules.md, ai-knowledge/copywriting-method.md, code:blueprint-blocks]
 modes: [admin, coach]
 group: blueprint
 ---
@@ -15,7 +15,7 @@ The coach's public LinkedIn engine: one newsletter issue, then the messages that
 
 ## Inputs
 - Reads: the saved issue (`content:newsletter`), avatar and proof (`blueprint_overview`, `read_section`).
-- References: `_shared.md`, `linkedin-newsletter.md`, `nurture.md`, `writing-rules.md`, the Blueprint block format.
+- References: `_shared.md`, `linkedin-newsletter.md`, `nurture.md`, `writing-rules.md`, `copywriting-method.md` (hooks and proof), the Blueprint block format.
 - From the coach: the topic, and a personal story when it would help. Details in Before you write.
 
 ## Before you write
@@ -31,19 +31,23 @@ The coach's public LinkedIn engine: one newsletter issue, then the messages that
 5. The Analogy issue (`content:analogy`) and the KPIs issue (`content:kpis`) only when they ask, and only from a sport, hobby, book or film they already gave us.
 
 ## Issue shape
-The method file is the contract. In short: 500 to 1500 words, language a 12-year-old would understand, headings they can skim. Five strategies, three things to avoid, a seven-point checklist, then a Discovery call CTA with their name, Business Profit Coach, calendar and mobile.
+The method file is the contract. In short: 500 to 1500 words, language a 12-year-old would understand, headings they can skim. One topic, a title picked from at least five, the strongest true story or number first, one clear point, one ask at the end (their closing wording, or a Discovery call with their name, Business Profit Coach, calendar and mobile).
+
+5-3-7 (five strategies, three things to avoid, seven checklist points) is a bank of topics to write about over time, not the shape of every issue. A coach's own method, such as six Cs, does the same job. Use the full 5-3-7 in one issue only when they ask for that overview.
+
+Asked for feedback on an issue, give it in the order in the method file: title, hook, reader, middle, ending.
 
 Write the issue as headings, paragraphs, numbered lists and bullets. Do not put the whole issue in one message block.
 
 ## The pieces
 - Cover: headline, tagline, what the picture shows.
-- Inbox: first line in square brackets (something from one of their posts). Then the newsletter, two strategies, a link placeholder.
-- Post: the three things to avoid, and a pointer to the newsletter.
-- InMail: the five strategies, why to read the rest, link, book-a-call.
+- Inbox: first line in square brackets (something from one of their posts). Then the newsletter, two useful points, a link placeholder.
+- Post: the strongest idea or story from the issue, and a pointer to the newsletter.
+- InMail: the main point and one useful thing from the issue, why to read the rest, link, book-a-call.
 - Article: same topic, points back to the newsletter, ends with how to book.
 
 ## What NOT to do
 - Do not invent a story, a result, a client or a number.
-- Do not write the cover, inbox, post, InMail or article before the issue exists, unless they only want a post and have already given you the three things to avoid.
+- Do not write the cover, inbox, post, InMail or article before the issue exists, unless they only want a post and have already given you the idea for it.
 - Do not sell coaching in the first line. Give the value, then the call.
 - No em dashes. No "transform", "unlock", "game-changer".

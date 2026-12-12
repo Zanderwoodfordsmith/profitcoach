@@ -10,6 +10,7 @@ const healthy: FunnelNumbers = {
   people_in_running_campaigns: 1_200,
   people_waiting_for_invite: 700,
   invites_30d: 400,
+  requests_30d: 400,
   accepted_of_invited_30d: 60,
   replied_of_invited_30d: 8,
   replies_30d: 12,
@@ -43,7 +44,7 @@ describe("constraint: the one stage holding them back", () => {
 
   it("picks the stage furthest along that fails, not the top", () => {
     // Few invites, but plenty of interest and no calls: calls is the narrow point.
-    const v = pick({ invites_30d: 35, replies_30d: 58, interested_30d: 19, calls_booked_30d: 0 });
+    const v = pick({ invites_30d: 35, requests_30d: 35, replies_30d: 58, interested_30d: 19, calls_booked_30d: 0 });
     assert.equal(v.stage, "calls");
     assert.equal(v.open, "campaigns");
   });
@@ -54,7 +55,7 @@ describe("constraint: the one stage holding them back", () => {
     assert.equal(pick({ replied_of_invited_30d: 2 }).stage, "replies");
     assert.equal(pick({ accepted_of_invited_30d: 30, replied_of_invited_30d: 5 }).stage, "accepts");
     assert.equal(pick({ people_waiting_for_invite: 150 }).open, "find-prospects");
-    assert.equal(pick({ invites_30d: 150, accepted_of_invited_30d: 20 }).open, "campaigns");
+    assert.equal(pick({ invites_30d: 150, requests_30d: 150, accepted_of_invited_30d: 20 }).open, "campaigns");
     assert.equal(pick({ campaigns_running: 0 }).stage, "people");
     assert.equal(pick({ linkedin_connected: false }).open, "guide");
   });

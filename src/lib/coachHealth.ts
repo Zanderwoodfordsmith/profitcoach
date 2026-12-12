@@ -301,14 +301,21 @@ export async function loadCoachHealth(): Promise<CoachHealthRow[]> {
   }
   // Acceptance among people invited in the window.
   const accepted = new Map<string, number>();
+  const openProfileSends = new Map<string, number>();
   await Promise.all(
     [...invitedLeadIds].map(async ([coachId, leadIds]) => {
       let n = 0;
+      let openMessages = 0;
       for (let i = 0; i < leadIds.length; i += 300) {
-        const { data } = await supabaseAdmin.from("linkedin_campaign_leads").select("status").in("id", leadIds.slice(i, i + 300));
-        for (const l of data ?? []) if (ACCEPTED.has(String(l.status))) n += 1;
+        const { data } = await supabaseAdmin.from("linkedin_campaign_leads").select("status, open_profile_sent:metadata->open_profile_sent").in("id", leadIds.slice(i, i + 300));
+        for (const l of data ?? []) {
+          // An Open Profile message is not a connection request: nothing to accept.
+          if (l.open_profile_sent === true) openMessages += 1;
+          else if (ACCEPTED.has(String(l.status))) n += 1;
+        }
       }
       accepted.set(coachId, n);
+      openProfileSends.set(coachId, openMessages);
     })
   );
 
@@ -383,6 +390,7 @@ export async function loadCoachHealth(): Promise<CoachHealthRow[]> {
     .map((c) => {
       const acct = accountOf.get(c.id);
       const inv30 = invitedLeadIds.get(c.id)?.length ?? 0;
+      const requests30 = inv30 - (openProfileSends.get(c.id) ?? 0);
       const last = lastActive.get(c.id);
       const base = {
         coach_id: c.id,
@@ -395,7 +403,7 @@ export async function loadCoachHealth(): Promise<CoachHealthRow[]> {
         campaigns_running: running.get(c.id) ?? 0,
         invites_7d: inv7.get(c.id) ?? 0,
         invites_30d: inv30,
-        accept_rate: inv30 ? (accepted.get(c.id) ?? 0) / inv30 : null,
+        accept_rate: requests30 > 0 ? (accepted.get(c.id) ?? 0) / requests30 : null,
         replies_30d: replies.get(c.id) ?? 0,
         interested_30d: interested.get(c.id) ?? 0,
         calls_30d: calls.get(c.id) ?? 0,

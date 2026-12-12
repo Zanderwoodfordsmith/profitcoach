@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-11T14:02:03.812Z",
+  "generatedAt": "2026-12-12T15:57:33.847Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
       "path": "/coach",
       "adminPath": "/admin",
-      "hash": "8899d05ba1c25fc4",
+      "hash": "146166513597f226",
       "coachVisible": false,
       "title": "Coach home (redirect)",
-      "where": "Not a page coaches open. Signing in or going to the coach area sends them straight on to Academy.",
-      "summary": "Nothing to do here: it only checks who you are and sends you to Academy (Community).",
+      "where": "Not a page coaches open. Going to /coach sends them on to the Academy (Community).",
+      "summary": "A short loading page that checks who you are and sends you straight to the Academy community page.",
       "tabs": [],
       "controls": [],
-      "notes": "Shows only \"Redirecting…\" for a moment, then goes to Academy. If no coach record is set up, it shows an error telling you to ask an admin. Admins not viewing as a coach are sent to the admin community instead."
+      "notes": "Coaches only see \"Redirecting…\" for a moment, or an error such as \"Coach record not found. Ask an admin to create a row in the 'coaches' table with your id and slug.\" Admins without \"View as coach\" are sent to the admin community instead. Point coaches to Academy in the sidebar for the community."
     },
     {
       "path": "/coach/(get-calls)/campaigns",
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "5df28536e7b4b4ee",
+      "hash": "67abba4c3fa6eb99",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Set up, switch on and watch one outreach campaign: its steps, its people and how it is doing.",
+      "summary": "Run one outreach campaign: turn it on or off, see how it is doing, manage the people in it, and write its steps.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,21 +49,20 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top, goes back to the campaign list",
-        "**On/Off** switch beside the campaign name, turns the campaign on or off",
-        "**Edit campaign name** pencil next to the name",
+        "**← Campaigns** link at the top, goes back to the campaigns list",
+        "On/Off switch next to the campaign name, turns the campaign on or off",
+        "Pencil button (**Edit campaign name**) next to the name, to rename it",
         "**Save template** button, saves the steps and sending settings as your own template",
-        "**Duplicate** button, a pop-up asks to copy Steps, People, or Steps and people (the copy starts switched off)",
-        "**Settings** button, opens the campaign settings, including archive and delete",
-        "**Add prospects** button on Overview, adds people to the campaign",
-        "**Set up steps** / **Review steps** button on Overview when nobody is in the campaign yet",
-        "**By status** card on Overview, click a status to see those people; **View all** opens Prospects",
-        "**Conversion** and **Daily activity** cards on Overview",
-        "**Choose a template** pop-up in Steps, writes the steps for you",
-        "**Join a BCA group test** box, with **Join this test** and **Leave test** (not shown for email campaigns)",
-        "**Before you launch** warning box, e.g. \"Fix 1 thing before this can go live\", click Show to see the list"
+        "**Duplicate** button, pick to copy **Steps**, **People** or **Steps and people**; the copy starts switched off",
+        "**Settings** button, opens the campaign settings, where you can archive or delete it",
+        "**Before you launch** box (shows \"Fix … things before this can go live\" or \"… likely to cost you replies\"), with **Show** / **Hide**",
+        "**Join a BCA group test** box, with **Show** / **Hide**, a **Test** dropdown and a **Join this test** button; **Leave test** once in one",
+        "Overview: **By status** card with **View all** and **Add prospects**, plus **Conversion** and **Daily activity** charts",
+        "Overview when empty: **Set up steps** or **Review steps**, and **Add people** options: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
+        "Prospects tab: the list of people in the campaign, where you can add, pause, resume, move or delete them and mark interest",
+        "Steps tab: build the message sequence, with **Choose a template** to fill in steps from a template, and connect an account if none is linked"
       ],
-      "notes": "The On switch only works once a matching account is connected: LinkedIn, email or WhatsApp depending on the campaign. Campaigns made from a lead magnet open on that lead magnet's page instead. A launch-check bar and \"old card\" link appear only for admins, so never offer them.\""
+      "notes": "The On switch only works once the right account is connected (LinkedIn, email or WhatsApp, depending on the campaign). Archived campaigns cannot be switched on, and the launch check and group test boxes are hidden for them. The group test box is also hidden for email campaigns. Admin-only launch tools never show to coaches."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -587,11 +586,11 @@
     {
       "path": "/coach/community",
       "adminPath": "/admin/community",
-      "hash": "f5a40d2b51498b69",
+      "hash": "43a33a1d2cb91a99",
       "coachVisible": true,
       "title": "Community",
       "where": "Academy → Community",
-      "summary": "Read the community feed, write posts, and join in on posts from other coaches.",
+      "summary": "Read the community feed, post, like and comment, and filter posts by category.",
       "tabs": [
         {
           "label": "Community",
@@ -613,18 +612,19 @@
       "controls": [
         "**Write something…** box at the top, opens the new post box",
         "**Title** and body fields in the new post box",
-        "**Where to post** drop-down in the new post box, to pick a category",
-        "**Post** button in the new post box (**Cancel** closes it)",
-        "Photo/video button (**Add photos or videos**), **Add a video** button (paste a YouTube, Loom, Vimeo or Wistia link, then **ADD**)",
-        "**Add a poll** button, then **Add option** and **Remove poll**",
-        "Category buttons: **All** plus one per category, in a row above the posts",
-        "Filter button with **All posts**, **Unread**, **Read**, **Favourites**",
-        "**Mark all as read** link, shown when the Unread filter is on",
-        "Tap any post to open it and read or comment; the ⋯ menu has **Add to favourites**",
-        "**Previous**, page numbers and **Next** at the bottom of the feed",
-        "Next live call line under the box, links to the Calls tab; side panel on the right with member info"
+        "**Where to post** dropdown, pick a category before posting",
+        "**Post** button, and **Cancel**",
+        "Add photos or videos button (picture icon), and **Add video** button for YouTube, Loom, Vimeo or Wistia links",
+        "**Add a poll** button, with **Add option** and **Remove poll**",
+        "Category buttons across the top: **All** plus each category",
+        "Filter button (sliders icon) with **All posts**, **Unread**, **Read**, **Favourites**",
+        "**Mark all as read** when showing unread posts",
+        "Next call line under the post box, links to the Calls tab",
+        "Page buttons **Previous**, **Next** and page numbers at the bottom",
+        "Click a post to open it and read or comment",
+        "Side panel next to the feed"
       ],
-      "notes": "Announcements is admin-only, so coaches can't post there. Scheduling posts, Write with Ava and the WhatsApp option are admin-only; never offer them to coaches. The Feedback category only shows for coaches whose plan includes the feedback channel."
+      "notes": "Admin-only parts: Announcements category, scheduling posts, Write with Ava and WhatsApp send, and the Scheduled posts section. Coaches can't post in Announcements. The Feedback category only shows if their plan includes it."
     },
     {
       "path": "/coach/community/[postSlug]",
@@ -674,11 +674,11 @@
     {
       "path": "/coach/community/members",
       "adminPath": "/admin/community/members",
-      "hash": "fdb09c2d59a39747",
+      "hash": "482d197d0cdebad5",
       "coachVisible": true,
       "title": "Members",
-      "where": "Academy → Members (the Members tab in the community)",
-      "summary": "Browse everyone in the Profit Coach community, see who is online, and view a map of members.",
+      "where": "Academy → Members (inside the Community area)",
+      "summary": "Browse everyone in the Profit Coach community as a list or on a map, see who is online, and add your own location to the map.",
       "tabs": [
         {
           "label": "List",
@@ -690,21 +690,18 @@
         }
       ],
       "controls": [
-        "**Members** pill with a count, shows everyone",
-        "**Online** pill with a count, shows who is online now",
-        "**Admins** pill with a count, shows team admins only",
-        "**List** / **Map** switch at the top",
-        "Sort button (arrows icon) with options **Last online**, **Name** and **Program level**, each in two directions",
-        "**View profile** button on a member card, opens their directory page",
-        "**Previous**, page numbers and **Next** at the bottom when there is more than one page of 20 members",
-        "**Your location** box on the map, with a **City, region, country** field and a save icon button",
-        "**Place pin on map** button (shows **Update map pin** once you have a pin)",
-        "**Save pin** and **Cancel** in the **Your map pin** pop-up",
-        "Side panel **Profit Coach Community** with Members, Online and Admins counts",
-        "**Recently active** avatars in the side panel",
-        "**This Week's Calls** card with **View full calendar →**"
+        "**List** / **Map** switch at the top to change the view",
+        "**Members**, **Online** and **Admins** filter buttons, each with a count",
+        "Sort button (arrows icon) with options **Last online**, **Name** and **Program level**, each in either direction",
+        "Member cards showing photo, name, @handle, business name, short bio, **Online**/**Offline** tag, last seen, **Joined** date and location",
+        "**View profile** button on a member card (only for members listed in the directory)",
+        "**Previous** and **Next** buttons and page numbers under the list (20 members per page)",
+        "**Your location** box on the map, with a **City, region, country** field and a save button",
+        "**Place pin on map** button (shows **Update map pin** once you have a pin), which opens a **Your map pin** pop-up with **Save pin** and **Cancel**",
+        "Right-hand side card **Profit Coach Community** with member counts, **Recently active** photos and **View all**",
+        "**This Week's Calls** card with **View full calendar →** link"
       ],
-      "notes": "Each member card shows an Online or Offline tag, last seen time, join date and location. **View profile** only appears for members who are listed in the directory. On the map, members only show if they have added a location and placed a pin.  The side panel is on the List view only."
+      "notes": "The map only shows members who have saved a location with a pin. The green Online dot never shows on your own photo. The **Add event** button in the side card is only for admins on the calendar page and does not appear here."
     },
     {
       "path": "/coach/content",
@@ -759,29 +756,29 @@
     {
       "path": "/coach/conversations",
       "adminPath": "/admin/conversations",
-      "hash": "6f48dd27a95d36a8",
+      "hash": "2dc8c7c6f4f97287",
       "coachVisible": true,
       "title": "Conversations",
       "where": "Get Calls → Conversations",
-      "summary": "Read and reply to messages from LinkedIn, WhatsApp and email in one inbox, and start new conversations.",
+      "summary": "Read and reply to every message from LinkedIn, WhatsApp and email in one inbox, and start new conversations.",
       "tabs": [],
       "controls": [
-        "**Start a conversation** (+ button) opens a box with **Search people**, an **Add a new person** button, and a form with **Name**, **Email**, **Phone**, **LinkedIn URL** and **Create & message**",
-        "**Snippets** button in the message box: ready-made replies in folders, with **Search Snippet/Folder**, **All Snippets** and **Insert**",
-        "**Suggest a reply** round button in the message box: Ava writes a draft for you",
-        "**Reply style** button beside it: a box with notes for how Ava writes your replies, with **Save** and **Cancel**",
-        "**Use draft** and **Dismiss** buttons on Ava's suggestion bar above the message box",
-        "Message box buttons: **Add image**, **Attach file**, **Voice note** (**Record with mic** or **Upload audio file**), **Send video message**, **Emoji**; you can also drop files onto the panel",
-        "**Send** with a clock arrow for **Send now** or **Send later** (pick a date and time, then **Schedule**), plus **Discard**",
-        "**Insert BOSS Scorecard link** and **Insert personalised BOSS Scorecard link** buttons in the message box",
-        "**This person's reply** button (shows **Reply** until set): mark them Interested, Neutral or Not interested, or **Clear**",
-        "**Same person as another thread** link: search by name or email and **Merge** two threads into one",
-        "Person details: **Business name** field, phone/email/LinkedIn buttons, tags, and clickable name or photo to edit",
+        "**Start a conversation** (plus button) above the list: search people, or add a new person with Name, Email, Phone and LinkedIn URL, then press **Create & message**",
+        "**Search people** box inside that pop-up",
+        "**Reply** chip: mark how the person is responding (the options come from a list, with **Clear** to remove the mark)",
+        "**Ava** suggestion bar above the message box with **Use draft** and **Dismiss**",
+        "Round Ava button in the message box (**Suggest a reply**) to have Ava draft a reply",
+        "**Reply style** button beside it: notes for how Ava writes your replies, with **Save** and **Cancel**",
+        "**Snippets** button: pick a folder, open a snippet, press **Insert**, or **Use longer email version**",
+        "Message box tools: **Add image**, **Attach file**, **Voice note** (**Record with mic** or **Upload audio file**), **Send video message**, **Emoji**",
+        "**Insert BOSS Scorecard link** and **Insert personalised BOSS Scorecard link** buttons",
+        "**Send** with a clock button (**Send options**): **Send now** or **Send later**, then pick Date and Time and press **Schedule**",
+        "**Discard** button to clear a draft message",
+        "**Same person as another thread** link: type a name or email and press **Merge** to join their other channel into one conversation",
         "**Possible duplicates** box with **Merge into this**",
-        "**Add to a campaign** (+) button and a **Remove from** button on each campaign tag, plus a **Past** list",
-        "Click an image or video to preview it; **Close preview** closes it"
+        "Person details: business name, phone, email and LinkedIn buttons, tags, and a **+** button (**Add to a campaign**) to add them to a campaign"
       ],
-      "notes": "Some buttons only show when the person has that detail, such as a scorecard link, a phone number or an email. Ava's suggestion bar only appears when she has a draft for that conversation. LinkedIn, WhatsApp or email must be connected before messages show up."
+      "notes": "You can also drop files anywhere on the chat panel to attach them. Ava's auto-reply notice (\"Ava is replying for you\") shows a scheduled message you can cancel to stop it. Which channels show depends on what the coach has connected."
     },
     {
       "path": "/coach/income",
@@ -892,11 +889,11 @@
     {
       "path": "/coach/pipeline/[id]",
       "adminPath": "/admin/pipeline/[id]",
-      "hash": "2fb9694ffc63525e",
+      "hash": "5e66db5555877775",
       "coachVisible": true,
       "title": "One prospect",
-      "where": "Win Clients → Pipeline, then click a person. You can also open them from Contacts, Campaigns or Conversations.",
-      "summary": "See one prospect's details, messages, calls and notes in one place, and reply to them or book a call.",
+      "where": "Win Clients → Pipeline, then click a prospect (also opens from Contacts, Campaigns or Conversations)",
+      "summary": "See everything about one prospect in one place: their messages and details on the left, and their activity, calls and private notes on the right.",
       "tabs": [
         {
           "label": "Activity",
@@ -912,22 +909,21 @@
         }
       ],
       "controls": [
-        "**Activity** tab: timeline of leads, campaigns, assessments and bookings; BOSS Score entries open the report",
-        "**Calls** tab: lists **Upcoming** and **Past** calls, with a **Join meeting** link",
+        "**Prospects** back link (or **Pool**, **Campaigns**, **Conversations** depending on where you came from) above the details on the left",
+        "**Business name** field under the name, edit in place",
+        "**Add name** / pencil next to the name to edit name, business and photo",
+        "Round buttons **Call**, **Email**, **LinkedIn profile** under the name (greyed out until that detail is added)",
+        "**Add to a campaign** (+ button) with campaign chips you can remove with the X",
+        "**Possible duplicates** box with **Merge into this** buttons",
+        "**Same person as another thread** link to join their email, LinkedIn or WhatsApp chats",
+        "**Refresh** button on the right of the Activity, Calls, Notes tabs",
         "**Book a call** button in the Calls tab",
-        "**Notes** tab: **Add a private note…** box and **Add note** button (⌘↵ also saves); notes are internal only",
-        "**Refresh** button next to the tabs",
-        "Back link at the top of the details column, labelled **Prospects**, **Pool**, **Campaigns** or **Conversations** depending on where you came from",
-        "Name and **Add business name** field in the header, plus tags",
-        "Call, email and LinkedIn buttons under the name (greyed out until the details are added)",
-        "**Email**, **Phone**, **Title**, **Business**, **Website** and **LinkedIn** fields, edited in place",
-        "**Possible duplicates** box with a **Merge into this** button",
-        "**Same person as another thread** link to join their email and LinkedIn threads",
-        "Campaign chips with a **+** button (**Add to a campaign**) and an **x** to remove them",
-        "Message box with image, file, voice note, video, emoji, **Snippets**, **Suggest a reply** and **Reply style** buttons, then **Discard** and **Send** (the clock next to Send gives **Send later**)",
-        "**Use draft** and **Dismiss** on Ava's suggested reply"
+        "**Add a note** box with **Add note** button in the Notes tab (private, Cmd or Ctrl + Enter saves)",
+        "Message box tools: **Snippets**, **Suggest a reply**, **Reply style**, image, file, voice note, video, emoji, **Discard**, **Send**, and **Send later** in the send options",
+        "**Use draft** and **Dismiss** on an Ava suggestion bar",
+        "**Delete prospect** confirm box with **Cancel** and **Delete**"
       ],
-      "notes": "The Win Clients tabs show at the top. Ava's suggested replies only appear when she has a draft. Delete prospect shows a confirm pop-up (**Delete**). Some details, like the BOSS Scorecard link buttons, only show when you have those links set up."
+      "notes": "The page shows the Win Clients header and tabs above it. Sending messages needs the person's channel (LinkedIn, WhatsApp or email) to be connected. The admin-only view switches to the coach's account, so coaches never see that.  Ava can reply for the coach automatically if autopilot is on."
     },
     {
       "path": "/coach/playbooks",
@@ -1141,11 +1137,11 @@
     {
       "path": "/coach/support",
       "adminPath": "/admin/support",
-      "hash": "2815bac57eb46716",
+      "hash": "ee57b9f2d81c69e7",
       "coachVisible": true,
       "title": "Support",
-      "where": "Support in the app (the Support page at /coach/support); the Help centre's Start a chat buttons also land here",
-      "summary": "Chat with Zander and Pam about the app or your coaching, and look up short answers in the Help centre.",
+      "where": "Support page (opened from the top bar or menu; not one of the Get Calls, Win Clients or Keep Clients tabs)",
+      "summary": "Chat with Zander and Pam, or search the Help centre for short answers.",
       "tabs": [
         {
           "label": "Chats",
@@ -1157,19 +1153,22 @@
         }
       ],
       "controls": [
-        "**Your chats** list with groups **Needs you**, **Open** and **Done** (Done folds away)",
-        "**New chat** button at the top of the list and on the welcome panel",
-        "**Post in community** button on the welcome panel on the right",
-        "**Next support call** link on the welcome panel, when a call is coming up",
+        "**Your chats** list on the Chats tab, in groups **Needs you**, **Open** and **Done** (Done is folded away until clicked)",
+        "**New chat** button at the top of the list, and in the welcome panel",
+        "**Post in community** button in the welcome panel",
+        "**Next support call** pill in the welcome panel, opens the calendar",
         "**Mark done** / **Reopen** button at the top of an open chat",
-        "**Rename this chat**: click the chat name at the top of an open chat",
-        "**Search for an answer** box on Help",
-        "**Browse by topic** cards on Help, plus **Something not working?**",
-        "**Did this answer your question?** with **Yes** and **No** under each answer",
-        "**Send to Support** after a No, to say what you still need",
-        "**Start a chat** button in the Help box **Can't find what you're looking for?**"
+        "Chat name at the top of an open chat: click to rename it",
+        "**Open page** link at the top of a chat that is about a page",
+        "Message box at the bottom of a chat, to type and send",
+        "**Search for an answer** box on the Help tab",
+        "**Browse by topic** cards on the Help tab",
+        "**Something not working?** card on the Help tab, lists fixes",
+        "**Start a chat** button under **Can't find what you're looking for?**",
+        "**Did this answer your question?** with **Yes** and **No** under a Help answer",
+        "**Send to Support** button, shown after you press No"
       ],
-      "notes": "The Refer a Coach tab is admin-only, so never offer it. Help answers still waiting on Zander or Pam to confirm are hidden from coaches, and the totals of Yes and No votes are admin-only. On phones the welcome sits above the chat list and chats open in a bottom sheet."
+      "notes": "The welcome panel sits on the right on wide screens and above the list on phones. A third tab, Refer a Coach, is admin-only, so never offer it. Admins also see help answers waiting on Zander or Pam and vote totals; coaches never see these.”}"
     },
     {
       "path": "/coach/today",

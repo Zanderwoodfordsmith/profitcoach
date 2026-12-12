@@ -142,6 +142,34 @@ export function leadStatusLabel(status: string): string {
   }
 }
 
+/** Their Open Profile message is out and we're waiting on a reply. */
+export function isWaitingOnOpenProfile(lead: {
+  status: string;
+  open_profile_sent?: boolean | null;
+}): boolean {
+  return lead.status === "invited" && lead.open_profile_sent === true;
+}
+
+/** Status in words for one person: no connection request went to an Open Profile. */
+export function leadStatusLabelFor(lead: {
+  status: string;
+  open_profile_sent?: boolean | null;
+}): string {
+  return isWaitingOnOpenProfile(lead)
+    ? "Waiting for reply"
+    : leadStatusLabel(lead.status);
+}
+
+/** Sends to show for this person. Follow-ups LinkedIn refused before the wait don't count. */
+export function leadJobsToShow<T extends { status: string }>(
+  lead: { status: string; open_profile_sent?: boolean | null },
+  jobs: T[]
+): T[] {
+  return isWaitingOnOpenProfile(lead)
+    ? jobs.filter((job) => job.status === "succeeded")
+    : jobs;
+}
+
 export function leadStatusTone(status: string): LeadStatusTone {
   switch (status) {
     case "replied":
@@ -435,7 +463,10 @@ export function leadProgressDots(
   jobs: CampaignActivityJob[]
 ): LeadProgressDot[] {
   const next = nextActionStep(lead, steps);
-  const leadJobs = jobs.filter((job) => job.lead_id === lead.id);
+  const leadJobs = leadJobsToShow(
+    lead,
+    jobs.filter((job) => job.lead_id === lead.id)
+  );
   const finished = lead.status === "completed";
   const failed = lead.status === "failed";
 
@@ -489,6 +520,7 @@ export function leadWhenLabel(input: {
   if (leadNeedsCoach(lead, jobs.filter((job) => job.lead_id === lead.id))) {
     return "Needs you";
   }
+  if (isWaitingOnOpenProfile(lead)) return "Waiting for reply";
   if (lead.status === "invited") return "Waiting for accept";
   if (lead.status === "paused") return "Paused";
   if (lead.status === "failed") return "Failed";
@@ -500,6 +532,7 @@ export function leadWhenLabel(input: {
 const DRAWER_STATUS_SECTION_ORDER: Record<string, number> = {
   "Needs you": 0,
   "Waiting for accept": 1,
+  "Waiting for reply": 1,
   Paused: 2,
   "Not started": 3,
   Failed: 4,
@@ -714,7 +747,9 @@ export function stepHistoryLabel(input: {
     return jobStatusLabel(job.status);
   }
   if (lead.status === "invited" && step.step_type === "invite") {
-    return "Sent · waiting for accept";
+    return isWaitingOnOpenProfile(lead)
+      ? "Sent · waiting for reply"
+      : "Sent · waiting for accept";
   }
   const current = lead.current_step_position ?? 0;
   const doneVerb = step.step_type === "call" ? "Called" : "Sent";
@@ -747,9 +782,21 @@ const INVITE_CONNECTED_STATUSES = new Set([
 
 /** Where a lead sits on the connection-request funnel. */
 export function inviteFunnelSliceForLead(
-  lead: { status: string; current_step_position?: number | null },
+  lead: {
+    status: string;
+    current_step_position?: number | null;
+    open_profile_sent?: boolean | null;
+  },
   invitePosition: number
-): InviteFunnelSlice {
+): InviteFunnelSlice | null {
+  // An Open Profile person who replied never had a request to accept.
+  if (
+    lead.open_profile_sent === true &&
+    isTerminalLeadStatus(lead.status) &&
+    INVITE_CONNECTED_STATUSES.has(lead.status)
+  ) {
+    return null;
+  }
   if (lead.status === "invited") return "waiting";
   if (INVITE_CONNECTED_STATUSES.has(lead.status)) return "connected";
   if (
@@ -762,17 +809,24 @@ export function inviteFunnelSliceForLead(
 }
 
 export function inviteFunnelCounts(
-  leads: Array<{ status: string; current_step_position?: number | null }>,
+  leads: Array<{
+    status: string;
+    current_step_position?: number | null;
+    open_profile_sent?: boolean | null;
+  }>,
   invitePosition: number
 ): InviteFunnelCounts {
   const counts: InviteFunnelCounts = {
     connected: 0,
     waiting: 0,
     remaining: 0,
-    total: leads.length,
+    total: 0,
   };
   for (const lead of leads) {
-    counts[inviteFunnelSliceForLead(lead, invitePosition)] += 1;
+    const slice = inviteFunnelSliceForLead(lead, invitePosition);
+    if (!slice) continue;
+    counts[slice] += 1;
+    counts.total += 1;
   }
   return counts;
 }

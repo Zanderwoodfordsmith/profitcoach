@@ -9,7 +9,7 @@ figureLabel: "operating profit in 6 months, up 60%"
 summary: "Two senior partners wanted to step back, but the firm couldn't run without them. Six months later, operating profit had gone from £191k to £305k with no extra staff, and they could see the way out."
 timeframe: "6 months"
 photo: "/summit/stock/solicitors-office.jpg"
-order: "3"
+order: "5"
 confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 4 partners, 23 staff, £2.8m revenue, £571k starting net profit (20%); operating profit first half-year £191,260 to £305,345 (60%); £800k profit found as department plans (residential £500k, private client £100k, commercial £200k). His old web page also says £600k+ more operating profit, £500k+ more net profit and £800k+ more cash a year: left off until John confirms they were banked. The introducer story and 'series of islands' are from his web page."
 ---
 

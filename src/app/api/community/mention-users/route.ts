@@ -9,7 +9,7 @@ import {
   type MentionProfileRow,
 } from "@/lib/communityMentionUsers";
 import { isHiddenFromMentionPicker } from "@/lib/communityFormerStaff";
-import { isDeltaIqContractor } from "@/lib/support/assignees";
+import { isBehindTheScenesStaff } from "@/lib/support/assignees";
 import { verifyAccessToken } from "@/lib/auth/verifyAccessToken";
 
 const PROFILE_SELECT =
@@ -71,14 +71,14 @@ type ProfileRow = MentionProfileRow & {
   access_removed_at?: string | null;
 };
 
-/** Former staff, anyone whose access an admin has removed, and the Delta IQ contractor login. */
+/** Former staff, anyone whose access an admin has removed, and behind-the-scenes staff (Delta IQ, Alex). */
 function isHiddenProfile(
   row: Pick<ProfileRow, "id" | "access_removed_at" | "full_name" | "first_name" | "last_name">
 ): boolean {
   return (
     isHiddenFromMentionPicker(row.id) ||
     Boolean(row.access_removed_at) ||
-    isDeltaIqContractor({
+    isBehindTheScenesStaff({
       id: row.id,
       full_name: row.full_name ?? null,
       first_name: row.first_name ?? null,

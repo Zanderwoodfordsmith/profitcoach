@@ -1,3 +1,4 @@
+import { isOpenProfileSendRef } from "@/lib/unipile/openProfileInvite";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { addDaysYmd, ymdInTimeZone, zonedLocalToUtc } from "@/lib/booking/bookingTime";
 import { startOfZonedDay } from "@/lib/unipile/campaignSendWindow";
@@ -194,11 +195,15 @@ export async function loadCampaignActivity(
     byDay.set(day, row);
   };
 
-  const [{ data: jobs, error: jobsError }, { data: steps }, { data: acceptJobs }] =
-    await Promise.all([
+  const [
+    { data: jobs, error: jobsError },
+    { data: steps },
+    { data: acceptJobs },
+    { data: openProfileLeads, error: openProfileError },
+  ] = await Promise.all([
       supabaseAdmin
         .from("linkedin_send_jobs")
-        .select("updated_at, step_id")
+        .select("updated_at, step_id, provider_ref")
         .eq("campaign_id", campaignId)
         .eq("status", "succeeded")
         .gte("updated_at", sinceIso),
@@ -213,7 +218,17 @@ export async function loadCampaignActivity(
         .eq("campaign_id", campaignId)
         .gte("created_at", sinceIso)
         .order("created_at", { ascending: true }),
+      // They got an Open Profile message, so there was no request to accept.
+      supabaseAdmin
+        .from("linkedin_campaign_leads")
+        .select("id")
+        .eq("campaign_id", campaignId)
+        .eq("metadata->>open_profile_sent", "true"),
     ]);
+  if (openProfileError) {
+    throw new Error(openProfileError.message || "Could not load campaign activity.");
+  }
+  const openProfileIds = new Set((openProfileLeads ?? []).map((l) => String(l.id)));
 
   if (jobsError) {
     throw new Error(jobsError.message || "Could not load campaign activity.");
@@ -231,7 +246,8 @@ export async function loadCampaignActivity(
     if (!day || day < start || day > end) continue;
     const stepType = stepTypeById.get(String(row.step_id || "")) || "";
     const bucket = campaignStepHeatmapBucket(stepType);
-    if (bucket === "invite") bumpDay(day, "invite");
+    if (isOpenProfileSendRef(row.provider_ref as string | null)) bumpDay(day, "message");
+    else if (bucket === "invite") bumpDay(day, "invite");
     else if (bucket === "message" || bucket === "email") bumpDay(day, "message");
     else if (bucket === "engagement") bumpDay(day, "engagement");
   }
@@ -239,7 +255,7 @@ export async function loadCampaignActivity(
   const acceptedLeadDays = new Map<string, string>();
   for (const row of acceptJobs ?? []) {
     const leadId = String(row.lead_id || "");
-    if (!leadId || acceptedLeadDays.has(leadId)) continue;
+    if (!leadId || acceptedLeadDays.has(leadId) || openProfileIds.has(leadId)) continue;
     const stepType = stepTypeById.get(String(row.step_id || "")) || "";
     if (stepType === "invite" || stepType === "wait") continue;
     const day = utcDayKey(String(row.created_at || ""));
@@ -268,7 +284,7 @@ export async function loadCampaignActivity(
 
   for (const lead of connectedLeads ?? []) {
     const leadId = String(lead.id || "");
-    if (!leadId || acceptedLeadDays.has(leadId)) continue;
+    if (!leadId || acceptedLeadDays.has(leadId) || openProfileIds.has(leadId)) continue;
     const day = utcDayKey(String(lead.updated_at || ""));
     if (!day || day < start || day > end) continue;
     bumpDay(day, "accepted");
