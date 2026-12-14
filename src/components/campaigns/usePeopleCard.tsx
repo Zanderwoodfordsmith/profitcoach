@@ -1,7 +1,7 @@
 "use client";
 
 import { ListFilter, Star, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
 import { buttonClass } from "@/components/ui/Button";
@@ -27,7 +27,13 @@ export function isVipPerson(person: PoolPerson | undefined): boolean {
   return Boolean(person?.tags.some((tag) => tag.toLowerCase() === "vip"));
 }
 
-export function usePeopleCard(rows: PoolPerson[], total: number, onFilter: (filter: PeopleFilter) => void) {
+export function usePeopleCard(
+  rows: PoolPerson[],
+  total: number,
+  onFilter: (filter: PeopleFilter) => void,
+  /** Something more to show in a group's card, above the filter button. */
+  more?: (kind: string, label: string) => ReactNode
+) {
   const [open, setOpen] = useState<Open | null>(null);
   const openRef = useRef(open);
   useEffect(() => {
@@ -106,7 +112,9 @@ export function usePeopleCard(rows: PoolPerson[], total: number, onFilter: (filt
         close();
         onFilter(filter);
       }}
-    />
+    >
+      {more?.(open.kind, open.group.label)}
+    </PeopleCard>
   ) : null;
 
   /** The part that's open now, if it's in one of these charts. */
@@ -123,6 +131,7 @@ function PeopleCard({
   onLeave,
   onClose,
   onFilter,
+  children,
 }: {
   open: Open;
   rows: PoolPerson[];
@@ -132,6 +141,7 @@ function PeopleCard({
   onLeave: () => void;
   onClose: () => void;
   onFilter: (filter: PeopleFilter) => void;
+  children?: ReactNode;
 }) {
   const { kind, group, anchor, pinned, from } = open;
   const ref = useRef<HTMLDivElement>(null);
@@ -222,6 +232,7 @@ function PeopleCard({
         ))}
         {more > 0 ? <li className="px-2 py-2 text-caption text-slate-500">And {more.toLocaleString("en-GB")} more. Apply the filter to see everyone.</li> : null}
       </ul>
+      {children}
       <div className="border-t border-slate-100 p-3">
         <button
           type="button"

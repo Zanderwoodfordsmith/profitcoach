@@ -9,6 +9,7 @@ import type { PoolPerson } from "@/lib/pool/poolPeople";
 import { OwnerPostFeed } from "./OwnerPostFeed";
 import { Switch } from "./OwnersDashboardParts";
 import { OwnersMap } from "./OwnersMap";
+import { SizeLookupLine, SizeLookupOffer, useSizeLookup } from "./SizeLookup";
 import { isVipPerson, usePeopleCard, type PeopleFilter } from "./usePeopleCard";
 
 /**
@@ -30,6 +31,8 @@ type Loaded = { key: string; data: OwnersInsights };
 /** The last dashboard, so going to the list and back doesn't wait again. */
 let last: (Loaded & { at: number }) | null = null;
 const KEEP_MS = 5 * 60_000;
+/** Sizes are saved just after a look-up ends. */
+const SAVING_MS = 60_000;
 
 export function OwnersDashboard({ people, onFilter }: { people: PoolPerson[]; onFilter: (filter: PeopleFilter) => void }) {
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,18 @@ export function OwnersDashboard({ people, onFilter }: { people: PoolPerson[]; on
     const byId = new Map(people.map((p) => [p.id, p]));
     return loadedKey.split(",").map((id) => byId.get(id)!);
   }, [loadedKey, key, people]);
-  const { bind, card, openIn } = usePeopleCard(rows, data?.total ?? 0, onFilter);
+  // New company sizes came in after these counts were made: count again.
+  const [recount, setRecount] = useState(0);
+  const sizes = useSizeLookup(
+    useCallback((endedAt: string) => {
+      if (!last || last.at > Date.parse(endedAt) + SAVING_MS) return;
+      last = null;
+      setRecount((n) => n + 1);
+    }, [])
+  );
+  const { bind, card, openIn } = usePeopleCard(rows, data?.total ?? 0, onFilter, (kind, label) =>
+    kind === "Staff size" && label === "Not known" ? <SizeLookupOffer lookup={sizes} /> : null
+  );
 
   const vips = useMemo(() => people.filter(isVipPerson).map((p) => p.id), [people]);
 
@@ -89,7 +103,7 @@ export function OwnersDashboard({ people, onFilter }: { people: PoolPerson[]; on
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, recount]);
 
   if (error && !data) return <p className="p-6 text-ui text-rose-700">{error}</p>;
   if (!data) return <Loading />;
@@ -102,6 +116,7 @@ export function OwnersDashboard({ people, onFilter }: { people: PoolPerson[]; on
         <OwnersMap data={data} bind={bind} openLabel={openIn("County", "State", "Country", "Place")} />
         <Panel title="Company size" hint="Number of staff" className="xl:col-span-5">
           <SizeDonut data={data} bind={bind} openLabel={openIn("Staff size")} />
+          <SizeLookupLine lookup={sizes} />
         </Panel>
         <Panel title="How long you've been connected" className="xl:col-span-5">
           <AgeColumns data={data} bind={bind} openLabel={openIn("Time connected")} />

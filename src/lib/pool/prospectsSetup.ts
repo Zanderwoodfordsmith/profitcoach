@@ -1,6 +1,7 @@
 import { SALES_NAV_MAX_TAKE_PAGES } from "@/lib/apify/salesNavigatorTypes";
 import { addCampaignPeopleToPool, ensureCoachPool, type CampaignPersonForPool } from "@/lib/leadLists/audienceLists";
 import { cleanText } from "@/lib/pool/cleanText";
+import { SIZE_IMPORT_NAME } from "@/lib/pool/companySizes";
 import { createDefaultPoolTableViewSettings } from "@/lib/pool/poolTableViews";
 import { createPoolTableViewForOwner } from "@/lib/pool/poolTableViewsServer";
 import { SMART_LIST_TEMPLATES } from "@/lib/pool/smartListRules";
@@ -77,7 +78,7 @@ export async function importConnectionSizes(coachId: string): Promise<boolean> {
   await createUnipileSalesNavImportJob({
     coachId,
     salesNavUrl: connectionOwnersSearchUrl(),
-    name: "Company sizes for connections",
+    name: SIZE_IMPORT_NAME,
     takePages: SALES_NAV_MAX_TAKE_PAGES,
     listId: pool.id,
     ifRunning: "queue",
