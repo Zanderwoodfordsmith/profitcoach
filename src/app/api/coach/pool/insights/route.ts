@@ -106,11 +106,11 @@ export async function POST(request: Request) {
           .order("public_identifier", { ascending: true })
           .range(from, to)
       ),
-      fetchAllSupabasePagesParallel<{ prospect_linkedin_provider_id: string | null; last_message_at: string | null; today_done_at: string | null }>(
+      fetchAllSupabasePagesParallel<{ id: string; prospect_linkedin_provider_id: string | null; last_message_at: string | null; today_done_at: string | null }>(
         async (from, to) =>
           supabaseAdmin
             .from("messaging_conversations")
-            .select("prospect_linkedin_provider_id, last_message_at, today_done_at")
+            .select("id, prospect_linkedin_provider_id, last_message_at, today_done_at")
             .eq("coach_id", coachId)
             .eq("last_channel", "linkedin")
             .eq("last_direction", "inbound")
@@ -141,11 +141,16 @@ export async function POST(request: Request) {
       const slug = row.public_identifier?.trim().toLowerCase();
       if (slug) connection.set(slug, { memberId: row.member_id, at: row.connected_at });
     }
-    // "Done" on Today means no reply is needed, until they write again.
-    const waiting = new Map<string, string>();
+    // "Done" on Today, or Dismiss here, means no reply is needed, until they write again.
+    const waiting = new Map<string, { at: string; chats: string[] }>();
     for (const chat of chats.data) {
       if (!chat.last_message_at || (chat.today_done_at && chat.today_done_at >= chat.last_message_at)) continue;
-      waiting.set(chat.prospect_linkedin_provider_id!, chat.last_message_at);
+      const person = chat.prospect_linkedin_provider_id!;
+      const before = waiting.get(person);
+      waiting.set(person, {
+        at: before && before.at > chat.last_message_at ? before.at : chat.last_message_at,
+        chats: [...(before?.chats ?? []), chat.id],
+      });
     }
     const engaged = new Map<string, { kind: string; at: string }>();
     for (const s of signals.data ?? []) {
@@ -162,6 +167,7 @@ export async function POST(request: Request) {
       const lead = leadByUrl.get(canonicalLinkedInProfileUrl(item.linkedin_url) ?? "");
       const slug = linkedInSlugFromUrl(item.linkedin_url);
       const link = slug ? connection.get(slug) : undefined;
+      const unanswered = link?.memberId ? waiting.get(link.memberId) : undefined;
       const signal = (link?.memberId && engaged.get(link.memberId)) || (slug ? engaged.get(slug) : undefined);
       return {
         index: indexOf.get(item.id)!,
@@ -171,6 +177,7 @@ export async function POST(request: Request) {
           detail: item.company || lead?.company || item.job_title,
           url: item.linkedin_url,
           note: null,
+          chats: unanswered?.chats,
         },
         place: locatePlace(item.location ?? lead?.location),
         teamSize: item.team_size ?? lead?.team_size ?? null,
@@ -180,7 +187,7 @@ export async function POST(request: Request) {
         postsCheckedAt: lead?.posts_at ?? null,
         engaged: signal ? (signal.kind === "post_comment" ? "Commented" : "Liked") : null,
         engagedAt: signal?.at ?? null,
-        waitingSince: (link?.memberId && waiting.get(link.memberId)) || null,
+        waitingSince: unanswered?.at ?? null,
       };
     });
     return NextResponse.json(ownersInsights(rows));

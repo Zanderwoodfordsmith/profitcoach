@@ -26,6 +26,7 @@ import {
   selectContactsWithOptionalPhone,
 } from "@/lib/contactsSchemaSafeSelect";
 import { splitFullName } from "@/lib/splitFullName";
+import { loadBcaMembers } from "@/lib/pool/bcaMembers";
 import { mergeSocialUrls, socialUrlsFromUnknown } from "@/lib/unipile/socialUrls";
 import { normalizeFacebookProfileUrl } from "@/lib/unipile/facebookIdentity";
 import { normalizeInstagramProfileUrl } from "@/lib/unipile/instagramIdentity";
@@ -1021,6 +1022,7 @@ export async function addCampaignLeadsFromContacts(
     skipped: result.skipped + skipped,
     blacklisted: result.blacklisted,
     badFit: result.badFit,
+    bcaMembers: result.bcaMembers,
   };
 }
 
@@ -1106,8 +1108,9 @@ export async function addCampaignLeads(
   const uniqueContactIds = [...new Set(incomingContactIds)];
 
   const { loadBadFitLinkedInUrls } = await import("@/lib/pool/fitCheck");
-  const [blacklistedUrls, blacklistedEmails, badFitUrls, existingByUrl, existingByProvider, existingByContact] =
+  const [bca, blacklistedUrls, blacklistedEmails, badFitUrls, existingByUrl, existingByProvider, existingByContact] =
     await Promise.all([
+      loadBcaMembers(coachId),
       loadBlacklistedLinkedInUrls(coachId),
       loadBlacklistedEmails(coachId),
       // Bad fit (job 278): the coach or Ava said they're not a fit, so they're never messaged.
@@ -1160,6 +1163,7 @@ export async function addCampaignLeads(
   let skipped = 0;
   let blacklisted = 0;
   let badFit = 0;
+  let bcaMembers = 0;
 
   for (const row of limited) {
     const owned = row.contact_id ? ownedContacts.get(row.contact_id) : null;
@@ -1169,6 +1173,18 @@ export async function addCampaignLeads(
     }
     if (owned && existingContactIds.has(owned.id)) {
       skipped += 1;
+      continue;
+    }
+    // Other BCA coaches never go in a coach's campaign.
+    if (
+      bca.campaignsSkip &&
+      bca.isMember(
+        row.linkedin_url || owned?.linkedin_url,
+        row.linkedin_provider_id || owned?.linkedin_provider_id
+      )
+    ) {
+      skipped += 1;
+      bcaMembers += 1;
       continue;
     }
 
@@ -1637,7 +1653,7 @@ export async function addCampaignLeads(
     }
   }
 
-  return { added, skipped, blacklisted, badFit };
+  return { added, skipped, blacklisted, badFit, bcaMembers };
 }
 
 /**
@@ -1709,6 +1725,8 @@ export async function deleteCampaignLead(
   if (error) throw new Error(error.message);
 }
 
+const BCA_MEMBER_NOT_ADDED = "They're a BCA member, so campaigns leave them out. You can still message them yourself.";
+
 /**
  * Put a contact on a campaign. Someone already active is left as they are.
  * A past enrollment is started again from the first step.
@@ -1723,7 +1741,7 @@ export async function enrollContactInCampaign(
   }
   const { data: existing, error } = await supabaseAdmin
     .from("linkedin_campaign_leads")
-    .select("id, status")
+    .select("id, status, linkedin_url, linkedin_provider_id")
     .eq("coach_id", coachId)
     .eq("campaign_id", campaignId)
     .eq("contact_id", contactId)
@@ -1734,6 +1752,10 @@ export async function enrollContactInCampaign(
   }
 
   if (existing?.id) {
+    const bca = await loadBcaMembers(coachId);
+    if (bca.campaignsSkip && bca.isMember(existing.linkedin_url, existing.linkedin_provider_id)) {
+      throw new Error(BCA_MEMBER_NOT_ADDED);
+    }
     const { error: updateError } = await supabaseAdmin
       .from("linkedin_campaign_leads")
       .update({
@@ -1767,7 +1789,9 @@ export async function enrollContactInCampaign(
     throw new Error(
       result.blacklisted
         ? "They're on the block list."
-        : result.badFit
+        : result.bcaMembers
+          ? BCA_MEMBER_NOT_ADDED
+          : result.badFit
           ? "They're marked Bad fit. Change their fit in the Pool to add them."
           : "Couldn't add them. This campaign needs a LinkedIn profile or email on the contact."
     );

@@ -145,6 +145,8 @@ export async function addLeadListToCampaign(opts: {
   blacklisted: number;
   /** Marked Bad fit, so left out (job 278). */
   badFit: number;
+  /** Other BCA coaches, so left out. */
+  bcaMembers: number;
   /** People on the list who had no LinkedIn profile (or email, for email campaigns). */
   unreachable: number;
   considered: number;
@@ -209,7 +211,7 @@ export async function addLeadListToCampaign(opts: {
     );
   }
 
-  const total = { added: 0, skipped: 0, blacklisted: 0, badFit: 0 };
+  const total = { added: 0, skipped: 0, blacklisted: 0, badFit: 0, bcaMembers: 0 };
   for (let i = 0; i < leads.length; i += ENROL_CHUNK) {
     const result = await addCampaignLeads(
       opts.coachId,
@@ -220,6 +222,7 @@ export async function addLeadListToCampaign(opts: {
     total.skipped += result.skipped;
     total.blacklisted += result.blacklisted;
     total.badFit += result.badFit;
+    total.bcaMembers += result.bcaMembers;
   }
 
   return {

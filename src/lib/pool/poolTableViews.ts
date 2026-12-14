@@ -5,6 +5,7 @@ import {
   defaultPoolGrouping,
   POOL_COLUMN_LAYOUT_VERSION,
   POOL_GROUP_FIELDS,
+  POOL_SORT_OPTIONS,
   type PersistedPoolGrouping,
   type PoolColumnKey,
   type PoolColumnVisibility,
@@ -97,17 +98,8 @@ function allViewGrouping(): PersistedPoolGrouping {
   return { field: "fit", thenBy: [], order: "asc", manualOrder: {} };
 }
 
-const POOL_SORT_FIELDS: PoolSortField[] = [
-  "import_order",
-  "connected",
-  "name",
-  "company",
-  "created_at",
-  "source",
-];
-
 function isPoolSortField(value: unknown): value is PoolSortField {
-  return typeof value === "string" && POOL_SORT_FIELDS.includes(value as PoolSortField);
+  return POOL_SORT_OPTIONS.some((option) => option.key === value);
 }
 
 function isPoolColumnKey(value: unknown): value is PoolColumnKey {
@@ -294,6 +286,13 @@ export function createPoolTableView(
   };
 }
 
+/** The list coaches start from: first tab of all, ahead of All (14 Dec). */
+export const FIRST_POOL_LIST_TEMPLATE = "connected-owners";
+
+/**
+ * All comes first, then the coach's order. When Connected owners leads that
+ * order it goes ahead of All; drag it further along and All is first again.
+ */
 export function orderPoolTableViews(
   views: PoolTableView[],
   viewOrder: string[] = []
@@ -313,7 +312,10 @@ export function orderPoolTableViews(
   for (const view of otherViews) {
     if (byId.has(view.id)) ordered.push(view);
   }
-  return allView ? [allView, ...ordered] : ordered;
+  if (!allView) return ordered;
+  return ordered[0]?.settings.smartTemplate === FIRST_POOL_LIST_TEMPLATE
+    ? [ordered[0], allView, ...ordered.slice(1)]
+    : [allView, ...ordered];
 }
 
 export function uniquePoolViewCopyName(

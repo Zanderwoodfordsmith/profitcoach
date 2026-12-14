@@ -35,6 +35,7 @@ export async function POST(request: Request, ctx: Ctx) {
       skipped: result.skipped,
       blacklisted: result.blacklisted,
       badFit: result.badFit,
+      bcaMembers: result.bcaMembers,
     });
   } catch (err) {
     if (err instanceof AddListToCampaignError) {

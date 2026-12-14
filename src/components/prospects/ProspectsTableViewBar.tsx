@@ -308,7 +308,7 @@ export function ProspectsTableViewBar({
     const lastPinnedIndex = views.reduce((last, view, index) => {
       return isProtectedProspectViewName(view.name) ? index : last;
     }, allIndex);
-    if (allIndex === 0 && newIndex === 0) return;
+    // Dropped on All: goes right after it.
     const minIndex = Math.max(lastPinnedIndex + 1, allIndex === 0 ? 1 : 0);
     const clampedNewIndex = Math.max(newIndex, minIndex);
     if (oldIndex === clampedNewIndex) return;

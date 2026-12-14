@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import {
+  ArrowDown,
+  ArrowUp,
   BadgeCheck,
   Ban,
   ChevronRight,
@@ -129,7 +131,6 @@ import {
   type WatchedSalesNavImport,
 } from "@/lib/salesNavigator/importJobWatch";
 import {
-  comparePoolPeople,
   DEFAULT_POOL_COLUMN_ORDER,
   DEFAULT_POOL_COLUMN_VISIBILITY,
   defaultPoolGrouping,
@@ -140,7 +141,11 @@ import {
   POOL_GROUP_MAX_LEVELS,
   poolGroupFields,
   poolGroupOrderLabels,
+  POOL_SORT_OPTIONS,
   POOL_TABLE_COLUMN_OPTIONS,
+  poolSortOrderLabels,
+  poolSortStartOrder,
+  sortPoolPeople,
   poolDisplayName,
   poolLeadCompany,
   poolRowFitsCampaignChannel,
@@ -150,6 +155,8 @@ import {
   type PoolColumnVisibility,
   type PoolGroupSection,
   type PoolPerson,
+  type PoolSortField,
+  type PoolSortOrder,
   type PersistedPoolGrouping,
 } from "@/lib/pool/poolPeople";
 import {
@@ -547,6 +554,59 @@ function getPoolColumnWidth(key: PoolColumnKey): number {
     default:
       return 140;
   }
+}
+
+/** A column heading. Ones you can sort by are buttons, with an arrow for which way round it is. */
+function PoolSortHeading({
+  label,
+  field,
+  sortField,
+  sortOrder,
+  onSort,
+  tour,
+  className,
+}: {
+  label: string;
+  /** Null when there's nothing useful to sort by, e.g. LinkedIn. */
+  field: PoolSortField | null;
+  sortField: PoolSortField;
+  sortOrder: PoolSortOrder;
+  onSort: (field: PoolSortField) => void;
+  tour?: string;
+  className: string;
+}) {
+  const active = field !== null && field === sortField;
+  const order = active ? sortOrder : field ? poolSortStartOrder(field) : "asc";
+  const Arrow = order === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th
+      data-tour={tour}
+      aria-sort={active ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}
+      className={`overflow-hidden py-2 ${className}`}
+    >
+      {field ? (
+        <button
+          type="button"
+          onClick={() => onSort(field)}
+          title={active ? `Sorted by ${label}: ${poolSortOrderLabels(field)[sortOrder]}` : `Sort by ${label}`}
+          className={`group inline-flex max-w-full items-center gap-0.5 whitespace-nowrap rounded uppercase outline-none hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-500 ${
+            active ? "text-slate-900" : ""
+          }`}
+        >
+          {label}
+          <Arrow
+            className={`h-3 w-3 shrink-0 ${
+              active ? "text-sky-600" : "text-slate-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+            }`}
+            strokeWidth={2.5}
+            aria-hidden
+          />
+        </button>
+      ) : (
+        label
+      )}
+    </th>
+  );
 }
 
 function downloadCsv(filename: string, rows: string[][]) {
@@ -1283,10 +1343,13 @@ export function CampaignPoolHub({
         .toLowerCase();
       return hay.includes(q);
     });
-    return rows
-      .slice()
-      .sort((a, b) => comparePoolPeople(a, b, sortField, sortOrder));
-  }, [activeSmartRules, filters, people, picks, query, sortField, sortOrder]);
+    return sortPoolPeople(
+      rows,
+      sortField,
+      sortOrder,
+      new Map(campaigns.map((campaign) => [campaign.id, campaign]))
+    );
+  }, [activeSmartRules, campaigns, filters, people, picks, query, sortField, sortOrder]);
 
   const groupFields = poolGroupFields(grouping);
   const groupField = groupFields[0] ?? null;
@@ -1402,6 +1465,22 @@ export function CampaignPoolHub({
 
   const filterCount = countActivePoolFilters(filters);
   const sortActive = sortField !== "import_order" || sortOrder !== "asc";
+  const sortOrderLabels = poolSortOrderLabels(sortField);
+
+  /** Click a heading to sort by it, again to turn it round, a third time for the list's usual order. */
+  function sortByHeading(field: PoolSortField) {
+    const start = poolSortStartOrder(field);
+    if (sortField !== field) {
+      setSortField(field);
+      setSortOrder(start);
+    } else if (sortOrder === start) {
+      setSortOrder(start === "asc" ? "desc" : "asc");
+    } else {
+      const usual = smartTemplateSort(smartTemplate);
+      setSortField(usual?.sortField ?? "import_order");
+      setSortOrder(usual?.sortOrder ?? "asc");
+    }
+  }
   const activeCampaigns = campaigns.filter(
     (campaign) =>
       campaign.status !== "archived" &&
@@ -1680,6 +1759,7 @@ export function CampaignPoolHub({
     let added = 0;
     let skipped = 0;
     let badFit = 0;
+    let bcaMembers = 0;
     setBusy(true);
     setError(null);
     setHeldNotice(null);
@@ -1706,11 +1786,13 @@ export function CampaignPoolHub({
           added?: number;
           skipped?: number;
           badFit?: number;
+          bcaMembers?: number;
         };
         if (!res.ok) throw new Error(body.error || "Could not add to campaign.");
         added += Number(body.added ?? 0);
         skipped += Number(body.skipped ?? 0);
         badFit += Number(body.badFit ?? 0);
+        bcaMembers += Number(body.bcaMembers ?? 0);
         const done = Math.min(i + chunk.length, total);
         setAddProgress({ done, total });
         if (done < total) {
@@ -1720,11 +1802,12 @@ export function CampaignPoolHub({
         }
       }
       const addedLabel = `${added.toLocaleString()} ${added === 1 ? "person" : "people"}`;
-      const already = Math.max(0, skipped - badFit);
+      const already = Math.max(0, skipped - badFit - bcaMembers);
       const result = [
         `Added ${addedLabel} to ${campaignName}.`,
         already ? `${already.toLocaleString()} ${already === 1 ? "was" : "were"} already in it.` : "",
         badFit ? `${badFit.toLocaleString()} left out as Bad fit.` : "",
+        bcaMembers ? `${bcaMembers.toLocaleString()} BCA ${bcaMembers === 1 ? "member" : "members"} left out.` : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -2575,6 +2658,18 @@ export function CampaignPoolHub({
                   {displayName}
                 </button>
               )}
+              {row.bca_member ? (
+                <span
+                  className={badgeClass("blue", "shrink-0 self-center")}
+                  title={
+                    isAdmin && !impersonatingCoachId
+                      ? "Another BCA coach."
+                      : "Part of BCA, like you. Campaigns leave them out, but you can still message them yourself."
+                  }
+                >
+                  BCA member
+                </span>
+              ) : null}
               <OtherCoachesIcon contact={otherCoachFor(row.linkedin_url)} />
               {!columnVisibility.linkedin ? (
                 row.linkedin_url ? (
@@ -2942,16 +3037,17 @@ export function CampaignPoolHub({
                 <select
                   className={fieldClass("select", "small", "mt-1")}
                   value={sortField}
-                  onChange={(e) =>
-                    setSortField(e.target.value as typeof sortField)
-                  }
+                  onChange={(e) => {
+                    const field = e.target.value as PoolSortField;
+                    setSortField(field);
+                    setSortOrder(poolSortStartOrder(field));
+                  }}
                 >
-                  <option value="import_order">Sales Nav order</option>
-                  <option value="connected">Date connected</option>
-                  <option value="name">Name</option>
-                  <option value="company">Company</option>
-                  <option value="created_at">Date added</option>
-                  <option value="source">Source</option>
+                  {POOL_SORT_OPTIONS.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="mt-3 block text-xs font-medium text-slate-600">
@@ -2963,8 +3059,8 @@ export function CampaignPoolHub({
                     setSortOrder(e.target.value as typeof sortOrder)
                   }
                 >
-                  <option value="asc">Ascending</option>
-                  <option value="desc">Descending</option>
+                  <option value="asc">{sortOrderLabels.asc}</option>
+                  <option value="desc">{sortOrderLabels.desc}</option>
                 </select>
               </label>
             </div>
@@ -4129,15 +4225,25 @@ export function CampaignPoolHub({
                   className="rounded border-slate-300 text-[#0c5290]"
                 />
               </th>
-              <th className="overflow-hidden py-2 pl-1 pr-3">Name</th>
+              <PoolSortHeading
+                label="Name"
+                field="name"
+                sortField={sortField}
+                sortOrder={sortOrder}
+                onSort={sortByHeading}
+                className="pl-1 pr-3"
+              />
               {shownColumnOptions.map((option) => (
-                <th
+                <PoolSortHeading
                   key={option.key}
-                  data-tour={option.key === "fit" ? "pool-fit" : undefined}
-                  className="overflow-hidden px-3 py-2"
-                >
-                  {option.label}
-                </th>
+                  label={option.label}
+                  field={POOL_SORT_OPTIONS.find((sort) => sort.key === option.key)?.key ?? null}
+                  sortField={sortField}
+                  sortOrder={sortOrder}
+                  onSort={sortByHeading}
+                  tour={option.key === "fit" ? "pool-fit" : undefined}
+                  className="px-3"
+                />
               ))}
             </tr>
           </thead>

@@ -2,6 +2,7 @@ import { audienceItemSourceLabel } from "@/lib/leadLists/audienceListShared";
 import {
   businessNamesMatch,
   formatBusinessLabel,
+  formatProspectJobTitle,
   formatProspectPersonName,
 } from "@/lib/prospectDisplayFormat";
 import { SALES_NAV_HEADCOUNT_BANDS } from "@/lib/salesNavigator/headcountBands";
@@ -62,6 +63,8 @@ export type PoolPerson = {
   /** When they connected with the coach on LinkedIn; null when not connected or unknown. */
   connected_at?: string | null;
   blacklisted: boolean;
+  /** Another BCA coach, or BCA's team. Campaigns leave them out. */
+  bca_member?: boolean;
   /** Can enroll in at least one channel (LinkedIn, email, or WhatsApp). */
   campaignable: boolean;
   linkedinCampaignable: boolean;
@@ -196,10 +199,60 @@ export type PoolSortField =
   | "import_order"
   | "connected"
   | "name"
+  | "title"
   | "company"
+  | "fit"
+  | "status"
+  | "headcount"
+  | "campaign"
+  | "tags"
+  | "industry"
+  | "city"
   | "created_at"
   | "source";
 export type PoolSortOrder = "asc" | "desc";
+
+/** What people can be sorted by, in the Sort menu's order. Most are also column headings to click. */
+export const POOL_SORT_OPTIONS: Array<{ key: PoolSortField; label: string }> = [
+  { key: "import_order", label: "Sales Nav order" },
+  { key: "fit", label: "Fit" },
+  { key: "status", label: "Status" },
+  { key: "headcount", label: "Headcount" },
+  { key: "campaign", label: "Campaign" },
+  { key: "created_at", label: "Date added" },
+  { key: "connected", label: "Date connected" },
+  { key: "name", label: "Name" },
+  { key: "title", label: "Job title" },
+  { key: "company", label: "Company" },
+  { key: "industry", label: "Industry" },
+  { key: "city", label: "City" },
+  { key: "tags", label: "Tags" },
+  { key: "source", label: "Source" },
+];
+
+/** Words for the two ways round, so nobody has to guess what "ascending" means for a status. */
+export function poolSortOrderLabels(field: PoolSortField): { asc: string; desc: string } {
+  switch (field) {
+    case "import_order":
+      return { asc: "Best match first", desc: "Best match last" };
+    case "created_at":
+    case "connected":
+      return { asc: "Oldest first", desc: "Newest first" };
+    case "campaign":
+      return { asc: "In a campaign first", desc: "Not in a campaign first" };
+    case "fit":
+    case "status":
+    case "headcount":
+      return poolGroupOrderLabels(field);
+    default:
+      return { asc: "A → Z", desc: "Z → A" };
+  }
+}
+
+/** The way round someone most likely wants when they pick it: newest dates and the furthest along first. */
+export function poolSortStartOrder(field: PoolSortField): PoolSortOrder {
+  return field === "created_at" || field === "connected" || field === "status" ? "desc" : "asc";
+}
 
 export type PoolGroupField =
   | "fit"
@@ -211,7 +264,8 @@ export type PoolGroupField =
   | "industry"
   | "city"
   | "campaign"
-  | "tags";
+  | "tags"
+  | "created_at";
 export type PoolGroupOrder = "asc" | "desc" | "manual";
 
 export type PersistedPoolGrouping = {
@@ -247,6 +301,8 @@ export function poolGroupOrderLabels(
       return { asc: "Not contacted first", desc: "Booked first" };
     case "headcount":
       return { asc: "Smallest first", desc: "Largest first" };
+    case "created_at":
+      return { asc: "Newest first", desc: "Oldest first" };
     default:
       return { asc: "A → Z", desc: "Z → A" };
   }
@@ -279,6 +335,7 @@ export const POOL_GROUP_FIELDS: Array<{
   { key: "city", label: "City" },
   { key: "campaign", label: "Campaign" },
   { key: "tags", label: "Tags" },
+  { key: "created_at", label: "Date added" },
 ];
 
 export const POOL_CONTACT_FILTER_OPTIONS: Array<{
@@ -440,6 +497,16 @@ export function poolRowMatchesIndustryFilter(
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   return (row.industry ?? "").toLowerCase().includes(needle);
+}
+
+export function poolRowMatchesJobTitleFilter(
+  row: Pick<PoolPerson, "job_title">,
+  query: string
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  // Both as imported and as shown: "Managing Director" shows as "MD".
+  return `${row.job_title ?? ""}\n${formatProspectJobTitle(row.job_title) ?? ""}`.toLowerCase().includes(needle);
 }
 
 export function poolRowMatchesTagFilter(
@@ -705,6 +772,19 @@ export function poolGroupIdentity(
         rank: 0,
       };
     }
+    case "created_at": {
+      // One group a month, newest month first.
+      const added = row.created_at ? new Date(row.created_at) : null;
+      if (!added || Number.isNaN(added.getTime())) {
+        return { key: "created_at:none", label: "No date", rank: 1 };
+      }
+      const month = added.getFullYear() * 12 + added.getMonth();
+      return {
+        key: `created_at:${month}`,
+        label: added.toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
+        rank: -month,
+      };
+    }
   }
 }
 
@@ -840,59 +920,118 @@ export function flattenPoolGroups(
   return items;
 }
 
+function poolTime(value: string | null | undefined): number {
+  if (!value) return 0;
+  const t = new Date(value).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/** The two orders with rules of their own. Every other field goes through poolSortKey. */
 export function comparePoolPeople(
   a: PoolPerson,
   b: PoolPerson,
-  field: PoolSortField,
+  field: "import_order" | "connected",
   order: PoolSortOrder
 ): number {
   const dir = order === "asc" ? 1 : -1;
-  const text = (value: string | null | undefined) =>
-    value?.trim().toLowerCase() ?? "";
-  const time = (value: string | null | undefined) => {
-    if (!value) return 0;
-    const t = new Date(value).getTime();
-    return Number.isNaN(t) ? 0 : t;
-  };
-  let result = 0;
-  switch (field) {
-    case "company":
-      result = text(a.company).localeCompare(text(b.company));
-      break;
-    case "created_at":
-      result = time(a.created_at) - time(b.created_at);
-      break;
-    case "connected": {
-      // Ideal Client first whichever way round (3 Dec): the best people to pick VIPs from, then by connection date.
-      const ideal = (p: PoolPerson) => (p.tags ?? []).some((t) => t.toLowerCase() === IDEAL_CLIENT_TAG.toLowerCase());
-      if (ideal(a) !== ideal(b)) return ideal(a) ? -1 : 1;
-      result = time(a.connected_at) - time(b.connected_at);
-      break;
-    }
-    case "source":
-      result = poolSourceLabel(a.source).localeCompare(poolSourceLabel(b.source));
-      break;
-    case "import_order": {
-      // Newest import first, then Sales Nav's own order within it.
-      // People without a rank sit at the end of their import.
-      result =
-        time(b.source_ranked_at ?? b.created_at) -
-        time(a.source_ranked_at ?? a.created_at);
-      // Within an import, Good fit before OK, then people not checked yet, Bad last (job 278).
-      if (result === 0) result = fitRank(a.fit) - fitRank(b.fit);
-      // Then active LinkedIn users first (Open Profile, then Premium).
-      if (result === 0) result = activityPriority(b) - activityPriority(a);
-      if (result === 0) {
-        const aRank = a.source_rank ?? Number.MAX_SAFE_INTEGER;
-        const bRank = b.source_rank ?? Number.MAX_SAFE_INTEGER;
-        result = aRank - bRank;
-      }
-      break;
-    }
-    default:
-      result = a.full_name.localeCompare(b.full_name, undefined, {
-        sensitivity: "base",
-      });
+  if (field === "connected") {
+    // Ideal Client first whichever way round (3 Dec): the best people to pick VIPs from, then by connection date.
+    const ideal = (p: PoolPerson) => (p.tags ?? []).some((t) => t.toLowerCase() === IDEAL_CLIENT_TAG.toLowerCase());
+    if (ideal(a) !== ideal(b)) return ideal(a) ? -1 : 1;
+    return (poolTime(a.connected_at) - poolTime(b.connected_at)) * dir;
+  }
+  // Newest import first, then Sales Nav's own order within it.
+  // People without a rank sit at the end of their import.
+  let result =
+    poolTime(b.source_ranked_at ?? b.created_at) -
+    poolTime(a.source_ranked_at ?? a.created_at);
+  // Within an import, Good fit before OK, then people not checked yet, Bad last (job 278).
+  if (result === 0) result = fitRank(a.fit) - fitRank(b.fit);
+  // Then active LinkedIn users first (Open Profile, then Premium).
+  if (result === 0) result = activityPriority(b) - activityPriority(a);
+  if (result === 0) {
+    const aRank = a.source_rank ?? Number.MAX_SAFE_INTEGER;
+    const bRank = b.source_rank ?? Number.MAX_SAFE_INTEGER;
+    result = aRank - bRank;
   }
   return result * dir;
+}
+
+type PoolSortKey = {
+  /** Nothing to sort by: last, whichever way round. */
+  blank: boolean;
+  rank: number;
+  text: string;
+  /** Newest first between people who are level, e.g. the latest reply. */
+  recent: number;
+};
+
+function poolSortKey(
+  row: PoolPerson,
+  field: Exclude<PoolSortField, "import_order" | "connected">,
+  campaigns?: PoolCampaignLookup
+): PoolSortKey {
+  const words = (value: string | null | undefined): PoolSortKey => {
+    const text = value?.trim() ?? "";
+    return { blank: !text, rank: 0, text, recent: 0 };
+  };
+  const ranked = (rank: number, blank = false): PoolSortKey => ({ blank, rank, text: "", recent: 0 });
+  switch (field) {
+    case "name":
+      return words(row.full_name);
+    case "title":
+      return words(formatProspectJobTitle(row.job_title));
+    case "company":
+      return words(row.company);
+    case "industry":
+      return words(row.industry);
+    case "city":
+      return words(row.city);
+    case "source":
+      return words(poolSourceLabel(row.source));
+    case "tags":
+      return words(row.tags?.length ? poolGroupIdentity(row, "tags").label : null);
+    case "fit":
+      return ranked(fitRank(row.fit));
+    case "headcount":
+      return ranked(poolGroupIdentity(row, "headcount").rank, !row.team_size?.trim());
+    case "created_at": {
+      const added = poolTime(row.created_at);
+      return ranked(added, !added);
+    }
+    case "status":
+      return { ...ranked(poolGroupIdentity(row, "status").rank), recent: poolTime(row.outreach_status_at) };
+    case "campaign": {
+      // The campaign the column names first: a live one before an archived one.
+      const [first] = poolGroupIdentities(row, "campaign", campaigns).sort((a, b) => a.rank - b.rank);
+      return { ...ranked(first?.rank ?? 0), text: first?.label ?? "" };
+    }
+  }
+}
+
+const poolCollator = new Intl.Collator(undefined, { sensitivity: "base" });
+
+/** People in the order picked. Level people keep Sales Nav order, so the best matches lead each run. */
+export function sortPoolPeople(
+  rows: PoolPerson[],
+  field: PoolSortField,
+  order: PoolSortOrder,
+  campaigns?: PoolCampaignLookup
+): PoolPerson[] {
+  if (field === "import_order" || field === "connected") {
+    return rows.slice().sort((a, b) => comparePoolPeople(a, b, field, order));
+  }
+  const dir = order === "asc" ? 1 : -1;
+  return rows
+    .map((row) => ({ row, key: poolSortKey(row, field, campaigns) }))
+    .sort((a, b) => {
+      if (a.key.blank !== b.key.blank) return a.key.blank ? 1 : -1;
+      return (
+        (a.key.rank - b.key.rank) * dir ||
+        poolCollator.compare(a.key.text, b.key.text) * dir ||
+        b.key.recent - a.key.recent ||
+        comparePoolPeople(a.row, b.row, "import_order", "asc")
+      );
+    })
+    .map(({ row }) => row);
 }

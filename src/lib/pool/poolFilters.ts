@@ -10,6 +10,7 @@ import {
   poolRowMatchesDateAddedFilter,
   poolRowMatchesHeadcountFilter,
   poolRowMatchesIndustryFilter,
+  poolRowMatchesJobTitleFilter,
   poolRowMatchesLinkedInFilter,
   poolRowMatchesPostcodeFilter,
   poolRowPassesExcludedTags,
@@ -27,6 +28,14 @@ export const POOL_CAMPAIGN_ANY = "__any__";
 export const POOL_CAMPAIGN_NONE = "__none__";
 
 export type PoolFitKey = FitLabel | "none";
+
+/** Other BCA coaches: everyone, only them, or hide them. */
+export type PoolBcaFilter = "all" | "only" | "hide";
+export const POOL_BCA_FILTER_OPTIONS: Array<{ key: PoolBcaFilter; label: string }> = [
+  { key: "all", label: "Any" },
+  { key: "only", label: "Only BCA members" },
+  { key: "hide", label: "Hide BCA members" },
+];
 
 /**
  * Lead Lists filters. Lists are "any of these" (empty = everyone); the
@@ -47,10 +56,12 @@ export type PoolFilters = {
   contactFilter: PoolContactFilter;
   linkedinFilter: PoolLinkedInFilter;
   connectedFilter: PoolConnectedFilter;
+  bcaFilter: PoolBcaFilter;
   dateAddedFilter: PoolDateAddedFilter;
   cityFilter: string;
   postcodeFilter: string;
   industryFilter: string;
+  jobTitleFilter: string;
 };
 
 export function createEmptyPoolFilters(): PoolFilters {
@@ -65,10 +76,12 @@ export function createEmptyPoolFilters(): PoolFilters {
     contactFilter: "all",
     linkedinFilter: "all",
     connectedFilter: "all",
+    bcaFilter: "all",
     dateAddedFilter: "all",
     cityFilter: "",
     postcodeFilter: "",
     industryFilter: "",
+    jobTitleFilter: "",
   };
 }
 
@@ -157,6 +170,7 @@ export function normalizePoolFilters(raw: unknown): PoolFilters {
     contactFilter: oneOf(source.contactFilter, ["all", "email", "phone", "both", "none"], "all"),
     linkedinFilter: oneOf(source.linkedinFilter, ["all", "has", "none"], "all"),
     connectedFilter: oneOf(source.connectedFilter, ["all", "connected", "not_connected"], "all"),
+    bcaFilter: oneOf(source.bcaFilter, ["all", "only", "hide"], "all"),
     dateAddedFilter: oneOf(
       source.dateAddedFilter,
       ["all", "today", "7d", "30d", "older_than_30d"],
@@ -165,6 +179,7 @@ export function normalizePoolFilters(raw: unknown): PoolFilters {
     cityFilter: placeQuery(source.cityFilter),
     postcodeFilter: placeQuery(source.postcodeFilter),
     industryFilter: placeQuery(source.industryFilter),
+    jobTitleFilter: placeQuery(source.jobTitleFilter),
   };
 }
 
@@ -181,10 +196,12 @@ export function countActivePoolFilters(filters: PoolFilters): number {
     (filters.contactFilter !== "all" ? 1 : 0) +
     (filters.linkedinFilter !== "all" ? 1 : 0) +
     (filters.connectedFilter !== "all" ? 1 : 0) +
+    (filters.bcaFilter !== "all" ? 1 : 0) +
     (filters.dateAddedFilter !== "all" ? 1 : 0) +
     (filters.cityFilter.trim() ? 1 : 0) +
     (filters.postcodeFilter.trim() ? 1 : 0) +
-    (filters.industryFilter.trim() ? 1 : 0)
+    (filters.industryFilter.trim() ? 1 : 0) +
+    (filters.jobTitleFilter.trim() ? 1 : 0)
   );
 }
 
@@ -228,9 +245,13 @@ export function poolRowMatchesFilters(
   if (!poolRowMatchesContactFilter(row, filters.contactFilter)) return false;
   if (!poolRowMatchesLinkedInFilter(row, filters.linkedinFilter)) return false;
   if (!poolRowMatchesConnectedFilter(row, filters.connectedFilter)) return false;
+  if (filters.bcaFilter !== "all" && Boolean(row.bca_member) !== (filters.bcaFilter === "only")) {
+    return false;
+  }
   if (!poolRowMatchesDateAddedFilter(row, filters.dateAddedFilter, now)) return false;
   if (!poolRowMatchesCityFilter(row, filters.cityFilter)) return false;
   if (!poolRowMatchesPostcodeFilter(row, filters.postcodeFilter)) return false;
   if (!poolRowMatchesIndustryFilter(row, filters.industryFilter)) return false;
+  if (!poolRowMatchesJobTitleFilter(row, filters.jobTitleFilter)) return false;
   return true;
 }

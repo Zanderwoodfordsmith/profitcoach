@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Rss, Star } from "lucide-react";
+import { ExternalLink, Rss, Star, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
@@ -56,6 +56,16 @@ export function OwnersDashboard({ people, onFilter }: { people: PoolPerson[]; on
       setRecount((n) => n + 1);
     }, [])
   );
+  // Dismissed: leave them out of the kept counts too, so they don't come back with the list. Undo reads again.
+  const onDismissed = useCallback((id: string, undone: boolean) => {
+    if (undone) {
+      last = null;
+      setRecount((n) => n + 1);
+    } else if (last) {
+      const people = last.data.waiting.people.filter((p) => p.id !== id);
+      last = { ...last, data: { ...last.data, waiting: { count: people.length, people } } };
+    }
+  }, []);
   const { bind, card, openIn } = usePeopleCard(rows, data?.total ?? 0, onFilter, (kind, label) =>
     kind === "Staff size" && label === "Not known" ? <SizeLookupOffer lookup={sizes} /> : null
   );
@@ -125,7 +135,7 @@ export function OwnersDashboard({ people, onFilter }: { people: PoolPerson[]; on
           <TypeBars data={data} bind={bind} openLabel={openIn("Business type")} />
         </Panel>
       </div>
-      <Active data={data} vips={vips} />
+      <Active data={data} vips={vips} onDismissed={onDismissed} />
       <p className="text-caption text-slate-500">
         Map: Office for National Statistics and OpenStreetMap. Places: GeoNames.
       </p>
@@ -340,7 +350,7 @@ function NotKnown({ kind, group, bind }: { kind: string; group: InsightGroup; bi
 type Audience = "all" | "vip";
 
 /** Who to speak to today, and what they've been posting. */
-function Active({ data, vips }: { data: OwnersInsights; vips: string[] }) {
+function Active({ data, vips, onDismissed }: { data: OwnersInsights; vips: string[]; onDismissed: OnDismissed }) {
   const [audience, setAudience] = useState<Audience>("all");
   const [feed, setFeed] = useState<Audience | null>(null);
   const close = useCallback(() => setFeed(null), []);
@@ -353,7 +363,7 @@ function Active({ data, vips }: { data: OwnersInsights; vips: string[] }) {
   return (
     <>
       <div className="grid items-start gap-4 lg:grid-cols-3">
-        <People title="Waiting for your reply" hint="They wrote last on LinkedIn" people={data.waiting.people} vips={vipIds} empty="Nobody is waiting on you." />
+        <Waiting people={data.waiting.people} vips={vipIds} onDismissed={onDismissed} />
         <People
           title="Liked or commented"
           hint="On your posts, in the last 90 days"
@@ -404,6 +414,67 @@ function Active({ data, vips }: { data: OwnersInsights; vips: string[] }) {
   );
 }
 
+type OnDismissed = (id: string, undone: boolean) => void;
+
+/** The same as Done on Today: off both until they write again. The chat stays in Conversations. */
+async function setDismissed(person: InsightPerson, dismissed: boolean): Promise<void> {
+  const headers = await getCoachAuthHeaders();
+  if (!headers) throw new Error("Please sign in again.");
+  for (const id of person.chats ?? []) {
+    const res = await fetch("/api/coach/today-plan/action", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: dismissed ? "done" : "undo", id }),
+    });
+    if (!res.ok) throw new Error("That didn't save. Try again.");
+  }
+}
+
+/** They wrote last. Not all of them are prospects, so anyone can be dismissed. */
+function Waiting({ people, vips, onDismissed }: { people: InsightPerson[]; vips: Set<string>; onDismissed: OnDismissed }) {
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [undo, setUndo] = useState<InsightPerson | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const change = async (person: InsightPerson, dismissed: boolean) => {
+    const hide = (on: boolean) => setHidden((ids) => (on ? [...ids, person.id] : ids.filter((id) => id !== person.id)));
+    setError(null);
+    setUndo(dismissed ? person : null);
+    hide(dismissed);
+    try {
+      await setDismissed(person, dismissed);
+      onDismissed(person.id, !dismissed);
+    } catch (err) {
+      hide(!dismissed);
+      setUndo(dismissed ? null : person);
+      setError(err instanceof Error ? err.message : "That didn't save. Try again.");
+    }
+  };
+
+  return (
+    <People
+      title="Waiting for your reply"
+      hint="They wrote last on LinkedIn"
+      people={people.filter((p) => !hidden.includes(p.id))}
+      vips={vips}
+      empty="Nobody is waiting on you."
+      onDismiss={(person) => void change(person, true)}
+    >
+      {error ? <p className="mt-3 text-caption text-rose-700">{error}</p> : null}
+      {undo ? (
+        <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-md bg-slate-50 px-3 py-2">
+          <span className="text-caption text-slate-600">
+            <span className="font-medium text-slate-900">{undo.name}</span> is off this list. They&apos;ll come back if they write again.
+          </span>
+          <button type="button" onClick={() => void change(undo, false)} className="shrink-0 text-caption font-medium text-[#0c5290] hover:underline">
+            Undo
+          </button>
+        </div>
+      ) : null}
+    </People>
+  );
+}
+
 /** Names shown at most; the rest are on the list. */
 const NAMES = 60;
 
@@ -413,6 +484,7 @@ function People({
   people,
   vips,
   empty,
+  onDismiss,
   children,
 }: {
   title: string;
@@ -420,6 +492,7 @@ function People({
   people: InsightPerson[];
   vips: Set<string>;
   empty: string;
+  onDismiss?: (person: InsightPerson) => void;
   children?: ReactNode;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -449,6 +522,17 @@ function People({
               </div>
               {vips.has(person.id) ? <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="VIP" /> : null}
               {person.note ? <span className="shrink-0 text-caption text-slate-600">{person.note}</span> : null}
+              {onDismiss ? (
+                <button
+                  type="button"
+                  onClick={() => onDismiss(person)}
+                  title="Dismiss: no reply needed"
+                  aria-label={`Dismiss ${person.name}`}
+                  className="-mr-1.5 shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

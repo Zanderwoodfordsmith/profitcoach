@@ -13,6 +13,7 @@ import {
 import {
   countActivePoolFilters,
   createEmptyPoolFilters,
+  POOL_BCA_FILTER_OPTIONS,
   POOL_CAMPAIGN_ANY,
   POOL_CAMPAIGN_NONE,
   POOL_NO_TAGS,
@@ -32,6 +33,7 @@ export type PoolFilterSection =
   | "status"
   | "fit"
   | "connected"
+  | "bca"
   | "tags"
   | "hide_tags"
   | "size"
@@ -41,6 +43,7 @@ export type PoolFilterSection =
   | "linkedin"
   | "place"
   | "industry"
+  | "title"
   | "source";
 
 type Option = { key: string; label: string; hint?: string; tag?: boolean; divider?: boolean };
@@ -65,7 +68,7 @@ type ListField =
   | "headcountFilter"
   | "campaignFilter"
   | "sourceFilter";
-type OneField = "contactFilter" | "linkedinFilter" | "connectedFilter" | "dateAddedFilter";
+type OneField = "contactFilter" | "linkedinFilter" | "connectedFilter" | "bcaFilter" | "dateAddedFilter";
 
 type Shared = {
   filters: PoolFilters;
@@ -89,6 +92,7 @@ const ANY_LABEL: Record<OneField, string> = {
   contactFilter: "Any",
   linkedinFilter: "Any",
   connectedFilter: "Any",
+  bcaFilter: "Any",
   dateAddedFilter: "Any time",
 };
 
@@ -133,6 +137,7 @@ function sectionsFor(props: Shared): SectionInfo[] {
   const contact = radio(POOL_CONTACT_FILTER_OPTIONS, "contactFilter");
   const linkedin = radio(POOL_LINKEDIN_FILTER_OPTIONS, "linkedinFilter");
   const connected = radio(POOL_CONNECTED_FILTER_OPTIONS, "connectedFilter");
+  const bca = radio(POOL_BCA_FILTER_OPTIONS, "bcaFilter");
   const date = radio(POOL_DATE_ADDED_FILTER_OPTIONS, "dateAddedFilter");
   const oneSummary = (value: string, options: Option[]) =>
     value === "all" ? null : (options.find((o) => o.key === value)?.label ?? null);
@@ -169,6 +174,15 @@ function sectionsFor(props: Shared): SectionInfo[] {
       clear: { connectedFilter: empty.connectedFilter },
     },
     {
+      key: "bca",
+      label: "BCA members",
+      kind: "radio",
+      field: "bcaFilter",
+      options: bca,
+      summary: f.bcaFilter === "only" ? "Only them" : f.bcaFilter === "hide" ? "Hidden" : null,
+      clear: { bcaFilter: empty.bcaFilter },
+    },
+    {
       key: "tags",
       label: "Tags",
       kind: "checks",
@@ -192,6 +206,13 @@ function sectionsFor(props: Shared): SectionInfo[] {
     });
   }
   out.push(
+    {
+      key: "title",
+      label: "Job title",
+      kind: "text",
+      summary: f.jobTitleFilter.trim() || null,
+      clear: { jobTitleFilter: "" },
+    },
     {
       key: "size",
       label: "Company size",
@@ -305,7 +326,9 @@ function SectionBody({
             ["cityFilter", "City or area", "Manchester"],
             ["postcodeFilter", "Postcode", "M1 or SW1A"],
           ] as const)
-        : ([["industryFilter", "Industry", "Plumber"]] as const);
+        : section.key === "title"
+          ? ([["jobTitleFilter", "Job title", "Director"]] as const)
+          : ([["industryFilter", "Industry", "Plumber"]] as const);
     return (
       <div className="space-y-2.5 p-3">
         {fields.map(([field, label, placeholder], index) => (

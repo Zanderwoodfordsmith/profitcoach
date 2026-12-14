@@ -184,6 +184,9 @@ function normalizeUrl(value: string | null | undefined): string | null {
   return trimmed.replace(/\/+$/, "").toLowerCase();
 }
 
+const BCA_MEMBERS_ONLY =
+  "Nobody was added. BCA members are left out of campaigns, and anyone else may already be in this one.";
+
 export function CampaignAddProspectsModal({
   open,
   campaignId,
@@ -784,6 +787,18 @@ export function CampaignAddProspectsModal({
     );
   }
 
+  /** Closes when everyone went in; stays to say so when BCA members were left out. */
+  async function finishAdding(added: number, bcaMembers: number) {
+    await onAdded();
+    if (!bcaMembers) {
+      onClose();
+      return;
+    }
+    setNotice(
+      `Added ${added.toLocaleString()} ${added === 1 ? "person" : "people"}. ${bcaMembers.toLocaleString()} BCA ${bcaMembers === 1 ? "member" : "members"} left out.`
+    );
+  }
+
   async function addFromContacts() {
     const ids = prospectIdsToAdd;
     if (!campaignId || !ids.length) return;
@@ -798,6 +813,7 @@ export function CampaignAddProspectsModal({
       if (!headers) throw new Error("Sign in required.");
       let added = 0;
       let skipped = 0;
+      let bcaMembers = 0;
       for (let i = 0; i < ids.length; i += 250) {
         const chunk = ids.slice(i, i + 250);
         const res = await fetch(
@@ -815,6 +831,7 @@ export function CampaignAddProspectsModal({
         if (!res.ok) throw new Error(body.error || "Import failed.");
         added += Number(body.added ?? 0);
         skipped += Number(body.skipped ?? 0);
+        bcaMembers += Number(body.bcaMembers ?? 0);
         const done = Math.min(i + chunk.length, ids.length);
         setAddProgress({ done, total: ids.length });
         if (done < ids.length) {
@@ -825,7 +842,9 @@ export function CampaignAddProspectsModal({
       }
       if (added === 0) {
         setNotice(
-          skipped
+          bcaMembers
+            ? BCA_MEMBERS_ONLY
+            : skipped
             ? campaignChannel === "email"
               ? "None of those people could be added — they may already be in this campaign, or have no email."
               : "None of those people could be added — they may already be in this campaign, or have no LinkedIn profile."
@@ -833,8 +852,7 @@ export function CampaignAddProspectsModal({
         );
         return;
       }
-      await onAdded();
-      onClose();
+      await finishAdding(added, bcaMembers);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import failed.");
     } finally {
@@ -865,12 +883,16 @@ export function CampaignAddProspectsModal({
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Import failed.");
       const added = Number(body.added ?? 0);
+      const bcaMembers = Number(body.bcaMembers ?? 0);
       if (added === 0) {
-        setNotice("No new people were added. They may already be in this campaign.");
+        setNotice(
+          bcaMembers
+            ? BCA_MEMBERS_ONLY
+            : "No new people were added. They may already be in this campaign."
+        );
         return;
       }
-      await onAdded();
-      onClose();
+      await finishAdding(added, bcaMembers);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import failed.");
     } finally {
@@ -895,6 +917,7 @@ export function CampaignAddProspectsModal({
       let skipped = 0;
       let blocked = 0;
       let badFit = 0;
+      let bcaMembers = 0;
       for (let i = 0; i < ids.length; i += 250) {
         const chunk = ids.slice(i, i + 250);
         const res = await fetch(
@@ -914,6 +937,7 @@ export function CampaignAddProspectsModal({
         skipped += Number(body.skipped ?? 0);
         blocked += Number(body.blacklisted ?? 0);
         badFit += Number(body.badFit ?? 0);
+        bcaMembers += Number(body.bcaMembers ?? 0);
         const done = Math.min(i + chunk.length, ids.length);
         setAddProgress({ done, total: ids.length });
         if (done < ids.length) {
@@ -926,6 +950,8 @@ export function CampaignAddProspectsModal({
         setNotice(
           blocked
             ? "Those people are on your blacklist."
+            : bcaMembers
+            ? BCA_MEMBERS_ONLY
             : badFit
               ? "Those people are marked Bad fit. Change their fit in the Pool to add them."
               : skipped
@@ -934,8 +960,7 @@ export function CampaignAddProspectsModal({
         );
         return;
       }
-      await onAdded();
-      onClose();
+      await finishAdding(added, bcaMembers);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add list.");
     } finally {

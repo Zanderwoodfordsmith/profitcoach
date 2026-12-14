@@ -98,6 +98,16 @@ describe("pool filters", () => {
     assert.equal(poolRowMatchesFilters(person(), f({ campaignFilter: [POOL_CAMPAIGN_NONE, "c1"] })), true);
   });
 
+  it("job title holds the words typed", () => {
+    const filters = f({ jobTitleFilter: " director " });
+    assert.equal(poolRowMatchesFilters(person({ job_title: "Managing Director" }), filters), true);
+    assert.equal(poolRowMatchesFilters(person({ job_title: "Founder" }), filters), false);
+    // Shown as "MD", so that finds them too.
+    assert.equal(poolRowMatchesFilters(person({ job_title: "Managing Director" }), f({ jobTitleFilter: "md" })), true);
+    assert.equal(poolRowMatchesFilters(person(), filters), false);
+    assert.equal(countActivePoolFilters(filters), 1);
+  });
+
   it("source and hidden tags", () => {
     assert.equal(poolRowMatchesFilters(person(), f({ sourceFilter: ["google_maps", "sales_nav"] })), true);
     assert.equal(poolRowMatchesFilters(person(), f({ sourceFilter: ["google_maps"] })), false);

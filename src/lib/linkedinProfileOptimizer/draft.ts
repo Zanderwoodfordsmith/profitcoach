@@ -133,6 +133,8 @@ export function normalizeOptimizerDraft(raw: unknown): ProfileOptimizerDraft {
     draft.bannerChosen = typeof chosen === "number" && Number.isInteger(chosen) && chosen >= 0 && chosen < banners.length ? chosen : 0;
   }
 
+  if (rec.ownBanner === true) draft.ownBanner = true;
+
   if (rec.partStatus && typeof rec.partStatus === "object") {
     const raw = rec.partStatus as Record<string, unknown>;
     const out: NonNullable<ProfileOptimizerDraft["partStatus"]> = {};

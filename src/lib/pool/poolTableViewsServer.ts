@@ -2,6 +2,7 @@ import {
   createAllPoolTableViewSettings,
   createPoolTableView,
   DEFAULT_POOL_TABLE_VIEW_NAME,
+  FIRST_POOL_LIST_TEMPLATE,
   isDefaultProspectTableViewName,
   MAX_POOL_TABLE_VIEW_NAME_LENGTH,
   MAX_POOL_TABLE_VIEW_SETTINGS_BYTES,
@@ -12,6 +13,7 @@ import {
   type PoolTableViewSettings,
   type PoolTableViewsPayload,
 } from "@/lib/pool/poolTableViews";
+import { templateListSettings } from "@/lib/pool/templateListSettings";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const SURFACE = POOL_TABLE_VIEW_SURFACE;
@@ -138,6 +140,10 @@ async function loadOwnerViewRows(ownerId: string): Promise<ViewRow[]> {
   return (data ?? []) as ViewRow[];
 }
 
+function isFirstList(row: ViewRow): boolean {
+  return (row.settings as { smartTemplate?: unknown } | null)?.smartTemplate === FIRST_POOL_LIST_TEMPLATE;
+}
+
 async function ensureOwnerAllView(
   rows: ViewRow[],
   ownerId: string
@@ -160,7 +166,19 @@ async function ensureOwnerAllView(
     if (createError || !created) {
       throw new Error(createError?.message ?? "Unable to create default view.");
     }
-    return [...otherRows, created as ViewRow];
+    // First time in Contacts: Connected owners is ready for them too (14 Dec).
+    // Only now, so a coach who deletes it doesn't get it back.
+    if (otherRows.some(isFirstList)) return [...otherRows, created as ViewRow];
+    const list = templateListSettings(FIRST_POOL_LIST_TEMPLATE);
+    const { data: firstList, error: listError } = await supabaseAdmin
+      .from("prospect_table_views")
+      .insert({ owner_id: ownerId, surface: SURFACE, name: list.name, settings: list.settings })
+      .select("id, owner_id, surface, name, settings, created_at, updated_at")
+      .single();
+    if (listError || !firstList) {
+      throw new Error(listError?.message ?? "Unable to create Connected owners.");
+    }
+    return [...otherRows, created as ViewRow, firstList as ViewRow];
   }
   return [...otherRows, allRows[0]];
 }
@@ -179,8 +197,10 @@ export async function listPoolTableViewsForOwner(input: {
     views[0]?.id ??
     "";
   const visibleIds = new Set(views.map((view) => view.id));
+  // No order saved yet: Connected owners leads.
+  const firstListId = views.find((view) => view.settings.smartTemplate === FIRST_POOL_LIST_TEMPLATE)?.id;
   const viewOrder = normalizeViewOrder(
-    prefs?.view_order,
+    prefs?.view_order?.length ? prefs.view_order : firstListId ? [firstListId] : [],
     visibleIds,
     allViewId
   );

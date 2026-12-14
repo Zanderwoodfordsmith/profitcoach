@@ -4,10 +4,13 @@ import { POOL_COLUMN_LAYOUT_VERSION } from "./poolPeople";
 import {
   createAllPoolTableViewSettings,
   createDefaultPoolTableViewSettings,
+  createPoolTableView,
   normalizePoolTableViewSettings,
+  orderPoolTableViews,
   poolTableViewSettingsEqual,
   uniquePoolViewCopyName,
 } from "./poolTableViews";
+import { templateListSettings } from "./templateListSettings";
 import { POOL_CAMPAIGN_ANY, POOL_CAMPAIGN_NONE, POOL_NO_TAGS } from "./poolFilters";
 
 describe("pool table views", () => {
@@ -277,5 +280,21 @@ describe("pool table views", () => {
     assert.equal(normalizePoolTableViewSettings(byFit).grouping.field, "fit");
     const turnedOff = normalizePoolTableViewSettings({ ...ungrouped, smartTemplate: "vip", groupingVersion: 2 });
     assert.equal(turnedOff.grouping.field, null);
+  });
+
+  it("puts Connected owners ahead of All while it leads the order (14 Dec)", () => {
+    const tab = (id: string, name: string, template?: string) =>
+      createPoolTableView(name, template ? templateListSettings(template).settings : createDefaultPoolTableViewSettings(), { id });
+    const tabs = [
+      tab("all", "All"),
+      tab("c", "Connections", "connections"),
+      tab("o", "Connected owners", "connected-owners"),
+      tab("v", "VIP", "vip"),
+    ];
+    const ids = (order: string[]) => orderPoolTableViews(tabs, order).map((view) => view.id);
+    assert.deepEqual(ids(["o", "c", "v"]), ["o", "all", "c", "v"]);
+    // Dragged further along: All is first again.
+    assert.deepEqual(ids(["c", "o", "v"]), ["all", "c", "o", "v"]);
+    assert.deepEqual(ids(["v", "o", "c"]), ["all", "v", "o", "c"]);
   });
 });

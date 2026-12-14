@@ -74,7 +74,7 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
     {
       selector: '[aria-label="Saved prospect views"]',
       title: "Your lists",
-      body: "Each tab is one list. The first tab holds everyone. Tap + List to start a new one, say for one town or trade.",
+      body: "Each tab is one list. Connected owners comes first: the business owners you already know on LinkedIn. All holds everyone. Tap + List to start a new one, say for one town or trade.",
     },
     {
       selector: '[data-tour="pool-smart-list"]',

@@ -6,7 +6,15 @@ import type { Located } from "@/lib/geo/locatePlace";
  * counted as not known, never guessed.
  */
 
-export type InsightPerson = { id: string; name: string; detail: string | null; url: string | null; note: string | null };
+export type InsightPerson = {
+  id: string;
+  name: string;
+  detail: string | null;
+  url: string | null;
+  note: string | null;
+  /** Their chats that are waiting for a reply, so they can be dismissed. */
+  chats?: string[];
+};
 
 /** A count and who is in it: `at` is their places in the list of ids that was asked about. */
 export type InsightGroup = { label: string; count: number; at: number[] };

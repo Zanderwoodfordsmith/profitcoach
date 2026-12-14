@@ -7,7 +7,7 @@ First person, about 2,000 characters (never over 2,300: LinkedIn stops at 2,600 
 - ▶︎ 𝗪𝗛𝗢 𝗜 𝗪𝗢𝗥𝗞 𝗪𝗜𝗧𝗛: two ⭐️ lines from this coach's ideal client: what they run, and where they want to go. Their week is already in the pains, so don't repeat it. No turnover band or staff count.
 - ▶︎ 𝗥𝗘𝗦𝗨𝗟𝗧𝗦: two or three ✅ lines, each with a number and a timeframe. Then, with no header, one or two lines: the kind of coach they are, from how they want to be known, in their own words ("Honest, even when it stings"), and one credential. Never from how they sound: that describes the tone of their messages, and turned into a claim it reads oddly ("I'll notice what you've built and say so").
 - ▶︎ 𝗛𝗢𝗪 𝗜𝗧 𝗪𝗢𝗥𝗞𝗦: a mini version of the three-phase call pitch, one 1️⃣ 2️⃣ 3️⃣ line each, with when, tied to this owner's problem: Get clear (month one: score the business, find what's really holding it back, a 90-day plan), Fix what matters (months two and three: fix that first, a few numbers the team tracks each week), Make it last (month four on: score it again every 90 days and set the next plan, so the business doesn't need them in every decision). Then: "You make the decisions and your team does the work. My job is to make sure you always know the next move, and that it happens." Use Vision, Velocity and Value as the phase names only if the coach already uses them. No five levels in the profile: they belong in the BOSS Score report.
-- ▶︎ 𝗜𝗧 𝗔𝗟𝗟 𝗦𝗧𝗔𝗥𝗧𝗦 𝗪𝗜𝗧𝗛 𝗬𝗢𝗨𝗥 𝗕𝗢𝗦𝗦 𝗦𝗖𝗢𝗥𝗘: one 📥 line: what the free BOSS Score gives them (13 quick questions, a score out of 100, the one thing holding the business back), that it's in Featured, or a message to talk it through. Links in the About don't work, so point to Featured. Discreet coaches: the BOSS Score or their newsletter, never "book a call".
+- ▶︎ 𝗜𝗧 𝗔𝗟𝗟 𝗦𝗧𝗔𝗥𝗧𝗦 𝗪𝗜𝗧𝗛 𝗬𝗢𝗨𝗥 𝗕𝗢𝗦𝗦 𝗦𝗖𝗢𝗥𝗘: one 📥 line: what the free BOSS Score gives them (13 quick questions, a score out of 100, the one thing holding the business back), or a message to talk it through. Then a blank line, "Take it here:", and their own BOSS Score link written out in full as the very last line. Always put the link in: most coaches never set up Featured, so the About has to carry it. Use the link you are given, exactly as it is, never a made-up one. Often it can't be clicked in the About, so it has to be there to copy. Discreet coaches: no link, because the address says "profit coach". Point them to the BOSS Score in Featured or their newsletter, never "book a call".
 
 Layout: short paragraphs. Bold only short section headers, as "▶︎ 𝗪𝗛𝗢 𝗜 𝗪𝗢𝗥𝗞 𝗪𝗜𝗧𝗛" in Unicode bold capitals (LinkedIn has no bold; screen readers and search skip it). Never markdown: ** and "-" bullets paste into LinkedIn as plain symbols. Each list line starts with its emoji marker. Emojis as markers only (❗ pains, ⭐️ who, ✅ results, 1️⃣ phases, 📥 the ask), never in a discreet coach's profile if their voice avoids them. Write for owner-led firms: a team and managers, not a board. Keep the "gap" argument (little help between start-ups and big firms) for explainers and calls, not the profile.
 
@@ -45,7 +45,10 @@ Peter, after (his approved facts, put in this order on 29 Oct):
 > You make the decisions and your team does the work. My job is to make sure you always know the next move, and that it happens.
 >
 > ▶︎ 𝗜𝗧 𝗔𝗟𝗟 𝗦𝗧𝗔𝗥𝗧𝗦 𝗪𝗜𝗧𝗛 𝗬𝗢𝗨𝗥 𝗕𝗢𝗦𝗦 𝗦𝗖𝗢𝗥𝗘
-> 📥 13 quick questions, a score out of 100 and the one thing holding your business back. It's free in my Featured section. Or 𝗺𝗲𝘀𝘀𝗮𝗴𝗲 me and we'll talk it through.
+> 📥 13 quick questions, a score out of 100 and the one thing holding your business back. It's free. Or 𝗺𝗲𝘀𝘀𝗮𝗴𝗲 me and we'll talk it through.
+>
+> Take it here:
+> https://theprofitcoach.com/score/directorschool
 
 Why it works: the group, what they want and a real result all show before "see more". The pains are moments from the owner's week. Who it's for comes early, so the right owner keeps reading. The results are named businesses with numbers and timeframes. How it works says what happens and when, without the how, and leads straight into the one ask.
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T16:47:18.373Z",
+  "generatedAt": "2026-12-14T17:45:34.676Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -373,33 +373,24 @@
     {
       "path": "/coach/blueprint",
       "adminPath": "/admin/blueprint",
-      "hash": "baeb02fbbaf123fc",
+      "hash": "710fae9ca49e2c51",
       "coachVisible": true,
       "title": "My Blueprint",
-      "where": "My Blueprint in the sidebar (also reached from Get Calls and Win Clients tools menu)",
-      "summary": "See where each page of your practice plan stands, what needs you, and open any page to answer questions or approve it.",
-      "tabs": [
-        {
-          "label": "List",
-          "path": null
-        },
-        {
-          "label": "Board",
-          "path": null
-        }
-      ],
+      "where": "My Blueprint in the sidebar",
+      "summary": "See your Blueprint overview, where each page stands, and open any page to fill it in or review it.",
+      "tabs": [],
       "controls": [
-        "**Your Blueprint** heading with a **How your Blueprint works** question-mark button that opens a pop-up with **Where you are**, **Why we build it for you** (video) and **How status works**",
-        "**List** / **Board** switch to show pages as rows or as cards by status",
-        "Setup checklist under the intro text (the steps to get going)",
-        "Page rows in List view: icon, title, short line, chat count or **new** badge, and a status pill, each opens that page",
-        "Status pills: **Needs you**, **BCA**, **In progress**, **Review**, **Done**",
-        "Board columns: one per status, with a card per page and a **Nothing here.** note when empty",
-        "Three steps in the pop-up: talk to Ava, the Blueprint Call, then BCA builds the practice (the first opens a call with Ava)",
-        "**Chat** on each page, in the right-hand panel, for messages with BCA",
-        "**Looks good** button on a page in Review to sign it off"
+        "**Your Blueprint** heading with a **?** button (How your Blueprint works) that opens a pop-up with Where you are, Why we build it for you (video) and How status works",
+        "**List** / **Board** switch at the top right to show pages as rows or as cards in status columns",
+        "Setup checklist under the intro text (what to do to get going)",
+        "Page rows grouped under headings, each with an icon, title, short description, chat count and a status label; click a row to open that page",
+        "Chat mark on each row: **N new** when you have unread messages, or a message count",
+        "Status labels: **Needs you**, **BCA**, **In progress**, **Review**, **Done**",
+        "Board columns, one per status, with a card per page; Needs you folds to a thin strip when empty",
+        "**Looks good** button on a page in Review, to sign it off (on LinkedIn it reads **It's on my LinkedIn**)",
+        "**Where you are** steps in the pop-up: talk to Ava, the Blueprint Call, then BCA builds your practice"
       ],
-      "notes": "The page's Checklist/Timeline switch, the status menu with Approve to send, Ava's draft strip with Release, and the Decision Record Edit button are admin-only, so never offer them. Pages BCA builds sit back (look quieter) until you have answered your own cards."
+      "notes": "The pages BCA builds look quieter until you have answered your own cards first, but they still open. Admin-only parts coaches never see: Checklist/Timeline switch (coaches always get the checklist), Ava's draft strip with Release, status menu, Approve to send, and the Decision Record edit. Chats with people open in a side panel on each page; Ava opens from the top bar."
     },
     {
       "path": "/coach/blueprint/[slug]",
@@ -443,14 +434,14 @@
     {
       "path": "/coach/blueprint/jobs",
       "adminPath": null,
-      "hash": "75dae9035ee1204d",
+      "hash": "95dcb86808577dc2",
       "coachVisible": false,
       "title": "Your plan (Blueprint jobs)",
-      "where": "Not reachable by coaches. The page is /coach/blueprint/jobs; a coach who opens it is sent back to My Blueprint.",
-      "summary": "A list or board of launch jobs (Launch, Get calls, Get clients, Keep clients) with progress and chat, shown to admins only for now.",
+      "where": "Not reachable by coaches. My Blueprint opens the normal Blueprint pages instead.",
+      "summary": "A job-list version of the Blueprint (Your plan) that is still admin-only, so coaches never use it.",
       "tabs": [],
       "controls": [],
-      "notes": "This page is admin-only for now. A signed-in coach is redirected to My Blueprint (/coach/blueprint), so Ava must never send a coach here or describe it. Point coaches to My Blueprint instead."
+      "notes": "This page is admin-only for now. A coach who opens it is sent straight back to My Blueprint (/coach/blueprint). Ava should never send coaches here or describe its List/Board views, jobs or chats."
     },
     {
       "path": "/coach/boss-pro",
@@ -871,27 +862,29 @@
     {
       "path": "/coach/pipeline",
       "adminPath": "/admin/pipeline",
-      "hash": "b90d2af615000a59",
+      "hash": "5653d9c3aaf22b19",
       "coachVisible": true,
       "title": "Pipeline",
-      "where": "Win Clients → Pipeline (the page heading says \"Win Clients\")",
-      "summary": "See everyone you are talking to and where they are up to, move them along, add or import prospects, and open one to work on it.",
+      "where": "Win Clients (sidebar) → Pipeline tab. Also reachable from Prospects in the sidebar.",
+      "summary": "See everyone you are talking to and where they are up to, add or import prospects, and open one to follow up.",
       "tabs": [],
       "controls": [
-        "**Add prospect** button (top right) opens a form with **Prospect name**, **Email (optional)**, **Business name (optional)**, a tick box **Copy my assessment link to clipboard after creating**, then **Create prospect** or **Cancel**",
-        "Two view buttons next to Add prospect: **Pipeline view** (board of cards) and **List view** (table)",
-        "**Search** icon in the toolbar to find a prospect by name, business, title, email or phone",
+        "**Add prospect** button (top right) opens a box with **Prospect name**, **Email (optional)**, **Business name (optional)** and a checkbox to copy your assessment link, then **Create prospect** or **Cancel**",
+        "**Pipeline view** and **List view** buttons (top right) switch between the board and the table",
+        "**Search** icon in the toolbar, opens a **Search prospects…** box",
         "**Filter** menu: Status, Date they replied, Tags, Exclude tags, Assessment, Next call",
         "**Sort** menu: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
-        "**Group** menu in List view only: Group by, and Group order (A → Z, Z → A, Manual)",
-        "**Cards** menu in Pipeline view: tick what shows on cards, plus **Customize pipeline** to rename, show, hide, add or reorder columns and sections",
-        "**Columns** menu in List view: tick, hide and drag columns to reorder",
-        "**Import** button opens a pop-up: **Choose CSV**, **Download template**, check the column matches, then **Import**",
-        "**Export** button saves prospects to a CSV file, with **Shown columns** or **All columns**",
-        "Saved view tabs above the List view table, with **+ View** to save the current filters and columns as a new view; each tab has a menu to rename, duplicate or delete",
-        "Click a prospect to open their own page; in the table you can edit status, next action and contact details, and delete one or several prospects (a confirm pop-up appears)"
+        "**Group** menu (list view only): Group by and Group order",
+        "**Cards** menu (board view): tick what shows on cards, plus **Customize pipeline** to rename, reorder, show or hide columns and sections",
+        "**Columns** menu (list view): tick and drag columns to choose what shows and in what order",
+        "**Import** icon opens **Import prospects**: **Choose CSV**, **Download template**, match your columns, then **Import**",
+        "**Export** icon: **Shown columns** or **All columns** as a CSV",
+        "Saved view tabs above the list (list view only), with **+ View** to add one, and a three-dot menu to rename, duplicate or delete",
+        "Status badge in the list: click it to change it or choose **Use auto**",
+        "**Add next action** in a row to set a next step and date",
+        "Click a prospect to open their page"
       ],
-      "notes": "Empty page says \"No prospects yet. Add one below or share your assessment link.\" Saved view tabs and Group show only in List view; Cards and Customize pipeline show only in Pipeline view. Coach filters and the coach column are admin-only, so never offer them."
+      "notes": "Export, Group and the saved view tabs only show in the view that supports them. The Coach filter and column are admin-only, so never offer them. If there are no prospects yet, the page says to add one or share your assessment link."
     },
     {
       "path": "/coach/pipeline/[id]",

@@ -13,7 +13,7 @@ Write to this coach's own ideal client, from their Blueprint. BCA's market (owne
 
 ## How the parts fit
 - The headline's result is the same one the About opens with.
-- The About's call to action points to Featured. Links in the About don't work.
+- The About ends with the coach's BOSS Score link, written out in full as the last line. Don't rely on Featured: most coaches never set it up. Discreet coaches are the exception: no link in the About, because the address says "profit coach".
 - Use the same one or two proof points across the profile rather than spreading five thin.
 
 ## Write

@@ -2,10 +2,9 @@ import { SALES_NAV_MAX_TAKE_PAGES } from "@/lib/apify/salesNavigatorTypes";
 import { addCampaignPeopleToPool, ensureCoachPool, type CampaignPersonForPool } from "@/lib/leadLists/audienceLists";
 import { cleanText } from "@/lib/pool/cleanText";
 import { SIZE_IMPORT_NAME } from "@/lib/pool/companySizes";
-import { createDefaultPoolTableViewSettings } from "@/lib/pool/poolTableViews";
-import { createPoolTableViewForOwner } from "@/lib/pool/poolTableViewsServer";
+import { createPoolTableViewForOwner, listPoolTableViewsForOwner } from "@/lib/pool/poolTableViewsServer";
 import { SMART_LIST_TEMPLATES } from "@/lib/pool/smartListRules";
-import { defaultPoolGrouping } from "@/lib/pool/poolPeople";
+import { templateListSettings } from "@/lib/pool/templateListSettings";
 import { connectionOwnersSearchUrl } from "@/lib/salesNavigator/salesNavLinks";
 import { ownSalesNavAccount } from "@/lib/unipile/linkedinSearchAccount";
 import { createUnipileSalesNavImportJob } from "@/lib/unipile/salesNavImportJob";
@@ -38,6 +37,8 @@ export function splitHeadline(headline: string | null): { title: string | null; 
 
 /** Make any ready-made smart list the coach doesn't have yet (by template, or the same name). */
 export async function ensureTemplateSmartLists(coachId: string): Promise<string[]> {
+  // Makes All and Connected owners first if they've never opened Contacts, so neither is made twice.
+  await listPoolTableViewsForOwner({ ownerId: coachId });
   const { data, error } = await supabaseAdmin
     .from("prospect_table_views")
     .select("name, settings")
@@ -54,13 +55,7 @@ export async function ensureTemplateSmartLists(coachId: string): Promise<string[
     await createPoolTableViewForOwner({
       ownerId: coachId,
       name: t.name,
-      settings: {
-        ...createDefaultPoolTableViewSettings(),
-        ...t.sort,
-        grouping: t.grouping?.() ?? defaultPoolGrouping(),
-        smartRules: t.rules(),
-        smartTemplate: t.key,
-      },
+      settings: templateListSettings(t.key).settings,
     });
     made.push(t.name);
   }

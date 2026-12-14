@@ -1,8 +1,10 @@
 import type { LinkedInProfileSnapshot } from "@/lib/apify/linkedinProfileTypes";
+import { loadCoachLinks } from "@/lib/agent/coachLinks";
 import { copyCheckPrompt } from "@/lib/copywritingMethod";
 import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { ensureCoachLinkedIn, type CoachLinkedIn } from "@/lib/practiceKnowledge/coachLinkedIn";
-import { loadBlueprintContext } from "@/lib/practiceKnowledge/blueprintContext";
+import { blueprintContextFromRow } from "@/lib/practiceKnowledge/blueprintContext";
+import { findPracticeKnowledge } from "@/lib/practiceKnowledge/store";
 import { loadCoachAiContextRow } from "@/lib/profitCoachAi/loadCoachPromptContext";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -10,6 +12,7 @@ import { normalizeOptimizerDraft, parseExperienceVariant, upsertExperienceDraft 
 import { linkedInText } from "./linkedInText";
 import { loadRewriteSystemPrompt } from "./loadRewriteSystem";
 import { buildRewriteUser } from "./prompts";
+import { withScoreLink } from "./scoreLink";
 import {
   FIELD_LIMITS,
   type ProfileOptimizerDraft,
@@ -59,7 +62,7 @@ function lengthNote(raw: unknown, section: ProfileSectionId): string {
     })
     .filter(Boolean);
   if (!over.length) return "";
-  return `\n\nToo long: ${over.join(", ")} characters. Cut each to under ${target - 100} characters (each Unicode bold letter counts as two). Cut from the pains, results or the way you work. Keep the 📥 call to action as the last line.`;
+  return `\n\nToo long: ${over.join(", ")} characters. Cut each to under ${target - 100} characters (each Unicode bold letter counts as two). Cut from the pains, results or the way you work. Keep the 📥 call to action and the BOSS Score link under it as the last lines.`;
 }
 
 function parseVariants(raw: unknown, section: ProfileSectionId): ProfileOptimizerVariant[] {
@@ -99,6 +102,8 @@ export type ProfileWriterInputs = {
   rewrittenAt: string | null;
   brain: Awaited<ReturnType<typeof loadCoachAiContextRow>>;
   blueprint: string;
+  /** Their BOSS Score link, for the end of the About. Empty when they're discreet (the address says "profit coach") or have none. */
+  scoreLink: string;
 };
 
 export async function loadProfileWriterInputs(
@@ -106,14 +111,15 @@ export async function loadProfileWriterInputs(
   opts?: { linkedinUrl?: string | null }
 ): Promise<ProfileWriterInputs> {
   const linkedin = await ensureCoachLinkedIn(coachId, opts);
-  const [{ data: row, error }, brain, blueprint] = await Promise.all([
+  const [{ data: row, error }, brain, knowledge, links] = await Promise.all([
     supabaseAdmin
       .from("coach_linkedin_profiles")
       .select("optimizer_draft, optimizer_rewritten_at")
       .eq("coach_id", coachId)
       .maybeSingle(),
     loadCoachAiContextRow(coachId),
-    loadBlueprintContext(coachId),
+    findPracticeKnowledge(coachId),
+    loadCoachLinks(coachId),
   ]);
   if (error) throw new Error("Could not load the LinkedIn profile.");
   return {
@@ -122,7 +128,8 @@ export async function loadProfileWriterInputs(
     draft: normalizeOptimizerDraft(row?.optimizer_draft),
     rewrittenAt: (row?.optimizer_rewritten_at as string | null | undefined) ?? null,
     brain,
-    blueprint,
+    blueprint: knowledge ? blueprintContextFromRow(knowledge) : "",
+    scoreLink: knowledge && knowledge.payload.identity.linkedin_visibility?.value !== "discreet" ? links.score : "",
   };
 }
 
@@ -141,7 +148,10 @@ export async function rewriteProfilePart(
     instruction: opts.instruction ? clip(opts.instruction.trim(), FIELD_LIMITS.instruction) : null,
     experienceIndex: opts.experienceIndex ?? 0,
     blueprint: inputs.blueprint,
+    scoreLink: inputs.scoreLink,
   });
+  const finish = (list: ProfileOptimizerVariant[]) =>
+    opts.section === "about" ? list.map((v) => ({ ...v, text: withScoreLink(v.text, inputs.scoreLink) })) : list;
   const maxTokens = opts.section === "about" ? 3072 : 1536;
   const { data, error } = await generateCampaignJson<{ recommendedIndex?: number; variants?: unknown }>({ system, user, maxTokens, writing: true });
   const variants = parseVariants(data, opts.section);
@@ -154,7 +164,7 @@ export async function rewriteProfilePart(
     writing: true,
   });
   const fixed = parseVariants(checked.data, opts.section);
-  return fixed.length ? fixed : variants;
+  return finish(fixed.length ? fixed : variants);
 }
 
 /** The parts "Write every part from my Blueprint" writes, top of the profile first. */

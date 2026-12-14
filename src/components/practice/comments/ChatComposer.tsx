@@ -22,6 +22,7 @@ import { useAutoGrow, useVoiceInput } from "../composer";
 import { usePractice } from "../PracticeProvider";
 import { commentsCall, useSectionComments } from "./SectionCommentsContext";
 import { hasTypedLink, LinkUnderlay } from "./LinkUnderlay";
+import { FILL_BOX_EVENT } from "./ScheduledMessage";
 import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 import { SupportViaEmailMark, SupportViaWhatsAppMark } from "@/components/support/SupportViaMarks";
 import { AvaHalo } from "@/components/ava/AvaHalo";
@@ -122,6 +123,18 @@ export function ChatComposer({
       /* storage full or blocked: the box still works */
     }
   }, [draftStore, draft]);
+
+  // "Use in my reply" on Ava's waiting message: her words go in this box, after anything already typed.
+  useEffect(() => {
+    if (!bca) return;
+    const fill = (event: Event) => {
+      const text = (event as CustomEvent<string>).detail;
+      setDraft((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text).slice(0, COMMENT_MAX_LENGTH));
+      boxRef.current?.focus();
+    };
+    window.addEventListener(FILL_BOX_EVENT, fill);
+    return () => window.removeEventListener(FILL_BOX_EVENT, fill);
+  }, [bca, boxRef]);
 
   // BCA's waiting messages for this chat. Loading them also posts any now due.
   const loadScheduled = useCallback(async () => {

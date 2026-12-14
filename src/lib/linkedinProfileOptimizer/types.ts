@@ -74,6 +74,8 @@ export type ProfileOptimizerDraft = {
   /** The banner options on the Blueprint, each a design plus its words, and which one is showing. */
   banners?: BannerOption[];
   bannerChosen?: number;
+  /** The coach keeps their own LinkedIn banner, so none of ours show (a discreet coach, 14 Dec). BCA sets it. */
+  ownBanner?: boolean;
   /** The coach's own status for a part, when they set one. Otherwise it is worked out. */
   partStatus?: Partial<Record<ProfileSectionId, PartStatus>>;
   copiedAt?: Partial<Record<ProfileSectionId, string>>;

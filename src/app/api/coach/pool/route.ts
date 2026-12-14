@@ -19,6 +19,7 @@ import {
   type AudienceItemSource,
 } from "@/lib/leadLists/audienceLists";
 import { insertPoolRecords } from "@/lib/googleMaps/flushPlacesToPool";
+import { loadBcaMembers } from "@/lib/pool/bcaMembers";
 import { normalizePoolEmail, normalizePoolPhone, poolIdentityKey } from "@/lib/pool/identity";
 import { mapPoolPeopleInput } from "@/lib/pool/mapPoolPeopleInput";
 import { normalizeLinkedInProfileUrl } from "@/lib/unipile/linkedinUrl";
@@ -135,7 +136,8 @@ function mapPoolItem(
   item: Record<string, unknown>,
   membership: CampaignMembership,
   blacklisted: Set<string>,
-  blacklistedEmails: Set<string>
+  blacklistedEmails: Set<string>,
+  isBcaMember: (linkedinUrl: string | null) => boolean = () => false
 ): PoolPerson {
   const url = normalizeLinkedInProfileUrl(String(item.linkedin_url ?? ""));
   const email = normalizePoolEmail(
@@ -215,6 +217,7 @@ function mapPoolItem(
     blacklisted:
       (url ? blacklisted.has(url) : false) ||
       (email ? blacklistedEmails.has(email) : false),
+    bca_member: isBcaMember(url),
     campaignable: linkedinCampaignable || emailCampaignable || whatsappCampaignable,
     linkedinCampaignable,
     emailCampaignable,
@@ -516,6 +519,7 @@ export async function GET(request: Request) {
       membership,
       blacklisted,
       blacklistedEmails,
+      bca,
     ] = await Promise.all([
       fetchAllSupabasePagesParallel(async (from, to) =>
         supabaseAdmin
@@ -530,6 +534,11 @@ export async function GET(request: Request) {
       loadPoolCampaignMembership(auth.userId),
       loadBlacklistedLinkedInUrls(auth.userId),
       loadBlacklistedEmails(auth.userId),
+      // A failed read only loses the pill, never the page.
+      loadBcaMembers(auth.userId).catch((err) => {
+        console.error("BCA members:", err);
+        return null;
+      }),
     ]);
     if (itemsPage.error) {
       throw new Error(itemsPage.error.message || "Unable to load pool.");
@@ -542,7 +551,8 @@ export async function GET(request: Request) {
         item as Record<string, unknown>,
         membership,
         blacklisted,
-        blacklistedEmails
+        blacklistedEmails,
+        bca?.isMember
       )
     );
 

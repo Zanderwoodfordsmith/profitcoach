@@ -15,6 +15,7 @@ import {
   poolRowMatchesLinkedInFilter,
   poolRowMatchesPostcodeFilter,
   poolRowMatchesTagFilter,
+  sortPoolPeople,
   ukPostcodeMatches,
   type PoolPerson,
 } from "./poolPeople";
@@ -281,6 +282,76 @@ describe("grouping by campaign", () => {
         ["Old one (archived)", ["a"]],
         ["Other campaign", ["d"]],
         ["Not in a campaign", ["c"]],
+      ]
+    );
+  });
+});
+
+describe("sortPoolPeople", () => {
+  const ids = (rows: PoolPerson[]) => rows.map((row) => row.id);
+
+  it("sorts headcount by size, with no headcount last both ways round", () => {
+    const rows = [
+      person({ id: "none" }),
+      person({ id: "big", team_size: "1001-5000" }),
+      person({ id: "solo", team_size: "Self-employed" }),
+      person({ id: "mid", team_size: "11-50" }),
+    ];
+    assert.deepEqual(ids(sortPoolPeople(rows, "headcount", "asc")), ["solo", "mid", "big", "none"]);
+    assert.deepEqual(ids(sortPoolPeople(rows, "headcount", "desc")), ["big", "mid", "solo", "none"]);
+  });
+
+  it("sorts status by how far along they are, newest first within each", () => {
+    const rows = [
+      person({ id: "new" }),
+      person({ id: "replied-old", outreach_status: "replied", outreach_status_at: "2026-10-01T00:00:00Z" }),
+      person({ id: "booked", outreach_status: "booked" }),
+      person({ id: "replied-new", outreach_status: "replied", outreach_status_at: "2026-12-01T00:00:00Z" }),
+    ];
+    assert.deepEqual(ids(sortPoolPeople(rows, "status", "desc")), ["booked", "replied-new", "replied-old", "new"]);
+    assert.deepEqual(ids(sortPoolPeople(rows, "status", "asc")), ["new", "replied-new", "replied-old", "booked"]);
+  });
+
+  it("sorts campaign by name, live before archived, and turns round to who isn't in one", () => {
+    const campaigns = new Map([
+      ["c1", { name: "Warm", status: "running" }],
+      ["c2", { name: "Connect", status: "running" }],
+      ["c3", { name: "A old one", status: "archived" }],
+    ]);
+    const rows = [
+      person({ id: "out" }),
+      person({ id: "warm", in_campaign: true, campaign_ids: ["c3", "c1"] }),
+      person({ id: "old", in_campaign: true, campaign_ids: ["c3"] }),
+      person({ id: "connect", in_campaign: true, campaign_ids: ["c2"] }),
+    ];
+    assert.deepEqual(ids(sortPoolPeople(rows, "campaign", "asc", campaigns)), ["connect", "warm", "old", "out"]);
+    assert.equal(sortPoolPeople(rows, "campaign", "desc", campaigns)[0]?.id, "out");
+  });
+
+  it("keeps Sales Nav order between people who are level", () => {
+    const at = "2026-10-10T00:00:00Z";
+    const rows = [
+      person({ id: "r2", team_size: "11-50", source_rank: 2, source_ranked_at: at }),
+      person({ id: "r0", team_size: "11-50", source_rank: 0, source_ranked_at: at }),
+    ];
+    assert.deepEqual(ids(sortPoolPeople(rows, "headcount", "desc")), ["r0", "r2"]);
+  });
+});
+
+describe("grouping by date added", () => {
+  it("makes one group a month, newest first, no date last", () => {
+    const rows = [
+      person({ id: "none" }),
+      person({ id: "nov", created_at: "2026-11-20T12:00:00Z" }),
+      person({ id: "dec", created_at: "2026-12-02T12:00:00Z" }),
+      person({ id: "dec2", created_at: "2026-12-12T12:00:00Z" }),
+    ];
+    assert.deepEqual(
+      groupPoolRowsNested(rows, ["created_at"], "asc").map((s) => [s.label, s.people.map((p) => p.id)]),
+      [
+        ["December 2026", ["dec", "dec2"]],
+        ["November 2026", ["nov"]],
+        ["No date", ["none"]],
       ]
     );
   });

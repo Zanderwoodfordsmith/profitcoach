@@ -25,6 +25,9 @@ export function announcePageMessage() {
   window.dispatchEvent(new Event(PAGE_MESSAGE_EVENT));
 }
 
+/** BCA takes a waiting message into their own box below the chat, where they choose email or WhatsApp (14 Dec). */
+export const FILL_BOX_EVENT = "bp-fill-chat-box";
+
 export type PageMessage = { id: string; body: string; sendAt: string | null };
 
 type Row = { id: string; kind: string; status: string | null; body: string; payload?: { send_at?: string | null } };
@@ -192,6 +195,15 @@ export function ScheduledMessageCard({ message, onChange }: { message: PageMessa
                   <button type="button" disabled={Boolean(busy)} onClick={() => void change()} className={buttonClass("quiet", "small")}>
                     {spin("pause")}
                     Change
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => window.dispatchEvent(new CustomEvent<string>(FILL_BOX_EVENT, { detail: message.body }))}
+                    title={`Puts it in the box below, to send to ${first} as you. Choose email or WhatsApp there.`}
+                    className={buttonClass("quiet", "small")}
+                  >
+                    Use in my reply
                   </button>
                   <button type="button" disabled={Boolean(busy)} onClick={() => void act("dismiss", { action: "dismiss", id: message.id })} className={buttonClass("quiet", "small")}>
                     {spin("dismiss")}

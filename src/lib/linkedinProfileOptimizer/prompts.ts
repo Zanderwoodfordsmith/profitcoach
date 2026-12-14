@@ -28,7 +28,7 @@ Rules:
 - How they want to be known, and the kind of coach they are (boot camp, hugs, a mix), should be readable in the About. Owners must recognise what working with them will feel like. Use values they named. Do not invent a hobby, book or film, and do not force those onto the profile.
 - Owner language, not coach-speak. Not “Business Coach | Helping leaders transform”.
 - Headline: who they help + the outcome. Scannable. 3 to 5 variants. LinkedIn max 220 characters.
-- About: written TO the ideal client (you/your), not a CV. Follow the About order and layout in the method exactly: hook (the group, what they want, and a real result) before "see more", pains, "it wasn't your fault, because", who I work with, results and the kind of coach they are, how it works (the three phases, no five levels), then it all starts with the BOSS Score (in Featured, or a message; discreet coaches: the BOSS Score or the newsletter). Bold short section headers and emoji markers as the method shows. About 2,000 characters, never over 2,300 (each bold letter counts as two). Never put prices, fees or how many clients they take. 2 to 3 variants.
+- About: written TO the ideal client (you/your), not a CV. Follow the About order and layout in the method exactly: hook (the group, what they want, and a real result) before "see more", pains, "it wasn't your fault, because", who I work with, results and the kind of coach they are, how it works (the three phases, no five levels), then it all starts with the BOSS Score, or a message, with their BOSS Score link as the very last line (discreet coaches: no link, the BOSS Score in Featured or the newsletter). Bold short section headers and emoji markers as the method shows. About 2,000 characters, never over 2,300 (each bold letter counts as two). Never put prices, fees or how many clients they take. 2 to 3 variants.
 - Experience: current role framed as client outcomes, not job history. 2 to 3 variants of the description (and title if the current title is generic).
 - Banner: words only (who + result). Do not describe image layouts in detail. 3 short lines they can put on a banner.
 - Featured: what to pin on the profile, in the method's order: their story post (timeline or 3 lessons), then how it works (or a proof post once they have one), then the BOSS Score link. Discreet coaches: newsletter first. 2 to 3 variants. Each variant.text is a short numbered list of what to feature and why. No image generation.`;
@@ -124,10 +124,14 @@ export function buildRewriteUser(opts: {
   experienceIndex: number;
   /** The Practice Blueprint section. Wins over the brain and the old profile. */
   blueprint?: string;
+  /** Their BOSS Score link, the last line of the About. Empty for a discreet coach. */
+  scoreLink?: string;
 }): string {
   const sectionGuide: Record<ProfileSectionId, string> = {
     headline: "Rewrite the HEADLINE only. Each variant.text is the full headline.",
-    about: "Rewrite the ABOUT section only. Each variant.text is the full About.",
+    about: opts.scoreLink
+      ? `Rewrite the ABOUT section only. Each variant.text is the full About. Every variant ends with "Take it here:" and this BOSS Score link, exactly as written, as the last line: ${opts.scoreLink}`
+      : "Rewrite the ABOUT section only. Each variant.text is the full About. There is no BOSS Score link to use, so don't write one.",
     experience:
       opts.experienceIndex === 0
         ? "Rewrite the CURRENT ROLE (title + description). Each variant.text should be the description, optionally starting with a suggested title on the first line then a blank line then the description."

@@ -519,7 +519,11 @@ export function LinkedInProfileSection() {
           }
           statusFor={today || ava ? () => null : partControls}
           bannerNode={
-            today ? null : (
+            today ? null : draft.ownBanner ? (
+              <div className="grid h-full w-full place-items-center bg-gradient-to-r from-[#a0b4c8] to-[#7a94ab] text-sm font-medium text-white">
+                Keep your own banner
+              </div>
+            ) : (
               <BannerStage
                 key={bannerAt}
                 option={bannerOptions[bannerAt]}
@@ -533,7 +537,7 @@ export function LinkedInProfileSection() {
           }
           bannerCopyEditable={false}
           afterTop={
-            today || ava ? null : active === "banner" ? (
+            today || ava || (active === "banner" && draft.ownBanner) ? null : active === "banner" ? (
               <BannerStrip
                 options={bannerOptions}
                 chosen={bannerAt}
