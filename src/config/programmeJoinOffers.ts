@@ -45,6 +45,16 @@ export const PROGRAMME_JOIN_TWO_PAY_4950_PRICE_ID =
   process.env.STRIPE_PRICE_PROGRAMME_JOIN_TWO_PAY_4950?.trim() ||
   "price_1U3cwtEz5QxIrr4niWPgqHVY";
 
+/** Live 2-pay: £5,000 × 2 (total £10,000). */
+export const PROGRAMME_JOIN_TWO_PAY_5000_PRICE_ID =
+  process.env.STRIPE_PRICE_PROGRAMME_JOIN_TWO_PAY_5000?.trim() ||
+  "price_1UmdYgEz5QxIrr4nU31TC7R1";
+
+/** Live 3-pay: £3,333 × 3 (total £9,999, no pence on purpose). */
+export const PROGRAMME_JOIN_THREE_PAY_3333_PRICE_ID =
+  process.env.STRIPE_PRICE_PROGRAMME_JOIN_THREE_PAY_3333?.trim() ||
+  "price_1UmeSFEz5QxIrr4nBmXlEDyW";
+
 export const PROGRAMME_JOIN_FOUR_PAY_2600_PRICE_ID =
   process.env.STRIPE_PRICE_PROGRAMME_JOIN_FOUR_PAY_2600?.trim() ||
   "price_1U3cIKEz5QxIrr4nAou16X2g";
@@ -86,6 +96,8 @@ export type ProgrammeJoinOfferSlug =
   | "pay-in-full-9900"
   | "pay-in-full-10000"
   | "two-pay-4950"
+  | "two-pay-5000"
+  | "three-pay-3333"
   | "four-pay-2600"
   | "four-pay-2500"
   | "six-pay-1750"
@@ -326,6 +338,22 @@ export const PROGRAMME_JOIN_OFFERS: Record<
     installmentAmount: 4950,
     paymentCount: 2,
     totalAmount: 9900,
+  }),
+  "two-pay-5000": liveOffer({
+    slug: "two-pay-5000",
+    priceId: PROGRAMME_JOIN_TWO_PAY_5000_PRICE_ID,
+    currency: "gbp",
+    installmentAmount: 5000,
+    paymentCount: 2,
+    totalAmount: 10000,
+  }),
+  "three-pay-3333": liveOffer({
+    slug: "three-pay-3333",
+    priceId: PROGRAMME_JOIN_THREE_PAY_3333_PRICE_ID,
+    currency: "gbp",
+    installmentAmount: 3333,
+    paymentCount: 3,
+    totalAmount: 9999,
   }),
   "four-pay-2600": liveOffer({
     slug: "four-pay-2600",
