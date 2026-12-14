@@ -2,6 +2,7 @@ import { WRITING_MODEL } from "@/lib/anthropicModel";
 import type { FitLabel } from "@/lib/pool/fit";
 import { resolveReference } from "@/lib/agent/context";
 import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
+import { linesStillThere, withAvaLines } from "@/lib/practiceKnowledge/addedLines";
 import { parkedJob, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
 import { noSignOff } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
@@ -11,7 +12,6 @@ import { commentPage, pageChatKey } from "@/lib/practiceKnowledge/pageChat";
 import { emailCoachAboutComment } from "@/lib/practiceKnowledge/commentMessaging";
 import { addSectionComment, markCommentSent } from "@/lib/practiceKnowledge/sectionComments";
 import { SECTION_SKILLS, writerContract } from "@/lib/practiceKnowledge/skills";
-import { sourced } from "@/lib/practiceKnowledge/sourced";
 import { ensurePracticeKnowledge, patchPracticeKnowledge, saveBuiltSection } from "@/lib/practiceKnowledge/store";
 import type { BlueprintBlock, PracticeKnowledgePayload, PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 import {
@@ -22,7 +22,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { tellCoachAbout } from "@/lib/support/tellCoachAbout";
 
 import { dropHidden, placeConnect, showToCoach, withRealWords } from "./campaignWords";
-import { inputPrint, storedAnswer, withOpenDrafts } from "./drafts";
+import { draftedAnswer, inputPrint, withOpenDrafts } from "./drafts";
 import { avaSectionsFor, avaWorkFor, fillableAnswer, missingLabel, scopeLabel, scopePage, type AvaMissing } from "./avaWork";
 import { launchThread } from "./threads";
 import { whatNextMessage } from "./whatNext";
@@ -46,6 +46,8 @@ export type AnswerFill = {
   value: string;
   /** Where Ava got it, for her own drafts: "Pam's avatar doc", "Their LinkedIn". */
   from?: string;
+  /** The coach's own lines, when Ava added to a short list of theirs. */
+  own?: string[];
 };
 
 /** One prospect list Ava would build: her reason, and the Sales Navigator search. */
@@ -485,7 +487,7 @@ Missing before Ava can write: ${work.missing.map((m) => missingLabel(m, jobKey))
 
 ## Open draft
 ${draftText(draft)}
-${boxes ? `\n## Open boxes\n${(boxes.payload.answers ?? []).map((a) => `- ${a.path} (${a.label}): ${a.value}`).join("\n")}\n` : ""}
+${boxes ? `\n## Open boxes\n${(boxes.payload.answers ?? []).map((a) => `- ${a.path} (${a.label}${a.own ? "; the coach wrote the first lines, keep those word for word" : ""}): ${a.value}`).join("\n")}\n` : ""}
 ## This chat so far
 ${talk}
 
@@ -538,7 +540,12 @@ Reply to BCA's last message now. JSON only.`;
   }
   if (data?.action === "boxes" && boxes) {
     const next = new Map((data.boxes ?? []).filter((b) => b.path && b.value?.trim()).map((b) => [b.path!, b.value!.trim()]));
-    const answers = (boxes.payload.answers ?? []).map((a) => (next.has(a.path) ? { ...a, value: next.get(a.path)! } : a));
+    const answers = (boxes.payload.answers ?? []).map((a) => {
+      if (!next.has(a.path)) return a;
+      const lines = next.get(a.path)!.split("\n");
+      // Ava never drops or rewords a line the coach wrote.
+      return { ...a, value: a.own ? withAvaLines(linesStillThere(a.own, a.value.split("\n")), lines).join("\n") : lines.join("\n") };
+    });
     const { error } = await supabaseAdmin
       .from("launch_job_activity")
       .update({ payload: { ...boxes.payload, answers }, edited: true })
@@ -1019,12 +1026,13 @@ export async function saveAnswers(id: string, userId: string | null, edits?: Ans
   const answers = (edits ?? item.payload.answers ?? []).filter((a) => a.value.trim() && fillableAnswer(a.path));
   if (!answers.length) throw new Error("No answers to save.");
   const patch: Record<string, Record<string, unknown>> = {};
+  const { payload } = await ensurePracticeKnowledge(item.coach_id);
   for (const a of answers) {
     const field = fillableAnswer(a.path)!;
     const [group, key] = a.path.split(".");
-    const value = storedAnswer(field, a.value);
+    const own = item.payload.answers?.find((x) => x.path === a.path)?.own;
     // "interview": the coach said it, so it counts as their own answer. Ava's drafts are BCA's, for the coach to check.
-    (patch[group] ??= {})[key] = sourced(value, item.payload.by === "ava" ? "admin" : "interview");
+    (patch[group] ??= {})[key] = draftedAnswer(payload, field, { value: a.value, own }, item.payload.by === "ava" ? "admin" : "interview");
   }
   await patchPracticeKnowledge({ coachId: item.coach_id, payloadPatch: patch as Partial<PracticeKnowledgePayload> });
   const changed = JSON.stringify(answers) !== JSON.stringify(item.payload.answers ?? []);

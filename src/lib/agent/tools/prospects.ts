@@ -12,7 +12,7 @@ import {
 } from "@/lib/salesNavigator/buildSalesNavSearchUrl";
 import { SALES_NAV_HEADCOUNT_BANDS } from "@/lib/salesNavigator/headcountBands";
 import { prepareSalesNavImportUrl } from "@/lib/salesNavigator/classifySalesNavUrl";
-import { keywordsOnlyExclude } from "@/lib/salesNavigator/parseSalesNavFilters";
+import { keywordsOnlyExclude, parseSalesNavSearchUrl } from "@/lib/salesNavigator/parseSalesNavFilters";
 import { summarizeSalesNavSearch } from "@/lib/salesNavigator/salesNavSearchSummary";
 import { BASE_SEARCH_TEAM_SIZES } from "@/lib/salesNavigator/prospectSearch/applyStrategy";
 import {
@@ -112,6 +112,16 @@ export type SalesNavCriteria = {
   allowKeywordsWithCompany?: boolean;
 };
 
+/** A 1st-degree search has to run on the coach's own LinkedIn: on Zander's it would find his connections. */
+function mayBorrow(ctx: AgentToolContext, url: string): boolean {
+  return ctx.mode === "admin" && !parseSalesNavSearchUrl(url).degrees.includes("1");
+}
+
+/** Only their own connections (1st degree). */
+function ownConnections(degrees: SalesNavDegree[]): boolean {
+  return degrees.length === 1 && degrees[0] === "1";
+}
+
 export function salesNavCriteriaFromInput(input: AgentToolInput): SalesNavCriteria {
   const teamSizes = strList(input, "team_sizes").filter((size) =>
     TEAM_SIZE_LABELS.includes(size)
@@ -125,17 +135,22 @@ export function salesNavCriteriaFromInput(input: AgentToolInput): SalesNavCriter
     companyExcludesExtra: strList(input, "company_excludes_extra"),
     keywords: str(input, "keywords"),
     titleIncludesExtra: strList(input, "title_includes_extra"),
-    teamSizes: teamSizes.length ? teamSizes : [...BASE_SEARCH_TEAM_SIZES],
+    teamSizes: teamSizes.length ? teamSizes : ownConnections(degrees) ? TEAM_SIZE_LABELS : [...BASE_SEARCH_TEAM_SIZES],
     degrees: degrees.length ? degrees : ["2", "3"],
   };
 }
 
-/** The classroom base search plus the narrowing the agent chose. */
+/**
+ * The classroom base search plus the narrowing the agent chose. Their own
+ * connections get the base job titles only: no region, nobody left out
+ * (Zander, 14 Dec), so everyone they know comes back with a company size.
+ */
 export function buildSalesNavSearch(
   criteria: SalesNavCriteria
 ): { url: string; region: string } | { error: string } {
-  if (!criteria.location) return { error: "Give a location, for example United Kingdom." };
-  const region = resolveSalesNavRegion(criteria.location);
+  const own = ownConnections(criteria.degrees);
+  if (!own && !criteria.location) return { error: "Give a location, for example United Kingdom." };
+  const region = own ? { text: "Everywhere" } : resolveSalesNavRegion(criteria.location);
   if (!region) {
     return {
       error: `"${criteria.location}" is not in the Sales Navigator region list. Use one of: ${regionNames().join("; ")}. Or ask them to build the search in Sales Navigator and paste the URL.`,
@@ -148,20 +163,20 @@ export function buildSalesNavSearch(
     };
   }
   const companyKeywords = dedupeKeywords([
-    ...defaultCompanyKeywords(),
+    ...(own ? [] : defaultCompanyKeywords()),
     ...criteria.companyExcludesExtra.map((term) => ({ term, mode: "exclude" as const })),
     ...criteria.companyIncludes.map((term) => ({ term, mode: "include" as const })),
   ]);
   const titleKeywords = dedupeKeywords([
-    ...defaultJobTitleKeywords(),
+    ...defaultJobTitleKeywords().filter((k) => !own || k.mode === "include"),
     ...criteria.titleIncludesExtra.map((term) => ({ term, mode: "include" as const })),
   ]);
   const url = buildSalesNavSearchUrl({
     titleKeywords,
     companyKeywords,
     teamSizes: criteria.teamSizes,
-    location: criteria.location,
     // 1st-degree searches cover the whole network, so no region filter.
+    location: own ? null : criteria.location,
     degrees: criteria.degrees,
     keywordsBoolean: criteria.keywords || null,
     industries: criteria.industries,
@@ -317,12 +332,12 @@ export const prospectTools: AgentToolDef[] = [
         team_sizes: {
           type: "array",
           items: { type: "string", enum: TEAM_SIZE_LABELS },
-          description: "Company headcount bands. Default 1-10, 11-50, 51-200",
+          description: "Company headcount bands. Default 1-10, 11-50, 51-200. For their own connections (degrees [\"1\"]) leave out: every size is used",
         },
         degrees: {
           type: "array",
           items: { type: "string", enum: DEGREES },
-          description: 'Connection degrees. Default ["2","3"] for connector campaigns; ["1"] for their own connections',
+          description: 'Connection degrees. Default ["2","3"] for connector campaigns; ["1"] for their own connections (base job titles only: no location, no exclusions)',
         },
       },
       required: ["location"],
@@ -332,7 +347,7 @@ export const prospectTools: AgentToolDef[] = [
       const built = buildSalesNavSearch(criteria);
       if ("error" in built) throw new AgentToolError(built.error);
       const check = ctx.coach
-        ? checkSummary(await checkSearch(ctx.coach.id, built.url, { label: "Sales Navigator search", why: "" }, { allowBca: ctx.mode === "admin" }))
+        ? checkSummary(await checkSearch(ctx.coach.id, built.url, { label: "Sales Navigator search", why: "" }, { allowBca: mayBorrow(ctx, built.url) }))
         : { counted: false, problem: "Choose a coach first, so the search can be counted and checked." };
       return {
         check,
@@ -387,7 +402,7 @@ export const prospectTools: AgentToolDef[] = [
         summary?.suggested_list_name ??
         (prepared.classified.kind === "saved_people" ? "Saved Sales Nav search" : "Sales Nav import");
       // The same check as Ava's launch plans: count it and look at 30 people (29 Nov).
-      const check = await checkSearch(coach.id, prepared.url, { label: name, why: "" }, { allowBca: ctx.mode === "admin" });
+      const check = await checkSearch(coach.id, prepared.url, { label: name, why: "" }, { allowBca: mayBorrow(ctx, prepared.url) });
       if (!check.ok) {
         return { can_import: false, problem: check.problem, adjustments: prepared.adjustments, url: prepared.url };
       }
@@ -446,7 +461,7 @@ export const prospectTools: AgentToolDef[] = [
       if (prepared.classified.kind === "rejected") {
         return { error: prepared.classified.message };
       }
-      const account = await salesNavSearchAccount(coach.id, { allowBca: ctx.mode === "admin" }).catch(() => null);
+      const account = await salesNavSearchAccount(coach.id, { allowBca: mayBorrow(ctx, prepared.url) }).catch(() => null);
       if (!account) {
         return {
           error: `${coach.name} has no connected LinkedIn account. They need to connect LinkedIn (with Sales Navigator) on the Campaigns page first.`,

@@ -130,7 +130,7 @@ function cardWords(detail: JobDetail, jobId: LaunchJobId): string {
 async function notOnScreen(ctx: AgentToolContext, coachId: string, jobId: string): Promise<string | null> {
   const card = await launchCardOnScreen(ctx.screenPath);
   if (card?.coach.id === coachId && card.job === jobId) return null;
-  return "That card wasn't on their screen when they said it. Open it with open_launch_card, then wait for them to read it and say it's good.";
+  return "That card wasn't on their screen when they said it. Open it with open_launch_card and move_page true, then wait for them to read it and say it's good.";
 }
 
 /** Start now, and keep the server up until it's finished. */
@@ -243,14 +243,21 @@ export const launchTools: AgentToolDef[] = [
   },
   {
     name: "open_launch_card",
-    label: "Opening the card",
+    label: "Reading the card",
     modes: BCA_ONLY,
     description:
-      "Admin only. Put a launch card on BCA's screen and read it yourself: the words waiting, what changed since their last comment, the campaign, and what the coach told us. With no coach_id it opens the next card to check after the one on screen (the rest of that coach first). With a coach_id and no job, that coach's first card to check. Returns `version`, which approve_launch_card needs.",
-    input_schema: { type: "object", properties: CARD_PROPERTIES },
+      "Admin only. Read a launch card: the words waiting, what changed since their last comment, the campaign, and what the coach told us. BCA's page stays where it is and they get a button to the card, unless move_page is true. With no coach_id it's the next card to check after the one on screen (the rest of that coach first). With a coach_id and no job, that coach's first card to check. Returns `version`, which approve_launch_card needs.",
+    input_schema: {
+      type: "object",
+      properties: {
+        ...CARD_PROPERTIES,
+        move_page: { type: "boolean", description: "true only when BCA asked to open this card, asked for the next one, said yes to opening it, or asked to be taken through the cards. Leave it out when you only need to read the card, or after a change" },
+      },
+    },
     run: async (input, ctx) => {
       const { loadJob, loadLaunchFacts } = await server();
       const coachId = str(input, "coach_id");
+      const here = await launchCardOnScreen(ctx.screenPath);
       let card: Card | null;
       if (coachId && str(input, "job")) {
         card = await findCard(input);
@@ -261,23 +268,26 @@ export const launchTools: AgentToolDef[] = [
           if (!coach) throw new AgentToolError("That coach isn't on the launch list.");
           card = { coach, job: nextCard([coach], null)?.job ?? coach.jobs.find((j) => j.column !== "done") ?? coach.jobs[0] };
         } else {
-          const here = await launchCardOnScreen(ctx.screenPath);
           card = nextCard(all, here?.job ? { coachId: here.coach.id, jobId: here.job } : null);
         }
       }
       if (!card) return { nothing_to_check: true, note: "No other card is waiting for BCA." };
       const { coach, job } = card;
       ctx.setCoach({ id: coach.coach_id, name: coach.name });
-      // The page starts opening now, not after Ava has read it.
       const link = { href: launchCardHref(coach, job.id), label: `${coach.name}: ${job.title}` };
-      ctx.go?.(link);
+      // Already looking at it (Connect's is the campaign itself): never swap their view of it for another.
+      const onScreen = here?.coach.id === coach.coach_id && here.job === job.id;
+      const move = !onScreen && bool(input, "move_page") === true;
+      // The page starts opening now, not after Ava has read it.
+      if (move) ctx.go?.(link);
       const [detail, facts] = await Promise.all([loadJob(coach.coach_id, launchJobSpec(job.id)!), loadLaunchFacts(coach.coach_id)]);
       const { draft, message, toRead, seen, campaign } = onCard(detail, job.id);
       const waiting = coach.jobs.filter((j) => j.column === "check");
       const lastNote = detail.items.findLast((i) => i.kind === "note");
       const lastAnswer = lastNote ? detail.items.findLast((i) => i.kind === "ava" && i.created_at > lastNote.created_at) : undefined;
       return {
-        _link: { ...link, go: true },
+        ...(onScreen ? {} : { _link: { ...link, ...(move ? { go: true } : {}) } }),
+        on_their_screen: onScreen || move,
         coach_id: coach.coach_id,
         coach: coach.name,
         sending: coach.sending,

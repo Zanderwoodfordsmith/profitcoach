@@ -41,6 +41,7 @@ import { AgentToolError } from "./tools/util";
 import type {
   AgentActionView,
   AgentCoach,
+  AgentPeople,
   AgentShow,
   AgentStreamEvent,
   AgentToolContext,
@@ -185,6 +186,7 @@ function workingState(opts: {
   opened: string[];
   /** Admin on a coach's Blueprint page: the page's work for BCA. */
   pageWork?: string[];
+  people?: AgentPeople | null;
   spoken?: boolean;
 }): string {
   const today = new Date().toLocaleDateString("en-GB", {
@@ -201,6 +203,7 @@ function workingState(opts: {
     `Page open: ${opts.screenPath ?? "unknown"}`,
     ...(blueprint ? [`Blueprint page open: ${blueprint}`] : []),
     ...(opts.pageWork ?? []),
+    ...(opts.people ? [`People picked on Contacts for this chat: ${opts.people.itemIds.length}, from "${opts.people.listName}". mark_people_fit works on them without a list_id.`] : []),
     `Capabilities already open: ${opts.opened.length ? opts.opened.join(", ") : "none"}`,
     `Today: ${today}`,
     ...(opts.spoken ? [SPOKEN] : []),
@@ -249,6 +252,8 @@ export async function runAgentTurn(opts: {
   chat: AgentChatRow;
   input: AgentTurnInput;
   screenPath: string | null;
+  /** People picked on Contacts for this chat. */
+  people?: AgentPeople | null;
   /** They are talking to her, and her reply is read aloud. */
   spoken?: boolean;
   emit: Emit;
@@ -296,7 +301,9 @@ export async function runAgentTurn(opts: {
       : [];
 
   // BCA in the admin section: the launch skill is open before the first word, which saves a round trip.
-  const ready = mode === "admin" && BCA_PAGES.test(opts.screenPath ?? "") && !opened.has("launches") ? capabilityFor("launches") : null;
+  // The same for people picked with Check fit, Ask Ava.
+  const readyId = opts.people ? "check-fit" : mode === "admin" && BCA_PAGES.test(opts.screenPath ?? "") ? "launches" : null;
+  const ready = readyId && !opened.has(readyId) ? capabilityFor(readyId) : null;
   const readyTools = (ready?.tools ?? []).filter((name) => {
     const tool = getAgentTool(name);
     return tool && !tool.core && toolAllowedForActor(tool, mode, limited) && !revealed.has(name);
@@ -313,7 +320,7 @@ export async function runAgentTurn(opts: {
     content: [
       {
         type: "text",
-        text: workingState({ mode, coach, screenPath: opts.screenPath, opened: [...opened], pageWork, spoken: opts.spoken }),
+        text: workingState({ mode, coach, screenPath: opts.screenPath, opened: [...opened], pageWork, people: opts.people, spoken: opts.spoken }),
       },
       ...(ready ? [{ type: "text" as const, text: `<${WORKING_STATE_TAG}>\n${capabilityContract(ready)}\n</${WORKING_STATE_TAG}>` }] : []),
       { type: "text", text: turnText(opts.input) },
@@ -333,6 +340,7 @@ export async function runAgentTurn(opts: {
     chatId: chat.id,
     coach,
     screenPath: opts.screenPath,
+    people: opts.people,
     go: (link) => {
       gone.add(link.href);
       emit({ type: "link", link: { ...link, go: true } });

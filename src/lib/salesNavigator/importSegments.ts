@@ -17,6 +17,7 @@ import {
   sortHeadcountLabels,
 } from "@/lib/salesNavigator/headcountBands";
 import {
+  isFirstDegreeOnly,
   parseSalesNavSearchUrl,
   teamSizesFromSalesNavUrl,
 } from "@/lib/salesNavigator/parseSalesNavFilters";
@@ -274,6 +275,12 @@ export function planSalesNavImportSegments(
     fromUrl.length > 0
       ? fromUrl
       : [...DEFAULT_IMPORT_SEGMENT_TEAM_SIZES];
+
+  // Connections show up under every job they hold, and the first size found is
+  // kept (upsertSalesNavLeadsToCache). A side job must not beat the real firm.
+  if (isFirstDegreeOnly(input.salesNavUrl) && teamSizes.length > 1 && teamSizes[0] === "Self-employed") {
+    teamSizes.push(teamSizes.shift()!);
+  }
 
   return teamSizeSegments(input.salesNavUrl, teamSizes).map((s) =>
     emptySegmentPlanRow(s)

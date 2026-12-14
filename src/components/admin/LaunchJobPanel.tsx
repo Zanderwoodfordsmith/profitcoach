@@ -14,6 +14,7 @@ import { ActingOnCoach } from "@/contexts/ImpersonationContext";
 import type { ActivityItem, DraftSection, ProspectSearchDraft } from "@/lib/launch/jobActivity";
 import { connectHeld, launchJobSpec, type LaunchJob, type LaunchJobCoach, type LaunchJobId } from "@/lib/launch/jobs";
 import type { JobCampaign, JobDetail } from "@/lib/launch/jobsServer";
+import { addedToList, linesStillThere } from "@/lib/practiceKnowledge/addedLines";
 import { blueprintPage } from "@/lib/practiceKnowledge/blueprint";
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
 import { formatSupportRelativeCompact } from "@/lib/support/tickets";
@@ -608,7 +609,16 @@ function Boxes({ item, first, disabled, onSave }: { item: ActivityItem; first: s
                 </span>
               </dd>
             ) : (
-              <dd className="mt-0.5 whitespace-pre-wrap text-[15px] leading-normal text-slate-700">{a.value}</dd>
+              <dd className="mt-0.5 whitespace-pre-wrap text-[15px] leading-normal text-slate-700">
+                {a.own
+                  ? addedToList(a.value.split("\n"), a.own, a.own).lines.map((line) => (
+                      <span key={line} className={`block ${linesStillThere(a.own, [line]).length ? "" : "text-sky-700"}`}>
+                        {line}
+                        {linesStillThere(a.own, [line]).length ? null : <span className="ml-2 text-xs">Added by Ava</span>}
+                      </span>
+                    ))
+                  : a.value}
+              </dd>
             )}
           </div>
         ))}

@@ -21,7 +21,7 @@ const DAY = 86_400_000;
 /** VIPs looked at per day. Each check is one LinkedIn call. */
 export const VIP_CHECKS_PER_DAY = 15;
 /** Posts older than this aren't worth a comment. */
-const MAX_POST_AGE_DAYS = 14;
+export const MAX_POST_AGE_DAYS = 14;
 const POSTS_PER_PERSON = 2;
 
 export type VipPost = {
@@ -44,6 +44,43 @@ function postDate(post: Record<string, unknown>): string | null {
   if (!v) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** A person's own recent posts as rows to save: no reposts, nothing without words, two at most. */
+export function postRows(
+  coachId: string,
+  person: Record<string, unknown>,
+  posts: Record<string, unknown>[],
+  opts: { picture?: string | null; cutoff: number; fromVip: boolean }
+): Record<string, unknown>[] {
+  const rows: Record<string, unknown>[] = [];
+  for (const post of posts) {
+    if (rows.length >= POSTS_PER_PERSON) break;
+    if (post.is_repost === true || obj(post.repost_content).id) continue;
+    const text = str(post.text);
+    const postId = str(post.id) || str(post.social_id);
+    const postedAt = postDate(post);
+    if (!text || !postId) continue;
+    if (postedAt && new Date(postedAt).getTime() < opts.cutoff) continue;
+    const author = obj(post.author);
+    const name =
+      str(person.full_name) || [str(person.first_name), str(person.last_name)].filter(Boolean).join(" ") || str(author.name) || "Your VIP";
+    const role = [str(person.job_title), str(person.company)].filter(Boolean).join(", ");
+    rows.push({
+      coach_id: coachId,
+      person_name: name,
+      person_headline: role || str(author.headline),
+      person_url: str(person.linkedin_url),
+      avatar_url: opts.picture || str(author.profile_picture_url) || str(author.picture_url),
+      post_id: postId,
+      social_id: str(post.social_id),
+      post_text: text.slice(0, 3000),
+      post_url: str(post.share_url),
+      posted_at: postedAt,
+      from_vip: opts.fromVip,
+    });
+  }
+  return rows;
 }
 
 /**
@@ -131,39 +168,20 @@ export async function refreshVipPosts(coachId: string): Promise<{ checked: numbe
     if (!identifier) continue;
     const res = await listUnipileUserPosts({ identifier, account_id: accountId, limit: 5 }).catch(() => null);
     if (!res?.ok) continue;
-    let kept = 0;
-    for (const post of res.data?.items ?? []) {
-      if (kept >= POSTS_PER_PERSON) break;
-      if (post.is_repost === true || obj(post.repost_content).id) continue;
-      const text = str(post.text);
-      const postId = str(post.id) || str(post.social_id);
-      const postedAt = postDate(post);
-      if (!text || !postId) continue;
-      if (postedAt && new Date(postedAt).getTime() < cutoff) continue;
-      const author = obj(post.author);
-      const name =
-        str(p.row.full_name) || [str(p.row.first_name), str(p.row.last_name)].filter(Boolean).join(" ") || str(author.name) || "Your VIP";
-      const role = [str(p.row.job_title), str(p.row.company)].filter(Boolean).join(", ");
-      rows.push({
-        coach_id: coachId,
-        person_name: name,
-        person_headline: role || str(author.headline),
-        person_url: str(p.row.linkedin_url),
-        avatar_url: picture || str(author.profile_picture_url) || str(author.picture_url),
-        post_id: postId,
-        social_id: str(post.social_id),
-        post_text: text.slice(0, 3000),
-        post_url: str(post.share_url),
-        posted_at: postedAt,
-      });
-      kept += 1;
-    }
+    rows.push(...postRows(coachId, p.row, res.data?.items ?? [], { picture, cutoff, fromVip: true }));
   }
   if (!rows.length) return { checked: batch.length, added: 0 };
   const { data } = await supabaseAdmin
     .from("coach_vip_posts")
     .upsert(rows, { onConflict: "coach_id,post_id", ignoreDuplicates: true })
     .select("id");
+  // Someone tagged VIP since the owners' feed saved their post: Today shows it now.
+  await supabaseAdmin
+    .from("coach_vip_posts")
+    .update({ from_vip: true })
+    .eq("coach_id", coachId)
+    .eq("from_vip", false)
+    .in("post_id", rows.map((row) => String(row.post_id)));
   return { checked: batch.length, added: data?.length ?? 0 };
 }
 
@@ -174,6 +192,7 @@ export async function listVipPosts(coachId: string): Promise<VipPost[]> {
     .from("coach_vip_posts")
     .select("id, person_name, person_headline, person_url, avatar_url, post_text, post_url, posted_at, fetched_at, liked_at")
     .eq("coach_id", coachId)
+    .eq("from_vip", true)
     .is("done_at", null)
     .is("commented_at", null)
     .gte("fetched_at", cutoff)
@@ -209,7 +228,7 @@ export async function countVipsWithProfiles(coachId: string): Promise<number> {
 async function ownPost(coachId: string, id: string) {
   const { data } = await supabaseAdmin
     .from("coach_vip_posts")
-    .select("id, post_id, social_id, person_name, post_text, liked_at, commented_at")
+    .select("id, post_id, social_id, person_name, post_text, liked_at, commented_at, suggested_comment")
     .eq("coach_id", coachId)
     .eq("id", id)
     .maybeSingle();
@@ -263,7 +282,8 @@ const SUGGEST_SYSTEM = `You write one LinkedIn comment for a business coach to l
 
 Rules:
 - 1 or 2 short sentences, under 40 words. Plain everyday words a 12-year-old understands.
-- Pick up one real point from the post and add something: a quick agreement with a reason, a small experience, or one honest question.
+- Pick up one real point from the post and add something: a quick agreement with a reason, a useful thought, or one honest question.
+- Never make up an experience. It goes out in the coach's own name, so no stories about them, their past, their clients or owners they know: no "I did", "I get", "I've seen", "seen it with", "owners I know". "I think" is fine. The voice guide is for how they sound, not for facts to use.
 - No selling, no links, no mention of coaching or their services, no flattery ("Great post!", "Love this").
 - No em dashes, no hashtags, no emoji. British spelling.
 - Write in the coach's voice if a voice guide is given.
@@ -271,12 +291,13 @@ Rules:
 
 Reply with the comment only.`;
 
-/** Ava's suggested comment, or null if the AI isn't set up or doesn't answer. */
+/** Ava's suggested comment, written once per post. Null if the AI isn't set up or doesn't answer. */
 export async function suggestVipComment(coachId: string, id: string): Promise<string | null> {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) return null;
   const post = await ownPost(coachId, id);
   if (!post?.post_text) return null;
+  if (post.suggested_comment) return post.suggested_comment as string;
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return null;
   let voice = "";
   try {
     const row = await findPracticeKnowledge(coachId);
@@ -309,9 +330,12 @@ export async function suggestVipComment(coachId: string, id: string): Promise<st
       .filter((b) => b.type === "text")
       .map((b) => b.text)
       .join(" ")
-      .replace(/^["'“\s]+|["'”\s]+$/g, "")
+      .trim()
+      // Quote marks round the whole comment, not ones inside it.
+      .replace(/^["“]([^"“”]*)["”]$/, "$1")
       .replace(/\s*—\s*/g, ", ")
       .trim();
+    if (text) await supabaseAdmin.from("coach_vip_posts").update({ suggested_comment: text }).eq("id", id);
     return text || null;
   } catch (err) {
     console.error("vip comment:", err instanceof Error ? err.message : "failed");

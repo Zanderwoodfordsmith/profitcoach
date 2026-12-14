@@ -33,6 +33,7 @@ export function AvaDock({
 }) {
   const {
     agent,
+    task,
     convo,
     chats,
     loadChats,
@@ -94,6 +95,7 @@ export function AvaDock({
       greeting={greeting}
       intro={intro}
       starters={starters}
+      task={task}
       footnote="Or ask me anything below."
       showCoach={admin}
       placeholder={placeholder}

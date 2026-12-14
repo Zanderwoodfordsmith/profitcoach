@@ -5,9 +5,9 @@ import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 import { withRealWords } from "./campaignWords";
-import { overlayDrafts, storedAnswer, type OpenDraft } from "./draftOverlay";
+import { draftedAnswer, overlayDrafts, type OpenDraft } from "./draftOverlay";
 
-export { overlayDrafts, storedAnswer };
+export { draftedAnswer, overlayDrafts };
 
 /**
  * The launch chain runs on Ava's drafts (18 Nov): a step waits for the one

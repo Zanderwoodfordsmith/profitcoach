@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   comparePoolPeople,
+  groupPoolRowsNested,
   poolDisplayName,
   poolLeadCompany,
   poolRowFitsCampaignChannel,
@@ -247,5 +248,40 @@ describe("comparePoolPeople Sales Nav order", () => {
       .sort((a, b) => comparePoolPeople(a, b, "import_order", "asc"))
       .map((row) => row.id);
     assert.deepEqual(sorted, ["open", "premium", "rank0", "rank1"]);
+  });
+});
+
+describe("grouping by campaign", () => {
+  it("makes one group per campaign and lists people in each one they're in", () => {
+    const campaigns = new Map([
+      ["c1", { name: "Connect", status: "running" }],
+      ["c2", { name: "Old one", status: "archived" }],
+      ["c3", { name: "Connect", status: "running" }],
+    ]);
+    const sections = groupPoolRowsNested(
+      [
+        person({ id: "a", in_campaign: true, campaign_ids: ["c2", "c1"] }),
+        person({ id: "b", in_campaign: true, campaign_ids: ["c1"] }),
+        person({ id: "c" }),
+        person({ id: "d", in_campaign: true, campaign_ids: ["gone"] }),
+        person({ id: "e", in_campaign: true, campaign_ids: ["c3"] }),
+      ],
+      ["campaign"],
+      "asc",
+      {},
+      0,
+      "",
+      campaigns
+    );
+    assert.deepEqual(
+      sections.map((s) => [s.label, s.people.map((p) => p.id)]),
+      [
+        ["Connect", ["a", "b"]],
+        ["Connect", ["e"]],
+        ["Old one (archived)", ["a"]],
+        ["Other campaign", ["d"]],
+        ["Not in a campaign", ["c"]],
+      ]
+    );
   });
 });

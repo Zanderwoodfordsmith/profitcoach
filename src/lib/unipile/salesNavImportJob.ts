@@ -47,6 +47,7 @@ import {
   nextUnipileUrlSearchCursor,
   salesNavUrlForUnipile,
 } from "@/lib/unipile/linkedinSearchCursor";
+import { parseSalesNavSearchUrl } from "@/lib/salesNavigator/parseSalesNavFilters";
 import { salesNavSearchAccount } from "@/lib/unipile/linkedinSearchAccount";
 import { mapUnipileSearchItem } from "@/lib/unipile/salesNavLeads";
 
@@ -248,7 +249,9 @@ export async function createUnipileSalesNavImportJob(opts: {
     );
   }
 
-  const { accountId: unipileAccountId } = await salesNavSearchAccount(opts.coachId, { allowBca: Boolean(opts.allowBca) });
+  // 1st degree on a borrowed Sales Navigator would bring in Zander's connections, not the coach's.
+  const allowBca = Boolean(opts.allowBca) && !parseSalesNavSearchUrl(salesNavUrl).degrees.includes("1");
+  const { accountId: unipileAccountId } = await salesNavSearchAccount(opts.coachId, { allowBca });
   const requestedTakePages = normalizeRequestedTakePages(opts.takePages);
   const targetCount = salesNavLeadTarget(requestedTakePages);
   let segments;

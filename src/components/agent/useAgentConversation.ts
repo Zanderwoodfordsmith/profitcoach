@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { AgentActionView, AgentCoach, AgentDisplayItem, AgentShow, AgentStreamEvent } from "@/lib/agent/types";
+import type { AgentActionView, AgentCoach, AgentDisplayItem, AgentPeople, AgentShow, AgentStreamEvent } from "@/lib/agent/types";
 
 /**
  * One conversation with Ava: sending, streaming the reply, confirm cards, and
@@ -17,6 +17,24 @@ export type AgentChatSummary = {
   /** Set when the person pinned it: it sits under Pinned at the top of the list. */
   pinned_at?: string | null;
 };
+
+/** The people a chat is about, kept in this tab so a refresh still has them. One chat at a time. */
+const PEOPLE_KEY = "ava-chat-people";
+function keepPeople(chatId: string, people: AgentPeople): void {
+  try {
+    window.sessionStorage.setItem(PEOPLE_KEY, JSON.stringify({ chatId, people }));
+  } catch {
+    /* private window */
+  }
+}
+function keptPeople(chatId: string): AgentPeople | null {
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(PEOPLE_KEY) ?? "null") as { chatId?: string; people?: AgentPeople } | null;
+    return kept?.chatId === chatId ? (kept.people ?? null) : null;
+  } catch {
+    return null;
+  }
+}
 
 export type ReplyThumb = "good" | "off";
 
@@ -55,6 +73,13 @@ export function useAgentConversation({
   const [streaming, setStreaming] = useState(false);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** People picked on Contacts for this chat (Check fit, Ask Ava). */
+  const [people, setPeople] = useState<AgentPeople | null>(null);
+  const peopleRef = useRef<AgentPeople | null>(null);
+  const about = useCallback((next: AgentPeople | null) => {
+    peopleRef.current = next;
+    setPeople(next);
+  }, []);
   const showRef = useRef(onShow);
   const goRef = useRef(onGo);
   useEffect(() => {
@@ -72,6 +97,7 @@ export function useAgentConversation({
       case "chat":
         setChatId(event.chatId);
         setCoach(event.coach);
+        if (peopleRef.current) keepPeople(event.chatId, peopleRef.current);
         return;
       case "coach":
         setCoach(event.coach);
@@ -133,7 +159,7 @@ export function useAgentConversation({
         const res = await fetch("/api/agent/chat", {
           method: "POST",
           headers,
-          body: JSON.stringify({ ...body, chatId: currentChatId, screenPath: typeof screenPath === "function" ? screenPath() : screenPath, ...(spoken?.() ? { spoken: true } : {}) }),
+          body: JSON.stringify({ ...body, chatId: currentChatId, screenPath: typeof screenPath === "function" ? screenPath() : screenPath, ...(spoken?.() ? { spoken: true } : {}), ...(peopleRef.current ? { people: peopleRef.current } : {}) }),
         });
         if (!res.ok || !res.body) {
           const payload = (await res.json().catch(() => ({}))) as { error?: string };
@@ -243,6 +269,7 @@ export function useAgentConversation({
         marks?: { turn: number; verdict: ReplyThumb }[];
       };
       setChatId(body.chat.id);
+      about(keptPeople(body.chat.id));
       setMarks(Object.fromEntries((body.marks ?? []).map((m) => [m.turn, m.verdict])));
       setCoach(body.chat.coach);
       setTitle(body.chat.title ?? null);
@@ -251,7 +278,7 @@ export function useAgentConversation({
       setError(null);
       return true;
     },
-    [authHeaders]
+    [about, authHeaders]
   );
 
   /** Thumbs up or down on one reply (null takes it back). A note says what was wrong. */
@@ -293,9 +320,19 @@ export function useAgentConversation({
     setReadOnly(false);
     setCoach(null);
     setError(null);
-  }, []);
+    about(null);
+  }, [about]);
+
+  /** A new chat about people picked on Contacts. */
+  const newChatAbout = useCallback(
+    (picked: AgentPeople) => {
+      newChat();
+      about(picked);
+    },
+    [about, newChat]
+  );
 
   // Before the first reply, the chat is about the default coach.
   const shownCoach = chatId ? coach : defaultCoach;
-  return { items, chatId, coach: shownCoach, title, setTitle, readOnly, streaming, deciding, error, send, decide, openChat, newChat, marks, markReply };
+  return { items, chatId, coach: shownCoach, title, setTitle, readOnly, streaming, deciding, error, send, decide, openChat, newChat, newChatAbout, people, marks, markReply };
 }

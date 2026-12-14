@@ -522,6 +522,8 @@ type BubbleProps = {
   meta?: ReactNode;
   /** Cards layout, admin only: the photo and name open the app as this coach. */
   useAsHref?: string | null;
+  /** What Delete asks first, when it removes more than this message. */
+  deleteConfirm?: string;
 };
 
 /**
@@ -553,6 +555,7 @@ export function SupportChatBubble({
   continued = false,
   meta = null,
   useAsHref = null,
+  deleteConfirm = "Delete this message? This cannot be undone.",
 }: BubbleProps) {
   const name = reply.as_ava ? "Ava" : authorDisplayName(reply.author) || fallbackName;
   const avatarUrl = reply.as_ava ? null : (reply.author?.avatar_url ?? null);
@@ -601,9 +604,7 @@ export function SupportChatBubble({
 
   async function handleDelete() {
     if (!onDelete || busy) return;
-    const confirmed = window.confirm(
-      "Delete this message? This cannot be undone."
-    );
+    const confirmed = window.confirm(deleteConfirm);
     if (!confirmed) return;
     setBusy(true);
     setError(null);

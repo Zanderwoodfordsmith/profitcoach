@@ -217,3 +217,9 @@ function parseYearsBucketIds(
   }
   return out;
 }
+
+/** A search of the LinkedIn account's own connections and nobody else. */
+export function isFirstDegreeOnly(salesNavUrl: string | null | undefined): boolean {
+  const degrees = salesNavUrl ? parseSalesNavSearchUrl(salesNavUrl).degrees : [];
+  return degrees.length === 1 && degrees[0] === "1";
+}

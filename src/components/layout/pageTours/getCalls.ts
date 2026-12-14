@@ -103,7 +103,7 @@ export const GET_CALLS_TOURS: Record<string, PageTourStep[]> = {
     {
       selector: '[data-tour="pool-check-fit"]',
       title: "Check fit",
-      body: "Do it yourself, one business at a time (Ava then sorts the rest the way you did), or ask Ava to check them all. Tick people first to check just those.",
+      body: "Do it yourself, one business at a time (Ava then sorts the rest the way you did), or ask Ava: tell her who's good, who's bad and any tags to add. Tick people first to check just those.",
       fallback: '[aria-label="Saved prospect views"]',
       fallbackBody: "Open one of your lists and a Check fit button shows up. Go through it one business at a time, and Ava sorts the rest the way you did.",
     },

@@ -5,12 +5,27 @@ import { resolveAgentActor } from "@/lib/agent/auth";
 import { createChat, loadChat, type AgentChatRow } from "@/lib/agent/chatStore";
 import { loadAgentCoach } from "@/lib/agent/coaches";
 import { runAgentTurn, type AgentTurnInput } from "@/lib/agent/runTurn";
-import type { AgentStreamEvent } from "@/lib/agent/types";
+import { AGENT_PEOPLE_MAX, type AgentPeople, type AgentStreamEvent } from "@/lib/agent/types";
+import { isUuid } from "@/lib/agent/tools/util";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const MESSAGE_MAX = 8_000;
+
+/** People picked on Contacts, and whose list it is. Null when there are none or the list isn't theirs. */
+async function pickedPeople(value: unknown, onlyCoachId: string | null): Promise<{ people: AgentPeople; coachId: string } | null> {
+  const v = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  if (!v || typeof v.listId !== "string" || !isUuid(v.listId) || !Array.isArray(v.itemIds)) return null;
+  const itemIds = v.itemIds.filter((id): id is string => typeof id === "string" && isUuid(id)).slice(0, AGENT_PEOPLE_MAX);
+  if (!itemIds.length) return null;
+  const { data } = await supabaseAdmin.from("coach_lead_lists").select("coach_id").eq("id", v.listId).maybeSingle();
+  const coachId = (data?.coach_id as string | undefined) ?? null;
+  if (!coachId || (onlyCoachId && coachId !== onlyCoachId)) return null;
+  const listName = typeof v.listName === "string" ? v.listName.replace(/[\s<>]+/g, " ").trim().slice(0, 120) : "";
+  return { people: { listId: v.listId, listName: listName || "Contacts", itemIds }, coachId };
+}
 
 /**
  * One agent turn, streamed as NDJSON (one AgentStreamEvent per line).
@@ -31,6 +46,7 @@ export async function POST(request: Request) {
     actionId?: unknown;
     screenPath?: unknown;
     spoken?: unknown;
+    people?: unknown;
   };
   const screenPath =
     typeof body.screenPath === "string" && body.screenPath.startsWith("/")
@@ -60,10 +76,14 @@ export async function POST(request: Request) {
     input = { kind: "message", text: text.slice(0, MESSAGE_MAX) };
   }
 
+  const picked = await pickedPeople(body.people, actor.mode === "coach" ? actor.actorUserId : null);
+
   if (!chat) {
     let coachId: string | null = actor.mode === "coach" ? actor.actorUserId : null;
-    if (actor.mode === "admin" && actor.impersonatedCoachId) {
-      coachId = (await loadAgentCoach(actor.impersonatedCoachId))?.id ?? null;
+    // Picked people: the coach whose list they're on.
+    const onCoachId = picked?.coachId ?? actor.impersonatedCoachId;
+    if (actor.mode === "admin" && onCoachId) {
+      coachId = (await loadAgentCoach(onCoachId))?.id ?? null;
     }
     chat = await createChat({ actorUserId: actor.actorUserId, mode: actor.mode, coachId });
   }
@@ -82,7 +102,7 @@ export async function POST(request: Request) {
         }
       };
       try {
-        await runAgentTurn({ actor, chat: turnChat, input, screenPath, spoken: body.spoken === true, emit });
+        await runAgentTurn({ actor, chat: turnChat, input, screenPath, people: picked?.people ?? null, spoken: body.spoken === true, emit });
       } finally {
         open = false;
         try {

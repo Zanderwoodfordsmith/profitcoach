@@ -1,20 +1,21 @@
 /**
  * Fit on every person in a coach's lists (job 278, 23 Nov). Ava labels people
  * Good, OK or Bad as they come in (the import tick, 100 a minute) or when the
- * coach asks; the coach or BCA can change any label, and Ava never overwrites
- * a person's call. One person can sit on the Pool and on several lists, so a
+ * coach asks, with their own rules if they like (Check fit, Ask Ava); the coach
+ * or BCA can change any label, and Ava never overwrites a person's call. One person can sit on the Pool and on several lists, so a
  * label writes through to every row with their identity.
  */
 
 import { fetchAllSupabasePages } from "@/lib/contactsSchemaSafeSelect";
 import { withOpenDrafts } from "@/lib/launch/drafts";
-import { hasListBox, judgePeople, listBrief } from "@/lib/launch/listQuality";
+import { hasListBox, judgePeople, listBrief, type FitAsk } from "@/lib/launch/listQuality";
 import { ensurePracticeKnowledge } from "@/lib/practiceKnowledge/store";
 import { canonicalLinkedInProfileUrl } from "@/lib/salesNavigator/linkedinUrl";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizeLinkedInProfileUrl } from "@/lib/unipile/linkedinUrl";
 
 import { IDEAL_CLIENT_TAG } from "@/lib/prospects/tagAppearance";
+import { normalizeProspectTags } from "@/lib/prospects/tagNormalize";
 
 import { linkedInSlugFromUrl } from "./outreachStatus";
 
@@ -25,10 +26,8 @@ export const FIT_LABELS_FROM = "2026-11-23T00:00:00Z";
 /** People per AI call, and calls at once. */
 const BATCH = 25;
 const AT_ONCE = 4;
-/** Most people one "Ask Ava" labels while the coach waits; more than this runs in the background. */
-export const CHECK_FIT_MAX = 200;
-/** Most people one background "Ask Ava" covers (about five minutes of checking). */
-export const CHECK_FIT_BACKGROUND_MAX = 1000;
+/** Ids in one database request, so it stays short enough. */
+const IDS_AT_ONCE = 200;
 
 type PersonRow = {
   id: string;
@@ -43,9 +42,10 @@ type PersonRow = {
   industry: string | null;
   source: string | null;
   team_size: string | null;
+  fit_by: string | null;
 };
 
-const PERSON_SELECT = "id, coach_id, identity_key, full_name, first_name, last_name, job_title, company, linkedin_url, industry, source, team_size";
+const PERSON_SELECT = "id, coach_id, identity_key, full_name, first_name, last_name, job_title, company, linkedin_url, industry, source, team_size, fit_by";
 
 /** LinkedIn addresses of everyone marked Bad, so campaigns can leave them out. */
 export async function loadBadFitLinkedInUrls(coachId: string): Promise<Set<string>> {
@@ -204,10 +204,11 @@ async function warmRowIds(coachId: string, rows: PersonRow[]): Promise<Set<strin
 }
 
 /**
- * Adds the Ideal Client tag to every row of these people (Pool and lists).
- * Ava only adds it: once there, removing it is the coach's call.
+ * Adds a tag to every row of these people (Pool and lists).
+ * Ava only adds: once there, removing it is the coach's call.
  */
-async function addIdealClientTag(coachId: string, people: PersonRow[]): Promise<void> {
+async function addTag(coachId: string, people: PersonRow[], tag: string): Promise<void> {
+  if (!people.length) return;
   const keys = people.map((p) => p.identity_key).filter((k): k is string => Boolean(k));
   const ids = people.filter((p) => !p.identity_key).map((p) => p.id);
   const rows: { id: string; tags: unknown }[] = [];
@@ -222,14 +223,25 @@ async function addIdealClientTag(coachId: string, people: PersonRow[]): Promise<
   await Promise.all(
     rows.map(async (row) => {
       const tags = Array.isArray(row.tags) ? row.tags.map(String) : [];
-      if (tags.some((t) => t.toLowerCase() === IDEAL_CLIENT_TAG.toLowerCase())) return;
-      await supabaseAdmin.from("coach_lead_list_items").update({ tags: [...tags, IDEAL_CLIENT_TAG] }).eq("id", row.id);
+      if (tags.some((t) => t.toLowerCase() === tag.toLowerCase())) return;
+      const { error } = await supabaseAdmin
+        .from("coach_lead_list_items")
+        .update({ tags: normalizeProspectTags([...tags, tag]) })
+        .eq("id", row.id);
+      if (error) throw new Error(error.message);
     })
   );
 }
 
-/** Ava labels these people (one row per person) and writes it to every list they're on. */
-async function labelRows(coachId: string, briefs: Briefs, rows: PersonRow[]): Promise<number> {
+/** What the coach asked for in this check, and whether to mark fit or only add tags. */
+type Asked = { ask: FitAsk; markFit: boolean };
+type Judged = { row: PersonRow; fit: FitLabel; tags: string[] };
+
+/**
+ * Ava labels these people (one row per person) and writes it to every list
+ * they're on. `judged` gets her answer on each person, for her to report.
+ */
+async function labelRows(coachId: string, briefs: Briefs, rows: PersonRow[], asked?: Asked, judged?: Judged[]): Promise<number> {
   const words = await profileWords(rows.map((r) => r.linkedin_url));
   const warm = await warmRowIds(coachId, rows).catch(() => new Set<string>());
   const batches: { rows: PersonRow[]; warm: boolean }[] = [];
@@ -263,10 +275,21 @@ async function labelRows(coachId: string, briefs: Briefs, rows: PersonRow[]): Pr
             industry: [found?.industry || r.industry || "", isWarm && r.team_size ? `${r.team_size} staff` : ""].filter(Boolean).join(", "),
           };
         });
-        const { verdicts } = await judgePeople(isWarm ? briefs.warm : briefs.cold, people, { warm: isWarm });
+        const { verdicts } = await judgePeople(isWarm ? briefs.warm : briefs.cold, people, { warm: isWarm, ask: asked?.ask });
         // Ava didn't answer at all: leave them for the next run.
         if (verdicts.every((v) => !v)) return;
         const at = new Date().toISOString();
+        batch.forEach((row, j) => {
+          const v = verdicts[j];
+          if (v) judged?.push({ row, fit: v.fit, tags: v.tags });
+        });
+        if (asked) {
+          // One tag at a time: the same person can get two.
+          for (const { tag } of asked.ask.tags ?? []) {
+            await addTag(coachId, batch.filter((_, j) => verdicts[j]?.tags.includes(tag)), tag);
+          }
+          if (!asked.markFit) return;
+        }
         await Promise.all(
           batch.map(async (r, j) => {
             const v = verdicts[j];
@@ -281,7 +304,7 @@ async function labelRows(coachId: string, briefs: Briefs, rows: PersonRow[]): Pr
           })
         );
         // A connection who is also right in the niche: Ideal Client, where the coach picks VIPs from.
-        if (isWarm) await addIdealClientTag(coachId, batch.filter((_, j) => verdicts[j]?.ideal)).catch(() => undefined);
+        if (isWarm && !asked) await addTag(coachId, batch.filter((_, j) => verdicts[j]?.ideal), IDEAL_CLIENT_TAG).catch(() => undefined);
       })
     );
   }
@@ -301,35 +324,115 @@ function onePerPerson(rows: PersonRow[]): PersonRow[] {
 
 export const NO_FIT_BRIEF = "Fill in Who goes on your list first (Your Ideal Client on the Blueprint), so Ava knows who fits.";
 
-/** Whether Ava has a list box to check people against. */
-export async function hasFitBrief(coachId: string): Promise<boolean> {
-  return Boolean(await coachBrief(coachId));
-}
-
-/** "Ask Ava": labels the picked people, skipping anyone a person has labelled. */
-export async function checkPeopleFit(
-  coachId: string,
-  itemIds: string[],
-  max = CHECK_FIT_MAX
-): Promise<{ labelled: number; skipped: number }> {
+/** A row's "Ask Ava to check": the usual rules, skipping anyone a person has labelled. */
+export async function checkPeopleFit(coachId: string, itemIds: string[]): Promise<number> {
   const brief = await coachBrief(coachId);
   if (!brief) throw new Error(NO_FIT_BRIEF);
-  const ids = itemIds.slice(0, max);
+  const { data, error } = await supabaseAdmin
+    .from("coach_lead_list_items")
+    .select(PERSON_SELECT)
+    .eq("coach_id", coachId)
+    .in("id", itemIds.slice(0, IDS_AT_ONCE))
+    .or("fit_by.is.null,fit_by.eq.ava");
+  if (error) throw new Error(error.message);
+  return labelRows(coachId, brief, onePerPerson((data ?? []) as PersonRow[]));
+}
+
+/** Most people one go of a check the coach asked Ava for covers; she carries on with the rest. */
+export const ASKED_FIT_MAX = 400;
+
+export type AskedFitResult = {
+  checked: number;
+  good: number;
+  ok: number;
+  bad: number;
+  /** The coach had set these by hand, so their fit was left alone. */
+  kept: number;
+  /** Ava gave no answer. */
+  unanswered: number;
+  tagged: { tag: string; count: number; examples: string[] }[];
+  badExamples: string[];
+  /** Marked Bad but already in a campaign: marking alone doesn't take them out. */
+  badInCampaigns: { campaign_id: string; campaign: string; people: number }[];
+};
+
+/** Campaigns that could still message these people (marking Bad only stops them being added). */
+async function campaignsWith(coachId: string, rows: PersonRow[]): Promise<AskedFitResult["badInCampaigns"]> {
+  const urls = [...new Set(rows.map((r) => normalizeLinkedInProfileUrl(String(r.linkedin_url ?? ""))).filter((u): u is string => Boolean(u)))];
+  const counts = new Map<string, number>();
+  for (let i = 0; i < urls.length; i += 100) {
+    const { data, error } = await supabaseAdmin
+      .from("linkedin_campaign_leads")
+      .select("campaign_id")
+      .eq("coach_id", coachId)
+      .in("linkedin_url", urls.slice(i, i + 100))
+      .not("status", "in", "(completed,failed,paused)");
+    if (error) throw new Error(error.message);
+    for (const lead of data ?? []) counts.set(lead.campaign_id as string, (counts.get(lead.campaign_id as string) ?? 0) + 1);
+  }
+  if (!counts.size) return [];
+  const { data, error } = await supabaseAdmin
+    .from("linkedin_campaigns")
+    .select("id, name")
+    .eq("coach_id", coachId)
+    .neq("status", "archived")
+    .in("id", [...counts.keys()]);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((c) => ({ campaign_id: c.id as string, campaign: c.name as string, people: counts.get(c.id as string) ?? 0 }));
+}
+
+/**
+ * A check with the coach's own rules (14 Dec), asked for in Ava's chat. What
+ * they say wins; the Ideal Client box and the usual rules fill the gaps.
+ * Their own calls on fit stay, but tags go on everyone who matches.
+ */
+export async function checkPeopleAsAsked(coachId: string, itemIds: string[], asked: Asked): Promise<AskedFitResult> {
+  const ask = asked.ask;
+  const own = Boolean(ask.good || ask.bad || ask.titles || ask.tags?.length);
+  const row = await withOpenDrafts(coachId, await ensurePracticeKnowledge(coachId));
+  const filled = hasListBox(row);
+  if (!filled && !own) throw new Error(NO_FIT_BRIEF);
+  const base = filled ? listBrief(row) : "Not filled in yet. Go by what the coach asked for below.";
+  const briefs: Briefs = { warm: base, cold: base + (await coachExamples(coachId).catch(() => "")) };
+
   const found: PersonRow[] = [];
-  // A few hundred ids at a time keeps the request short enough.
-  for (let i = 0; i < ids.length; i += CHECK_FIT_MAX) {
+  const ids = itemIds.slice(0, ASKED_FIT_MAX);
+  for (let i = 0; i < ids.length; i += IDS_AT_ONCE) {
     const { data, error } = await supabaseAdmin
       .from("coach_lead_list_items")
       .select(PERSON_SELECT)
       .eq("coach_id", coachId)
-      .in("id", ids.slice(i, i + CHECK_FIT_MAX))
-      .or("fit_by.is.null,fit_by.eq.ava");
+      .in("id", ids.slice(i, i + IDS_AT_ONCE));
     if (error) throw new Error(error.message);
     found.push(...((data ?? []) as PersonRow[]));
   }
-  const rows = onePerPerson(found);
-  const labelled = await labelRows(coachId, brief, rows);
-  return { labelled, skipped: itemIds.length - labelled };
+  const people = onePerPerson(found);
+  const keeps = (r: PersonRow) => asked.markFit && r.fit_by === "person";
+  // Nothing to write on someone set by hand unless there are tags.
+  const rows = ask.tags?.length ? people : people.filter((r) => !keeps(r));
+  const judged: Judged[] = [];
+  await labelRows(coachId, briefs, rows, own ? asked : undefined, judged);
+
+  const name = (r: PersonRow) => {
+    const who = r.full_name || [r.first_name, r.last_name].filter(Boolean).join(" ") || r.company || "?";
+    return r.company && r.company !== who ? `${who} (${r.company})` : who;
+  };
+  const marked = asked.markFit ? judged.filter((j) => !keeps(j.row)) : [];
+  const bad = marked.filter((j) => j.fit === "bad");
+  return {
+    checked: judged.length,
+    good: marked.filter((j) => j.fit === "good").length,
+    ok: marked.filter((j) => j.fit === "ok").length,
+    bad: bad.length,
+    kept: people.filter(keeps).length,
+    unanswered: rows.length - judged.length,
+    tagged: (ask.tags ?? []).map(({ tag }) => {
+      const who = judged.filter((j) => j.tags.includes(tag));
+      return { tag, count: who.length, examples: who.slice(0, 6).map((j) => name(j.row)) };
+    }),
+    badExamples: bad.slice(0, 6).map((j) => name(j.row)),
+    badInCampaigns: await campaignsWith(coachId, bad.map((j) => j.row)),
+  };
 }
 
 /**

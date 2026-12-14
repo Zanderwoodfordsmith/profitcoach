@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T15:57:33.847Z",
+  "generatedAt": "2026-12-14T16:02:33.901Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -373,77 +373,84 @@
     {
       "path": "/coach/blueprint",
       "adminPath": "/admin/blueprint",
-      "hash": "d2564ebb42cccfc4",
+      "hash": "baeb02fbbaf123fc",
       "coachVisible": true,
       "title": "My Blueprint",
-      "where": "My Blueprint in the sidebar (under coach tools)",
-      "summary": "See your whole Blueprint at a glance, check where each page stands, and open any page to answer questions, review what BCA built and sign it off.",
-      "tabs": [],
-      "controls": [
-        "**Your Blueprint** heading with a **?** button (**How your Blueprint works**) that opens a pop-up with where you are, a video and what each status means",
-        "**List** and **Board** switch at the top right to show pages as rows or as cards grouped by status",
-        "Setup checklist (**Checklist**) under the intro, with the steps to get going",
-        "Page rows in the List, each with an icon, title, short description, chat count or **new** badge, and a status pill",
-        "Status pills: **Needs you**, **BCA**, **In progress**, **Review**, **Done**",
-        "Board columns, one per status, with a card per page (card opens the page)",
-        "Chat message count on each page, shown as **N new** when unread",
-        "Inside the **?** pop-up: three steps (talk to Ava, the Blueprint Call, BCA builds your practice) with ticks when done",
-        "Chat panel on the right (**Chat**, **Close panel**) for messages with BCA about a page",
-        "**Looks good** button on a page in Review, to sign it off (on a page, not the overview)"
+      "where": "My Blueprint in the sidebar (also reached from Get Calls and Win Clients tools menu)",
+      "summary": "See where each page of your practice plan stands, what needs you, and open any page to answer questions or approve it.",
+      "tabs": [
+        {
+          "label": "List",
+          "path": null
+        },
+        {
+          "label": "Board",
+          "path": null
+        }
       ],
-      "notes": "Pages you need to answer yourself sit first, and the ones BCA builds appear quieter until you have answered yours. Only admins see the **Checklist | Timeline** switch, Ava's drafts, **Release**, **Approve to send** and the **Launch** back button, so never offer them to coaches. The Decision Record is shown on its own page, and the Edit option there is admin-only."
+      "controls": [
+        "**Your Blueprint** heading with a **How your Blueprint works** question-mark button that opens a pop-up with **Where you are**, **Why we build it for you** (video) and **How status works**",
+        "**List** / **Board** switch to show pages as rows or as cards by status",
+        "Setup checklist under the intro text (the steps to get going)",
+        "Page rows in List view: icon, title, short line, chat count or **new** badge, and a status pill, each opens that page",
+        "Status pills: **Needs you**, **BCA**, **In progress**, **Review**, **Done**",
+        "Board columns: one per status, with a card per page and a **Nothing here.** note when empty",
+        "Three steps in the pop-up: talk to Ava, the Blueprint Call, then BCA builds the practice (the first opens a call with Ava)",
+        "**Chat** on each page, in the right-hand panel, for messages with BCA",
+        "**Looks good** button on a page in Review to sign it off"
+      ],
+      "notes": "The page's Checklist/Timeline switch, the status menu with Approve to send, Ava's draft strip with Release, and the Decision Record Edit button are admin-only, so never offer them. Pages BCA builds sit back (look quieter) until you have answered your own cards."
     },
     {
       "path": "/coach/blueprint/[slug]",
       "adminPath": null,
-      "hash": "3c908303ccae93ef",
+      "hash": "03b8b7028fd026f9",
       "coachVisible": true,
       "title": "One Blueprint page",
       "where": "My Blueprint → pick a page from the Blueprint contents",
       "summary": "Read and fill in one page of your practice blueprint on its own, with the same content as in the full document.",
       "tabs": [],
       "controls": [
-        "Page parts: a row of buttons at the top (only on pages made of several parts) that scroll to each part, with a tick once it is done",
-        "Sections on the page: boxes you fill in (**You tell us**, white) and text BCA writes that you can edit (**BCA writes it, you can edit it**, grey)",
-        "**How to do it, in the Classroom**: box at the bottom with links to Classroom lessons for this page",
-        "**Decision Record** page: shows the choices agreed on your Decision Call, with a status label (**Proposed by BCA**, **Agreed** or **With BCA**)"
+        "Page sections with your answers: boxes marked **You tell us** (you fill them in) and **BCA writes it, you can edit it** (written for you, editable)",
+        "Part buttons at the top of a long page (for example on About You), each ticked when you have nothing left to answer there",
+        "**How to do it, in the Classroom** box at the bottom with links to Classroom lessons",
+        "On the Decisions page: groups of agreed items with a badge **Proposed by BCA**, **Agreed** or **With BCA**"
       ],
-      "notes": "Needs your blueprint to have loaded; otherwise the page shows nothing. The Decision Record is read-only for coaches: only admins see the **Edit** button, **Save** and **Cancel**. The \"Write my blueprint\" build bar is hidden from coaches, since BCA drafts the sections for you. The page names \"blueprint\" and \"command\" show a not-found page.}"
+      "notes": "Which page opens depends on the page name in the link; the whole blueprint and Command pages do not open here. Decision Record editing (**Edit**, **Save**, **Cancel**) and the write-the-blueprint buttons are for BCA admins only, so never offer them to coaches. On the Decisions page, the Who does what group is hidden from coaches.}"
     },
     {
       "path": "/coach/blueprint/blueprint",
       "adminPath": null,
-      "hash": "fbe583703ac5ab44",
+      "hash": "86569e9909673471",
       "coachVisible": true,
-      "title": "Practice Blueprint",
-      "where": "My Blueprint (under the coach tools in the sidebar), then open the full Blueprint document",
-      "summary": "Read your whole Practice Blueprint as one document: see what is still needed from you, then scroll through every chapter.",
+      "title": "Blueprint",
+      "where": "My Blueprint → Blueprint",
+      "summary": "Read your whole practice blueprint as one document, see what BCA still needs from you, and jump to any chapter or page.",
       "tabs": [],
       "controls": [
-        "**Your Portfolio Blueprint** cover at the top, with a welcome video from Zander (**Why we build it for you**) and a count of sections written and things to do",
-        "**Still needed from you** box listing what BCA still needs from you, each linking to its section",
-        "**Talk it through** button in the Still needed box, opens Ava",
-        "**Contents** list with a link to each chapter and each page in it",
-        "Numbered chapters, each with its pages and sections you can read and edit",
-        "**You tell us** and **BCA writes it, you can edit it** key explaining the two section looks",
-        "Part buttons at the top of longer pages that jump to each part, ticked when done",
-        "**How to do it, in the Classroom** links at the end of some pages",
-        "**Decisions** page showing what BCA proposes, with an **Agreed** or **Proposed by BCA** label",
-        "Footer note saying the document is prepared by Business Coach Academy"
+        "**Still needed from you** box at the top, listing each thing BCA is waiting on (only shows when something is missing)",
+        "**Talk it through** button in that box, opens Ava",
+        "Each item in the **Still needed from you** list links to that part of the blueprint",
+        "**Contents** list with numbered chapters and the pages inside each one",
+        "Welcome video from Zander on the cover (play button, **Why we build it for you** once watched)",
+        "Chapter headings, each with its pages written out underneath",
+        "**How to do it, in the Classroom** links at the end of pages that have them",
+        "Part buttons at the top of longer pages, ticked **Done** when nothing is left for you to answer",
+        "Boxes marked **You tell us** (you fill in) and **BCA writes it, you can edit it** (BCA writes, you can edit)"
       ],
-      "notes": "The write buttons (Write my blueprint, Write the rest, Rewrite everything, Stop after this one) and the Edit button on the Decisions page are only for BCA admins, so never offer them to coaches. The Still needed box only appears while something is still needed. The Download menu is built into the page code but is not shown on this page.}"
+      "notes": "The Write my blueprint / Write the rest / Rewrite everything bar is for BCA only, so never offer it to coaches. The Decision Record page (if shown) can only be edited by admins, and the Who does what group is hidden from coaches. The Download menu is not on this page."
     },
     {
       "path": "/coach/blueprint/jobs",
       "adminPath": null,
-      "hash": "e350e2836d27e3fa",
+      "hash": "75dae9035ee1204d",
       "coachVisible": false,
       "title": "Your plan (Blueprint jobs)",
-      "where": "Not reachable by coaches. My Blueprint opens a different page.",
-      "summary": "A list or board of launch jobs with progress, status and chat, which is only shown to admins for now.",
+      "where": "Not reachable by coaches. The page is /coach/blueprint/jobs; a coach who opens it is sent back to My Blueprint.",
+      "summary": "A list or board of launch jobs (Launch, Get calls, Get clients, Keep clients) with progress and chat, shown to admins only for now.",
       "tabs": [],
       "controls": [],
-      "notes": "This page is admin-only. If a coach opens it, they are sent straight back to My Blueprint, so Ava should never send a coach here. Point coaches to My Blueprint instead."
+      "notes": "This page is admin-only for now. A signed-in coach is redirected to My Blueprint (/coach/blueprint), so Ava must never send a coach here or describe it. Point coaches to My Blueprint instead."
     },
     {
       "path": "/coach/boss-pro",
@@ -1137,11 +1144,11 @@
     {
       "path": "/coach/support",
       "adminPath": "/admin/support",
-      "hash": "ee57b9f2d81c69e7",
+      "hash": "f7b2ce46502a1685",
       "coachVisible": true,
       "title": "Support",
-      "where": "Support page (opened from the top bar or menu; not one of the Get Calls, Win Clients or Keep Clients tabs)",
-      "summary": "Chat with Zander and Pam, or search the Help centre for short answers.",
+      "where": "Support in the top bar or menu, at /coach/support. (Support is not one of the sidebar items listed; the page is reached from the Support link.)",
+      "summary": "Chat with Zander and Pam about the app or your coaching, or look up short help answers.",
       "tabs": [
         {
           "label": "Chats",
@@ -1153,22 +1160,21 @@
         }
       ],
       "controls": [
-        "**Your chats** list on the Chats tab, in groups **Needs you**, **Open** and **Done** (Done is folded away until clicked)",
-        "**New chat** button at the top of the list, and in the welcome panel",
-        "**Post in community** button in the welcome panel",
-        "**Next support call** pill in the welcome panel, opens the calendar",
+        "**Your chats** list, in groups: **Needs you**, **Open**, and **Done** (folded away until you click it)",
+        "**New chat** button at the top of the list, and in the welcome box",
+        "**Post in community** button in the welcome box",
+        "**Next support call** pill in the welcome box, when a call is coming up",
+        "Open a chat to read it on the right; type in the message box to reply",
         "**Mark done** / **Reopen** button at the top of an open chat",
-        "Chat name at the top of an open chat: click to rename it",
-        "**Open page** link at the top of a chat that is about a page",
-        "Message box at the bottom of a chat, to type and send",
-        "**Search for an answer** box on the Help tab",
-        "**Browse by topic** cards on the Help tab",
-        "**Something not working?** card on the Help tab, lists fixes",
-        "**Start a chat** button under **Can't find what you're looking for?**",
-        "**Did this answer your question?** with **Yes** and **No** under a Help answer",
-        "**Send to Support** button, shown after you press No"
+        "Click the chat name at the top to rename it",
+        "Button at the top of a chat that opens the page it is about, or **Back to Support**",
+        "Help tab: **Search for an answer** box and **Browse by topic** cards",
+        "Help tab: **Something not working?** link for fixes",
+        "Help answer: **Did this answer your question?** with **Yes** and **No**",
+        "After No: **Send to Support** box starts a chat about that answer",
+        "Help tab: **Start a chat** button under **Can't find what you're looking for?**"
       ],
-      "notes": "The welcome panel sits on the right on wide screens and above the list on phones. A third tab, Refer a Coach, is admin-only, so never offer it. Admins also see help answers waiting on Zander or Pam and vote totals; coaches never see these.”}"
+      "notes": "Zander answers app questions and Pam answers coaching questions; replies aim for within 2 business days. The Refer a Coach tab is admin-only, so never offer it to coaches. Admins also see answers still waiting on confirmation and feedback totals; coaches never see those."
     },
     {
       "path": "/coach/today",

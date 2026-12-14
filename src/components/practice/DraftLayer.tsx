@@ -137,12 +137,12 @@ export function DraftLayer({ page, children }: { page: string; children: ReactNo
       coach: m.coach,
     }));
 
-    const saveField = (field: FieldSpec, next: unknown) => {
+    const saveField = (field: FieldSpec, next: unknown, added?: string[]) => {
       if (answersItem && draftPaths.has(field.path)) {
         void post({ action: "edit_answer", id: answersItem.id, path: field.path, text: answerText(next) }).then(() => refresh());
         return;
       }
-      ctx.saveField(field, next);
+      ctx.saveField(field, next, added);
     };
     const saveBlocks = async (key: string, blocks: BlueprintBlock[]) => {
       if (sectionsItem && draftKeys.has(key)) {

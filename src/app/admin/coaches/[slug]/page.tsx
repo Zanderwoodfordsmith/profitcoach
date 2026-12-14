@@ -8,6 +8,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  NotebookPen,
   Phone,
 } from "lucide-react";
 
@@ -15,6 +16,7 @@ import { type AdminCoachLinkedInProfile } from "@/components/admin/AdminCoachLin
 import { AdminCoachSources } from "@/components/admin/AdminCoachSources";
 import { AdminCoachAva } from "@/components/admin/AdminCoachAva";
 import { CoachLaunchPage } from "@/components/admin/CoachLaunchPage";
+import { CoachNotesPanel, useCoachNotes } from "@/components/admin/CoachNotesPanel";
 import { CoachesHubTabs } from "@/components/admin/CoachesHubTabs";
 import { CoachOverviewActivation } from "@/components/admin/CoachOverviewActivation";
 import { LinkedInMark } from "@/components/icons/LinkedInMark";
@@ -55,6 +57,7 @@ import { formatPersonName } from "@/lib/formatPersonName";
 import { blueprintPage } from "@/lib/practiceKnowledge/blueprint";
 import { LADDER_LEVELS } from "@/lib/ladder";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { useDashboardChrome } from "@/contexts/DashboardChromeContext";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 
 type CoachDetail = {
@@ -172,6 +175,9 @@ export default function AdminCoachDetailPage({
   const loadedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>(() => (searchParams.get("tab") === "getting-live" ? "getting-live" : "overview"));
+  const [notesOpen, setNotesOpen] = useState(false);
+  const coachNotes = useCoachNotes(coach?.id ?? null);
+  const chrome = useDashboardChrome();
   const [allPayments, setAllPayments] = useState(false);
   const [editingAccess, setEditingAccess] = useState(false);
   const [accessDraft, setAccessDraft] = useState<{
@@ -937,7 +943,7 @@ export default function AdminCoachDetailPage({
         <div className="space-y-4">
           {/* Like a project in Linear (Zander, 21 Nov): one slim row under the top bar,
               "Coaches › Name" then the coach's tabs. The big name block shows on Overview only. */}
-          <div className="-mx-4 -mt-6 flex flex-wrap items-center gap-x-8 gap-y-1 border-b border-slate-200 bg-white px-4 md:-mx-8 md:px-8">
+          <div className={`-mx-4 -mt-6 flex flex-wrap items-center gap-x-8 gap-y-1 border-b border-slate-200 bg-white px-4 md:-mx-8 md:px-8 lg:group-data-[ava-open]/appshell:pr-[29rem] ${notesOpen ? "lg:sticky lg:top-[53px] lg:z-20" : ""}`}>
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 py-2 text-sm">
               <Link href={back.href} title={`Back to ${back.label}`} className="shrink-0 font-medium text-slate-500 hover:text-slate-900">
                 Coaches
@@ -955,7 +961,30 @@ export default function AdminCoachDetailPage({
               {tabButton("sources", "Sources")}
               {tabButton("ava", "Ava")}
             </nav>
+            {/* BCA's own notes on them, beside any tab (14 Dec). Never shown to the coach. */}
+            {coach ? (
+              <button
+                type="button"
+                aria-pressed={notesOpen}
+                title={notesOpen ? "Close notes" : "Notes only BCA admins see"}
+                onClick={() => {
+                  // Ava's panel sits over the same space.
+                  if (!notesOpen && chrome?.aiPanelOpen) chrome.onToggleAi();
+                  setNotesOpen((open) => !open);
+                }}
+                className={`ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+                  notesOpen ? "border-sky-600 bg-sky-600 text-white hover:bg-sky-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <NotebookPen className="size-4" strokeWidth={1.75} aria-hidden />
+                Notes
+                {coachNotes.count ? <span className={`tabular-nums ${notesOpen ? "text-white/80" : "text-slate-400"}`}>{coachNotes.count}</span> : null}
+              </button>
+            ) : null}
           </div>
+
+          <div className={notesOpen ? "lg:flex lg:gap-8" : ""}>
+          <div className="min-w-0 flex-1">
 
           {activeTab === "overview" && coach ? overviewV2 : null}
 
@@ -966,6 +995,11 @@ export default function AdminCoachDetailPage({
           {activeTab === "ava" && coach ? (
             <AdminCoachAva coachId={coach.id} coachSlug={coach.slug} coachName={coach.full_name?.trim() || coach.coach_business_name || "this coach"} />
           ) : null}
+          </div>
+          {notesOpen && coach ? (
+            <CoachNotesPanel key={coach.id} coachName={displayName} store={coachNotes} onClose={() => setNotesOpen(false)} />
+          ) : null}
+          </div>
         </div>
       ) : null}
     </div>

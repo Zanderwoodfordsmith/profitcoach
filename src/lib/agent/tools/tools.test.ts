@@ -25,6 +25,16 @@ describe("Sales Navigator search building", () => {
     assert.equal(built.region, "United Kingdom");
   });
 
+  it("searches their own connections by job title only, in every size", () => {
+    const criteria = salesNavCriteriaFromInput({ location: "United Kingdom", degrees: ["1"] });
+    assert.equal(criteria.teamSizes.length, 9);
+    const built = buildSalesNavSearch(criteria);
+    assert.ok("url" in built);
+    const url = decodeURIComponent(decodeURIComponent(built.url));
+    assert.ok(url.includes("text:Owner,selectionType:INCLUDED"));
+    assert.ok(!url.includes("EXCLUDED") && !url.includes("type:REGION"));
+  });
+
   it("refuses company names and keywords together", () => {
     const built = buildSalesNavSearch(
       salesNavCriteriaFromInput({ location: "United Kingdom", company_includes: ["law"], keywords: "legal" })

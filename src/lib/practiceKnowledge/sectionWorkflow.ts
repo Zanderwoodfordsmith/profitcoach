@@ -1,4 +1,4 @@
-import { BLUEPRINT_GROUPS, BLUEPRINT_SECTIONS, fieldFilled, fieldValue, type SectionRef } from "./blueprint";
+import { BLUEPRINT_GROUPS, BLUEPRINT_SECTIONS, fieldFilled, fieldValue, sectionByKey, type SectionRef } from "./blueprint";
 import { sourced } from "./sourced";
 import type { PracticeKnowledgePayload, PracticeKnowledgeRow } from "./types";
 
@@ -254,6 +254,25 @@ export function workflowQueue(row: PracticeKnowledgeRow): { ref: SectionRef; wor
   return BLUEPRINT_SECTIONS.filter((ref) => ref.section.face !== "stored")
     .map((ref) => ({ ref, work: sectionWorkflow(ref, row) }))
     .filter((item) => item.work.tracked);
+}
+
+/** "Looks good" on a section keeps the lines Ava added to it: they become like any other line. */
+export function keepSignedLines(prev: PracticeKnowledgePayload, next: PracticeKnowledgePayload): PracticeKnowledgePayload {
+  const before = prev.review.approved_sections?.value ?? {};
+  const row = { payload: next, built_sections: {} } as PracticeKnowledgeRow;
+  const out = { ...next } as unknown as Record<string, Record<string, unknown>>;
+  for (const [key, stamp] of Object.entries(next.review.approved_sections?.value ?? {})) {
+    const ref = sectionByKey(key);
+    const revision = ref && stamp !== before[key] ? sectionRevision(ref, row) : null;
+    if (!ref || !revision || stamp < revision) continue;
+    for (const field of ref.section.fields ?? []) {
+      const answer = fieldValue(next, field.path);
+      if (!answer?.added?.length) continue;
+      const [group, name] = field.path.split(".");
+      out[group] = { ...out[group], [name]: { ...answer, added: undefined } };
+    }
+  }
+  return out as unknown as PracticeKnowledgePayload;
 }
 
 /**

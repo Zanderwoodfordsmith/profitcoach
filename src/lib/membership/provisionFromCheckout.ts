@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import type { User } from "@supabase/supabase-js";
 
+import { isDepositCheckout } from "@/config/depositOffers";
 import { findAuthUserIdByEmail } from "@/lib/auth/findAuthUserIdByEmail";
 import { allocateCoachSlug } from "@/lib/coachSlug";
 import { createCoachProfileAndRow } from "@/lib/createCoachAccountRecords";
@@ -246,6 +247,9 @@ export async function provisionCoachFromCheckoutSession(input: {
     expand: ["subscription", "customer"],
   });
 
+  if (isDepositCheckout(session)) {
+    throw new Error("A deposit does not open an account.");
+  }
   if (session.status !== "complete") {
     throw new Error("Checkout is not complete yet.");
   }

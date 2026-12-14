@@ -199,22 +199,51 @@ export function personLines(people: Pick<ListPerson, "name" | "role" | "company"
     .join("\n");
 }
 
-type Verdicts = { people?: { n?: number; fit?: unknown; why?: string; ideal?: unknown }[]; note?: string };
+type Verdicts = { people?: { n?: number; fit?: unknown; why?: string; ideal?: unknown; match?: unknown; tags?: unknown }[]; note?: string };
+
+/**
+ * What the coach told Ava for one check (14 Dec): who's good, who isn't, job
+ * titles, and tags to add. Anything left out falls back to the usual rules.
+ */
+export type FitAsk = { good?: string; bad?: string; titles?: string; tags?: { tag: string; who: string }[] };
+
+function askedLines(ask: FitAsk): string {
+  const tags = ask.tags ?? [];
+  return `
+
+What the coach asked for this time. This wins over everything above, including the rule on job titles and any niche. Where it says nothing about someone, use the rules above.
+${[
+  ask.good ? `Good: ${ask.good}` : "",
+  ask.bad ? `Bad: ${ask.bad}` : "",
+  ask.titles ? `Job titles to look for (these count as the right person, even if they don't own the business): ${ask.titles}` : "",
+  ask.good || ask.bad
+    ? `Also give every person "match": ${[ask.bad && `"bad" when they or their firm are what Bad describes`, ask.good && `"good" when their firm is the kind Good describes`, `"neither" for anything else, or when you can't tell`].filter(Boolean).join(", ")}.${ask.good && ask.bad ? ` Someone who matches both is "bad".` : ""}`
+    : "",
+  ...tags.map((t) => `Tag "${t.tag}": ${t.who}`),
+]
+  .filter(Boolean)
+  .join("\n")}${
+    tags.length
+      ? `\nGive every person a "tags" list: each tag above that clearly applies to them, spelt exactly as written, or [] for none. Tags are separate from fit.`
+      : ""
+  }`;
+}
 
 /** Ava's Good, OK or Bad for each person, in order. Null where she gave no answer. */
 export async function judgePeople(
   brief: string,
   people: Pick<ListPerson, "name" | "role" | "company" | "headline" | "industry">[],
-  opts: { context?: string; withNote?: boolean; warm?: boolean } = {}
-): Promise<{ verdicts: ({ fit: FitLabel; why: string; ideal: boolean } | null)[]; note: string }> {
+  opts: { context?: string; withNote?: boolean; warm?: boolean; ask?: FitAsk } = {}
+): Promise<{ verdicts: ({ fit: FitLabel; why: string; ideal: boolean; tags: string[] } | null)[]; note: string }> {
   if (!people.length) return { verdicts: [], note: "" };
-  const example = opts.warm ? `{"n": 1, "fit": "good", "why": "under 8 words", "ideal": true}` : `{"n": 1, "fit": "good", "why": "under 8 words"}`;
+  const tagNames = (opts.ask?.tags ?? []).map((t) => t.tag);
+  const example = `{"n": 1, "fit": "good", "why": "under 8 words"${opts.warm ? `, "ideal": true` : ""}${opts.ask?.good || opts.ask?.bad ? `, "match": "neither"` : ""}${tagNames.length ? `, "tags": []` : ""}}`;
   const system = `You check people ${opts.warm ? "the coach is already connected to on LinkedIn" : "from a LinkedIn Sales Navigator search"} for a Profit Coach (a business coach for owner-led firms): who should get the coach's messages.
 
 ${opts.warm ? "This coach's niche (only for \"ideal\", never for good, ok or bad)" : "Who goes on this coach's list"}:
 ${brief}
 
-${opts.warm ? WARM_FIT_RULES : FIT_RULES}
+${opts.warm ? WARM_FIT_RULES : FIT_RULES}${opts.ask ? askedLines(opts.ask) : ""}
 ${
   opts.withNote
     ? `
@@ -233,13 +262,22 @@ JSON only.`;
   const { data } = await generateCampaignJson<Verdicts>({
     system,
     user,
-    maxTokens: Math.min(6_000, 400 + people.length * 60),
+    maxTokens: Math.min(6_000, 400 + people.length * (opts.ask ? 80 : 60)),
   }).catch(() => ({ data: null }));
   const byNumber = new Map((data?.people ?? []).map((v) => [Number(v.n), v]));
   const verdicts = people.map((_, i) => {
     const v = byNumber.get(i + 1);
-    const fit = asFitLabel(v?.fit);
-    return fit ? { fit, why: noDashes(text(v?.why, 80)), ideal: fit === "good" && v?.ideal === true } : null;
+    const answer = asFitLabel(v?.fit);
+    if (!answer) return null;
+    // Their words decide: what they called bad is always Bad, and once they've said who's good, an owner of another kind of business is OK.
+    const fit = opts.ask?.bad && v?.match === "bad" ? "bad" : answer === "good" && opts.ask?.good && v?.match !== "good" ? "ok" : answer;
+    const said = new Set(Array.isArray(v?.tags) ? v.tags.map((t) => String(t).trim().toLowerCase()) : []);
+    return {
+      fit,
+      why: noDashes(text(v?.why, 80)),
+      ideal: fit === "good" && v?.ideal === true,
+      tags: tagNames.filter((t) => said.has(t.toLowerCase())),
+    };
   });
   return { verdicts, note: noDashes(text(data?.note, 240)) };
 }

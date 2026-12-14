@@ -230,6 +230,7 @@ export function AvaPage({
                   first={session.first}
                   intro={session.intro}
                   starters={session.starters}
+                  task={session.task}
                   footnote="Or ask me anything below."
                   showCoach={session.admin}
                   placeholder={session.placeholder}

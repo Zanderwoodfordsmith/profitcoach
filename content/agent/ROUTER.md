@@ -13,6 +13,7 @@ Pick the capability for the task and open it with `open_capability`. Open severa
 | Find businesses on Google Maps (country, town, search) | `google-maps-import` | `lists` to see the result |
 | Find businesses on Google Search, not Maps | `google-search-import` | `lists` to see the result |
 | See, create or look inside lists | `lists` | |
+| Check who fits: mark people good or bad, or tag a kind of business on a list | `check-fit` | `campaign-people` to take bad ones out of a campaign |
 | Create a campaign, see campaigns, turn one on or off, change volume or priority | `campaigns` | `campaign-messaging` to write it |
 | Add a list or people to a campaign, remove, pause or move people | `campaign-people` | `lists`, `campaigns` |
 | Write or rewrite campaign messages, use the blueprint's messaging | `campaign-messaging` | `campaigns` |
@@ -33,4 +34,4 @@ Pick the capability for the task and open it with `open_capability`. Open severa
 
 ## Capability ids
 
-`fill-the-gaps`, `check-blueprint`, `improve-section`, `practice-ready`, `find-prospects`, `sales-navigator-import`, `google-maps-import`, `google-search-import`, `lists`, `campaigns`, `campaign-people`, `campaign-messaging`, `linkedin-marketing`, `personalised-pitch`, `constraint`, `blueprint-writing`, `guide`, `coach-access`, `page-activity`, `launches`, `escalate-to-bca`.
+`fill-the-gaps`, `check-blueprint`, `improve-section`, `practice-ready`, `find-prospects`, `sales-navigator-import`, `google-maps-import`, `google-search-import`, `lists`, `check-fit`, `campaigns`, `campaign-people`, `campaign-messaging`, `linkedin-marketing`, `personalised-pitch`, `constraint`, `blueprint-writing`, `guide`, `coach-access`, `page-activity`, `launches`, `escalate-to-bca`.

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import type { AgentShow } from "@/lib/agent/types";
+import type { AgentPeople, AgentShow } from "@/lib/agent/types";
 import { invalidateHubQueries } from "@/lib/getClients/hubQueryCache";
 
 /**
@@ -96,6 +96,16 @@ export function requestAvaOpen(): void {
 }
 export function useAvaOpenRequests(): number {
   return use(openNonce, 0);
+}
+
+/** Contacts' Check fit, Ask Ava: her panel opens on a new chat about these people. */
+const askedAbout = store<AgentPeople | null>(null);
+export function askAvaAbout(people: AgentPeople): void {
+  set(askedAbout, people);
+  requestAvaOpen();
+}
+export function useAvaAskedAbout(): AgentPeople | null {
+  return use(askedAbout, null);
 }
 
 /** Ava finished a turn: what's waiting for BCA may have changed. */

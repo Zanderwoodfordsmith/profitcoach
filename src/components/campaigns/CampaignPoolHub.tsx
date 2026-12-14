@@ -10,6 +10,8 @@ import {
   Ban,
   ChevronRight,
   ChevronDown,
+  ChartColumn,
+  List,
   ListFilter,
   ListMinus,
   ListPlus,
@@ -23,6 +25,7 @@ import {
   GripVertical,
   Mail,
   Phone,
+  X,
 } from "lucide-react";
 import { formatPhoneDisplay, phoneToTelHref } from "@/lib/formatPhoneDisplay";
 import {
@@ -40,7 +43,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useAvaChanges } from "@/components/ava/avaPageLink";
+import { askAvaAbout, useAvaChanges } from "@/components/ava/avaPageLink";
+import { AGENT_PEOPLE_MAX } from "@/lib/agent/types";
 import { ImportPoolModal } from "@/components/campaigns/ImportPoolModal";
 import { SmartListEmptyState, TagGauge } from "@/components/campaigns/SmartListEmptyState";
 import { PoolEmptyState } from "@/components/campaigns/PoolEmptyState";
@@ -90,6 +94,7 @@ import {
   moveKeyInOrder,
   partitionOrderedColumns,
 } from "@/hooks/usePersistedColumnSettings";
+import dynamic from "next/dynamic";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import {
   clearHubQueries,
@@ -257,6 +262,9 @@ function PoolCampaignNames({ names }: { names: string[] }) {
   );
 }
 
+/** Its map is heavy, so it loads only when opened. */
+const OwnersDashboard = dynamic(() => import("./OwnersDashboard").then((m) => m.OwnersDashboard), { ssr: false });
+
 const STATUS_TONE: Record<string, "grey" | "blue" | "green" | "amber"> = {
   invited: "amber",
   connected: "blue",
@@ -314,8 +322,6 @@ const DROPDOWN =
   "absolute left-0 z-[90] mt-1 w-56 rounded-md border border-slate-200 bg-white p-3 shadow-lg";
 
 const CAMPAIGN_PICKER_WIDTH = 288;
-/** Most people one "Ask Ava" covers (CHECK_FIT_BACKGROUND_MAX on the server). */
-const AVA_CHECK_MAX = 1000;
 
 function warmPoolPerson(
   row: PoolPerson,
@@ -652,6 +658,10 @@ export function CampaignPoolHub({
       cancelled = true;
     };
   }, [smartTemplate]);
+  /** Connected owners as a dashboard instead of a table. */
+  const [dashboardOn, setDashboardOn] = useState(false);
+  const hasDashboard = smartTemplate === "connected-owners";
+  const dashboardOpen = hasDashboard && dashboardOn;
   const saveReferralOff = useCallback(async (off: boolean) => {
     setReferralOff(off);
     const headers = await getAuthHeaders();
@@ -724,6 +734,8 @@ export function CampaignPoolHub({
   );
   const [importClockMs, setImportClockMs] = useState(() => Date.now());
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  /** The last row ticked, where a Shift-click fills from. */
+  const selectAnchorRef = useRef<{ id: string; groupKey?: string } | null>(null);
   const [campaignMenu, setCampaignMenu] = useState<CampaignMenuState>(null);
   const [tagsMenuOpen, setTagsMenuOpen] = useState(false);
   const [tagsRowId, setTagsRowId] = useState<string | null>(null);
@@ -1235,6 +1247,12 @@ export function CampaignPoolHub({
   /** Rules only shape the smart list's own tab, never an import list. */
   const activeSmartRules = activeViewId === "pool" ? smartRules : null;
 
+  /** Parts of the dashboard picked as filters (a county, a size). Only for now, so never saved to the tab. */
+  const [picks, setPicks] = useState<{ kind: string; label: string; ids: Set<string> }[]>([]);
+  useEffect(() => {
+    setPicks([]);
+  }, [activeViewId, tableViews.activeViewId]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const now = Date.now();
@@ -1243,6 +1261,7 @@ export function CampaignPoolHub({
         return false;
       }
       if (!poolRowMatchesFilters(row, filters, now)) return false;
+      if (picks.some((pick) => !pick.ids.has(row.id))) return false;
       if (!q) return true;
       const hay = [
         row.full_name,
@@ -1267,7 +1286,7 @@ export function CampaignPoolHub({
     return rows
       .slice()
       .sort((a, b) => comparePoolPeople(a, b, sortField, sortOrder));
-  }, [activeSmartRules, filters, people, query, sortField, sortOrder]);
+  }, [activeSmartRules, filters, people, picks, query, sortField, sortOrder]);
 
   const groupFields = poolGroupFields(grouping);
   const groupField = groupFields[0] ?? null;
@@ -1278,9 +1297,12 @@ export function CampaignPoolHub({
       filtered,
       groupFieldsKey.split(",") as typeof groupFields,
       grouping.order,
-      grouping.manualOrder
+      grouping.manualOrder,
+      0,
+      "",
+      new Map(campaigns.map((campaign) => [campaign.id, campaign]))
     );
-  }, [filtered, groupFieldsKey, grouping.manualOrder, grouping.order]);
+  }, [campaigns, filtered, groupFieldsKey, grouping.manualOrder, grouping.order]);
 
   const displayPeople = useMemo(() => {
     if (!groupSections) return filtered;
@@ -1289,7 +1311,8 @@ export function CampaignPoolHub({
       sections.flatMap((section) =>
         section.children?.length ? leaves(section.children) : section.people
       );
-    return leaves(groupSections);
+    // Once each: grouped by campaign, someone in two campaigns is in two groups.
+    return [...new Set(leaves(groupSections))];
   }, [filtered, groupSections]);
 
   const groupedItems = useMemo(() => {
@@ -1549,14 +1572,40 @@ export function CampaignPoolHub({
 
   useEffect(() => {
     setPage(1);
-  }, [query, filters, activeSmartRules, sortField, sortOrder, groupFieldsKey]);
+  }, [query, filters, picks, activeSmartRules, sortField, sortOrder, groupFieldsKey]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
 
-  function toggleId(id: string) {
+  /** Tick or untick one person. With Shift, tick everyone from the last one ticked to here. */
+  function toggleId(id: string, shiftKey = false, groupKey?: string) {
+    const anchor = selectAnchorRef.current;
+    selectAnchorRef.current = { id, groupKey };
+    if (shiftKey && anchor && selectedIdSet.has(anchor.id)) {
+      // Rows in the order shown, on every page. Someone can be in two groups, so match the group too.
+      const rows: { id: string; groupKey?: string }[] = groupedItems
+        ? groupedItems.flatMap((item) =>
+            item.type === "row"
+              ? [{ id: item.row.id, groupKey: item.section.key }]
+              : []
+          )
+        : displayPeople.map((row) => ({ id: row.id }));
+      const from = rows.findIndex(
+        (row) => row.id === anchor.id && row.groupKey === anchor.groupKey
+      );
+      const to = rows.findIndex(
+        (row) => row.id === id && row.groupKey === groupKey
+      );
+      if (from !== -1 && to !== -1) {
+        const range = rows
+          .slice(Math.min(from, to), Math.max(from, to) + 1)
+          .map((row) => row.id);
+        setSelectedIds((prev) => [...new Set([...prev, ...range])]);
+        return;
+      }
+    }
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
@@ -1829,33 +1878,16 @@ export function CampaignPoolHub({
           headers,
           body: JSON.stringify(
             pick === "check"
-              ? { action: "check_fit", item_ids: ids.slice(0, AVA_CHECK_MAX) }
+              ? { action: "check_fit", item_ids: ids }
               : { action: "set_fit", item_ids: ids, fit: pick === "clear" ? null : pick }
           ),
         }
       );
-      const body = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        labelled?: number;
-        started?: boolean;
-        count?: number;
-      };
+      const body = (await res.json().catch(() => ({}))) as { error?: string; labelled?: number };
       if (!res.ok) throw new Error(body.error || "Could not change their fit.");
-      if (pick === "check" && body.started) {
-        const count = Number(body.count ?? 0);
-        setNotice(
-          `Ava is checking ${count.toLocaleString()} people. Their fit fills in over the next few minutes.` +
-            (ids.length > AVA_CHECK_MAX ? ` Ask again after for the other ${(ids.length - AVA_CHECK_MAX).toLocaleString()}.` : "")
-        );
-        return;
-      }
+      // One person, from their row's Fit menu: the usual check, no questions.
       if (pick === "check") {
-        const labelled = Number(body.labelled ?? 0);
-        setNotice(
-          labelled
-            ? `Ava checked ${labelled.toLocaleString()} ${labelled === 1 ? "person" : "people"}.`
-            : "Ava had nobody new to check. People you've set yourself keep your call."
-        );
+        setNotice(body.labelled ? "Ava checked them." : "Ava couldn't tell. Set it yourself, or use Check fit to tell her what to look for.");
         await reloadPeople();
         return;
       }
@@ -2440,7 +2472,7 @@ export function CampaignPoolHub({
     router.push(poolOpenHref(row.id, isAdmin));
   }
 
-  const renderRows = (rows: PoolPerson[]) =>
+  const renderRows = (rows: PoolPerson[], groupKey?: string) =>
     rows.map((row) => {
       const displayName = poolDisplayName(row) || row.full_name;
       const leadCompany = columnVisibility.company
@@ -2474,7 +2506,17 @@ export function CampaignPoolHub({
             type="checkbox"
             checked={selectedIds.includes(row.id)}
             disabled={actionBusy}
-            onChange={() => toggleId(row.id)}
+            // Stops Shift-click highlighting the text in between.
+            onMouseDown={(e) => {
+              if (e.shiftKey) e.preventDefault();
+            }}
+            onChange={(e) =>
+              toggleId(
+                row.id,
+                Boolean((e.nativeEvent as MouseEvent).shiftKey),
+                groupKey
+              )
+            }
             aria-label={`Select ${displayName}`}
             className="rounded border-slate-300 text-[#0c5290]"
           />
@@ -2827,6 +2869,13 @@ export function CampaignPoolHub({
       </tr>
       );
     });
+
+  /** The tab on screen, as Ava is told it. */
+  const openListName =
+    (activeViewId === "pool"
+      ? tableViews.views.find((view) => view.id === tableViews.activeViewId)?.name
+      : importLists.find((list) => list.id === activeViewId)?.name
+    )?.trim() || "Contacts";
 
   const activeSmartView =
     activeSmartRules && rulesPanelOpen
@@ -3488,10 +3537,11 @@ export function CampaignPoolHub({
                         role="menuitem"
                         onClick={() => {
                           setCheckFitMenuOpen(false);
-                          void applyFit(
-                            checkFitRows.map((row) => row.id),
-                            "check"
-                          );
+                          askAvaAbout({
+                            listId,
+                            listName: openListName,
+                            itemIds: checkFitRows.slice(0, AGENT_PEOPLE_MAX).map((row) => row.id),
+                          });
                         }}
                         className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-slate-50"
                       >
@@ -3499,10 +3549,10 @@ export function CampaignPoolHub({
                         <span className="min-w-0">
                           <span className="block text-sm font-medium text-slate-800">Ask Ava</span>
                           <span className="block text-xs text-slate-500">
-                            {checkFitRows.length > 200
-                              ? "Ava checks them in the background. It takes a few minutes."
-                              : "Ava checks them now against your Ideal Client."}{" "}
-                            Anyone you&apos;ve set yourself keeps your call.
+                            Tell her who&apos;s good, who&apos;s bad and any tags to add, or use your Ideal Client.
+                            {checkFitRows.length > AGENT_PEOPLE_MAX
+                              ? ` She takes the first ${AGENT_PEOPLE_MAX.toLocaleString()}.`
+                              : ""}
                           </span>
                         </span>
                       </button>
@@ -3538,6 +3588,21 @@ export function CampaignPoolHub({
                 Add list
               </button>
               ) : null}
+              {hasDashboard && selectedCount === 0 ? (
+                <button
+                  type="button"
+                  aria-pressed={dashboardOpen}
+                  onClick={() => setDashboardOn((on) => !on)}
+                  className={buttonClass("second", "normal", "shrink-0")}
+                >
+                  {dashboardOpen ? (
+                    <List className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                  ) : (
+                    <ChartColumn className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                  )}
+                  {dashboardOpen ? "Back to list" : "Dashboard"}
+                </button>
+              ) : null}
               {selectedCount > 0 ? null : activeSmartRules ? (
                 <button
                   type="button"
@@ -3569,8 +3634,26 @@ export function CampaignPoolHub({
             </>
           }
         />
-        {filterCount > 0 ? (
-          <div className="mt-2.5">
+        {filterCount > 0 || picks.length > 0 ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {picks.map((pick) => (
+              <span
+                key={pick.kind}
+                className="inline-flex h-8 max-w-[22rem] items-center rounded-full border border-sky-200 bg-sky-50 pl-3 text-xs text-sky-950"
+              >
+                <span className="min-w-0 truncate">
+                  <span className="font-semibold">{pick.kind}:</span> {pick.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPicks((all) => all.filter((other) => other.kind !== pick.kind))}
+                  aria-label={`Clear ${pick.kind}`}
+                  className="ml-1 mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sky-800 outline-none hover:bg-sky-100 focus-visible:ring-2 focus-visible:ring-sky-500"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+                </button>
+              </span>
+            ))}
             <PoolFilterChips
               filters={filters}
               onChange={updateFilters}
@@ -3991,7 +4074,22 @@ export function CampaignPoolHub({
           onReferralOff={(off) => void saveReferralOff(off)}
         />
       ) : null}
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+      {dashboardOpen ? (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50">
+          {loading || loadingMore ? (
+            <p className="p-6 text-ui text-slate-600">Loading the whole list...</p>
+          ) : (
+            <OwnersDashboard
+              people={filtered}
+              onFilter={({ kind, label, ids }) => {
+                setPicks((all) => [...all.filter((pick) => pick.kind !== kind), { kind, label, ids: new Set(ids) }]);
+                setDashboardOn(false);
+              }}
+            />
+          )}
+        </div>
+      ) : null}
+      <div className={dashboardOpen ? "hidden" : "relative min-h-0 min-w-0 flex-1 overflow-hidden"}>
       <div className="absolute inset-0 overflow-auto overscroll-contain [container-type:inline-size]">
         <table
           className="w-full table-fixed border-separate border-spacing-0"
@@ -4013,7 +4111,7 @@ export function CampaignPoolHub({
               />
             ))}
           </colgroup>
-          <thead className="bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <thead className="sticky top-0 z-10 bg-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
             <tr>
               <th
                 className="overflow-hidden px-1 py-2 text-center"
@@ -4295,8 +4393,13 @@ export function CampaignPoolHub({
                   );
                 }
                 return (
-                  <Fragment key={item.row.id}>
-                    {renderRows([item.row])}
+                  <Fragment
+                    key={"section" in item ? `${item.section.key}:${item.row.id}` : item.row.id}
+                  >
+                    {renderRows(
+                      [item.row],
+                      "section" in item ? item.section.key : undefined
+                    )}
                   </Fragment>
                 );
               });
@@ -4306,7 +4409,7 @@ export function CampaignPoolHub({
       </div>
       </div>
 
-      {!loading && displayPeople.length > 0 ? (
+      {!loading && !dashboardOpen && displayPeople.length > 0 ? (
         <TablePaginationFooter
           page={page}
           totalPages={totalPages}

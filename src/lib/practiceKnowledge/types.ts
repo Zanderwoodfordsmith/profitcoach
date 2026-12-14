@@ -31,6 +31,8 @@ export type Sourced<T> = {
   value: T;
   source: KnowledgeSource;
   updated_at: string;
+  /** Lines in this list that Ava added and the coach hasn't kept yet. */
+  added?: string[];
 };
 
 export const PRACTICE_STATUSES = [

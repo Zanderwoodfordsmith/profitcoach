@@ -17,7 +17,7 @@ import {
   sourced,
   textValue,
 } from "./sourced";
-import { signOffFreshAnswers } from "./sectionWorkflow";
+import { keepSignedLines, signOffFreshAnswers } from "./sectionWorkflow";
 import { mergePracticeIntoBrain } from "./syncBrain";
 import type {
   BuiltSection,
@@ -143,7 +143,7 @@ export async function patchPracticeKnowledge(opts: {
   merged = applyLinkedInUrl(current.payload, merged, opts.linkedinUrl);
   const payload =
     opts.payloadPatch || opts.linkedinUrl !== undefined
-      ? signOffFreshAnswers(current.payload, merged)
+      ? signOffFreshAnswers(current.payload, keepSignedLines(current.payload, merged))
       : merged;
   const completeness = computeCompleteness(payload);
   const now = new Date().toISOString();

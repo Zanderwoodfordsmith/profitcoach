@@ -14,7 +14,8 @@ import {
 
 import type { LinkedInProfileState } from "@/lib/linkedinProfileOptimizer/profileState";
 
-import { BLUEPRINT_SECTIONS, buildOrder, sectionByKey, type FieldSpec } from "@/lib/practiceKnowledge/blueprint";
+import { linesStillThere } from "@/lib/practiceKnowledge/addedLines";
+import { BLUEPRINT_SECTIONS, buildOrder, fieldValue, sectionByKey, type FieldSpec } from "@/lib/practiceKnowledge/blueprint";
 import { isNewsletterLibraryKey } from "@/lib/practiceKnowledge/newsletters";
 import {
   pageChoice,
@@ -116,7 +117,8 @@ export type PracticeContextValue = {
   build: (key: string) => void;
   buildAll: (opts?: { onlyMissing?: boolean }) => void;
   stopBuild: () => void;
-  saveField: (field: FieldSpec, value: unknown) => void;
+  /** `added`: the lines still marked "Added by Ava". Left out, the marks on lines that haven't changed carry on. */
+  saveField: (field: FieldSpec, value: unknown, added?: string[]) => void;
   sendCampaign: (section: string) => Promise<{ campaignId?: string; error?: string }>;
   /** Replace the body of one message block in a written section. */
   editMessage: (key: string, index: number, body: string) => Promise<boolean>;
@@ -823,12 +825,13 @@ export function PracticeProvider({
         setBuilding(IDLE_BUILD);
       });
     },
-    saveField: (field, value) => {
+    saveField: (field, value, added) => {
       const base = draftRef.current;
       if (!base) return;
       const [group, key] = field.path.split(".") as [keyof PracticeKnowledgePayload, string];
+      const marks = field.kind === "list" && Array.isArray(value) ? linesStillThere(added ?? fieldValue(base, field.path)?.added, value as string[]) : [];
       const next = mergePracticePayload(base, {
-        [group]: { [key]: sourced(value, "coach_edit") },
+        [group]: { [key]: { ...sourced(value, "coach_edit"), ...(marks.length ? { added: marks } : {}) } },
       } as Partial<PracticeKnowledgePayload>);
       draftRef.current = next;
       setDraft(next);

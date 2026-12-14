@@ -185,6 +185,7 @@ export async function loadTodayState(coachId: string): Promise<TodayState> {
         .from("coach_vip_posts")
         .select("id", { count: "exact", head: true })
         .eq("coach_id", coachId)
+        .eq("from_vip", true)
         .is("done_at", null)
         .is("commented_at", null)
         .gte("fetched_at", new Date(now - 14 * DAY).toISOString()),

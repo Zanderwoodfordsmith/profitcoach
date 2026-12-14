@@ -9,6 +9,11 @@ export type AgentMode = "admin" | "coach";
 
 export type AgentCoach = { id: string; name: string };
 
+/** People picked on Contacts (Check fit, Ask Ava) for this chat to work on. Sent with each message. */
+export type AgentPeople = { listId: string; listName: string; itemIds: string[] };
+/** Most people one chat can be given. */
+export const AGENT_PEOPLE_MAX = 2_500;
+
 export type AgentToolContext = {
   mode: AgentMode;
   actorUserId: string;
@@ -19,6 +24,7 @@ export type AgentToolContext = {
   setCoach: (coach: AgentCoach) => void;
   /** The page the person had open when they sent the message. */
   screenPath: string | null;
+  people?: AgentPeople | null;
   /** Take them to a page now, while the tool is still reading it. Return the same page as _link too. */
   go?: (link: { href: string; label: string }) => void;
 };

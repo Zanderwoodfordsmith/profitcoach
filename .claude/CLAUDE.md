@@ -48,6 +48,10 @@ storage, migrations in `supabase/migrations`), Stripe billing, Vercel hosting.
   replacing the old plan, so the Prospects bar shows what was built and checked.
 - **Recommending prospect lists:** go in score order (`listScore`) and show the
   score. Over 3,000 people, take off 1 to 10 staff first and count again.
+- **Importing a coach's connections (1st degree):** base search job titles only,
+  one headcount band at a time (all bands), no region or exclusions, on the
+  coach's own Sales Navigator. Use `connectionOwnersSearchUrl`; a band over
+  2,500 splits by years at company by itself. Keep to about 2,500 people a day.
 - **After styling changes,** confirm the new classes landed in the served CSS.
   Turbopack can serve stale CSS: stop the server, delete `.next/dev`, restart.
 - **Security scans (Rafter) only when he asks.** Steps: `docs/security-scan.md`.

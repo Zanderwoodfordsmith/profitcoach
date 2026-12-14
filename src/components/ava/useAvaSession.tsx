@@ -13,7 +13,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 
 import type { AvaStarterSpec } from "./AvaChat";
 import { useAvaTalk } from "./useAvaTalk";
-import { avaPageHandlers, avaUsedTool, bumpAvaTurns, requestAvaOpen, useAvaPageContext } from "./avaPageLink";
+import { avaPageHandlers, avaUsedTool, bumpAvaTurns, requestAvaOpen, useAvaAskedAbout, useAvaPageContext } from "./avaPageLink";
 
 /**
  * The app's one Ava conversation (4 Nov: the Blueprint too): who she is
@@ -184,6 +184,19 @@ function useAvaSessionState(active: boolean) {
     if (agent?.mode === "admin" && pageCoachId && chatId && chatCoach && chatCoach.id !== pageCoachId) newChat();
   }, [agent?.mode, pageCoachId, chatId, chatCoach, newChat]);
 
+  // Check fit, Ask Ava on Contacts: a new chat about those people, not the one left open.
+  const { newChatAbout } = convo;
+  const askedAbout = useAvaAskedAbout();
+  const aboutSeen = useRef(askedAbout);
+  useEffect(() => {
+    // Mid-reply: wait, or the rest of that reply lands in the new chat.
+    if (!askedAbout || aboutSeen.current === askedAbout || convo.streaming) return;
+    aboutSeen.current = askedAbout;
+    keepChat(null);
+    setDraft("");
+    newChatAbout(askedAbout);
+  }, [askedAbout, convo.streaming, newChatAbout]);
+
   // Keep which chat is open; a new chat (not the empty start of a page load) forgets it.
   const hadChat = useRef(false);
   useEffect(() => {
@@ -331,6 +344,18 @@ function useAvaSessionState(active: boolean) {
     }));
   }, [send, pathname, page, forBca]);
 
+  /** What a new chat about picked people shows: what to tell her, and the usual check in one tap. */
+  const picked = convo.people;
+  const task = useMemo(() => {
+    if (!picked) return null;
+    const n = picked.itemIds.length;
+    return {
+      title: "Who's a good fit?",
+      line: `Tell me who to mark good and who to mark bad, and any tags you want. I'll go through ${n === 1 ? "the 1 person" : `the ${n.toLocaleString()} people`} on the ${picked.listName} tab.`,
+      starter: { key: "usual", label: "Use my Ideal Client", primary: true, onPick: () => void send("Check them against my Ideal Client.") },
+    };
+  }, [picked, send]);
+
   const moreIdeas = useMemo(
     () =>
       MORE_IDEAS.map((g) => ({
@@ -342,6 +367,7 @@ function useAvaSessionState(active: boolean) {
 
   return {
     agent,
+    task,
     moreIdeas,
     convo,
     chats,
@@ -362,7 +388,7 @@ function useAvaSessionState(active: boolean) {
         : "I find prospects, build lists, set up campaigns and write your messages from your Blueprint. Anything that sends, spends money or removes people waits for your OK."),
     /** BCA on a coach's Blueprint page: her panel offers the slot for waiting work. */
     bcaWork: Boolean(page?.bcaWork),
-    placeholder: "Ask Ava, or tell her what to do",
+    placeholder: task ? "e.g. Manufacturing is good, print is bad" : "Ask Ava, or tell her what to do",
     draft,
     setDraft,
   };

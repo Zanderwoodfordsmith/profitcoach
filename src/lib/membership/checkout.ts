@@ -1,3 +1,4 @@
+import { DEPOSIT_PRODUCT_TAG, type DepositOffer } from "@/config/depositOffers";
 import type { MembershipPlanKey } from "@/config/membershipPlans";
 import { getAppBaseUrl } from "@/lib/appBaseUrl";
 import { linkStripeCustomerToCoach } from "@/lib/membership/syncFromStripe";
@@ -289,6 +290,42 @@ export async function createGuestProgrammeJoinCheckoutSession(input: {
   }
 
   return { url: session.url };
+}
+
+/**
+ * Deposit on our custom Elements form (/join/deposit-250 etc.).
+ * Returns to /join/deposit-thank-you. No coach account is created.
+ * Do not set customer_email: the client passes it to checkout.confirm().
+ */
+export async function createDepositCheckoutSession(input: {
+  offer: DepositOffer;
+  request: Request;
+}): Promise<{ clientSecret: string; sessionId: string }> {
+  const baseUrl = getAppBaseUrl(input.request);
+  const metadata = {
+    product: DEPOSIT_PRODUCT_TAG,
+    deposit_offer: input.offer.slug,
+  };
+
+  const session = await stripeServer.checkout.sessions.create({
+    mode: "payment",
+    ui_mode: "elements",
+    line_items: [{ price: input.offer.priceId, quantity: 1 }],
+    return_url: `${baseUrl}/join/deposit-thank-you?session_id={CHECKOUT_SESSION_ID}`,
+    billing_address_collection: "auto",
+    metadata,
+    payment_intent_data: {
+      description: input.offer.headline,
+      metadata,
+    },
+    allow_promotion_codes: false,
+  });
+
+  if (!session.client_secret) {
+    throw new Error("Checkout session missing client_secret.");
+  }
+
+  return { clientSecret: session.client_secret, sessionId: session.id };
 }
 
 export async function createMembershipPortalSession(input: {

@@ -12,6 +12,7 @@ import {
   type FieldSpec,
   type SectionRef,
 } from "@/lib/practiceKnowledge/blueprint";
+import { linesStillThere } from "@/lib/practiceKnowledge/addedLines";
 import { ANSWER_MAX } from "@/lib/practiceKnowledge/answerLimits";
 import { sectionWorkflow } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
@@ -805,7 +806,11 @@ function asLineList(value: unknown): string[] {
 /** Addable, reorderable lines. Used for paired more/less lists, not every list field. */
 function LineListEditor({ field }: { field: FieldSpec }) {
   const { payload, saveField } = usePractice();
-  const stored = asLineList(payload ? fieldValue(payload, field.path)?.value : null);
+  const answer = payload ? fieldValue(payload, field.path) : null;
+  const stored = asLineList(answer?.value);
+  // Lines Ava added to the coach's list: blue and labelled until the coach keeps them.
+  const avaLine = (text: string) => linesStillThere(answer?.added, [text]).length > 0;
+  const inDraft = useDraftLayer()?.draftPaths.has(field.path) ?? false;
   const storedKey = JSON.stringify(stored);
   const [items, setItems] = useState<LineDraft[]>(() =>
     stored.length ? stored.map((text) => ({ id: randomUuid(), text: capitalise(text) })) : [newLine()]
@@ -870,6 +875,11 @@ function LineListEditor({ field }: { field: FieldSpec }) {
     window.setTimeout(() => setSaved(false), 1800);
   }
 
+  function keep(text: string) {
+    const kept = linesStillThere([text], answer?.added ?? []);
+    saveField(field, stored, (answer?.added ?? []).filter((line) => !kept.includes(line)));
+  }
+
   function move(index: number, dir: -1 | 1) {
     const target = index + dir;
     if (target < 0 || target >= items.length) return;
@@ -924,25 +934,43 @@ function LineListEditor({ field }: { field: FieldSpec }) {
             {/* A bullet on every line, so it reads as a list, not a stack of boxes. */}
             <span aria-hidden className={`bp-list-bullet ml-1.5 mr-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--bp-sky)] ${wrap ? "mt-3" : ""}`} />
             {wrap ? (
-              <textarea
-                rows={1}
-                id={index === 0 ? `f-${field.path}` : undefined}
-                value={item.text}
-                placeholder={examples[index] ? `e.g. ${examples[index]}` : (index === 0 && field.placeholder) || "Type here"}
-                data-line={item.id}
-                maxLength={ANSWER_MAX}
-                onChange={(event) => {
-                  const text = capitalise(event.target.value);
-                  setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, text } : row)));
-                }}
-                onFocus={() => setFocus(true)}
-                onBlur={(event) => {
-                  setFocus(false);
-                  persist(itemsRef.current.map((row) => (row.id === item.id ? { ...row, text: event.target.value } : row)));
-                }}
-                onKeyDown={(event) => onLineKey(event, index)}
-                className={`${INPUT_BOX} resize-none py-2 [field-sizing:content]`}
-              />
+              <div className="min-w-0 flex-1">
+                <textarea
+                  rows={1}
+                  id={index === 0 ? `f-${field.path}` : undefined}
+                  value={item.text}
+                  placeholder={examples[index] ? `e.g. ${examples[index]}` : (index === 0 && field.placeholder) || "Type here"}
+                  data-line={item.id}
+                  maxLength={ANSWER_MAX}
+                  onChange={(event) => {
+                    const text = capitalise(event.target.value);
+                    setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, text } : row)));
+                  }}
+                  onFocus={() => setFocus(true)}
+                  onBlur={(event) => {
+                    setFocus(false);
+                    persist(itemsRef.current.map((row) => (row.id === item.id ? { ...row, text: event.target.value } : row)));
+                  }}
+                  onKeyDown={(event) => onLineKey(event, index)}
+                  className={`${INPUT_BOX} resize-none py-2 [field-sizing:content] ${avaLine(item.text) ? "text-sky-700!" : ""}`}
+                />
+                {avaLine(item.text) ? (
+                  <span className="flex items-center gap-3 pb-1.5 text-xs text-sky-700">
+                    Added by Ava
+                    {/* In BCA's draft, Release does it. Once released, it's the coach's call. */}
+                    {inDraft ? null : (
+                      <span className="bp-no-print flex gap-3 font-semibold">
+                        <button type="button" onClick={() => keep(item.text)} className="hover:underline">
+                          Keep
+                        </button>
+                        <button type="button" onClick={() => persist(items.filter((row) => row.id !== item.id))} className="hover:underline">
+                          Remove
+                        </button>
+                      </span>
+                    )}
+                  </span>
+                ) : null}
+              </div>
             ) : (
               <input
                 id={index === 0 ? `f-${field.path}` : undefined}

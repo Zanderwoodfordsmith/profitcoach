@@ -8,14 +8,15 @@ import { generateCampaignJson } from "@/lib/firstCampaign/generateJson";
 import { loadCoachLinkedInSummary } from "@/lib/firstCampaign/loadCoachContext";
 import { ensureCoachPool } from "@/lib/leadLists/audienceLists";
 import { listFitLabel } from "@/lib/pool/fit";
-import { BLUEPRINT_SECTIONS, fieldFilled, parkedJob, sectionByKey, type FieldSpec, type SectionRef } from "@/lib/practiceKnowledge/blueprint";
+import { MOST_LINES, THIN_LINES, withAvaLines } from "@/lib/practiceKnowledge/addedLines";
+import { BLUEPRINT_SECTIONS, fieldFilled, fieldValue, parkedJob, sectionByKey, type FieldSpec, type SectionRef } from "@/lib/practiceKnowledge/blueprint";
 import { blueprintContextFromRow } from "@/lib/practiceKnowledge/blueprintContext";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import { listOnboardingTranscripts, onboardingTranscriptText } from "@/lib/practiceKnowledge/ingestOnboarding";
 import { summarizeKnowledgeForPrompt } from "@/lib/practiceKnowledge/prompts";
 import { listValue, textValue } from "@/lib/practiceKnowledge/sourced";
 import { ensurePracticeKnowledge } from "@/lib/practiceKnowledge/store";
-import type { BlueprintBlock, PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
+import type { BlueprintBlock, PracticeKnowledgeRow, Sourced } from "@/lib/practiceKnowledge/types";
 import { PROSPECT_SEARCH_PLAYBOOK } from "@/lib/salesNavigator/prospectSearch/playbook";
 import { ensureProspectsSetup } from "@/lib/pool/prospectsSetup";
 import { SALES_NAV_INDUSTRIES, salesNavIndustry } from "@/lib/salesNavigator/industries";
@@ -97,8 +98,21 @@ export function bcaAnswerFields(slug: string): { field: FieldSpec; ref: SectionR
   );
 }
 
-function emptyBoxes(slug: string, row: PracticeKnowledgeRow) {
-  return bcaAnswerFields(slug).filter(({ field }) => !fieldFilled(row.payload, field));
+/**
+ * The boxes Ava has something to do in: the empty ones, and on the Ideal
+ * Client page the short lists the coach wrote (`own`), which she adds to (14
+ * Dec, Zander). Not "Who goes on your list": a line there changes who we
+ * search for, and most coaches have one line of job titles on purpose.
+ */
+function boxesToFill(slug: string, row: PracticeKnowledgeRow): { field: FieldSpec; ref: SectionRef; own?: string[] }[] {
+  return bcaAnswerFields(slug).flatMap((box) => {
+    if (!fieldFilled(row.payload, box.field)) return [box];
+    if (slug !== "market" || box.ref.key === "market:list" || box.field.kind !== "list") return [];
+    const answer = fieldValue(row.payload, box.field.path) as Sourced<string[]> | null;
+    const own = listValue(answer);
+    // "admin" is an answer BCA released, so Ava has already had her go at it.
+    return answer?.source !== "admin" && own.length < THIN_LINES ? [{ ...box, own }] : [];
+  });
 }
 
 /** Everything Ava knows about the coach, for filling boxes and planning lists. */
@@ -121,18 +135,24 @@ async function coachSources(coachId: string, row: PracticeKnowledgeRow): Promise
 /**
  * Ava fills in the boxes BCA owns on one page (Your Ideal Client, Your Offer)
  * from Pam's call notes, the coach's answers and LinkedIn. A draft for BCA:
- * on release the answers go in as BCA's, for the coach to check.
+ * on release the answers go in as BCA's, for the coach to check. Where the
+ * coach wrote a short list, their lines stay and hers are added after them.
  */
 export async function draftPageAnswers(coachId: string, slug: string, userId: string | null): Promise<ActivityItem> {
   const row = await ensurePracticeKnowledge(coachId);
-  const boxes = emptyBoxes(slug, row);
+  const jobKey = pageScope(slug);
+  const boxes = boxesToFill(slug, row);
   if (!boxes.length) throw new Error("Every box BCA fills in on this page has an answer.");
+  const keepEdited = async () => {
+    if ((await openOf(coachId, jobKey, "answers"))?.edited) throw new Error("BCA has changed the draft on this page, so Ava left it alone. Release it first.");
+  };
+  await keepEdited();
   const [sources, name] = await Promise.all([coachSources(coachId, row), coachFirstName(coachId)]);
 
   const boxList = boxes
     .map(
-      ({ field, ref }) =>
-        `- path "${field.path}" | ${ref.section.title}: ${field.label} | ${field.kind === "list" ? "list, one item per line" : field.kind === "longtext" ? "a short paragraph" : "one line"}\n  What it is: ${field.help ?? ref.section.about ?? ""}\n  Shape only (never copy its content): ${field.example?.replace(/\n/g, " / ") ?? ""}${ref.section.tip ? `\n  BCA's standard: ${ref.section.tip}` : ""}`
+      ({ field, ref, own }) =>
+        `- path "${field.path}" | ${ref.section.title}: ${field.label} | ${own ? `ADD TO IT, ${THIN_LINES - own.length} to ${MOST_LINES - own.length} new lines` : field.kind === "list" ? "list, one item per line" : field.kind === "longtext" ? "a short paragraph" : "one line"}\n  What it is: ${field.help ?? ref.section.about ?? ""}\n  Shape only (never copy its content): ${field.example?.replace(/\n/g, " / ") ?? ""}${ref.section.tip ? `\n  BCA's standard: ${ref.section.tip}` : ""}${own ? `\n  The coach already wrote: ${own.join(" / ")}` : ""}`
     )
     .join("\n");
 
@@ -148,6 +168,7 @@ Where to look, in this order:
 How to write each box:
 - Follow what the box is for. Match the shape of its example, never its content.
 - Lists: one item per line, strongest first, 3 to 7 lines, each under 15 words.
+- "ADD TO IT" boxes: the coach has started the list, and their lines stay exactly as they are. Give only the new lines to go after theirs, about the same person in the same market. Never repeat, reword or argue with a line of theirs. If nothing in the sources adds to it, leave the box out of both "answers" and "missing".
 - "What they say and think" and "Objections": the owner's own words, first person, as they would say them out loud. Turn notes written about the owner into what the owner would say.
 - "Less of" and "More of": plain words, from the owner's side.
 - "Why you": second person ("You have..."), the coach's real proof only.
@@ -181,20 +202,28 @@ Fill the boxes now. JSON only.`;
   }>({ system, user, maxTokens: 6_000, writing: true });
 
   const byPath = new Map(boxes.map((b) => [b.field.path, b.field]));
+  const ownLines = new Map(boxes.flatMap((b) => (b.own ? [[b.field.path as string, b.own] as const] : [])));
   const answers: AnswerFill[] = (data?.answers ?? [])
     .filter((a) => a.path && byPath.has(a.path as FieldSpec["path"]) && a.value?.trim())
-    .map((a) => ({
-      path: a.path!,
-      label: byPath.get(a.path as FieldSpec["path"])!.label,
-      value: plain(a.value!),
-      from: a.from?.trim() || undefined,
-    }));
+    .map((a) => {
+      const own = ownLines.get(a.path!);
+      const value = plain(a.value!);
+      return {
+        path: a.path!,
+        label: byPath.get(a.path as FieldSpec["path"])!.label,
+        value: own ? withAvaLines(own, value.split("\n")).join("\n") : value,
+        from: a.from?.trim() || undefined,
+        ...(own ? { own } : {}),
+      };
+    })
+    // She added nothing to the coach's list: there's nothing to check.
+    .filter((a) => !a.own || a.value !== a.own.join("\n"));
   if (!answers.length) throw new Error("Ava couldn't fill these boxes from what we have.");
   const missing = (data?.missing ?? [])
-    .filter((m) => m.path && byPath.has(m.path as FieldSpec["path"]) && !answers.some((a) => a.path === m.path))
+    .filter((m) => m.path && byPath.has(m.path as FieldSpec["path"]) && !ownLines.has(m.path) && !answers.some((a) => a.path === m.path))
     .map((m) => ({ path: m.path!, label: byPath.get(m.path as FieldSpec["path"])!.label, ask: m.ask?.trim() || "" }));
 
-  const jobKey = pageScope(slug);
+  await keepEdited();
   await replaceOpen(coachId, jobKey, "answers");
   return add({
     coachId,
@@ -252,7 +281,7 @@ The base search is added for you on every list: 2nd and 3rd degree connections, 
 What a good plan looks like:
 - 2 to ${MAX_LISTS} separate lists, never more than ${MAX_LISTS}: cover every sector in the list box before splitting any further. Split by sub-sector, so each list is clean and the coach can see what's in it. Example (Paul Hamnett, gyms): "Gyms", "Padel, tennis and squash clubs", "Boutique fitness studios".
 - Every list is tested (counted, and ${QUALITY_SAMPLE} people checked), then only the best 6 are shown first, so give each list a real chance of being one of them. Split a sector only where its firms name themselves differently and would take a different message. Example (drinks): "Spirits" (vodka, whisky, whiskey, gin, rum, distillery), "Wine" (wine, wines, vineyard, winery), "Beer and cider" (brewery, brewing, ales, cider). Never make tiny lists just to cover every niche.
-- One way in per list, most of the time: company-name words OR an industry (Zander's rule, 21 Nov). Both together often shrinks the list too much, and LinkedIn's industry labels are often wrong. The exception (Zander, 30 Nov): a niche whose company words other trades share too (racing, performance, classic) can take an industry group plus company-name words, which is often the cleanest list. Example (motorsport): Motor Vehicle Manufacturing, Motor Vehicle Parts Manufacturing, Retail Motor Vehicles, Vehicle Repair and Maintenance, Wholesale Motor Vehicles and Parts, with motorsport, racing, performance, classic, restoration, tuning, motorcycles: 702 people and 23 of 30 fitting, against 9 of 30 for the words alone. The connection note's business type and location keep a mixed list personal. An industry on its own is a good list when it only holds the coach's market (for example Distilleries, Breweries, Wineries; exact names from the industry list below). Rarely, an industry list can take a few company-name words to narrow it. When a word also names shops, cafés or salons (coffee, tea, bakery, beauty), leave those out with exclude words (shop, café, cafe, salon) instead of adding an industry. Never use broad industries (Manufacturing, Retail, Wholesale) on their own.
+- One way in per list, always: company-name words OR an industry, never both (Zander's rule, 21 Nov and 14 Dec). If you give both, the industry is taken off. Both together often shrinks the list too much, and LinkedIn's industry labels are often wrong. An industry on its own is a good list when it only holds the coach's market (for example Distilleries, Breweries, Wineries; exact names from the industry list below). When a word also names shops, cafés or salons (coffee, tea, bakery, beauty), leave those out with exclude words (shop, café, cafe, salon) instead of adding an industry. Never use broad industries (Manufacturing, Retail, Wholesale) on their own.
 - Staff size: use 1 to 200 ("1-10", "11-50" and "51-200" in the same list) for almost every list (Zander, 3 Dec). Many owners never link their staff, so a 30-person firm often shows as 1 to 10, and owner-led firms run well past 50 staff. We find each firm's real size when the list comes in, and the coach can filter later. Never split a list by size or because it is big, and never make separate 1 to 10 lists. When LinkedIn counts a list at over ${BIG_LIST.toLocaleString("en-GB")} people, 1 to 10 is taken off for you afterwards, so still plan it with 1 to 200. Add "201-500" when the coach's clients are bigger firms: the list box asks for them, or the coach's own results come from firms of 200 staff or more.
 - Aim for ${LIST_TARGET.aim.toLocaleString("en-GB")} to ${LIST_TARGET.most.toLocaleString("en-GB")} people in total. ${LIST_TARGET.floor} is the least, so messages can still go out in a thin market. A big list (5,000 people or more) is fine: the import gets past LinkedIn's 2,500 a search on its own, so never split a list for size.
 - Team sizes allowed: "1-10", "11-50", "51-200", "201-500".
@@ -395,7 +424,8 @@ function buildPlannedLists(lists: PlannedList[] | undefined, region: string): { 
     const keywords = list.keywords?.trim() || "";
     // Company-name words and keywords never go together, except a keyword NOT (Zander, 23 Nov).
     const companyIncludes = keywords && !keywordsOnlyExclude(keywords) ? [] : strings(list.companyIncludes);
-    const industries = strings(list.industries).map(salesNavIndustry).filter((x): x is { id: string; title: string } => Boolean(x));
+    // Company-name words and an industry never go together in Ava's plans (Zander, 14 Dec). BCA can still do it by hand.
+    const industries = (companyIncludes.length ? [] : strings(list.industries)).map(salesNavIndustry).filter((x): x is { id: string; title: string } => Boolean(x));
     if (!keywords && !companyIncludes.length && !industries.length) continue;
     const search = buildSalesNavSearch({
       location: region,
@@ -1013,7 +1043,7 @@ async function advanceOnce(coachId: string, userId: string | null): Promise<stri
   // 1. The Ideal Client boxes, from Pam's notes. Once: what she couldn't fill waits for the coach.
   const idealClient = step("ideal-client");
   const triedBoxes = items.some((i) => i.status !== "open" && i.job_key === idealClient.scope && i.kind === "answers" && i.payload.by === "ava");
-  if (!openOfKind(idealClient) && !triedBoxes && emptyBoxes("market", raw).length) {
+  if (!openOfKind(idealClient) && !triedBoxes && boxesToFill("market", raw).length) {
     runs.push({ label: idealClient.label, run: on(idealClient, () => draftPageAnswers(coachId, "market", userId)) });
   }
 
@@ -1135,7 +1165,7 @@ export async function chainState(coachId: string): Promise<ChainState[]> {
         : { ...base, state: "next", note: "Ava writes this next" };
     }
     if (step.id === "ideal-client") {
-      if (finished || !emptyBoxes("market", raw).length) return { ...base, state: "released", note: "Released" };
+      if (finished || !boxesToFill("market", raw).length) return { ...base, state: "released", note: "Released" };
       return { ...base, state: "next", note: "Ava fills these next, from Pam's notes" };
     }
     if (step.id === "linkedin") {

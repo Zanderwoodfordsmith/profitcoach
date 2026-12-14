@@ -9,9 +9,47 @@ import {
   recountLeadListItems,
 } from "@/lib/leadLists/audienceLists";
 
+import { ASKED_FIT_MAX, checkPeopleAsAsked, NO_FIT_BRIEF } from "@/lib/pool/fitCheck";
+import { normalizeProspectTag } from "@/lib/prospects/tagNormalize";
+import { fetchAllSupabasePages } from "@/lib/contactsSchemaSafeSelect";
+
 import { searchPeople } from "../search/people";
-import type { AgentToolDef } from "../types";
-import { AgentToolError, coachOf, num, personName, str } from "./util";
+import { AGENT_PEOPLE_MAX, type AgentToolContext, type AgentToolDef, type AgentToolInput } from "../types";
+import { AgentToolError, bool, coachOf, num, personName, str } from "./util";
+
+/** Who to check: the people picked on Contacts, or everyone on a named list. */
+async function peopleToCheck(coachId: string, input: AgentToolInput, ctx: AgentToolContext): Promise<string[]> {
+  const listId = str(input, "list_id");
+  if (!listId) {
+    if (ctx.people?.itemIds.length) return ctx.people.itemIds;
+    throw new AgentToolError("Nobody is picked. Ask which list, and pass its list_id from list_lists. Or they can tick people on Contacts and press Check fit, Ask Ava.");
+  }
+  if (!isLeadListUuid(listId)) throw new AgentToolError("Use a list id from list_lists.");
+  if (!(await loadOwnedLeadList(coachId, listId))) throw new AgentToolError("List not found for this coach.");
+  const page = await fetchAllSupabasePages<{ id: string }>((from, to) =>
+    supabaseAdmin
+      .from("coach_lead_list_items")
+      .select("id")
+      .eq("coach_id", coachId)
+      .eq("list_id", listId)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+  if (page.error) throw new Error(page.error.message || "Could not load the list.");
+  return page.data.map((row) => row.id).slice(0, AGENT_PEOPLE_MAX);
+}
+
+/** The tags the coach asked for, each with who gets it. */
+function tagRules(value: unknown): { tag: string; who: string }[] {
+  if (!Array.isArray(value)) return [];
+  const rules = value.flatMap((item) => {
+    const v = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    const tag = typeof v.tag === "string" ? normalizeProspectTag(v.tag) : null;
+    const who = typeof v.who === "string" ? v.who.trim().slice(0, 400) : "";
+    return tag && who ? [{ tag, who }] : [];
+  });
+  return rules.slice(0, 5);
+}
 
 /** The coach's lists: overview, people on a list, new lists, pasted people. */
 
@@ -120,6 +158,79 @@ export const listTools: AgentToolDef[] = [
           linkedin: Boolean(row.linkedin_url),
           email: Boolean(row.email),
         })),
+      };
+    },
+  },
+  {
+    // Not "check_...": pages reload after a tool that isn't only a look (avaPageLink).
+    name: "mark_people_fit",
+    label: "Checking who fits",
+    needsCoach: true,
+    description:
+      "Check the people picked on Contacts (or a whole list) against the coach's own rules, mark each Good, OK or Bad, and add tags. Leave good, bad and titles out to use their Ideal Client. What they say wins; the usual rules cover anyone they didn't mention. People the coach marked by hand keep their mark. Does up to 400 at a time: when next_from comes back, call again with start_from set to it and the same rules.",
+    input_schema: {
+      type: "object",
+      properties: {
+        list_id: { type: "string", description: "Only when nobody is picked on the page" },
+        good: { type: "string", description: "Who is a good fit, in plain words, e.g. 'manufacturing and engineering firms'" },
+        bad: { type: "string", description: "Who is not a fit, e.g. 'print, printing, signage, labels and packaging firms'" },
+        titles: { type: "string", description: "Job titles to look for, only if they named some. Otherwise owners, founders, MDs and CEOs." },
+        tags: {
+          type: "array",
+          description: "Tags they asked for or agreed to, max 5",
+          items: {
+            type: "object",
+            properties: {
+              tag: { type: "string", description: "The tag, up to 32 characters" },
+              who: { type: "string", description: "Who gets it" },
+            },
+            required: ["tag", "who"],
+          },
+        },
+        mark_fit: { type: "boolean", description: "Default true. False adds tags only and leaves Good, OK and Bad alone." },
+        start_from: { type: "number", description: "next_from from the last call" },
+      },
+    },
+    run: async (input, ctx) => {
+      const coach = coachOf(ctx);
+      const tags = tagRules(input.tags);
+      const markFit = bool(input, "mark_fit") ?? true;
+      if (!markFit && !tags.length) throw new AgentToolError("Nothing to do: pass tags, or leave mark_fit on.");
+      const ids = await peopleToCheck(coach.id, input, ctx);
+      const from = Math.max(0, Math.floor(num(input, "start_from") ?? 0));
+      const part = ids.slice(from, from + ASKED_FIT_MAX);
+      if (!part.length) throw new AgentToolError(from ? "Everyone has been checked." : "There is nobody on that list.");
+      const result = await checkPeopleAsAsked(coach.id, part, {
+        markFit,
+        ask: {
+          good: str(input, "good").slice(0, 600),
+          bad: str(input, "bad").slice(0, 600),
+          titles: str(input, "titles").slice(0, 300),
+          tags,
+        },
+      }).catch((err) => {
+        if (err instanceof Error && err.message === NO_FIT_BRIEF) {
+          throw new AgentToolError("Their Ideal Client isn't filled in on the Blueprint, so there's nothing to check against. Ask who is a good fit and who isn't, then pass that.");
+        }
+        throw err;
+      });
+      const next = from + part.length;
+      return {
+        people: ids.length,
+        checked: result.checked,
+        ...(markFit
+          ? {
+              good: result.good,
+              ok: result.ok,
+              bad: result.bad,
+              bad_examples: result.badExamples,
+              kept_the_coachs_own_mark: result.kept,
+              bad_in_campaigns: result.badInCampaigns,
+            }
+          : {}),
+        tagged: result.tagged,
+        ...(result.unanswered ? { not_checked: result.unanswered } : {}),
+        ...(next < ids.length ? { next_from: next } : {}),
       };
     },
   },

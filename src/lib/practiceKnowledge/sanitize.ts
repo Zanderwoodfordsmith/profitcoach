@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 
 import { ANSWER_LINES_MAX, ANSWER_MAX } from "./answerLimits";
+import { linesStillThere } from "./addedLines";
 import { asVoiceTone } from "./voiceTone";
 import type {
   CareerResult,
@@ -65,6 +66,10 @@ function asSourced<T>(
   const cleared = rec.value === "" && (source === "coach_edit" || source === "admin");
   const value = cleared ? ("" as T) : map(rec.value);
   if (value == null) return null;
+  const marks = (raw as { added?: unknown }).added;
+  const added = Array.isArray(marks) && Array.isArray(value)
+    ? linesStillThere(marks.map(String), value.filter((line): line is string => typeof line === "string"))
+    : [];
   return {
     value,
     source,
@@ -72,6 +77,7 @@ function asSourced<T>(
       typeof rec.updated_at === "string" && rec.updated_at
         ? rec.updated_at
         : new Date().toISOString(),
+    ...(added.length ? { added } : {}),
   };
 }
 

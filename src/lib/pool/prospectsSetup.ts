@@ -1,9 +1,13 @@
-import { addCampaignPeopleToPool, type CampaignPersonForPool } from "@/lib/leadLists/audienceLists";
+import { SALES_NAV_MAX_TAKE_PAGES } from "@/lib/apify/salesNavigatorTypes";
+import { addCampaignPeopleToPool, ensureCoachPool, type CampaignPersonForPool } from "@/lib/leadLists/audienceLists";
 import { cleanText } from "@/lib/pool/cleanText";
 import { createDefaultPoolTableViewSettings } from "@/lib/pool/poolTableViews";
 import { createPoolTableViewForOwner } from "@/lib/pool/poolTableViewsServer";
 import { SMART_LIST_TEMPLATES } from "@/lib/pool/smartListRules";
 import { defaultPoolGrouping } from "@/lib/pool/poolPeople";
+import { connectionOwnersSearchUrl } from "@/lib/salesNavigator/salesNavLinks";
+import { ownSalesNavAccount } from "@/lib/unipile/linkedinSearchAccount";
+import { createUnipileSalesNavImportJob } from "@/lib/unipile/salesNavImportJob";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
@@ -62,6 +66,25 @@ export async function ensureTemplateSmartLists(coachId: string): Promise<string[
   return made;
 }
 
+/**
+ * LinkedIn's connections list has no company size. Read the owners among them
+ * again on the coach's own Sales Navigator, one size at a time, so each gets a
+ * size (Zander, 14 Dec). Fills in people already in Contacts; makes no list.
+ */
+export async function importConnectionSizes(coachId: string): Promise<boolean> {
+  if (!(await ownSalesNavAccount(coachId))) return false;
+  const pool = await ensureCoachPool(coachId);
+  await createUnipileSalesNavImportJob({
+    coachId,
+    salesNavUrl: connectionOwnersSearchUrl(),
+    name: "Company sizes for connections",
+    takePages: SALES_NAV_MAX_TAKE_PAGES,
+    listId: pool.id,
+    ifRunning: "queue",
+  });
+  return true;
+}
+
 /** Bring their LinkedIn connections (from the connections sync) into Prospects, once. */
 export async function importConnectionsOnce(coachId: string): Promise<number | null> {
   const { data: coach } = await supabaseAdmin.from("coaches").select("connections_imported_at").eq("id", coachId).maybeSingle();
@@ -106,5 +129,8 @@ export async function ensureProspectsSetup(
 ): Promise<{ lists: string[]; connectionsAdded: number | null }> {
   const lists = await ensureTemplateSmartLists(coachId);
   const connectionsAdded = await importConnectionsOnce(coachId);
+  if (connectionsAdded) {
+    await importConnectionSizes(coachId).catch((err) => console.error("connection sizes:", err instanceof Error ? err.message : "failed"));
+  }
   return { lists, connectionsAdded };
 }

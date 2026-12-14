@@ -1,6 +1,7 @@
-import { type FieldSpec } from "@/lib/practiceKnowledge/blueprint";
-import { sourced } from "@/lib/practiceKnowledge/sourced";
-import type { PracticeKnowledgePayload, PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
+import { addedToList } from "@/lib/practiceKnowledge/addedLines";
+import { fieldValue, type FieldSpec } from "@/lib/practiceKnowledge/blueprint";
+import { listValue, sourced } from "@/lib/practiceKnowledge/sourced";
+import type { KnowledgeSource, PracticeKnowledgePayload, PracticeKnowledgeRow, Sourced } from "@/lib/practiceKnowledge/types";
 
 import { fillableAnswer } from "./avaWork";
 
@@ -16,7 +17,7 @@ export type OpenDraft = {
   created_at: string;
   payload: {
     sections?: { key: string; blocks: unknown[]; drafted_at: string }[];
-    answers?: { path: string; value: string }[];
+    answers?: { path: string; value: string; own?: string[] }[];
     by?: "ava";
     linkedinParts?: Record<string, string>;
     /** The campaign in Get Calls that holds the Connect words. */
@@ -34,6 +35,23 @@ export function storedAnswer(field: FieldSpec, text: string): string | string[] 
     : text.trim();
 }
 
+/**
+ * The answer a draft puts in a box. Where Ava added to the coach's own list,
+ * their lines stay as they are today and hers are marked. Shared by what BCA
+ * sees and what Release saves, so they're always the same.
+ */
+export function draftedAnswer(
+  payload: PracticeKnowledgePayload,
+  field: FieldSpec,
+  a: { value: string; own?: string[] },
+  source: KnowledgeSource
+): Sourced<string | string[]> {
+  const value = storedAnswer(field, a.value);
+  if (!a.own || !Array.isArray(value)) return sourced(value, source);
+  const { lines, added } = addedToList(value, a.own, listValue(fieldValue(payload, field.path) as Sourced<string[]> | null));
+  return { ...sourced(lines, source), ...(added.length ? { added } : {}) };
+}
+
 /** The row with these open drafts laid over it, leaving out the scopes in `except` (a step redrafting itself). */
 export function overlayDrafts(row: PracticeKnowledgeRow, drafts: OpenDraft[], except: string[] = []): PracticeKnowledgeRow {
   const payload = { ...row.payload } as Record<string, Record<string, unknown>>;
@@ -46,7 +64,7 @@ export function overlayDrafts(row: PracticeKnowledgeRow, drafts: OpenDraft[], ex
         const field = fillableAnswer(a.path);
         if (!field || !a.value?.trim()) continue;
         const [group, key] = a.path.split(".");
-        payload[group] = { ...(payload[group] ?? {}), [key]: sourced(storedAnswer(field, a.value), draft.payload.by === "ava" ? "admin" : "interview") };
+        payload[group] = { ...(payload[group] ?? {}), [key]: draftedAnswer(row.payload, field, a, draft.payload.by === "ava" ? "admin" : "interview") };
       }
     } else if (!draft.payload.linkedinParts) {
       for (const s of draft.payload.sections ?? []) {

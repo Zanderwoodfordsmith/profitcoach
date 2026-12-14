@@ -33,6 +33,7 @@ export function AvaChat({
   greeting,
   intro,
   starters,
+  task,
   footnote,
   actions,
   historyExtra,
@@ -66,6 +67,8 @@ export function AvaChat({
   /** One or two lines on what Ava does here. */
   intro: ReactNode;
   starters: AvaStarterSpec[];
+  /** A new chat opened for one job (Check fit on Contacts): its question, a line, and one ready answer. */
+  task?: { title: string; line: string; starter: AvaStarterSpec } | null;
   footnote?: ReactNode;
   /** Extra buttons on the conversation bar, before History (the Blueprint's Call). */
   actions?: ReactNode;
@@ -306,6 +309,19 @@ export function AvaChat({
     )
   ) : feed ? (
     feed
+  ) : task ? (
+    <div className="flex min-h-full flex-col items-center pb-4 text-center [justify-content:safe_center]">
+      <AvaHalo size={112} dark={dark} className="ava-morph-halo" />
+      <h2 className="mt-7 max-w-[18rem] text-balance text-[2.25rem] font-medium leading-[1.1] tracking-[-0.03em] text-[var(--ava-ink)]">{task.title}</h2>
+      <p className="mt-4 max-w-[22rem] text-pretty text-[0.9375rem] leading-6 text-[var(--ava-muted)]">{task.line}</p>
+      <div className="mt-6">
+        <AvaStarter primary={task.starter.primary} onClick={task.starter.onPick}>
+          {task.starter.label}
+        </AvaStarter>
+      </div>
+      {/* Full screen keeps the box in the start screen, not the footer. */}
+      {stage ? <div className="mt-8 w-full max-w-[40rem] text-left">{composer}</div> : null}
+    </div>
   ) : stage ? (
     heroStyle === "face" ? (
     // With her face: her portrait in the room behind (AvaRoomBackground), the words, the box and the jobs on the left.

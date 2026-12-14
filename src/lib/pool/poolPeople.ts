@@ -708,26 +708,62 @@ export function poolGroupIdentity(
   }
 }
 
+/** Campaigns by id, so people can be grouped under the campaign's name. */
+export type PoolCampaignLookup = Map<string, { name: string; status: string }>;
+
+/**
+ * The groups a person sits in. One for most fields; by campaign it's one per
+ * campaign they're in, so each group holds everyone in that campaign.
+ */
+function poolGroupIdentities(
+  row: PoolPerson,
+  field: PoolGroupField,
+  campaigns?: PoolCampaignLookup
+): Array<{ key: string; label: string; rank: number }> {
+  if (field !== "campaign" || !campaigns) return [poolGroupIdentity(row, field)];
+  if (!row.in_campaign) {
+    return [{ key: "campaign:no", label: "Not in a campaign", rank: 3 }];
+  }
+  const known = [...new Set(row.campaign_ids ?? [])].flatMap((id) => {
+    const campaign = campaigns.get(id);
+    if (!campaign) return [];
+    const archived = campaign.status === "archived";
+    const name = campaign.name.trim() || "Untitled campaign";
+    return [
+      {
+        key: `campaign:${id}`,
+        label: archived ? `${name} (archived)` : name,
+        rank: archived ? 1 : 0,
+      },
+    ];
+  });
+  return known.length
+    ? known
+    : [{ key: "campaign:other", label: "Other campaign", rank: 2 }];
+}
+
 export function groupPoolRows(
   rows: PoolPerson[],
   field: PoolGroupField,
   order: PoolGroupOrder,
-  manualOrder: string[] = []
+  manualOrder: string[] = [],
+  campaigns?: PoolCampaignLookup
 ): PoolGroupSection[] {
   const buckets = new Map<
     string,
     { label: string; rank: number; people: PoolPerson[] }
   >();
   for (const row of rows) {
-    const ident = poolGroupIdentity(row, field);
-    const existing = buckets.get(ident.key);
-    if (existing) existing.people.push(row);
-    else {
-      buckets.set(ident.key, {
-        label: ident.label,
-        rank: ident.rank,
-        people: [row],
-      });
+    for (const ident of poolGroupIdentities(row, field, campaigns)) {
+      const existing = buckets.get(ident.key);
+      if (existing) existing.people.push(row);
+      else {
+        buckets.set(ident.key, {
+          label: ident.label,
+          rank: ident.rank,
+          people: [row],
+        });
+      }
     }
   }
   const sections = [...buckets.entries()].map(([key, bucket]) => ({
@@ -763,11 +799,12 @@ export function groupPoolRowsNested(
   order: PoolGroupOrder,
   manualOrder: Record<string, string[]> = {},
   depth = 0,
-  parentKey = ""
+  parentKey = "",
+  campaigns?: PoolCampaignLookup
 ): PoolGroupSection[] {
   const [field, ...rest] = fields;
   if (!field) return [];
-  return groupPoolRows(rows, field, order, manualOrder[field] ?? []).map((section) => {
+  return groupPoolRows(rows, field, order, manualOrder[field] ?? [], campaigns).map((section) => {
     const key = parentKey ? `${parentKey}/${section.key}` : section.key;
     return {
       ...section,
@@ -775,7 +812,7 @@ export function groupPoolRowsNested(
       depth,
       parentTotal: rows.length,
       children: rest.length
-        ? groupPoolRowsNested(section.people, rest, order, manualOrder, depth + 1, key)
+        ? groupPoolRowsNested(section.people, rest, order, manualOrder, depth + 1, key, campaigns)
         : undefined,
     };
   });

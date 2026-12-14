@@ -14,7 +14,7 @@ import {
   salesNavDedupeKey,
   samePersonNameCompany,
 } from "@/lib/salesNavigator/leadIdentity";
-import { teamSizeFromSalesNavUrl } from "@/lib/salesNavigator/parseSalesNavFilters";
+import { isFirstDegreeOnly, teamSizeFromSalesNavUrl } from "@/lib/salesNavigator/parseSalesNavFilters";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type CacheRow = {
@@ -159,6 +159,8 @@ export async function upsertSalesNavLeadsToCache(opts: {
 }): Promise<UpsertSalesNavCacheResult> {
   const leads = opts.leads.filter((l) => l.fullName || l.linkedinUrl);
   const teamSizeFromFilter = teamSizeFromSalesNavUrl(opts.salesNavUrl);
+  // Someone with two jobs is in two sizes: an owner on a big firm's board must keep their own firm's size.
+  const keepKnownSize = isFirstDegreeOnly(opts.salesNavUrl);
   if (leads.length === 0) {
     return { inserted: 0, updated: 0, skipped: 0, teamSizeFromFilter };
   }
@@ -243,7 +245,7 @@ export async function upsertSalesNavLeadsToCache(opts: {
         exported_at: scrapedDate,
         raw,
       };
-      if (teamSizeFromFilter) patch.team_size = teamSizeFromFilter;
+      if (teamSizeFromFilter && !(keepKnownSize && match.team_size?.trim())) patch.team_size = teamSizeFromFilter;
       if (lead.monthsAtCompany != null) {
         patch.months_at_company = lead.monthsAtCompany;
       }

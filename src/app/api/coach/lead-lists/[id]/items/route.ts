@@ -17,15 +17,7 @@ import {
 } from "@/lib/leadLists/audienceLists";
 import { syncPersonAcrossLists } from "@/lib/leadLists/syncPersonAcrossLists";
 import { asFitLabel } from "@/lib/pool/fit";
-import {
-  CHECK_FIT_BACKGROUND_MAX,
-  CHECK_FIT_MAX,
-  checkPeopleFit,
-  hasFitBrief,
-  NO_FIT_BRIEF,
-  rerateListFit,
-  setPeopleFit,
-} from "@/lib/pool/fitCheck";
+import { checkPeopleFit, rerateListFit, setPeopleFit } from "@/lib/pool/fitCheck";
 import { asFitBefore, asFitCall, makeFitCall, setFitReason, undoFitCall } from "@/lib/pool/fitCalls";
 import {
   MAX_PROSPECT_TAGS,
@@ -34,9 +26,8 @@ import {
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Ava's check can label up to 200 people in one go. */
+/** Check fit's re-sort (job 285) runs after the reply and can take a few minutes for a big list. */
 export const maxDuration = 300;
-// Check fit's re-sort (job 285) runs after the reply and can take a few minutes for a big list.
 
 function parseItemIds(
   raw: unknown,
@@ -137,7 +128,7 @@ export async function POST(request: Request, ctx: Ctx) {
     return NextResponse.json({ ok: true, started: true });
   }
 
-  // Fit (job 278): the coach or BCA sets Good, OK or Bad (or clears it), or asks Ava to check.
+  // Fit (job 278): the coach or BCA sets Good, OK or Bad (or clears it), or asks Ava to check someone.
   if (body.action === "set_fit") {
     const itemIds = parseItemIds(body.item_ids, MAX_LIST_ITEMS_TOTAL);
     if (!itemIds.length) {
@@ -159,24 +150,13 @@ export async function POST(request: Request, ctx: Ctx) {
   }
 
   if (body.action === "check_fit") {
-    const itemIds = parseItemIds(body.item_ids, CHECK_FIT_BACKGROUND_MAX);
+    const itemIds = parseItemIds(body.item_ids);
     if (!itemIds.length) {
       return NextResponse.json({ error: "Select people for Ava to check." }, { status: 400 });
     }
-    // More than she can do while they wait: check the box is filled in, then carry on after the reply.
-    if (itemIds.length > CHECK_FIT_MAX) {
-      const coachId = auth.userId;
-      if (!(await hasFitBrief(coachId).catch(() => false))) {
-        return NextResponse.json({ error: NO_FIT_BRIEF }, { status: 400 });
-      }
-      after(async () => {
-        await checkPeopleFit(coachId, itemIds, CHECK_FIT_BACKGROUND_MAX).catch((err) => console.error("[check_fit]", err));
-      });
-      return NextResponse.json({ ok: true, started: true, count: itemIds.length });
-    }
     try {
-      const result = await checkPeopleFit(auth.userId, itemIds);
-      return NextResponse.json({ ok: true, ...result });
+      const labelled = await checkPeopleFit(auth.userId, itemIds);
+      return NextResponse.json({ ok: true, labelled });
     } catch (err) {
       return NextResponse.json(
         { error: err instanceof Error ? err.message : "Ava couldn't check them." },

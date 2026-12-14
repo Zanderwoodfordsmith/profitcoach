@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
+import { isDepositCheckout } from "@/config/depositOffers";
 import {
   linkStripeCustomerToCoach,
   syncCoachMembershipFromSubscription,
@@ -121,19 +122,22 @@ export async function POST(request: Request) {
             : null;
 
         // Guest (and any) paid checkout: ensure coach account exists before membership sync.
-        try {
-          const { provisionCoachFromCheckoutSession } = await import(
-            "@/lib/membership/provisionFromCheckout"
-          );
-          await provisionCoachFromCheckoutSession({
-            sessionId: session.id,
-            includeLoginToken: false,
-          });
-        } catch (provisionError) {
-          console.error(
-            "stripe webhook provision from checkout failed:",
-            provisionError
-          );
+        // A deposit only holds a place, so it never opens an account.
+        if (!isDepositCheckout(session)) {
+          try {
+            const { provisionCoachFromCheckoutSession } = await import(
+              "@/lib/membership/provisionFromCheckout"
+            );
+            await provisionCoachFromCheckoutSession({
+              sessionId: session.id,
+              includeLoginToken: false,
+            });
+          } catch (provisionError) {
+            console.error(
+              "stripe webhook provision from checkout failed:",
+              provisionError
+            );
+          }
         }
 
         if (session.mode === "subscription" && session.subscription) {

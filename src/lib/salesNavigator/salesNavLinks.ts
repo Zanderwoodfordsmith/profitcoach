@@ -6,6 +6,7 @@ import {
   buildSalesNavSearchUrl,
   type SalesNavDegree,
 } from "@/lib/salesNavigator/buildSalesNavSearchUrl";
+import { SALES_NAV_HEADCOUNT_BANDS } from "@/lib/salesNavigator/headcountBands";
 import {
   BASE_SEARCH_DEGREES,
   BASE_SEARCH_TEAM_SIZES,
@@ -37,3 +38,17 @@ export const SALES_NAV_BASE_SEARCH_URL = classroomBaseSearchUrl();
 export const SALES_NAV_BASE_SEARCH_1ST_URL = classroomBaseSearchUrl({
   degrees: ["1"],
 });
+
+/**
+ * A coach's own connections (Zander, 14 Dec): the base search job titles, every
+ * company size, nobody left out and no region. LinkedIn never says how big a
+ * company is, so the import runs one size at a time and stamps it on.
+ */
+export function connectionOwnersSearchUrl(teamSizes: string[] = SALES_NAV_HEADCOUNT_BANDS.map((band) => band.label)): string {
+  return buildSalesNavSearchUrl({
+    titleKeywords: defaultJobTitleKeywords().filter((k) => k.mode === "include"),
+    companyKeywords: [],
+    teamSizes,
+    degrees: ["1"],
+  });
+}
