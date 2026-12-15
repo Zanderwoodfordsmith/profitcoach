@@ -196,6 +196,7 @@ import { isMagnetPlaybookId } from "@/lib/leadMagnets/catalog";
 import type { CsvExportScope } from "@/components/table/TableCsvExportButton";
 import { fieldClass } from "@/components/ui/Field";
 import { badgeClass } from "@/components/ui/Badge";
+import { bcaMembersLeftOut } from "@/lib/pool/bcaMembersLabel";
 import {
   prefetchProspectContact,
   seedProspectContactCache,
@@ -1807,7 +1808,7 @@ export function CampaignPoolHub({
         `Added ${addedLabel} to ${campaignName}.`,
         already ? `${already.toLocaleString()} ${already === 1 ? "was" : "were"} already in it.` : "",
         badFit ? `${badFit.toLocaleString()} left out as Bad fit.` : "",
-        bcaMembers ? `${bcaMembers.toLocaleString()} BCA ${bcaMembers === 1 ? "member" : "members"} left out.` : "",
+        bcaMembers ? `${bcaMembersLeftOut(bcaMembers)}.` : "",
       ]
         .filter(Boolean)
         .join(" ");

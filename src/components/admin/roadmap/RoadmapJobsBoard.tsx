@@ -50,6 +50,7 @@ import {
 import { LessonImportTabs } from "@/components/admin/LessonImportTabs";
 import { ClaudePanel, HandToClaudeButton, claudeIsBusy, claudeWaitingFor3002 } from "@/components/admin/roadmap/ClaudePanel";
 import { NewJobComposer } from "@/components/admin/roadmap/NewJobComposer";
+import { ROADMAP_JOB_ADDED_EVENT } from "@/components/admin/roadmap/useRoadmapData";
 import { ProjectIcon } from "@/components/admin/roadmap/roadmapIcons";
 import { JobPageBar, MetaRow, PAGE_HEADING, SidePanel } from "@/components/admin/roadmap/roadmapPage";
 import { QuickAddJobs } from "@/components/admin/roadmap/QuickAddJobs";
@@ -497,9 +498,11 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
     void load();
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
+    window.addEventListener(ROADMAP_JOB_ADDED_EVENT, onFocus);
     const interval = window.setInterval(() => void load(), 30_000);
     return () => {
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(ROADMAP_JOB_ADDED_EVENT, onFocus);
       window.clearInterval(interval);
     };
   }, [load]);
@@ -1510,6 +1513,7 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
             onClick={() =>
               setComposingIn((c) => (c === "toolbar" ? null : "toolbar"))
             }
+            title="Add a job. Or press J on any page (⌘J while typing)."
             className={buttonClass("main", "small")}
           >
             <Plus className="h-3.5 w-3.5" /> Add job

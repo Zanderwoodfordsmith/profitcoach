@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Check, Search, X } from "lucide-react";
+import { bcaMembersLeftOut } from "@/lib/pool/bcaMembersLabel";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { PROSPECT_STATUS_OPTIONS } from "@/lib/prospectStatus";
@@ -63,7 +64,8 @@ type Props = {
   existingContactIds: string[];
   existingLinkedInUrls: string[];
   onClose: () => void;
-  onAdded: () => void | Promise<void>;
+  /** The note says who was left out, for the page to show once this closes. */
+  onAdded: (note?: string) => void | Promise<void>;
 };
 
 const TAB_ITEMS: Array<{ id: AudienceMode; label: string }> = [
@@ -787,16 +789,13 @@ export function CampaignAddProspectsModal({
     );
   }
 
-  /** Closes when everyone went in; stays to say so when BCA members were left out. */
   async function finishAdding(added: number, bcaMembers: number) {
-    await onAdded();
-    if (!bcaMembers) {
-      onClose();
-      return;
-    }
-    setNotice(
-      `Added ${added.toLocaleString()} ${added === 1 ? "person" : "people"}. ${bcaMembers.toLocaleString()} BCA ${bcaMembers === 1 ? "member" : "members"} left out.`
+    await onAdded(
+      bcaMembers
+        ? `Added ${added.toLocaleString()} ${added === 1 ? "person" : "people"}. ${bcaMembersLeftOut(bcaMembers)}.`
+        : undefined
     );
+    onClose();
   }
 
   async function addFromContacts() {

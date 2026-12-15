@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T17:45:34.676Z",
+  "generatedAt": "2026-12-15T09:14:02.516Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "67abba4c3fa6eb99",
+      "hash": "d9d9529bae902b26",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one outreach campaign: turn it on or off, see how it is doing, manage the people in it, and write its steps.",
+      "summary": "Run one campaign: switch it on or off, set up its steps, add and manage its people, and see how it is doing.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,20 +49,21 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top, goes back to the campaigns list",
-        "On/Off switch next to the campaign name, turns the campaign on or off",
-        "Pencil button (**Edit campaign name**) next to the name, to rename it",
-        "**Save template** button, saves the steps and sending settings as your own template",
-        "**Duplicate** button, pick to copy **Steps**, **People** or **Steps and people**; the copy starts switched off",
-        "**Settings** button, opens the campaign settings, where you can archive or delete it",
-        "**Before you launch** box (shows \"Fix … things before this can go live\" or \"… likely to cost you replies\"), with **Show** / **Hide**",
-        "**Join a BCA group test** box, with **Show** / **Hide**, a **Test** dropdown and a **Join this test** button; **Leave test** once in one",
-        "Overview: **By status** card with **View all** and **Add prospects**, plus **Conversion** and **Daily activity** charts",
-        "Overview when empty: **Set up steps** or **Review steps**, and **Add people** options: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
-        "Prospects tab: the list of people in the campaign, where you can add, pause, resume, move or delete them and mark interest",
-        "Steps tab: build the message sequence, with **Choose a template** to fill in steps from a template, and connect an account if none is linked"
+        "**← Campaigns** link at the top, back to the campaign list",
+        "On/Off switch at the top left (turn campaign on or off)",
+        "Campaign name with a pencil (**Edit campaign name**) to rename it",
+        "**Save template** button, saves the steps and sending settings as your own template (not the people)",
+        "**Duplicate** button, pick **Steps**, **People** or **Steps and people**; the copy starts switched off",
+        "**Settings** button, opens the campaign settings, where you can also archive or delete it",
+        "**Overview** tab: **By status** chart (with **View all**), **Add prospects** button, **Conversion** dials and **Daily activity** chart",
+        "**Prospects** tab: the people in this campaign, with add, pause, resume, move, delete and replies link",
+        "**Steps** tab: build the message sequence; **Choose a template** pop-up writes the steps for you",
+        "**Set up steps** / **Review steps** button on an empty Overview",
+        "**Add people** options: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
+        "**Before you launch** box (shows **Fix … before this can go live** or likely reply-costing issues), with **Show** / **Hide**",
+        "**Join a BCA group test** box with **Show** / **Hide**, **Join this test** and **Leave test**"
       ],
-      "notes": "The On switch only works once the right account is connected (LinkedIn, email or WhatsApp, depending on the campaign). Archived campaigns cannot be switched on, and the launch check and group test boxes are hidden for them. The group test box is also hidden for email campaigns. Admin-only launch tools never show to coaches."
+      "notes": "The On switch only works once the right account is connected: LinkedIn, email or WhatsApp, depending on the campaign. The group test box shows only if tests are available and the campaign is not email, and neither box shows for archived campaigns. The launch-check bar and \"old card\" link shown when the page opens with check=1 are admin-only, so never offer them."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",

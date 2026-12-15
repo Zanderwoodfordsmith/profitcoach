@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { Copy, Pencil, Save, SlidersHorizontal } from "lucide-react";
+import { bcaMembersLeftOut } from "@/lib/pool/bcaMembersLabel";
 import { prospectDetailHref } from "@/lib/prospects/prospectDetailHref";
 import type { CampaignLeadProfile } from "@/lib/unipile/campaignLeadProfile";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
@@ -358,6 +359,8 @@ export function LinkedInCampaignEditor({
     if (tab !== "prospects") setLeadDrawer(null);
   }, [tab]);
   const [addLeadsOpen, setAddLeadsOpen] = useState(false);
+  /** Who was left out of the last add, shown in the corner until dismissed. */
+  const [addNote, setAddNote] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importMode, setImportMode] = useState<PoolImportMode | "pick">("pick");
   const [enrolTick, setEnrolTick] = useState(0);
@@ -493,7 +496,10 @@ export function LinkedInCampaignEditor({
             body: JSON.stringify({ campaign_id: campaignId, all: true }),
           }
         );
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          bcaMembers?: number;
+        };
         if (!res.ok) {
           enrolInflightRef.current.delete(listId);
           setError(
@@ -501,6 +507,7 @@ export function LinkedInCampaignEditor({
           );
           return;
         }
+        if (body.bcaMembers) setAddNote(`${bcaMembersLeftOut(body.bcaMembers)}.`);
         await load();
       })();
       enrolInflightRef.current.set(listId, run);
@@ -1622,8 +1629,26 @@ export function LinkedInCampaignEditor({
           .filter((url): url is string => Boolean(url))}
         onBack={() => openAddLeads()}
         onClose={() => setAddLeadsOpen(false)}
-        onAdded={load}
+        onAdded={async (note) => {
+          setAddNote(note ?? null);
+          await load();
+        }}
       />
+      {addNote ? (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-[90] max-w-[min(22rem,calc(100vw-2.5rem))] rounded-lg bg-slate-800 px-3.5 py-3 text-sm font-medium text-white shadow-lg sm:bottom-6 sm:right-6"
+        >
+          <p className="leading-snug">{addNote}</p>
+          <button
+            type="button"
+            onClick={() => setAddNote(null)}
+            className="mt-1.5 text-xs font-semibold text-white/80 underline underline-offset-2 hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

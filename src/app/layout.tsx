@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { geist as geistSans, geistMono } from "@/fonts";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
+import { JobHotkey } from "@/components/admin/roadmap/JobHotkey";
 import { AvaSessionHost } from "@/components/ava/AvaSessionHost";
 import { ImpersonationProvider } from "@/contexts/ImpersonationContext";
 import { ScreenRecorderProvider } from "@/contexts/ScreenRecorderContext";
@@ -46,6 +47,7 @@ export default function RootLayout({
             <AvaSessionHost>{children}</AvaSessionHost>
           )}
         </ImpersonationProvider>
+        <JobHotkey />
         <SpeedInsights />
       </body>
     </html>

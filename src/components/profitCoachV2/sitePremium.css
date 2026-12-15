@@ -1,0 +1,297 @@
+/* Paul Swift / Summit, premium look (/summit). Midnight ground, one electric blue,
+   Instrument Serif headlines over Figtree text. Paper sections give the dark ones room to breathe. */
+
+.bp-root {
+  --bp-ink: #060a14;
+  --bp-ink-2: #0b1220;
+  --bp-ink-3: #111b2e;
+  --bp-line: rgba(255, 255, 255, 0.1);
+  --bp-text: #f3f5f9;
+  --bp-text-soft: rgba(243, 245, 249, 0.7);
+  --bp-text-mute: rgba(243, 245, 249, 0.54);
+  --bp-blue: #2f63f5;
+  --bp-blue-soft: #93b2ff;
+  --bp-paper: #f3f5f9;
+  --bp-paper-ink: #0a1120;
+  --bp-paper-soft: #475266;
+  --bp-paper-line: #d9dfe8;
+  --bp-serif: var(--font-instrument-serif-display), "Times New Roman", serif;
+  --bp-sans: var(--cs-font, "Figtree"), system-ui, sans-serif;
+  --bp-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --bp-gutter: clamp(16px, 4vw, 48px);
+
+  font-family: var(--bp-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--bp-text);
+  background: var(--bp-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bp-root ::selection {
+  background: var(--bp-blue);
+  color: #fff;
+}
+
+.bp-root a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+.bp-root :focus-visible {
+  outline: 2px solid var(--bp-blue-soft);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.bp-wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 var(--bp-gutter);
+}
+
+.bp-display {
+  margin: 0;
+  font-family: var(--bp-serif);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 4.6vw, 4.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.bp-display em {
+  font-style: italic;
+  color: var(--bp-text-soft);
+}
+
+/* ---------- Buttons and links ---------- */
+
+.bp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 28px;
+  font-weight: 600;
+  color: var(--bp-blue-soft) !important;
+  text-decoration: none;
+}
+
+.bp-link svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 240ms var(--bp-ease);
+}
+
+.bp-link:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---------- Untangle (the peak) ---------- */
+
+.bp-untangle {
+  height: 290vh;
+  background: var(--bp-ink);
+}
+
+.bp-untangle-stage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: 100svh;
+  padding-top: 76px;
+  overflow: hidden;
+}
+
+.bp-untangle-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: clamp(32px, 4vw, 72px);
+  align-items: center;
+}
+
+.bp-untangle-copy {
+  position: relative;
+  min-height: 440px;
+}
+
+.bp-untangle-state {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  transition:
+    opacity 600ms var(--bp-ease),
+    transform 600ms var(--bp-ease);
+}
+
+.bp-untangle-state p {
+  margin: 24px 0 0;
+  max-width: 36ch;
+  font-size: 1.125rem;
+  color: var(--bp-text-soft);
+}
+
+.bp-untangle-b {
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
+}
+
+.bp-untangle.is-resolved .bp-untangle-a {
+  opacity: 0;
+  transform: translateY(-24px);
+  pointer-events: none;
+}
+
+.bp-untangle.is-resolved .bp-untangle-b {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.bp-untangle .bp-display em {
+  color: var(--bp-blue-soft);
+}
+
+.bp-untangle-svg {
+  width: 100%;
+  height: auto;
+  max-height: 74svh;
+  overflow: visible;
+}
+
+.bp-lane-base {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 2;
+  transition: stroke 600ms var(--bp-ease);
+}
+
+.bp-untangle.is-resolved .bp-lane-base {
+  stroke: rgba(147, 178, 255, 0.28);
+}
+
+.bp-lane-flow {
+  fill: none;
+  stroke: var(--bp-blue-soft);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 3 16;
+  animation: bp-flow 1.4s linear infinite;
+}
+
+@keyframes bp-flow {
+  to {
+    stroke-dashoffset: -38;
+  }
+}
+
+.bp-lane-start {
+  fill: var(--bp-ink);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5;
+}
+
+.bp-lane-end {
+  fill: var(--bp-blue-soft);
+}
+
+.bp-lane-label {
+  fill: var(--bp-text-soft);
+  font-family: var(--bp-sans);
+  font-size: 19px;
+}
+
+.bp-gate line {
+  stroke: rgba(147, 178, 255, 0.4);
+  stroke-dasharray: 4 6;
+}
+
+.bp-gate text {
+  fill: var(--bp-blue-soft);
+  font-family: var(--bp-sans);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.bp-you circle {
+  fill: var(--bp-ink-2);
+  stroke: var(--bp-blue);
+  stroke-width: 2;
+}
+
+.bp-you text {
+  fill: #fff;
+  font-family: var(--bp-serif);
+  font-size: 22px;
+}
+
+.bp-you-note {
+  fill: var(--bp-text-soft);
+  font-family: var(--bp-sans);
+  font-size: 18px;
+}
+
+/* ---------- Reveal (only once the motion script has run) ---------- */
+
+.bp-motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 900ms var(--bp-ease),
+    transform 900ms var(--bp-ease),
+    clip-path 1200ms var(--bp-ease);
+}
+
+.bp-motion [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 960px) {
+
+  .bp-untangle-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-untangle {
+    height: 240vh;
+  }
+
+  .bp-untangle-stage {
+    align-items: flex-start;
+    padding-top: 96px;
+  }
+
+  .bp-untangle-grid {
+    gap: 8px;
+  }
+
+  .bp-untangle-copy {
+    min-height: 400px;
+  }
+
+  .bp-untangle-state {
+    inset: 0 0 auto;
+    translate: none;
+  }
+
+  .bp-lane-label,
+  .bp-you-note {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-lane-flow {
+    animation: none;
+  }
+
+  .bp-untangle-state {
+    transition: none;
+  }
+}

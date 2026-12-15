@@ -1,0 +1,207 @@
+/* The Profit Coach V2: the few pieces the coach sites don't have (logo, coach faces, frameworks, quote). */
+
+.v2-logo {
+  display: block;
+  width: auto;
+  height: 30px;
+}
+
+.v5-footer .v2-logo {
+  height: 34px;
+  margin-bottom: 6px;
+}
+
+.v2-footer-note {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+  opacity: 0.7;
+}
+
+/* A quiet second action under a CTA card's button */
+.v2-cta-alt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.v2-cta-alt:hover {
+  color: #fff;
+}
+
+.v2-cta-alt svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The conference group shot is landscape: show it whole, not cropped to the 4:5 portrait frame */
+.v2-group-photo img {
+  aspect-ratio: 4 / 3;
+  object-position: 50% 30%;
+}
+
+.v2-about-cta {
+  margin-top: 32px;
+}
+
+.v2-head-text {
+  max-width: 620px;
+  margin: 14px 0 0;
+  color: var(--v5-soft-ink);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/* The one real testimonial on the home story section */
+.v2-quote {
+  margin: 22px 0 6px;
+  padding: 18px 22px;
+  border: 1px solid var(--v5-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.v2-quote p {
+  margin: 0;
+  color: var(--v5-ink);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.v2-quote footer {
+  margin-top: 10px;
+  color: var(--v5-mute);
+  font-size: 0.875rem;
+}
+
+/* Coach faces: the live site's photos are small, so they sit in round frames */
+.v2-coaches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.v2-coaches a {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  align-items: center;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--v5-line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 200ms var(--v5-ease),
+    box-shadow 200ms var(--v5-ease),
+    transform 200ms var(--v5-ease);
+}
+
+.v2-coaches a:hover {
+  border-color: rgba(31, 123, 199, 0.35);
+  box-shadow: 0 14px 30px -22px rgba(13, 31, 49, 0.5);
+  transform: translateY(-2px);
+}
+
+.v2-coaches img {
+  grid-row: 1 / 3;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.v2-coaches strong {
+  align-self: end;
+  color: var(--v5-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.v2-coaches span {
+  align-self: start;
+  margin-top: 2px;
+  color: var(--v5-mute);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+/* The coach's name on a result card */
+.v2-row-coach {
+  display: block;
+  margin-top: 10px;
+  color: #8cc4ff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Free frameworks: four print-ready PDFs */
+.v2-frameworks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.v2-frameworks a {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  height: 100%;
+  padding: 22px;
+  border: 1px solid var(--v5-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--v5-ink);
+  font-weight: 700;
+  text-decoration: none;
+  transition: box-shadow 200ms var(--v5-ease);
+}
+
+.v2-frameworks a:hover {
+  box-shadow: 0 16px 34px -24px rgba(13, 31, 49, 0.55);
+}
+
+.v2-frameworks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--v5-sky);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.v2-frameworks svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 900px) {
+  .v2-frameworks {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .v2-frameworks {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Card titles: the light line may wrap on a phone instead of running off the card */
+.v5-cta-title span {
+  white-space: normal;
+}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Gauge, Tag, X, Zap } from "lucide-react";
+import { AudioLines, ChevronRight, Gauge, Link2, Loader2, Square, Tag, X, Zap } from "lucide-react";
+import { useVoiceInput } from "@/components/practice/composer";
 import { buttonClass } from "@/components/ui/Button";
 import {
   ROADMAP_AREA_META,
@@ -10,16 +11,41 @@ import {
   type RoadmapStatus,
 } from "@/lib/roadmap/types";
 import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
+import { transcribeBlob } from "@/lib/speech/microphone";
 import { JobIcon, ProjectIcon } from "./roadmapIcons";
 import { PropertyPill, ScorePillDropdown } from "./roadmapPills";
 import { MetaDropdown, ROADMAP_STATUS_META } from "./roadmapUi";
+import { roadmapAuthHeaders } from "./useRoadmapData";
 
 /** Where a new job can start. */
 const START_STATUSES: RoadmapStatus[] = ["evaluate", "up_next", "todo", "in_progress"];
 
+/** Longer than this is a thought, not a title (a dictation tool types it all into the title). */
+const TITLE_MAX = 120;
+/** Spoken words up to this many are the title as they are; more are kept in the description too. */
+const SHORT_WORDS = 10;
+
+async function transcribe(blob: Blob): Promise<string | null> {
+  const headers = await roadmapAuthHeaders();
+  if (!headers) throw new Error("Please sign in again to use the microphone.");
+  return transcribeBlob(blob, headers);
+}
+
+/** A short title and an area for a rough thought. Without the AI, the title is its first few words. */
+async function nameWords(words: string): Promise<{ title: string; area: string | null }> {
+  const headers = await roadmapAuthHeaders();
+  const res = headers
+    ? await fetch("/api/admin/roadmap/from-words", { method: "POST", headers, body: JSON.stringify({ words }) }).catch(() => null)
+    : null;
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { title?: string | null; area?: string | null } | null) : null;
+  if (body?.title) return { title: body.title, area: body.area ?? null };
+  return { title: words.length > 80 ? `${words.slice(0, 80).replace(/\s+\S*$/, "")}…` : words, area: null };
+}
+
 /**
  * New job, like Linear's New issue: a title, a description and Done when,
  * then the properties as pills. "Create more" keeps it open for the next one.
+ * Speak it instead and the words go in the description, with a title written for you.
  */
 export function NewJobComposer({
   areas,
@@ -27,6 +53,7 @@ export function NewJobComposer({
   defaultArea,
   defaultProject,
   lockedProject,
+  page = null,
   onCreate,
   onClose,
 }: {
@@ -36,6 +63,8 @@ export function NewJobComposer({
   defaultProject: string | null;
   /** On a project's Jobs tab: the project is fixed. */
   lockedProject?: string;
+  /** The app page the job is about, when it's added from that page. */
+  page?: string | null;
   onCreate: (input: CreateRoadmapJobInput) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -45,6 +74,9 @@ export function NewJobComposer({
   const [status, setStatus] = useState<RoadmapStatus>("todo");
   const [project, setProject] = useState<string | null>(lockedProject ?? defaultProject);
   const [area, setArea] = useState(defaultArea);
+  /** Picked by hand, so the AI leaves it alone. */
+  const [areaPicked, setAreaPicked] = useState(false);
+  const [appPath, setAppPath] = useState(page);
   const [impact, setImpact] = useState<number | null>(null);
   const [ease, setEase] = useState<number | null>(null);
   const [more, setMore] = useState(false);
@@ -54,24 +86,44 @@ export function NewJobComposer({
   const titleRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    // Ahead of the page underneath, so Escape closes this and not its own panels.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
+  const [naming, setNaming] = useState(false);
+  const voice = useVoiceInput(transcribe, (said) => {
+    if (title.trim() || said.split(/\s+/).length > SHORT_WORDS) setNotes((n) => [n.trim(), said].filter(Boolean).join("\n\n"));
+    titleRef.current?.focus();
+    if (title.trim()) return;
+    setNaming(true);
+    void nameWords(said).then((named) => {
+      setNaming(false);
+      setTitle((t) => (t.trim() ? t : named.title));
+      if (named.area && !areaPicked) setArea(named.area);
+    });
+  });
+  const listening = voice.recording || voice.transcribing || naming;
+
   const create = async () => {
-    if (!title.trim() || saving) return;
+    if (!title.trim() || saving || listening) return;
     setSaving(true);
     setError(null);
+    const typed = title.trim();
+    const named = typed.length > TITLE_MAX ? await nameWords(typed) : null;
     const ok = await onCreate({
-      title: title.trim(),
-      notes: notes.trim() || null,
+      title: named?.title ?? typed,
+      notes: [named ? typed : "", notes.trim()].filter(Boolean).join("\n\n") || null,
       doneWhen: doneWhen.trim() || null,
+      appPath,
       status,
       project,
-      area,
+      area: named?.area && !areaPicked ? named.area : area,
       impact,
       ease,
     });
@@ -96,7 +148,15 @@ export function NewJobComposer({
   const areaMeta = ROADMAP_AREA_META[area];
 
   return (
-    <div className="fixed inset-0 z-[110]" role="dialog" aria-modal="true" aria-label="New job">
+    <div
+      className="fixed inset-0 z-[600]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="New job"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void create();
+      }}
+    >
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" />
       <div className="absolute left-1/2 top-[12vh] w-[min(calc(100vw-1.5rem),44rem)] -translate-x-1/2 rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between gap-3 px-5 pt-4">
@@ -114,18 +174,36 @@ export function NewJobComposer({
         </div>
 
         <div className="px-5 pb-2 pt-4">
-          <input
-            ref={titleRef}
-            autoFocus
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void create();
-            }}
-            placeholder="Job title"
-            aria-label="Job title"
-            className="w-full border-0 bg-transparent p-0 text-xl font-semibold tracking-tight text-slate-950 placeholder:text-slate-300 focus:outline-none focus:ring-0"
-          />
+          <div className="flex items-center gap-3">
+            <input
+              ref={titleRef}
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={voice.recording ? "Listening…" : voice.transcribing ? "Turning your voice into text…" : naming ? "Writing a title…" : "Job title"}
+              aria-label="Job title"
+              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-xl font-semibold tracking-tight text-slate-950 placeholder:text-slate-300 focus:outline-none focus:ring-0"
+            />
+            <button
+              type="button"
+              onClick={() => void voice.toggle()}
+              aria-pressed={voice.recording}
+              disabled={voice.transcribing || naming}
+              title={voice.recording ? "Stop and turn into a job" : "Speak, and it fills in the job"}
+              aria-label={voice.recording ? "Stop and turn into a job" : "Speak, and it fills in the job"}
+              className={`shrink-0 rounded-lg p-2 transition ${
+                voice.recording ? "bg-rose-50 text-rose-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              }`}
+            >
+              {voice.transcribing || naming ? (
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+              ) : voice.recording ? (
+                <Square className="h-5 w-5" aria-hidden />
+              ) : (
+                <AudioLines className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+              )}
+            </button>
+          </div>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -196,7 +274,10 @@ export function NewJobComposer({
               options={areas.map((a) => ({
                 key: a,
                 selected: area === a,
-                onSelect: () => setArea(a),
+                onSelect: () => {
+                  setArea(a);
+                  setAreaPicked(true);
+                },
                 node: (
                   <span className="inline-flex items-center gap-2">
                     <span className={`h-2 w-2 rounded-full ${ROADMAP_AREA_META[a]?.dot ?? "bg-slate-300"}`} aria-hidden />
@@ -207,12 +288,21 @@ export function NewJobComposer({
             />
             <ScorePillDropdown label="Impact" icon={Zap} value={impact} names={ROADMAP_IMPACT_LEVELS} onChange={setImpact} />
             <ScorePillDropdown label="Ease" icon={Gauge} value={ease} names={ROADMAP_EASE_LEVELS} onChange={setEase} />
+            {appPath ? (
+              <button type="button" onClick={() => setAppPath(null)} title="The job links to this page. Click to take it off." className="inline-flex min-w-0 max-w-full rounded-full px-1 py-0.5">
+                <PropertyPill muted>
+                  <Link2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                  <span className="max-w-60 truncate">{appPath}</span>
+                  <X className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                </PropertyPill>
+              </button>
+            ) : null}
           </div>
         </div>
 
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
           <p className="text-sm" aria-live="polite">
-            {error ? <span className="font-medium text-rose-600">{error}</span> : made ? <span className="text-slate-500">Added {made}. Next one…</span> : null}
+            {error || voice.failed ? <span className="font-medium text-rose-600">{error || voice.failed}</span> : made ? <span className="text-slate-500">Added {made}. Next one…</span> : null}
           </p>
           <div className="flex items-center gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600">
@@ -223,7 +313,7 @@ export function NewJobComposer({
               </span>
               Create more
             </label>
-            <button type="button" disabled={!title.trim() || saving} onClick={() => void create()} className={buttonClass("main", "small")}>
+            <button type="button" disabled={!title.trim() || saving || listening} title="⌘ Enter" onClick={() => void create()} className={buttonClass("main", "small")}>
               {saving ? "Adding…" : "Create job"}
             </button>
           </div>

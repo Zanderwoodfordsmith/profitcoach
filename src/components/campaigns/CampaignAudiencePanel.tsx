@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Ban, Check, Plus, Search, Trash2 } from "lucide-react";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
+import { bcaMembersLeftOut } from "@/lib/pool/bcaMembersLabel";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
@@ -423,7 +424,7 @@ export function CampaignAudiencePanel({ campaigns }: Props) {
         skipped && !blocked && !badFit && !bcaMembers ? `${skipped} skipped` : null,
         blocked ? `${blocked} blocked by blacklist` : null,
         badFit ? `${badFit} left out as Bad fit` : null,
-        bcaMembers ? `${bcaMembers} BCA ${bcaMembers === 1 ? "member" : "members"} left out` : null,
+        bcaMembers ? bcaMembersLeftOut(bcaMembers) : null,
       ].filter(Boolean);
       setNotice(parts.join(" · ") || "No new people were added.");
       await loadItems(selectedId);

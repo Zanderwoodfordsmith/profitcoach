@@ -89,6 +89,8 @@ const nextConfig: NextConfig = {
       "./public/membership/**/*",
       "./public/beyondlean/**/*",
       "./public/summit/**/*",
+      "./public/pam-site/**/*",
+      "./public/profit-coach-v2/**/*",
       "./public/academy/**/*",
       "./public/resources/**/*",
       "./public/site-v4/**/*",

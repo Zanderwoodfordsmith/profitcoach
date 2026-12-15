@@ -5,6 +5,9 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import type { RoadmapProject, RoadmapProjectUpdate } from "@/lib/roadmap/projectTypes";
 import type { RoadmapJob } from "@/lib/roadmap/types";
 
+/** Sent when a job is added from the J shortcut, so an open board shows it at once. */
+export const ROADMAP_JOB_ADDED_EVENT = "roadmap-job-added";
+
 /** Signed-in admin headers for the roadmap API, or null when signed out. */
 export async function roadmapAuthHeaders(): Promise<Record<string, string> | null> {
   const {

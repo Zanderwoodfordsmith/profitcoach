@@ -7,7 +7,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 
 ## Pages
 - **Campaigns** `/coach/(get-calls)/campaigns`: Get Calls → Campaigns. Open the Campaigns tab to work with your LinkedIn campaigns that start conversations.
-- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: turn it on or off, see how it is doing, manage the people in it, and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
+- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one campaign: switch it on or off, set up its steps, add and manage its people, and see how it is doing. Tabs: **Overview**, **Prospects**, **Steps**.
 - **Pending connection requests** `/coach/(get-calls)/campaigns/invites`: Get Calls → Campaigns, then open the pending connection requests page (the link back reads "← Campaigns"). Withdraw old LinkedIn connection requests by hand or turn on auto-clean, so your new invites keep going out.
 - **Contacts** `/coach/(get-calls)/contacts`: Get Calls → Contacts. Open the Contacts tab to see everyone you know or could reach.
 - **Lead Magnets** `/coach/(get-calls)/lead-magnets`: Get Calls → Lead Magnets. Open the page that holds your BOSS Score and other pages people can sign up on.

@@ -1,0 +1,3 @@
+- owner-laptop.jpg (one folder up): copied from public/summit (originally public/beyondlean)
+- pam.jpg and pam-avatar.jpg (one folder up): crops of Pam's real portrait, public/pam/pam-portrait.jpg
+- pam-hero.jpg, pam-how-hero.jpg, pam-desk.jpg, pam-workshop.jpg (one folder up) and every file here: AI-generated (kie.ai nano-banana-pro, Pam's portrait as the reference for her likeness), 15 Dec 2026
