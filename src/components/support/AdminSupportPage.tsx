@@ -84,6 +84,7 @@ import {
   LAUNCH_PHASES,
   launchThread,
 } from "@/lib/launch/threads";
+import { BLUEPRINT_CHAT_HINT, BLUEPRINT_CHAT_TITLE, isBlueprintChat } from "@/lib/practiceKnowledge/blueprintChat";
 import {
   SUPPORT_SOURCE_LABELS,
   SUPPORT_STATUS_ADMIN_LABELS,
@@ -1975,6 +1976,7 @@ export function AdminSupportPage() {
         }
         messageLayout={layout}
         useAs={ticketUseAs(row)}
+        blueprintCoachId={isBlueprintChat(row.topic) ? row.created_by : null}
         openingMessage={launchThread(row.topic) ? {
           pinned: true,
           authorLabel: "BCA",
@@ -1985,6 +1987,16 @@ export function AdminSupportPage() {
           typeLabel:
             LAUNCH_PHASES.find((p) => p.key === launchThread(row.topic)!.phase)?.label ??
             "Pinned thread",
+          media: null,
+          viaEmail: false,
+        } : isBlueprintChat(row.topic) ? {
+          pinned: true,
+          authorLabel: "BCA",
+          authorAvatarUrl: null,
+          title: BLUEPRINT_CHAT_TITLE,
+          body: BLUEPRINT_CHAT_HINT,
+          createdAt: row.created_at,
+          typeLabel: "Pinned thread",
           media: null,
           viaEmail: false,
         } : {

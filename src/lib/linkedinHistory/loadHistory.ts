@@ -159,6 +159,7 @@ export async function loadLinkedInHistory(userId: string): Promise<LinkedInHisto
       title: (r.title as string) || "",
       topic: (r.topic as string | null) ?? null,
       headings: Array.isArray(r.headings) ? (r.headings as string[]) : null,
+      newsletter_name: (r.newsletter_name as string | null) ?? null,
     }))
   );
   const issueItems: NewsletterIssueItem[] = (issues.data ?? []).map((r) => ({

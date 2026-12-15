@@ -9,12 +9,13 @@ import {
   MoveRight,
   Scale,
   Shield,
+  ShieldCheck,
   Trees,
   Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import { getCaseStudies } from "@/lib/summit/content";
-import { BOOK_HREF, EXAMPLE_TOTAL, SCORE_HREF } from "./data";
+import { BOOK_HREF, EXAMPLE_TOTAL, GUARANTEE, GUARANTEE_ASK, SCORE_HREF } from "./data";
 import { CaseRow } from "./v5/CaseRow";
 import { CircleButton, CloseCard, CtaCard, FaqSection, HOME, Heading, V5Shell } from "./v5/parts";
 import { QuoteList } from "./v5/QuoteList";
@@ -39,10 +40,10 @@ const TABS = [
     ],
   },
   {
-    figure: "£191k to £305k",
-    label: "operating profit for a law firm in 6 months, no extra staff",
+    figure: "£300k to £3.5m",
+    label: "revenue for an outdoor education group in 4 years",
     links: [
-      { href: `${HOME}/case-studies/solicitors-operating-profit`, label: "Read this one" },
+      { href: `${HOME}/case-studies/outdoor-education-growth`, label: "Read this one" },
       { href: `${HOME}/case-studies`, label: "All case studies" },
     ],
   },
@@ -62,10 +63,10 @@ function HeroCopy() {
       <p className="v5-badge is-outline">
         <Shield aria-hidden /> For Owner-Run Security Firms
       </p>
-      <h1 id="v5-hero-title">More profit. Fewer hours.</h1>
+      <h1 id="v5-hero-title">More profit. Fewer hours. Higher business value.</h1>
       <p className="v5-hero-lede is-short">
         Find the profit hiding in your business, keep more of what you earn, and stop being the one who holds it all
-        together.
+        together. Increase your business value and plan for the future.
       </p>
       <div className="v5-hero-actions">
         <a className="v5-cbtn v5-cbtn-blue" href={BOOK_HREF}>
@@ -84,7 +85,7 @@ function HeroPhoto() {
   return (
     <section className="v5-hero v5-hero-photo" aria-labelledby="v5-hero-title" data-motion-hero>
       <div className="v5-hero-bg" aria-hidden>
-        <Image src="/summit/john-hero.jpg" alt="" fill sizes="100vw" priority />
+        <Image src="/summit/john-hero-buttoned.jpg" alt="" fill sizes="100vw" priority />
       </div>
       <div className="v5-wrap v5-hero-grid">
         <HeroCopy />
@@ -314,8 +315,10 @@ function About() {
           <Heading id="v5-about-title" light="I've seen a business lost." strong="So I know what's at stake." />
           <p>
             My family lost their business when I was a teenager. Years later, my own franchise failed too. Before
-            coaching I spent 15 years training soldiers in the Army Reserves and ran £5m of NHS services. Now I help
-            owners grow their profit and win back their time.
+            moving into business coaching, I spent 15 years training soldiers in the Army Reserves, 12 years developing
+            and implementing growth strategies and training commercial sales teams, and ran £5m worth of NHS services.
+            Today, I help business owners grow their profits, win back their time and build successful, valuable
+            businesses.
           </p>
           <ul className="v5-about-points">
             <li>
@@ -335,8 +338,8 @@ function About() {
               <span>profit for a barristers&apos; chambers in 5 years</span>
             </div>
             <div>
-              <span className="v5-stat-num">£600k</span>
-              <span>profit found across a client&apos;s two businesses</span>
+              <span className="v5-stat-num">£300k to £3.5m</span>
+              <span>revenue for an outdoor education group in 4 years</span>
             </div>
           </div>
           <div className="v5-about-actions">
@@ -489,6 +492,27 @@ function Results() {
   );
 }
 
+/** John's six-month guarantee, on the home page at his request (ticket 858). */
+function Guarantee() {
+  return (
+    <section className="v5-section v5-white v5-guarantee-section" aria-labelledby="v5-guarantee-title">
+      <div className="v5-wrap">
+        <div className="v5-guarantee" data-reveal>
+          <span className="v5-guarantee-icon" aria-hidden>
+            <ShieldCheck />
+          </span>
+          <div>
+            <p className="v5-eyebrow">My Guarantee</p>
+            <Heading id="v5-guarantee-title" light="More profit than you pay," strong="within six months." />
+            <p className="v5-guarantee-text">{GUARANTEE}</p>
+            <p className="v5-guarantee-small">{GUARANTEE_ASK}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Score() {
   return (
     <section className="v5-section v5-soft" aria-labelledby="v5-score-title">
@@ -518,6 +542,7 @@ export function SummitV5() {
       <About />
       <Phases />
       <Results />
+      <Guarantee />
       <Score />
       <FaqSection side />
       <CloseCard />

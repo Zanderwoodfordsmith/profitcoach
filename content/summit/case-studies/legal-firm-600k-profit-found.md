@@ -6,11 +6,13 @@ sector: "Legal: law firm and legal tech"
 status: "Found"
 figure: "£600k"
 figureLabel: "profit found in 4 weeks"
-summary: "Kim Simmonds hired senior people on big salaries, and the profit disappeared. Four weeks with John found £600,000 across her two businesses."
+summary: "To grow, Kim hired senior people on big salaries. They didn't bring in the work or create the efficiencies to pay for themselves. In four weeks, we uncovered £600,000 in extra profit across her two businesses. Law 365 now generates more profit per month than it previously did in a whole year."
 timeframe: "4 weeks"
-photo: "/summit/stock/documents-review.jpg"
+photo: "/summit/clients/law365-kim-simmonds.jpg"
+photoText: "£600k extra profit"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/law-365.pdf"
 order: "4"
-confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 1 owner, 14 staff, £1.5m revenue, starting net profit 'minimal'; legal tech business also £1.5m; dashboard showed one department making £226,695, one losing £37,284; profit increase £300k law firm + £300k legal tech, under 'Actual results (within 6 months)'. Ask John: was the £600k banked within 6 months? If yes, status Delivered and 'made', not 'found'. 'One month now makes the profit a year used to' and '3 years stuck at £1.5m' were on his old web page, not in the PDF: left off until he confirms."
+confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 1 owner, 14 staff, £1.5m revenue, starting net profit 'minimal'; legal tech business also £1.5m; dashboard showed one department making £226,695, one losing £37,284; profit increase £300k law firm + £300k legal tech, under 'Actual results (within 6 months)'. Ask John: was the £600k banked within 6 months? If yes, status Delivered and 'made', not 'found'. 'One month now makes the profit a year used to' confirmed by John in his edits doc (ticket 858, 14 Dec), now in the summary. '3 years stuck at £1.5m' still left off."
 ---
 
 ## At a glance
@@ -42,7 +44,7 @@ They found £300,000 of profit in the law firm and £300,000 in the legal tech b
 
 > "I found £600,000 in cost savings across two businesses in just four weeks. Before working with John, I was hoping to double the business. Now I can see how to 3x or even 5x it." Kim Simmonds
 
-The team works smarter, client service is better, and Kim has stepped out of the weeds.
+Law 365 now makes more profit in a month than it used to make in a whole year. The team works smarter, client service is better, and Kim has stepped out of the weeds.
 
 > "I'm now feeling far more confident. Everything is working in the right way. I can finally see a pathway to move the business forward." Kim Simmonds
 

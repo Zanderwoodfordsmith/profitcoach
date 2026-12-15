@@ -12,7 +12,7 @@ export function StoryCard({ study }: { study: CaseStudy }) {
       <div className="v5-cs-card-media">
         {study.photo && <Image src={study.photo} alt="" fill sizes="(max-width: 900px) 100vw, 260px" />}
         <div className="v5-cs-figure">
-          <strong>{study.figure}</strong>
+          <strong>{study.photoText}</strong>
         </div>
       </div>
       <div className="v5-cs-card-body">

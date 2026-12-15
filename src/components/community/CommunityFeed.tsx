@@ -60,7 +60,7 @@ import {
 } from "@/components/layout";
 import { extractMentionUserIds } from "@/lib/communityMentions";
 import { fetchCommunityMentionNameMap } from "@/lib/communityFetchMentionNameMap";
-import { capitalizeFirstUnicodeLetter } from "@/lib/communityPostCapitalize";
+import { capitalizeFirstUnicodeLetter, tidyCommunityPostTitle } from "@/lib/communityPostCapitalize";
 import {
   normalizeCommunityPostPoll,
   type CommunityPostPoll,
@@ -411,7 +411,7 @@ function normalizeRawPostRows(rows: RawCommunityPostRow[]): NormalizedPostRow[] 
       poll_vote_count,
       poll_voted_option_id: null,
       image_url,
-      title: capitalizeFirstUnicodeLetter(row.title),
+      title: tidyCommunityPostTitle(row.title),
       body: capitalizeFirstUnicodeLetter(row.body),
       category: Array.isArray(row.category)
         ? row.category[0] ?? null

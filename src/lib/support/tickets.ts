@@ -83,6 +83,10 @@ export type SupportReply = {
   whatsapp_read_at?: string | null;
   /** Written somewhere else (a Blueprint section) and shown in this thread. Read-only here. */
   origin?: { label: string; href: string | null };
+  /** Blueprint chat (15 Dec): the page chat this message is on ("market:chat"). */
+  section_key?: string | null;
+  /** Blueprint chat: the page, shown beside the time like origin but the message stays BCA's to manage. */
+  page?: { label: string; href: string | null };
   /** Ava wrote it and BCA approved it (created_by is the admin who sent it). Shown as Ava. */
   as_ava?: boolean;
   /** The other side reacted (was the "Seen" tick, 5 Nov): when, and their first name. */
@@ -118,6 +122,7 @@ export const SUPPORT_REPLY_LIST_SELECT = `
   broadcast,
   whatsapp_read_at,
   as_ava,
+  section_key,
   seen_at,
   seen_reaction,
   seen_author:profiles!seen_by (first_name, full_name),
@@ -143,6 +148,7 @@ export function mapSupportReplyRow(
     broadcast?: boolean | null;
     whatsapp_read_at?: string | null;
     as_ava?: boolean | null;
+    section_key?: string | null;
     seen_at?: string | null;
     seen_reaction?: string | null;
     seen_author?: SeenAuthorRaw;
@@ -165,6 +171,7 @@ export function mapSupportReplyRow(
     broadcast: Boolean(raw.broadcast),
     whatsapp_read_at: raw.whatsapp_read_at ?? null,
     as_ava: Boolean(raw.as_ava),
+    section_key: raw.section_key ?? null,
     seen_at: raw.seen_at ?? null,
     seen_name: raw.seen_at ? seenName(raw.seen_author) : null,
     seen_reaction: raw.seen_at ? (raw.seen_reaction ?? null) : null,

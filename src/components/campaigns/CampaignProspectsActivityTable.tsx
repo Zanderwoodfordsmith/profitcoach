@@ -226,6 +226,12 @@ function whenSortValue(when: string): number {
   return 4;
 }
 
+/** When a person who replied did so ("" if not known), or null if they haven't replied. */
+function repliedSortAt(lead: CampaignActivityLead, jobs: CampaignActivityJob[]): string | null {
+  if (!matchesActivityFilter(lead, jobs, "replied")) return null;
+  return lead.replied_at ?? lead.interest_logged_at ?? "";
+}
+
 function progressDoneCount(dots: LeadProgressDot[]): number {
   return dots.filter((dot) => dot.state === "done").length;
 }
@@ -375,7 +381,14 @@ export function CampaignProspectsActivityTable({
       else if (sortField === "started") {
         cmp = (a.startedAt || "").localeCompare(b.startedAt || "");
       } else {
-        cmp = whenSortValue(a.when) - whenSortValue(b.when);
+        // People who replied come first, newest reply on top; the rest by when their next step is.
+        const ar = repliedSortAt(a.lead, a.jobs);
+        const br = repliedSortAt(b.lead, b.jobs);
+        if (ar !== null || br !== null) {
+          cmp = ar === null ? 1 : br === null ? -1 : br.localeCompare(ar);
+        } else {
+          cmp = whenSortValue(a.when) - whenSortValue(b.when);
+        }
         if (cmp === 0) {
           const at = a.lead.next_action_at || "";
           const bt = b.lead.next_action_at || "";

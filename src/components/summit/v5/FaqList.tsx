@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { CALL_MINUTES } from "../data";
+import { CALL_MINUTES, GUARANTEE, GUARANTEE_ASK } from "../data";
 
 export const FAQ_TOPICS = ["Getting started", "Is it for me?", "Working together", "Cost and results"];
 
@@ -20,7 +20,11 @@ export const FAQS = [
   {
     topic: "Is it for me?",
     q: "Who do you work with?",
-    a: "Owners of established UK businesses, usually turning over £1m or more. I'm working with more and more security firms, and most of my results so far come from law firms, healthcare, engineering and outdoor education. If you have a team and want more profit, I can help.",
+    a: [
+      "I work with owners of established UK businesses, typically turning over £1m or more. I'm increasingly focused on the security sector, and I also run a Counter Threat Intelligence (CTI) business, giving me first-hand insight into the challenges and opportunities facing the industry.",
+      "I bring extensive experience working with businesses across professional services, healthcare, engineering and other sectors.",
+      "If you have a team and want to grow profits, win back your time and build a more valuable business, I can help.",
+    ].join("\n\n"),
   },
   {
     topic: "Is it for me?",
@@ -45,7 +49,12 @@ export const FAQS = [
   {
     topic: "Cost and results",
     q: "How soon will I see a return?",
-    a: "Nobody can promise results for a business they haven't seen yet. Most owners see a good return in the first couple of months, because we go after the quick cash first.",
+    a: [
+      "Nobody can promise results for a business they haven't seen yet. However, we typically focus on quick wins first, identifying opportunities to improve cash flow and unlock additional profit, so many owners start seeing a return within the first couple of months.",
+      `And here's my commitment to you: ${GUARANTEE}`,
+      GUARANTEE_ASK,
+      "It's a straightforward commitment. I'm invested in helping you achieve measurable commercial results, not just giving you advice.",
+    ].join("\n\n"),
   },
 ];
 
@@ -72,7 +81,9 @@ export function FaqList({ chevron = false }: { chevron?: boolean }) {
                 {chevron ? <ChevronDown /> : <Plus />}
               </span>
             </summary>
-            <p>{f.a}</p>
+            {f.a.split("\n\n").map((para) => (
+              <p key={para}>{para}</p>
+            ))}
           </details>
         ))}
       </div>

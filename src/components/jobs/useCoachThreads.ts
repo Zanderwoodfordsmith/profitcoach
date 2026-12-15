@@ -8,6 +8,7 @@ import { COACH_SUPPORT_READ_CHANGED } from "@/components/layout/useNewFeedbackCo
 import type { ThreadActivity } from "@/components/messages/channelParts";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { coachPersonaForCommunity, getCommunityAuthorId } from "@/lib/communityEffectiveAuthorId";
+import { BLUEPRINT_CHAT_TOPIC } from "@/lib/practiceKnowledge/blueprintChat";
 import {
   SUPPORT_AUTHOR_SELECT,
   SUPPORT_OPENING_SEEN_SELECT,
@@ -95,6 +96,8 @@ export function useCoachThreads() {
         `id, created_at, created_by, created_by_admin, source, ticket_number, type, title, details, page_path, status, media, coach_last_read_at, member_notify_email, topic, context_path, ${SUPPORT_OPENING_SEEN_SELECT}, author:profiles!created_by (${SUPPORT_AUTHOR_SELECT}), opener:profiles!created_by_admin (${SUPPORT_AUTHOR_SELECT})`
       )
       .eq("created_by", authorId)
+      // The Blueprint chat is read beside each page (its page chats), not as one more chat here.
+      .or(`topic.is.null,topic.neq.${BLUEPRINT_CHAT_TOPIC}`)
       .order("created_at", { ascending: true });
     if (reportsError) {
       setError(reportsError.message);

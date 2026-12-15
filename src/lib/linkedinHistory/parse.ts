@@ -305,17 +305,30 @@ function headingKey(text: string): string {
 }
 
 /**
- * What each issue is about. Coaches reuse section headings ("5 Practical
- * Strategies…") across issues, so take the first heading this issue doesn't
- * share with two or more others, then its first section heading, then its title.
+ * What to call each issue: its LinkedIn title, as the coach sees it there.
+ * Some coaches give every issue the same title ("Your Weekly Profit Power Up")
+ * or the newsletter's name; then say what it is about instead. Coaches reuse
+ * section headings ("5 Practical Strategies…") across issues, so take the first
+ * heading this issue doesn't share with two or more others, then its first
+ * section heading, then its title.
  */
-export function pickIssueTopics(issues: Array<{ id: string; title: string; topic: string | null; headings: string[] | null }>): Map<string, string> {
+export function pickIssueTopics(
+  issues: Array<{ id: string; title: string; topic: string | null; headings: string[] | null; newsletter_name?: string | null }>
+): Map<string, string> {
   const seen = new Map<string, number>();
+  const titles = new Map<string, number>();
   for (const issue of issues) {
     for (const key of new Set((issue.headings ?? []).map(headingKey))) seen.set(key, (seen.get(key) ?? 0) + 1);
+    const title = headingKey(issue.title);
+    titles.set(title, (titles.get(title) ?? 0) + 1);
   }
   const out = new Map<string, string>();
   for (const issue of issues) {
+    const title = headingKey(issue.title);
+    if (title && (titles.get(title) ?? 0) < 2 && title !== headingKey(issue.newsletter_name ?? "")) {
+      out.set(issue.id, issue.title.trim());
+      continue;
+    }
     const own = (issue.headings ?? []).find((h) => {
       const key = headingKey(h);
       return key.length > 8 && (seen.get(key) ?? 0) < 3 && !GENERIC_HEADING.test(h.trim());

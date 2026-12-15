@@ -16,7 +16,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unknown section." }, { status: 400 });
   }
   try {
-    const readAt = await markSectionRead(check.userId, check.callerIsAdmin ? "bca" : "coach", sectionKey);
+    const readAt = await markSectionRead(
+      check.userId,
+      check.callerIsAdmin ? "bca" : "coach",
+      sectionKey,
+      check.callerIsAdmin ? check.callerId : null
+    );
     return NextResponse.json({ ok: true, read_at: readAt });
   } catch (err) {
     console.error("practice comments read:", err instanceof Error ? err.message : "failed");

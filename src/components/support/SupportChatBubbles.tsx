@@ -684,6 +684,8 @@ export function SupportChatBubble({
           </>
         );
 
+  // Where it was written: a Blueprint section (read-only here), or its page in the Blueprint chat.
+  const placeTag = reply.origin ?? reply.page ?? null;
   // Email and WhatsApp marks sit side by side when a reply went out on both.
   const emailMark =
     showEmailChannel && (reply.via_email || reply.via_whatsapp) ? (
@@ -762,18 +764,18 @@ export function SupportChatBubble({
                 {emailMark}
                 {editedMark}
               </span>
-              {reply.origin ? (
-                reply.origin.href ? (
+              {placeTag ? (
+                placeTag.href ? (
                   <a
-                    href={reply.origin.href}
+                    href={placeTag.href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="truncate text-caption font-medium text-sky-700 hover:underline"
                   >
-                    {reply.origin.label}
+                    {placeTag.label}
                   </a>
                 ) : (
-                  <span className="truncate text-caption font-medium text-slate-500">{reply.origin.label}</span>
+                  <span className="truncate text-caption font-medium text-slate-500">{placeTag.label}</span>
                 )
               ) : null}
               {/* Right-aligned, like a chat's ticks: the reaction, then ⋮ on hover. */}
@@ -823,18 +825,18 @@ export function SupportChatBubble({
                 {emailMark}
                 {editedMark}
               </span>
-              {reply.origin ? (
-                reply.origin.href ? (
+              {placeTag ? (
+                placeTag.href ? (
                   <a
-                    href={reply.origin.href}
+                    href={placeTag.href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="truncate text-caption font-medium text-sky-700 hover:underline"
                   >
-                    {reply.origin.label}
+                    {placeTag.label}
                   </a>
                 ) : (
-                  <span className="truncate text-caption font-medium text-slate-500">{reply.origin.label}</span>
+                  <span className="truncate text-caption font-medium text-slate-500">{placeTag.label}</span>
                 )
               ) : null}
             </div>
@@ -1030,7 +1032,7 @@ export function SupportChatThread({
               slack &&
               prev?.kind === "reply" &&
               prev.reply.created_by === reply.created_by &&
-              prev.reply.origin?.label === reply.origin?.label &&
+              (prev.reply.origin ?? prev.reply.page)?.label === (reply.origin ?? reply.page)?.label &&
               new Date(reply.created_at).getTime() -
                 new Date(prev.reply.created_at).getTime() <
                 CONTINUED_WITHIN_MS;

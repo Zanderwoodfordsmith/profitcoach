@@ -72,7 +72,7 @@ import {
   uploadCommunityPostMediaFile,
   type CommunityPostMediaItem,
 } from "@/lib/communityPostMedia";
-import { capitalizeFirstUnicodeLetter } from "@/lib/communityPostCapitalize";
+import { capitalizeFirstUnicodeLetter, tidyCommunityPostTitle } from "@/lib/communityPostCapitalize";
 import { postBodyNeedsTruncation } from "@/lib/communityPostBodyTruncation";
 import {
   communityErrorText,
@@ -1384,7 +1384,7 @@ export function PostDetailModal({
   }, [onClose, onPostsChanged, post.id]);
 
   const saveEdit = useCallback(async () => {
-    const title = capitalizeFirstUnicodeLetter(editTitle.trim());
+    const title = tidyCommunityPostTitle(editTitle.trim());
     const body = capitalizeFirstUnicodeLetter(editBody.trim());
     if (!title || !body || saveEditBusy) return;
     if (announcementsCategory && editCategoryId === announcementsCategory.id && !isEditorAdmin) {

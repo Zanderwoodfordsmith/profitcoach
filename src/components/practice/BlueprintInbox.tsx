@@ -209,7 +209,8 @@ export function BcaChat({
   async function postMessage(body: string, media: CommunityPostMediaItem[]): Promise<string | null> {
     if (asBca) return postAsBca(body, media);
     // A chat started on a page is about that page (a tab, a prospect): its button goes back there.
-    const aboutPath = about?.startsWith("/coach/") ? about : null;
+    // Not Support itself (15 Dec): there it's left blank so the AI picks the page from what they wrote.
+    const aboutPath = about?.startsWith("/coach/") && !about.startsWith("/coach/support") ? about : null;
     if (!thread || startsNew) {
       const { data, error } = await supabaseClient
         .from("community_feedback_reports")

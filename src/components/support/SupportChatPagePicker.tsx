@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 
 import { fieldClass } from "@/components/ui/Field";
-import { CHAT_PAGES, chatPageFor } from "@/lib/support/chatPages";
+import { CHAT_PAGE_GROUPS, CHAT_PAGES, chatPageFor } from "@/lib/support/chatPages";
 import { supabaseClient } from "@/lib/supabaseClient";
-
-const GROUPS = ["My Blueprint", "Settings", "The app"] as const;
 
 async function authHeader(): Promise<Record<string, string> | null> {
   const {
@@ -88,7 +86,7 @@ export function SupportChatPagePicker({
           {linked && !CHAT_PAGES.some((p) => p.path === linked.path) ? (
             <option value={linked.path}>{linked.name}</option>
           ) : null}
-          {GROUPS.map((group) => (
+          {CHAT_PAGE_GROUPS.map((group) => (
             <optgroup key={group} label={group}>
               {CHAT_PAGES.filter((p) => p.group === group).map((p) => (
                 <option key={p.path} value={p.path}>

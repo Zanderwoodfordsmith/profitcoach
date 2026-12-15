@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-15T09:14:02.516Z",
+  "generatedAt": "2026-12-15T16:36:23.153Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
       "path": "/coach",
       "adminPath": "/admin",
-      "hash": "146166513597f226",
+      "hash": "8d6c9eca3624537c",
       "coachVisible": false,
       "title": "Coach home (redirect)",
-      "where": "Not a page coaches open. Going to /coach sends them on to the Academy (Community).",
-      "summary": "A short loading page that checks who you are and sends you straight to the Academy community page.",
+      "where": "Not a page coaches stay on. Opening /coach sends them straight to Academy (Community).",
+      "summary": "Shows \"Redirecting…\" for a moment, then sends the coach to the Academy community page.",
       "tabs": [],
       "controls": [],
-      "notes": "Coaches only see \"Redirecting…\" for a moment, or an error such as \"Coach record not found. Ask an admin to create a row in the 'coaches' table with your id and slug.\" Admins without \"View as coach\" are sent to the admin community instead. Point coaches to Academy in the sidebar for the community."
+      "notes": "Coaches only see a brief \"Redirecting…\" message, or an error like \"Unable to load your profile.\" if their coach record is missing. Admins not viewing as a coach are sent to the admin community. Point coaches to Academy in the sidebar instead."
     },
     {
       "path": "/coach/(get-calls)/campaigns",
@@ -374,24 +374,23 @@
     {
       "path": "/coach/blueprint",
       "adminPath": "/admin/blueprint",
-      "hash": "710fae9ca49e2c51",
+      "hash": "3d6799c84780c0c5",
       "coachVisible": true,
       "title": "My Blueprint",
       "where": "My Blueprint in the sidebar",
-      "summary": "See your Blueprint overview, where each page stands, and open any page to fill it in or review it.",
+      "summary": "See where each page of your practice plan stands, finish the steps that need you, and open any page to read or edit it.",
       "tabs": [],
       "controls": [
-        "**Your Blueprint** heading with a **?** button (How your Blueprint works) that opens a pop-up with Where you are, Why we build it for you (video) and How status works",
-        "**List** / **Board** switch at the top right to show pages as rows or as cards in status columns",
-        "Setup checklist under the intro text (what to do to get going)",
-        "Page rows grouped under headings, each with an icon, title, short description, chat count and a status label; click a row to open that page",
-        "Chat mark on each row: **N new** when you have unread messages, or a message count",
-        "Status labels: **Needs you**, **BCA**, **In progress**, **Review**, **Done**",
-        "Board columns, one per status, with a card per page; Needs you folds to a thin strip when empty",
-        "**Looks good** button on a page in Review, to sign it off (on LinkedIn it reads **It's on my LinkedIn**)",
-        "**Where you are** steps in the pop-up: talk to Ava, the Blueprint Call, then BCA builds your practice"
+        "**Your Blueprint** heading with a **?** button (How your Blueprint works) that opens a pop-up with **Where you are**, **Why we build it for you** (video) and **How status works**",
+        "**List** / **Board** switch to show the pages as rows or as cards by status",
+        "Setup checklist under the intro, showing what you do to get going",
+        "List view: pages in groups, each row with its name, a short line, a chat count or **new** badge, and a status label; click a row to open that page",
+        "Board view: columns for the five statuses (Needs you, BCA, In progress, Review, Done) with a card per page",
+        "**Where you are** steps: talk to Ava, the Blueprint Call, then BCA builds your practice; click a step to open it",
+        "On each page: a status label and a **Looks good** button when it is waiting for your review (**It's on my LinkedIn** on the LinkedIn page)",
+        "A **Chat** panel on the right of each page for messages with the team"
       ],
-      "notes": "The pages BCA builds look quieter until you have answered your own cards first, but they still open. Admin-only parts coaches never see: Checklist/Timeline switch (coaches always get the checklist), Ava's draft strip with Release, status menu, Approve to send, and the Decision Record edit. Chats with people open in a side panel on each page; Ava opens from the top bar."
+      "notes": "Pages BCA builds look quieter until you have answered your own pages first. Admin-only parts never shown to coaches: the Checklist/Timeline switch, Ava's draft bar with **Release**, the status menu, **Approve to send**, and the Decision Record edit. Admins using the app as a coach also see a **Launch** back button."
     },
     {
       "path": "/coach/blueprint/[slug]",
@@ -435,14 +434,14 @@
     {
       "path": "/coach/blueprint/jobs",
       "adminPath": null,
-      "hash": "95dcb86808577dc2",
+      "hash": "fbb0aa4d0878032f",
       "coachVisible": false,
-      "title": "Your plan (Blueprint jobs)",
-      "where": "Not reachable by coaches. My Blueprint opens the normal Blueprint pages instead.",
-      "summary": "A job-list version of the Blueprint (Your plan) that is still admin-only, so coaches never use it.",
+      "title": "Your plan (jobs list)",
+      "where": "My Blueprint (sidebar). This jobs page is not linked for coaches.",
+      "summary": "A list or board of launch jobs with progress, status and chat, but it is for admins only; coaches who open it are sent back to My Blueprint.",
       "tabs": [],
       "controls": [],
-      "notes": "This page is admin-only for now. A coach who opens it is sent straight back to My Blueprint (/coach/blueprint). Ava should never send coaches here or describe its List/Board views, jobs or chats."
+      "notes": "Coaches never see this page: it is admin-only for now, and non-admins are redirected to /coach/blueprint (My Blueprint). Ava should not offer it or describe its List/Board switch, job rows or Anything else messages to coaches."
     },
     {
       "path": "/coach/boss-pro",
@@ -585,11 +584,11 @@
     {
       "path": "/coach/community",
       "adminPath": "/admin/community",
-      "hash": "43a33a1d2cb91a99",
+      "hash": "3ed7d054fe7f8261",
       "coachVisible": true,
       "title": "Community",
       "where": "Academy → Community",
-      "summary": "Read the community feed, post, like and comment, and filter posts by category.",
+      "summary": "Read posts from other coaches, share wins and questions, and write your own posts.",
       "tabs": [
         {
           "label": "Community",
@@ -611,19 +610,19 @@
       "controls": [
         "**Write something…** box at the top, opens the new post box",
         "**Title** and body fields in the new post box",
-        "**Where to post** dropdown, pick a category before posting",
-        "**Post** button, and **Cancel**",
-        "Add photos or videos button (picture icon), and **Add video** button for YouTube, Loom, Vimeo or Wistia links",
+        "**Where to post** drop-down in the new post box, to pick a category",
+        "**Post** button to publish, **Cancel** to close",
+        "Photo button and video button (**Add photos or videos**, **Add a video**) in the new post box",
         "**Add a poll** button, with **Add option** and **Remove poll**",
-        "Category buttons across the top: **All** plus each category",
-        "Filter button (sliders icon) with **All posts**, **Unread**, **Read**, **Favourites**",
-        "**Mark all as read** when showing unread posts",
-        "Next call line under the post box, links to the Calls tab",
-        "Page buttons **Previous**, **Next** and page numbers at the bottom",
-        "Click a post to open it and read or comment",
-        "Side panel next to the feed"
+        "Category buttons row, starting with **All**, to filter posts",
+        "Filter button with **All posts**, **Unread**, **Read**, **Favourites**",
+        "**Mark all as read** link, shown when the Unread filter is on",
+        "Next call line with a calendar icon under the post box, opens the Calls tab; a red **Live** tag shows when a call is on now",
+        "**Previous**, page numbers and **Next** at the bottom",
+        "Click a post to open it and read or reply; the ⋯ menu has **Add to favourites**",
+        "Side panel on the right with member counts and recently active members"
       ],
-      "notes": "Admin-only parts: Announcements category, scheduling posts, Write with Ava and WhatsApp send, and the Scheduled posts section. Coaches can't post in Announcements. The Feedback category only shows if their plan includes it."
+      "notes": "The Academy tabs row (Community, Classroom, Calls, Resources) is shared across Academy pages. The Announcements category, scheduling a post and Write with Ava are admin-only, so never offer them to coaches. The old map view now lives on the Members page."
     },
     {
       "path": "/coach/community/[postSlug]",
@@ -1012,11 +1011,11 @@
     {
       "path": "/coach/search",
       "adminPath": "/admin/search",
-      "hash": "6988cd6cde93af61",
+      "hash": "08269bbf0a99b09a",
       "coachVisible": true,
       "title": "Search",
-      "where": "Search box at the top of the app (or go to /coach/search)",
-      "summary": "Search lessons, videos, resources, community posts and people, or reopen things you looked at recently.",
+      "where": "Open Search from the page header or sidebar (the /coach/search page); press Esc to go back to the page you came from",
+      "summary": "Search lessons, videos, resources, community posts and members from one box.",
       "tabs": [
         {
           "label": "Classroom",
@@ -1032,17 +1031,19 @@
         }
       ],
       "controls": [
-        "**Search lessons, videos, posts and people** box at the top",
-        "**Clear search** (X) button inside the box, shown once you type",
-        "**Ask Ava** button inside the box, sends your search words to Ava",
-        "**Recently opened** list shown when the box is empty, with lessons, resources, prospects and clients",
-        "**Classroom**, **Community** and **Members** tabs with a result count on each, shown after you search",
-        "**Nothing in** (tab) message with buttons like **3 in Community** to jump to a tab that has results",
-        "**Ask Ava instead** button when nothing is found",
-        "**Previous**, page numbers and **Next** under long result lists",
-        "Liking or opening a post straight from a Community result"
+        "**Search lessons, videos, posts and people** box at the top (type at least 2 characters, press Enter)",
+        "**Clear search** (X) button in the box, shows once you have typed",
+        "**Ask Ava** button in the box, sends your words to Ava",
+        "**Recently opened** list shown when the box is empty (lessons, resources, prospects, clients)",
+        "**Classroom**, **Community** and **Members** tabs with a result count on each",
+        "Classroom results: lessons (with where it was said in the video) and resources",
+        "Community results: post cards with like and comment buttons, plus matching comments",
+        "Members results: name, @handle, short bio, Member or Admin, and joined date",
+        "**Nothing in…** message with buttons like **3 in Community** to jump to another tab",
+        "**Ask Ava instead** button when there are no results",
+        "**Previous**, page numbers and **Next** at the bottom when there are many results"
       ],
-      "notes": "Type at least two letters before results and tabs appear; Enter runs the search and Esc goes back to the page you came from. Ask Ava buttons only show when Ava is switched on for the coach. Classroom results include lessons (with the spot in a video where it was said) and resources; member cards show Admin or Member and join month.}"
+      "notes": "Results only show after you type 2 or more characters; the tabs and results appear then. The Ask Ava buttons only show when Ava is switched on for the coach. Recently opened shows what you opened on this device, plus lessons from any device."
     },
     {
       "path": "/coach/settings",
@@ -1138,11 +1139,11 @@
     {
       "path": "/coach/support",
       "adminPath": "/admin/support",
-      "hash": "f7b2ce46502a1685",
+      "hash": "8b19dab8646a0dac",
       "coachVisible": true,
       "title": "Support",
-      "where": "Support in the top bar or menu, at /coach/support. (Support is not one of the sidebar items listed; the page is reached from the Support link.)",
-      "summary": "Chat with Zander and Pam about the app or your coaching, or look up short help answers.",
+      "where": "Support page (reached from the app's support entry, at /coach/support)",
+      "summary": "Chat with Zander and Pam, or find short answers in the Help centre.",
       "tabs": [
         {
           "label": "Chats",
@@ -1154,21 +1155,20 @@
         }
       ],
       "controls": [
-        "**Your chats** list, in groups: **Needs you**, **Open**, and **Done** (folded away until you click it)",
-        "**New chat** button at the top of the list, and in the welcome box",
-        "**Post in community** button in the welcome box",
-        "**Next support call** pill in the welcome box, when a call is coming up",
-        "Open a chat to read it on the right; type in the message box to reply",
-        "**Mark done** / **Reopen** button at the top of an open chat",
-        "Click the chat name at the top to rename it",
-        "Button at the top of a chat that opens the page it is about, or **Back to Support**",
-        "Help tab: **Search for an answer** box and **Browse by topic** cards",
-        "Help tab: **Something not working?** link for fixes",
-        "Help answer: **Did this answer your question?** with **Yes** and **No**",
-        "After No: **Send to Support** box starts a chat about that answer",
-        "Help tab: **Start a chat** button under **Can't find what you're looking for?**"
+        "**Your chats** list with groups **Needs you**, **Open** and **Done** (Done folds away)",
+        "**New chat** button at the top of the list, opens a chat box on the right",
+        "**Post in community** button in the welcome panel",
+        "**Mark done** / **Reopen** button on an open chat",
+        "**Rename this chat**: click the chat name at the top of the chat",
+        "**Open page** button on a chat, goes to the page it is about",
+        "**Search for an answer** box in Help",
+        "**Browse by topic** cards in Help",
+        "**Something not working?** in Help, lists fixes",
+        "**Did this answer your question?** with **Yes** and **No** under a Help answer",
+        "**Send to Support** after No, to say what you still need",
+        "**Start a chat** button in Help when you can't find an answer"
       ],
-      "notes": "Zander answers app questions and Pam answers coaching questions; replies aim for within 2 business days. The Refer a Coach tab is admin-only, so never offer it to coaches. Admins also see answers still waiting on confirmation and feedback totals; coaches never see those."
+      "notes": "The Refer a Coach tab is admin-only, so never offer it. Admins also see answers waiting on Zander or Pam and yes/no totals; coaches never see these. Zander and Pam aim to reply within 2 business days.}"
     },
     {
       "path": "/coach/today",

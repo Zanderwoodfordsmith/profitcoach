@@ -6,11 +6,12 @@ sector: "Legal: barristers' chambers"
 status: "Delivered"
 figure: "£200k to £2m"
 figureLabel: "profit in 5 years"
-summary: "Stephen Ward worked 12-hour days, six days a week, and was arranging another loan to fund growth. Five years on, profit has grown from £200k to £2m and he works 3 hours a week."
+summary: "Stephen Ward worked 12-hour days, six days a week, and was arranging another loan to fund growth. Five years on, profit grew from £200k to £2m and he works 3 hours a week. The business went on to attract £10m to £100m of private equity investment."
 timeframe: "5 years"
-photo: "/summit/stock/barristers-chambers.jpg"
+photo: "/summit/clients/clerksroom-stephen-ward-and-john.jpg"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/clerksroom-the-barrister-group.pdf"
 order: "1"
-confirm: "From John's case study PDF (ticket 858, Dec 2026): £200k to £1m profit in 3 years, £2m in 5; turnover £6m to £60m; 12 hrs/day 6+ days to 3 hrs/week; £30k loan not needed after month 1; debts cleared in 2 years; only 3 extra employees; ~2,000 enquiries a month; LDC eight-figure investment about 6.5 years in. 'Two years in' for New Zealand is from his old web page, the PDF only says after the debts were cleared."
+confirm: "From John's case study PDF (ticket 858, Dec 2026): £200k to £1m profit in 3 years, £2m in 5; turnover £6m to £60m; 12 hrs/day 6+ days to 3 hrs/week; £30k loan not needed after month 1; debts cleared in 2 years; only 3 extra employees; ~2,000 enquiries a month; LDC eight-figure investment about 6.5 years in. New Zealand 'within 2 years' and the £10m to £100m investment range confirmed by John in his edits doc (ticket 858, 14 Dec); he can't give the exact figure."
 ---
 
 ## At a glance
@@ -48,7 +49,7 @@ In the first month, profit and cash flow improved enough that the £30,000 loan 
 
 Profit reached £1m in three years and £2m in five. Turnover went from £6m to £60m, and one business with 60 barristers became three businesses with 200, with only three extra staff. Clerksroom became the largest public access provider in the country.
 
-Stephen and Claire took their three months in New Zealand.
+Within two years, Stephen and Claire took their three months in New Zealand.
 
 > "The business survived, and I didn't get one phone call or email while I was away." Stephen Ward
 

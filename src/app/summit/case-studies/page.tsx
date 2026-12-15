@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 function Figure({ study, label = true }: { study: CaseStudy; label?: boolean }) {
   return (
     <div className="v5-cs-figure">
-      <strong>{study.figure}</strong>
+      <strong>{label ? study.figure : study.photoText}</strong>
       {label && <span>{study.figureLabel}</span>}
     </div>
   );

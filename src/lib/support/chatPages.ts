@@ -1,14 +1,34 @@
+import {
+  coachClientsTabItems,
+  getCallsTabItems,
+  winClientsTabItems,
+} from "@/components/layout/dashboardNavItems";
 import { BLUEPRINT_PAGES } from "@/lib/practiceKnowledge/blueprint";
 
 /**
  * The places in the app a Support chat can be about (5 Nov), so the coach gets
  * one button to open it beside the chat. A fixed list: the AI picks from it
  * and BCA picks from it, so a link can't point nowhere.
+ *
+ * Get Calls, Win Clients and Keep Clients come from the sidebar's own tabs
+ * (15 Dec), so a new tab such as Newsletter is in the list without anyone
+ * remembering to add it.
  */
+export const CHAT_PAGE_GROUPS = [
+  "My Blueprint",
+  "Get Calls",
+  "Win Clients",
+  "Keep Clients",
+  "Academy",
+  "Settings",
+] as const;
+
+export type ChatPageGroup = (typeof CHAT_PAGE_GROUPS)[number];
+
 export type ChatPage = {
   path: string;
-  /** Where it sits, for the picker: My Blueprint, Settings, the app. */
-  group: "My Blueprint" | "Settings" | "The app";
+  /** Where it sits in the app, for the picker. */
+  group: ChatPageGroup;
   name: string;
   /** The button beside the chat's X. */
   button: string;
@@ -23,6 +43,36 @@ const BLUEPRINT_ABOUT: Record<string, string> = {
   offer: "the coach's offer, price, packages",
 };
 
+/** More for the AI than a tab's hover line, where that line alone is too thin to pick by. */
+const TAB_ABOUT: Record<string, string> = {
+  "/coach/contacts": "the lead lists, how BCA found them, importing from Sales Navigator",
+  "/coach/campaigns": "LinkedIn campaigns: the messages BCA writes for the coach (connection notes, follow-ups), sending, pausing, results",
+  "/coach/conversations": "LinkedIn replies and conversations with prospects",
+  "/coach/calls": "booked sales calls with prospects, booking page, recordings",
+  "/coach/content": "writing and scheduling LinkedIn posts",
+  "/coach/newsletters": "the coach's LinkedIn newsletter: writing, editing and checking issues, their headings and covers",
+  "/coach/lead-magnets": "the coach's BOSS Score sign-up page (scorecard) and other pages people sign up on",
+  "/coach/pipeline": "the people they're talking to and where each one is up to",
+  "/coach/scripts": "sales call scripts",
+  "/coach/clients": "the coach's clients, keeping clients",
+  "/coach/boss-pro": "the BOSS Scores and reports of the coach's clients",
+};
+
+type Tab = { href: string; label: string; description?: string; iconOnly?: boolean; adminOnly?: boolean; adminPreview?: boolean };
+
+/** The tabs coaches can see in one sidebar section. */
+function tabPages(group: ChatPageGroup, tabs: Tab[]): ChatPage[] {
+  return tabs
+    .filter((tab) => !tab.iconOnly && !tab.adminOnly && !tab.adminPreview)
+    .map((tab) => ({
+      path: tab.href,
+      group,
+      name: tab.label,
+      button: `Open ${tab.label}`,
+      about: TAB_ABOUT[tab.href] ?? tab.description ?? tab.label,
+    }));
+}
+
 export const CHAT_PAGES: ChatPage[] = [
   ...BLUEPRINT_PAGES.filter((page) => BLUEPRINT_ABOUT[page.slug]).map(
     (page): ChatPage => ({
@@ -33,6 +83,13 @@ export const CHAT_PAGES: ChatPage[] = [
       about: `My Blueprint page: ${BLUEPRINT_ABOUT[page.slug]}`,
     })
   ),
+  ...tabPages("Get Calls", getCallsTabItems("/coach")),
+  ...tabPages("Win Clients", winClientsTabItems("/coach")),
+  ...tabPages("Keep Clients", coachClientsTabItems("/coach")),
+  { path: "/coach/community", group: "Academy", name: "Community", button: "Open Community", about: "community posts and members" },
+  { path: "/coach/academy/classroom", group: "Academy", name: "Classroom", button: "Open Classroom", about: "Academy lessons and courses, and the Vault" },
+  { path: "/coach/community/calls", group: "Academy", name: "Academy Calls", button: "Open Academy Calls", about: "the Academy calendar: live calls, trainings, community events and recordings" },
+  { path: "/coach/academy/resources", group: "Academy", name: "Resources", button: "Open Resources", about: "templates, sheets and guides" },
   {
     path: "/coach/settings?tab=integrations",
     group: "Settings",
@@ -54,19 +111,7 @@ export const CHAT_PAGES: ChatPage[] = [
     button: "Open Billing",
     about: "Settings → Billing: card, invoices, payments",
   },
-  { path: "/coach/membership", group: "The app", name: "Membership", button: "Open Membership", about: "membership plans, upgrading, what each plan includes" },
-  { path: "/coach/campaigns", group: "The app", name: "Campaigns", button: "Open Campaigns", about: "LinkedIn campaigns: the messages BCA writes for the coach (connection notes, follow-ups), sending, pausing, results" },
-  { path: "/coach/contacts", group: "The app", name: "Contacts", button: "Open Contacts", about: "the lead lists, how BCA found them, importing from Sales Navigator" },
-  { path: "/coach/pipeline", group: "The app", name: "Pipeline", button: "Open Pipeline", about: "the people they're talking to and where each one is up to" },
-  { path: "/coach/lead-magnets", group: "The app", name: "Lead Magnets", button: "Open Lead Magnets", about: "the BOSS Score and other sign-up pages" },
-  { path: "/coach/conversations", group: "The app", name: "Conversations", button: "Open Conversations", about: "LinkedIn replies and conversations with prospects" },
-  { path: "/coach/calls", group: "The app", name: "Calls", button: "Open Calls", about: "booked calls with prospects, booking page" },
-  { path: "/coach/scripts", group: "The app", name: "Scripts", button: "Open Scripts", about: "sales call scripts and the call simulator" },
-  { path: "/coach/content", group: "The app", name: "Content", button: "Open Content", about: "writing and scheduling LinkedIn posts" },
-  { path: "/coach/clients", group: "The app", name: "Clients", button: "Open Clients", about: "the coach's clients, keeping clients" },
-  { path: "/coach/academy/classroom", group: "The app", name: "Classroom", button: "Open Classroom", about: "Academy lessons and courses" },
-  { path: "/coach/community", group: "The app", name: "Community", button: "Open Community", about: "community posts and members" },
-  { path: "/coach/community/calls", group: "The app", name: "Academy Calls", button: "Open Academy Calls", about: "support calls and community events" },
+  { path: "/coach/membership", group: "Settings", name: "Membership", button: "Open Membership", about: "membership plans, upgrading, what each plan includes" },
 ];
 
 /** The listed page for a saved link, or null. */
@@ -75,14 +120,14 @@ export function chatPageFor(path: string | null | undefined): ChatPage | null {
   if (CONVERSATION_PATH.test(path)) {
     return {
       path,
-      group: "The app",
+      group: "Get Calls",
       name: "A conversation",
       button: "Open the conversation",
       about: "one of the coach's conversations with a prospect",
     };
   }
   if (CAMPAIGN_PATH.test(path)) {
-    return { path, group: "The app", name: "A campaign", button: "Open the campaign", about: "one of the coach's LinkedIn campaigns" };
+    return { path, group: "Get Calls", name: "A campaign", button: "Open the campaign", about: "one of the coach's LinkedIn campaigns" };
   }
   return CHAT_PAGES.find((page) => page.path === path) ?? null;
 }

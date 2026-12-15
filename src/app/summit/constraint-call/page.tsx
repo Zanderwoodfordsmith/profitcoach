@@ -329,17 +329,21 @@ export default function ConstraintCallPage() {
               strong="The same few leaks."
             />
             <p className="v5-cc-text">
-              I&apos;ve done this for law firms, clinics, engineers and outdoor
-              education, and now for security firms. My family lost a business,
-              so I know what&apos;s at stake when everything lands on you.
+              For over 12 years, I&apos;ve done this for healthcare, fitness,
+              engineering, manufacturing, education, legal and many other
+              sectors. As a co-founder of a global counter-threat intelligence
+              business with former FBI and military intelligence specialists, I
+              focus on supporting the UK and USA security industry. My family
+              lost their business, so I know what&apos;s at stake when
+              everything lands on you.
             </p>
             <blockquote className="v5-cc-proof">
               <p>
                 At Mackenzie Jones Solicitors, four partners ran their
                 departments like islands. We set up regular partner sessions
                 with actions between them, and fixed how one department priced
-                its work. Six-month operating profit went from £191k to £305k,
-                with no extra staff.
+                its work. Within a year, net profit was up £500k and cash flow
+                £800k, with no extra staff.
               </p>
               <footer>
                 <Image

@@ -27,7 +27,7 @@ import {
   coachPersonaForCommunity,
   getCommunityAuthorId,
 } from "@/lib/communityEffectiveAuthorId";
-import { capitalizeFirstUnicodeLetter } from "@/lib/communityPostCapitalize";
+import { capitalizeFirstUnicodeLetter, tidyCommunityPostTitle } from "@/lib/communityPostCapitalize";
 import {
   lessonCommunityCategorySlug,
   lessonCommunityComposerPlaceholder,
@@ -413,7 +413,7 @@ export function CreatePostModal({
       const insertRow: Record<string, unknown> = {
         author_id: authorId,
         category_id: resolvedCategoryId,
-        title: capitalizeFirstUnicodeLetter(trimmedTitle),
+        title: tidyCommunityPostTitle(trimmedTitle),
         body: capitalizeFirstUnicodeLetter(trimmedBody),
         image_url: imageUrl,
         media: mediaPayload,

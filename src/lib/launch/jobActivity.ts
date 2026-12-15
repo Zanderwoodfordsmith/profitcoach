@@ -10,7 +10,12 @@ import { changesText, sectionPrompt, writeSectionBlocks } from "@/lib/practiceKn
 import { ensureCoachLinkedIn } from "@/lib/practiceKnowledge/coachLinkedIn";
 import { commentPage, pageChatKey } from "@/lib/practiceKnowledge/pageChat";
 import { emailCoachAboutComment } from "@/lib/practiceKnowledge/commentMessaging";
-import { addSectionComment, markCommentSent } from "@/lib/practiceKnowledge/sectionComments";
+import {
+  addSectionComment,
+  avaPageMessagesSince,
+  listSectionComments,
+  markCommentSent,
+} from "@/lib/practiceKnowledge/sectionComments";
 import { SECTION_SKILLS, writerContract } from "@/lib/practiceKnowledge/skills";
 import { ensurePracticeKnowledge, patchPracticeKnowledge, saveBuiltSection } from "@/lib/practiceKnowledge/store";
 import type { BlueprintBlock, PracticeKnowledgePayload, PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
@@ -768,18 +773,12 @@ async function chatLines(coachId: string, jobKey: string): Promise<{ threadId: s
   const slug = scopePage(jobKey);
   if (slug) {
     // A page's chat: every comment on the page, old section ones too.
-    const { data } = await supabaseAdmin
-      .from("practice_section_comments")
-      .select("section_key, body, created_at, author_id, author_side")
-      .eq("coach_id", coachId)
-      .order("created_at", { ascending: true })
-      .limit(1_000);
-    const lines = (data ?? [])
-      .filter((c) => commentPage(c.section_key as string) === slug)
+    const lines = (await listSectionComments(coachId))
+      .filter((c) => commentPage(c.section_key) === slug)
       .map((c) => ({
-        body: c.body as string,
-        created_at: c.created_at as string,
-        created_by: c.author_side === "coach" ? coachId : ((c.author_id as string | null) ?? "ava"),
+        body: c.body,
+        created_at: c.created_at,
+        created_by: c.author_side === "coach" ? coachId : (c.author_id ?? "ava"),
         as_ava: c.author_side === "ava",
       }));
     return { threadId: null, lines };
@@ -816,9 +815,10 @@ export async function chaseState(coachId: string, jobKey: string) {
   const replies = lastAva ? lines.filter((l) => l.created_by === coachId && l.created_at > lastAva.created_at) : [];
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  // Every chat of the coach's, the Blueprint chat included, then pages not yet in one.
   const { data: threads } = await supabaseAdmin.from("community_feedback_reports").select("id").eq("created_by", coachId);
   const ids = (threads ?? []).map((t) => t.id as string);
-  const [{ count }, { count: onPages }] = await Promise.all([
+  const [{ count }, onPages] = await Promise.all([
     ids.length
       ? supabaseAdmin
           .from("community_feedback_replies")
@@ -827,14 +827,9 @@ export async function chaseState(coachId: string, jobKey: string) {
           .eq("as_ava", true)
           .gte("created_at", since)
       : Promise.resolve({ count: 0 }),
-    supabaseAdmin
-      .from("practice_section_comments")
-      .select("id", { count: "exact", head: true })
-      .eq("coach_id", coachId)
-      .eq("author_side", "ava")
-      .gte("created_at", since),
+    avaPageMessagesSince(coachId, since),
   ]);
-  return { chases, sentToday: (count ?? 0) + (onPages ?? 0) > 0, replies: replies.map((r) => r.body) };
+  return { chases, sentToday: (count ?? 0) + onPages > 0, replies: replies.map((r) => r.body) };
 }
 
 /** Ava drafts a message asking the coach for what's missing. BCA checks it before it goes. */

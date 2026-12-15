@@ -137,6 +137,9 @@ import { cardClass } from "@/components/ui/Card";
 import { commentWhen, firstName } from "@/components/practice/comments/SectionCommentsUI";
 import { fieldClass } from "@/components/ui/Field";
 import { stripGreetingAndSignOff } from "@/lib/support/greetingSignOff";
+import { blueprintChatPage, type BlueprintChatPage } from "@/lib/practiceKnowledge/blueprintChat";
+import { pageChatKey } from "@/lib/practiceKnowledge/pageChat";
+import { BlueprintPageTabs } from "@/components/support/BlueprintPageTabs";
 
 type ComposerMode = "reply" | "note" | "task";
 
@@ -281,6 +284,8 @@ type AdminTicketRepliesProps = {
   useAs?: { coachId: string; href: string } | null;
   /** A quiet line under the last message, e.g. "Ava marked this Done". */
   footnote?: ReactNode;
+  /** The coach whose Blueprint chat this is (15 Dec): its messages are read by page, and a reply goes on one. */
+  blueprintCoachId?: string | null;
 };
 
 /** Phones keep the reply box folded until it's tapped, so the chat can be read first. */
@@ -308,6 +313,7 @@ export function AdminTicketReplies({
   footnote,
   useAs = null,
   threadRefreshKey = 0,
+  blueprintCoachId = null,
 }: AdminTicketRepliesProps) {
   const [replies, setReplies] = useState<SupportReply[]>([]);
   const [internalNotes, setInternalNotes] = useState<SupportInternalNote[]>([]);
@@ -392,6 +398,37 @@ export function AdminTicketReplies({
   draftRef.current = draft;
   reportIdRef.current = reportId;
   const inbox = variant === "inbox";
+
+  // The Blueprint chat (15 Dec, job 430): one chat for the coach's whole
+  // Blueprint, read by page. Each message shows its page; a page tab shows
+  // just that page, and a reply goes on the page shown (or the latest one).
+  // Kept with the chat it was picked in, so another chat opens on All.
+  const [pagePick, setPagePick] = useState<{ reportId: string; slug: string | null }>({ reportId, slug: null });
+  const pageFilter = pagePick.reportId === reportId ? pagePick.slug : null;
+  const setPageFilter = (slug: string | null) => setPagePick({ reportId, slug });
+  const blueprint = useMemo(() => {
+    if (!blueprintCoachId) return null;
+    const pages = new Map<string, BlueprintChatPage & { count: number; lastAt: string }>();
+    let lastKey: string | null = null;
+    const withPages = replies.map((reply) => {
+      const key = reply.section_key ?? lastKey;
+      lastKey = key;
+      const page = blueprintChatPage(key, blueprintCoachId);
+      if (!page) return { reply, slug: null as string | null };
+      const had = pages.get(page.slug);
+      pages.set(page.slug, { ...page, count: (had?.count ?? 0) + 1, lastAt: reply.created_at });
+      return { reply: { ...reply, page: { label: page.label, href: page.href } }, slug: page.slug as string | null };
+    });
+    const shown = pageFilter ? withPages.filter((r) => r.slug === pageFilter) : withPages;
+    const latest = [...withPages].reverse().find((r) => r.slug)?.slug ?? null;
+    const target = pageFilter ?? latest;
+    return {
+      // Busiest first: the page talked about last leads.
+      pages: [...pages.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt)),
+      replies: shown.map((r) => r.reply),
+      target: target ? pages.get(target) ?? null : null,
+    };
+  }, [blueprintCoachId, replies, pageFilter]);
 
   // A pinned thread nobody has written in yet has no ticket: make it on first use.
   const createdReportIdRef = useRef<string | null>(null);
@@ -1276,6 +1313,8 @@ export function AdminTicketReplies({
           body: replyBody,
           media: uploaded.length > 0 ? uploaded : null,
           via_email: emailed,
+          // Blueprint chat: on the page shown, or the latest one.
+          ...(blueprint?.target ? { section_key: pageChatKey(blueprint.target.slug) } : {}),
         })
         .select(SUPPORT_REPLY_LIST_SELECT)
         .single();
@@ -2012,6 +2051,21 @@ export function AdminTicketReplies({
       {composerOpen && composerMode === "note" ? (
         <p className="border-b border-amber-100 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
           Internal only — coaches cannot see this note.
+        </p>
+      ) : null}
+      {blueprint?.target && composerMode === "reply" ? (
+        <p className="flex items-center gap-2 border-b border-slate-100 px-3 py-1.5 text-xs text-slate-500">
+          <span>
+            Replying on: <span className="font-medium text-slate-800">{blueprint.target.label}</span>
+          </span>
+          <a
+            href={blueprint.target.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-sky-700 hover:underline"
+          >
+            Open page
+          </a>
         </p>
       ) : null}
       {!composerOpen ? (
@@ -3049,6 +3103,14 @@ export function AdminTicketReplies({
           >
             <div>
             {header ?? slackOpening ?? cardsOpening}
+            {blueprint && blueprint.pages.length > 0 ? (
+              <BlueprintPageTabs
+                pages={blueprint.pages}
+                total={replies.length}
+                active={pageFilter}
+                onPick={setPageFilter}
+              />
+            ) : null}
             {loading ? (
               <p className="text-sm text-slate-500">Loading conversation…</p>
             ) : (
@@ -3056,7 +3118,13 @@ export function AdminTicketReplies({
                 layout={messageLayout}
                 useAs={useAs}
                 openedAt={slack && openingMessage && !openingMessage.pinned ? openingMessage.createdAt : undefined}
-                replies={extraReplies?.length ? [...replies, ...extraReplies] : replies}
+                replies={
+                  blueprint
+                    ? blueprint.replies
+                    : extraReplies?.length
+                      ? [...replies, ...extraReplies]
+                      : replies
+                }
                 notes={internalNotes}
                 viewerId={userId}
                 perspective="admin"

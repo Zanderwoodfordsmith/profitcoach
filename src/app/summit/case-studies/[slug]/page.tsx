@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FileDown } from "lucide-react";
 import { BOOK_HREF } from "@/components/summit/data";
 import { CircleButton, CloseCard, HOME, Markdown, PageHero, ScoreCallout, V5Shell } from "@/components/summit/v5/parts";
 import { getCaseStudies, getCaseStudy, glance, sections } from "@/lib/summit/content";
@@ -107,6 +107,15 @@ export default async function CaseStudyPage({ params }: Props) {
                   </div>
                 )}
               </dl>
+              {study.pdf && (
+                <a className="v5-case-pdf" href={study.pdf} target="_blank" rel="noreferrer">
+                  <FileDown aria-hidden />
+                  <span>
+                    <strong>Download the full case study</strong>
+                    <small>PDF</small>
+                  </span>
+                </a>
+              )}
               <div className="v5-side-cta">
                 <h3>Want this kind of result?</h3>
                 <p>Book a Constraint Call and we&apos;ll find the one thing holding your business back.</p>

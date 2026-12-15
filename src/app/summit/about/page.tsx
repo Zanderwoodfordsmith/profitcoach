@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Dumbbell, Handshake, Heart, ShieldCheck, Users } from "lucide-react";
+import { Award, BadgeCheck, Dumbbell, Handshake, Heart, ShieldCheck, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { BOOK_HREF, CAREER } from "@/components/summit/data";
 import { CircleButton, CloseCard, Heading, PageHero, V5Shell } from "@/components/summit/v5/parts";
@@ -26,8 +26,20 @@ const VALUES: { name: string; icon: LucideIcon }[] = [
 const CREDENTIALS = [
   "Accredited Profit Coach",
   "15 years an Army Reserves instructor",
-  "Passed Royal Marines Commando officer selection",
+  "Passed Royal Marines Commando officer assessment",
   "Former NHS director",
+  "Former Market Access and Business Development Director",
+];
+
+/** John's coaching awards (ticket 858). */
+const AWARDS = [
+  "Lifetime Impact Award 2026",
+  "Global Coach of the Year 2025",
+  "Global Coach of the Year 2024",
+  "Global Coach of the Year 2023",
+  "Global Outstanding Client Results 2023",
+  "Global Outstanding Client Results 2022",
+  "EMEA Employee Engagement Coach Award",
 ];
 
 export default function AboutPage() {
@@ -37,7 +49,7 @@ export default function AboutPage() {
       <PageHero
         light="I've seen a business lost."
         strong="So I know what's at stake."
-        lede="From the Army Reserves to the NHS boardroom to 100+ owners helped. Now I help owners make more profit and get their time back."
+        lede="From military service and sports development to commercial leadership and the NHS boardroom. Having helped 100+ business owners, I now help owners grow profits, win back their time and build more valuable businesses."
       />
 
       <section className="v5-section v5-white" aria-labelledby="v5-story-title">
@@ -59,25 +71,31 @@ export default function AboutPage() {
           <div className="v5-about-copy">
             <Heading id="v5-story-title" light="My story," strong="in plain words." />
             <p>
-              When I was a teenager, my family lost their business. After eight years in court with a rogue business
-              partner, we lost the business, our savings and our home. I saw what it does to a family.
+              When I was a teenager, my family lost their business. After eight years fighting a rogue business partner
+              in court, we lost the business, our savings and our home. I saw first-hand what that can do to a family.
             </p>
             <p>
-              I passed selection to be a Royal Marines Commando officer, then a serious back injury ended that. I spent 15
-              years as a Physical Training Instructor in the Army Reserves, and worked in sports coaching.
+              My career took me from passing the Royal Marines Commando officer assessment, before a back injury ended
+              that ambition, to 15 years as a Physical Training Instructor in the Army Reserves. I also trained security
+              guards at the US Embassy in Lesotho and oversaw security construction projects, before moving into sports
+              management and coaching.
             </p>
             <p>
-              Then came 14 years in healthcare, launching products worth millions of pounds. As an NHS director I led a
-              team of more than 50 people running £5m of services.
+              I spent 14 years in healthcare, launching multimillion-pound products, developing growth strategies and
+              training sales and executive teams. Then, as an NHS director, I led over 50 people running £5m of
+              services.
             </p>
             <p>
-              When I started my own business, I bought a franchise. It didn&apos;t work, and I lost a lot of money and
-              time. So I know the owner&apos;s chair from the inside.
+              In 2014, I started my first business. I&apos;ve experienced both business success and the frustration of
+              getting things wrong. I understand what&apos;s at stake for business owners.
             </p>
             <p>
-              Since then I&apos;ve helped more than 100 owners grow their profit and win back their time. I also co-founded
-              a counter-threat intelligence business with former FBI and military intelligence specialists, which is why
-              I now work with more and more security firms.
+              Since then, I&apos;ve helped 100+ owners grow profits, improve cash flow, win back time, increase business
+              value, scale, and exit.
+            </p>
+            <p>
+              I also co-founded a Counter Threat Intelligence business with former FBI and military intelligence
+              specialists, giving me first-hand insight into the security sector.
             </p>
             <CircleButton href={BOOK_HREF}>Book a Constraint Call</CircleButton>
           </div>
@@ -87,7 +105,7 @@ export default function AboutPage() {
       <section className="v5-section v5-soft" aria-labelledby="v5-career-title">
         <div className="v5-wrap">
           <div className="v5-head" data-reveal>
-            <Heading id="v5-career-title" light="From the Army Reserves" strong="to the owner's side." />
+            <Heading id="v5-career-title" light="From military service, sport and commercial leadership" strong="to the owner's side." />
           </div>
           <CareerTimeline stops={CAREER} />
         </div>
@@ -99,18 +117,20 @@ export default function AboutPage() {
             <Heading id="v5-values-title" light="What I stand for." strong="How I work with you." />
             <div className="v5-prose">
               <p>
-                A good business makes a good profit and gives the owner and the team a healthy, happy life. I&apos;m
-                straight talking, I stay calm under pressure, and I&apos;m always on the owner&apos;s side.
+                A good business makes a good profit while giving the owner and the team a healthy, happy and fulfilling
+                life, both at work and outside it. I&apos;m straight-talking, calm under pressure and always on the
+                owner&apos;s side.
               </p>
             </div>
             <div className="v5-outside">
               <p className="v5-outside-tag">Outside work</p>
               <p>
-                I live in Taunton with my wife and two sons. I run, surf, travel and keep fit, and I won several national
-                martial arts tournaments in my younger days.
+                I live in the Southwest with my wife and sons. I enjoy running, keeping fit, surfing and travelling.
+                I&apos;ve also won multiple awards for my work as a business coach and profit growth specialist.
               </p>
               <p className="v5-outside-line">
-                The Army taught me one thing above all: if something needs to happen, it gets done.
+                The Army taught me one thing above all: success comes from having a good team around you, looking after
+                each other and making sure nobody gets left behind.
               </p>
             </div>
           </div>
@@ -130,6 +150,15 @@ export default function AboutPage() {
               {CREDENTIALS.map((c) => (
                 <li key={c}>
                   <BadgeCheck aria-hidden />
+                  {c}
+                </li>
+              ))}
+            </ul>
+            <h3 className="v5-small-head">Coaching awards</h3>
+            <ul className="v5-chips v5-creds">
+              {AWARDS.map((c) => (
+                <li key={c}>
+                  <Award aria-hidden />
                   {c}
                 </li>
               ))}

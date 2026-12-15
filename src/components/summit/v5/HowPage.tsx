@@ -137,7 +137,7 @@ function areaBooks(area: number) {
 /** John's way of working (summitbusinesses.com How It Works): quick cash first, then his three pillars. */
 const ROADMAP = [
   { title: "Profit review", text: "Where the profit leaks", note: "Steps 1 and 2", tone: "done" },
-  { title: "Quick cash", text: "Profit you can find fast", note: "Your first weeks", tone: "start" },
+  { title: "Quick cash", text: "Cash you can find fast", note: "Your first weeks", tone: "start" },
   { title: "Vision", text: "A 3 to 5 year plan, in 90-day steps" },
   { title: "Velocity", text: "Profit, sales and systems" },
   { title: "Value", text: "A team and a business worth more" },
@@ -321,7 +321,8 @@ function FixStep() {
           <Heading id="h7-fix-title" light="Fix it." strong="And make it stick." center />
           <p>
             We find the quick cash first, then build a 90-day plan and work through it together. The same steps that
-            took a barristers&apos; chambers from £200k to over £2m profit.
+            took a Somerset business from £200k to over £2m profit and a Devon business from £300k to over £3.5m
+            revenue.
           </p>
         </div>
         <div className="h7-wide" data-reveal>

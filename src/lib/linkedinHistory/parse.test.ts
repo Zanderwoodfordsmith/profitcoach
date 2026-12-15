@@ -193,4 +193,21 @@ describe("pickIssueTopics", () => {
     assert.equal(out.get("c"), template);
     assert.equal(out.get("d"), "A standalone piece");
   });
+
+  it("keeps each issue's own LinkedIn title, even when a heading is carried over", () => {
+    const carried = "Convenience Versus Conscience: The Integrity Gap";
+    const out = pickIssueTopics([
+      { id: "19", title: "Endless Meetings, No Output - Edition 19", topic: carried, headings: [carried] },
+      { id: "18", title: "Moral Courage in Leadership - Edition 18", topic: `🛑${carried}`, headings: [`🛑${carried}`] },
+    ]);
+    assert.equal(out.get("19"), "Endless Meetings, No Output - Edition 19");
+    assert.equal(out.get("18"), "Moral Courage in Leadership - Edition 18");
+  });
+
+  it("says what the issue is about when its title is only the newsletter's name", () => {
+    const out = pickIssueTopics([
+      { id: "a", title: "The 3S Playbook", topic: "Stabilise. Systemise. Scale.", headings: ["Stabilise. Systemise. Scale."], newsletter_name: "The 3S Playbook" },
+    ]);
+    assert.equal(out.get("a"), "Stabilise. Systemise. Scale.");
+  });
 });

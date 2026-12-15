@@ -38,6 +38,10 @@ export type CaseStudy = {
   summary: string;
   timeframe: string;
   photo: string;
+  /** Words on the photo in the case study lists; the figure when empty. */
+  photoText: string;
+  /** John's full case study PDF, when he has one. */
+  pdf: string;
   order: number;
   confirm: string;
   body: string;
@@ -57,6 +61,8 @@ export const getCaseStudies = cache((): CaseStudy[] =>
       summary: meta.summary || "",
       timeframe: meta.timeframe || "",
       photo: meta.photo || "",
+      photoText: meta.photoText || meta.figure || "",
+      pdf: meta.pdf || "",
       order: Number(meta.order) || 99,
       confirm: meta.confirm || "",
       body,

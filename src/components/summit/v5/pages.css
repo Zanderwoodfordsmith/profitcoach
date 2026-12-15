@@ -2362,6 +2362,11 @@
   color: var(--v5-soft-ink);
 }
 
+/* Longer answers come in paragraphs; a smaller gap between them than after the last. */
+.v5-faq2-list details p:not(:last-child) {
+  padding-bottom: 14px;
+}
+
 .v5-faq2-ask {
   display: flex;
   align-items: center;
@@ -4623,4 +4628,92 @@
   width: 18px;
   height: 18px;
   color: #238bf7;
+}
+
+/* Home: John's six-month guarantee, a soft card with a shield, between the case studies and the score. */
+.v5-guarantee-section {
+  padding-top: 0;
+}
+
+.v5-guarantee {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 52px);
+  border-radius: 26px;
+  background: var(--v5-canvas);
+  border: 1px solid var(--v5-line);
+}
+
+.v5-guarantee-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--v5-navy);
+  color: #fff;
+}
+
+.v5-guarantee-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.v5-guarantee-text {
+  margin: 18px 0 0;
+  max-width: 62ch;
+  font-size: 1.2rem;
+  line-height: 1.55;
+  color: var(--v5-ink);
+}
+
+.v5-guarantee-small {
+  margin: 12px 0 0;
+  max-width: 62ch;
+  color: var(--v5-soft-ink);
+}
+
+@media (max-width: 640px) {
+  .v5-guarantee {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Case study: John's full PDF, under the facts. */
+.v5-case-pdf {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 22px;
+  border: 1px solid var(--v5-line);
+  background: #fff;
+  color: var(--v5-ink);
+  text-decoration: none;
+  transition: border-color 200ms var(--v5-ease), box-shadow 200ms var(--v5-ease);
+}
+
+.v5-case-pdf:hover {
+  border-color: var(--v5-sky);
+  box-shadow: var(--v5-shadow-2);
+}
+
+.v5-case-pdf svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--v5-sky);
+}
+
+.v5-case-pdf span {
+  display: flex;
+  flex-direction: column;
+}
+
+.v5-case-pdf small {
+  color: var(--v5-mute);
 }

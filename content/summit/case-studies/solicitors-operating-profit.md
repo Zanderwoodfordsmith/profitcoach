@@ -1,22 +1,24 @@
 ---
-title: "Operating profit from £191k to £305k in 6 months, with no extra staff"
+title: "£500,000 extra net profit within 12 months, with no extra staff"
 slug: "solicitors-operating-profit"
 client: "Mackenzie Jones Solicitors"
 sector: "Legal: solicitors"
 status: "Delivered"
-figure: "£191k to £305k"
-figureLabel: "operating profit in 6 months, up 60%"
-summary: "Two senior partners wanted to step back, but the firm couldn't run without them. Six months later, operating profit had gone from £191k to £305k with no extra staff, and they could see the way out."
-timeframe: "6 months"
-photo: "/summit/stock/solicitors-office.jpg"
+figure: "£500k"
+figureLabel: "extra net profit, £800k extra cash flow"
+summary: "One senior partner wanted to retire and one wanted to step back, but the firm couldn't run without them. Twelve months later, net profit increased by £500k, cash flow increased by £800k, one senior partner retired and one reduced his hours."
+timeframe: "12 months"
+photo: "/summit/clients/mackenzie-jones-partners.jpg"
+photoText: "£500k extra profit"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/mackenzie-jones.pdf"
 order: "5"
-confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 4 partners, 23 staff, £2.8m revenue, £571k starting net profit (20%); operating profit first half-year £191,260 to £305,345 (60%); £800k profit found as department plans (residential £500k, private client £100k, commercial £200k). His old web page also says £600k+ more operating profit, £500k+ more net profit and £800k+ more cash a year: left off until John confirms they were banked. The introducer story and 'series of islands' are from his web page."
+confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 4 partners, 23 staff, £2.8m revenue, £571k starting net profit (20%); operating profit first half-year £191,260 to £305,345 (60%); £800k profit found as department plans (residential £500k, private client £100k, commercial £200k). John's edits doc (ticket 858, 14 Dec) confirms the 12-month results: £600k+ more operating profit, £500k+ more net profit, £800k+ more cash flow; one partner retired, one cut his hours. He asked for these in place of the £191k to £305k six-month figure. The introducer story and 'series of islands' are from his web page."
 ---
 
 ## At a glance
 
-- **£191k to £305k** operating profit in 6 months, up 60%
-- **£800k** of profit found across three departments
+- **£500k** increase in net profit in 12 months
+- **£800k** increase in cash flow in 12 months
 - **£2.8m** firm with 4 partners and 23 staff
 - **0** extra staff, hours or marketing
 
@@ -44,14 +46,14 @@ John set up regular partner sessions, with actions between meetings and someone 
 
 ## What changed
 
-Operating profit for the first six months rose from £191,260 the year before to £305,345. That's 60% more, with no extra hours, staff or marketing.
+The results were significant. Within a year, the firm increased operating profit by more than £600,000, net profit by more than £500,000 and cash flow by more than £800,000, without simply asking the team to work longer hours or increasing headcount.
 
-> "We're not working harder, we're working smarter. We've achieved that extra 60% without extra headcount, which is obviously incredible." Andrew Foley-Jones
+> "We're not working harder, we're working smarter. We've achieved that extra profit without extra headcount, which is obviously incredible." Andrew Foley-Jones
 
-The two senior partners now have a clear path to step back, and the two who stay run a smoother, more profitable firm.
+One senior partner has retired and the other has cut his hours, and the partners who stay run a smoother, more profitable firm.
 
 > "We're not just chasing revenue anymore. We're actively managing profitability." Anna Morgan-Mills
 
 ## What an owner can take from this
 
-Revenue hides the departments that lose money. Look at profit department by department, and fix the ones that only look healthy before you hire another fee earner.
+Revenue doesn't tell the whole story. Some departments could be generating good turnover but actually losing money. Understand your profit by department, improve the inefficiencies first, and get more from your existing team before hiring more people.
