@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ChevronRight, CircleUserRound, Gauge, Link2, Loader2, Square, Tag, UserRound, X, Zap } from "lucide-react";
+import { AudioLines, CalendarDays, Check, ChevronRight, CircleUserRound, Gauge, Link2, Loader2, MessageSquare, Square, Tag, UserRound, X, Zap } from "lucide-react";
 import { useVoiceInput } from "@/components/practice/composer";
 import { buttonClass } from "@/components/ui/Button";
 import {
@@ -13,11 +13,13 @@ import {
 } from "@/lib/roadmap/types";
 import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
 import { transcribeBlob } from "@/lib/speech/microphone";
+import { dayKey, dueLabel } from "@/lib/support/followUps";
 import { JobCoachPicker, useCoachDirectory } from "./JobCoachPicker";
+import type { JobTicket } from "./jobCoachOnScreen";
 import { OwnerBubble } from "./JobPlanFields";
 import { JobIcon, ProjectIcon } from "./roadmapIcons";
 import { PropertyPill, ScorePillDropdown } from "./roadmapPills";
-import { MetaDropdown, ROADMAP_STATUS_META } from "./roadmapUi";
+import { MetaDropdown, ROADMAP_STATUS_META, useDismiss } from "./roadmapUi";
 import { roadmapAuthHeaders } from "./useRoadmapData";
 
 /** Where a new job can start. */
@@ -57,6 +59,7 @@ export function NewJobComposer({
   defaultProject,
   lockedProject,
   page = null,
+  ticket = null,
   defaultCoachId = null,
   onCreate,
   onClose,
@@ -69,6 +72,8 @@ export function NewJobComposer({
   lockedProject?: string;
   /** The app page the job is about, when it's added from that page. */
   page?: string | null;
+  /** The Support chat it's made on (job 437): pinned there until it's done. */
+  ticket?: JobTicket | null;
   /** The coach on screen when it opened (a Support ticket, or viewing as them). */
   defaultCoachId?: string | null;
   onCreate: (input: CreateRoadmapJobInput) => Promise<boolean>;
@@ -83,6 +88,9 @@ export function NewJobComposer({
   /** Picked by hand, so the AI leaves it alone. */
   const [areaPicked, setAreaPicked] = useState(false);
   const [appPath, setAppPath] = useState(page);
+  const [linkedTicket, setLinkedTicket] = useState(ticket);
+  // Made on a Support chat, it starts on tomorrow, as a Support task did.
+  const [plannedOn, setPlannedOn] = useState<string | null>(ticket ? dayKey(1) : null);
   const [pickedCoach, setCoachId] = useState<string | null>(defaultCoachId);
   const coaches = useCoachDirectory();
   // A ticket from someone who isn't a coach: no coach.
@@ -139,6 +147,8 @@ export function NewJobComposer({
       ease,
       coachId,
       assignee: owner,
+      plannedOn,
+      supportTicketId: linkedTicket?.id ?? null,
     });
     setSaving(false);
     if (!ok) {
@@ -308,6 +318,7 @@ export function NewJobComposer({
                 </PropertyPill>
               )}
             />
+            <DayPill value={plannedOn} onChange={setPlannedOn} />
             <MetaDropdown
               bare
               display={
@@ -333,7 +344,23 @@ export function NewJobComposer({
             />
             <ScorePillDropdown label="Impact" icon={Zap} value={impact} names={ROADMAP_IMPACT_LEVELS} onChange={setImpact} />
             <ScorePillDropdown label="Ease" icon={Gauge} value={ease} names={ROADMAP_EASE_LEVELS} onChange={setEase} />
-            {appPath ? (
+            {linkedTicket ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkedTicket(null);
+                  setAppPath(null);
+                }}
+                title="Made on this Support chat: it shows there until it's done. Click to take it off."
+                className="inline-flex min-w-0 max-w-full rounded-full px-1 py-0.5"
+              >
+                <PropertyPill muted>
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                  <span className="max-w-60 truncate">{linkedTicket.title}</span>
+                  <X className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                </PropertyPill>
+              </button>
+            ) : appPath ? (
               <button type="button" onClick={() => setAppPath(null)} title="The job links to this page. Click to take it off." className="inline-flex min-w-0 max-w-full rounded-full px-1 py-0.5">
                 <PropertyPill muted>
                   <Link2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
@@ -364,6 +391,75 @@ export function NewJobComposer({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+const QUICK_DAYS = [
+  { label: "Today", add: 0 },
+  { label: "Tomorrow", add: 1 },
+  { label: "In 3 days", add: 3 },
+  { label: "Next week", add: 7 },
+];
+
+/** The day to come back to it: on the Planner, and on a Support chat it brings the chat up under Follow up. */
+function DayPill({ value, onChange }: { value: string | null; onChange: (next: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  return (
+    <div ref={ref} className="relative inline-flex">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex rounded-full px-1 py-0.5 text-left transition hover:opacity-90"
+      >
+        <PropertyPill muted={!value}>
+          <CalendarDays className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+          {value ? dueLabel(value) : "Day"}
+        </PropertyPill>
+      </button>
+      {open ? (
+        <div className="absolute left-0 top-full z-30 mt-1 min-w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          {QUICK_DAYS.map((d) => {
+            const key = dayKey(d.add);
+            return (
+              <button
+                key={d.label}
+                type="button"
+                onClick={() => {
+                  onChange(key);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-50"
+              >
+                <span className="flex-1">{d.label}</span>
+                {value === key ? <Check className="h-4 w-4 text-slate-500" aria-hidden /> : null}
+              </button>
+            );
+          })}
+          <input
+            type="date"
+            value={value ?? ""}
+            min={dayKey()}
+            onChange={(e) => onChange(e.target.value || null)}
+            aria-label="Pick a day"
+            className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-700 focus:border-sky-400 focus:outline-none"
+          />
+          {value ? (
+            <button
+              type="button"
+              onClick={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+              className="mt-1 w-full rounded-lg border-t border-slate-100 px-2 py-1.5 text-left text-xs font-medium text-slate-500 transition hover:bg-slate-50"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

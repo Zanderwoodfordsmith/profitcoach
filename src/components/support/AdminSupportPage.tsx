@@ -62,7 +62,7 @@ import {
   type SupportCreateTicketResult,
 } from "@/components/support/SupportCreateTicketComposer";
 import { followUpFor, type SupportFollowUp, type SupportTask } from "@/lib/support/followUps";
-import { loadOpenSupportTasks } from "@/lib/support/tasks";
+import { loadSupportFollowUps } from "@/lib/support/chatJobs";
 import { SupportMailboxConnect } from "@/components/support/SupportMailboxConnect";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { SupportWhatsAppConnect } from "@/components/support/SupportWhatsAppConnect";
@@ -113,6 +113,7 @@ import { HelpCentre } from "@/components/support/HelpCentre";
 import { SupportDashboard } from "@/components/support/SupportDashboard";
 import { SupportCalendar } from "@/components/support/SupportCalendar";
 import { setJobCoachOnScreen } from "@/components/admin/roadmap/jobCoachOnScreen";
+import { ROADMAP_JOB_ADDED_EVENT } from "@/components/admin/roadmap/useRoadmapData";
 type AdminTicketRow = {
   id: string;
   created_at: string;
@@ -910,8 +911,8 @@ export function AdminSupportPage() {
     }));
 
     const tasksByTicket = new Map<string, SupportTask[]>();
-    const openTasks = await loadOpenSupportTasks().catch((err) => {
-      console.warn("support tasks:", err);
+    const openTasks = await loadSupportFollowUps().catch((err) => {
+      console.warn("support jobs:", err);
       return [] as SupportTask[];
     });
     for (const task of openTasks) {
@@ -993,8 +994,11 @@ export function AdminSupportPage() {
         if (subscribedOnce) refresh();
         subscribedOnce = true;
       });
+    // A job made on a chat (Job or J) can bring it up under Follow up.
+    window.addEventListener(ROADMAP_JOB_ADDED_EVENT, refresh);
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener(ROADMAP_JOB_ADDED_EVENT, refresh);
       void supabaseClient.removeChannel(channel);
     };
   }, [loadTickets]);
@@ -1187,13 +1191,16 @@ export function AdminSupportPage() {
     () => listTickets.find((r) => r.id === selectedId) ?? null,
     [listTickets, selectedId]
   );
-  // Press J on a ticket and the new job starts with its coach (or the coach whose tickets are open).
+  // Press J on a ticket and the new job starts with its coach (or the coach whose tickets are open),
+  // and is made on that chat, so it's pinned there until it's done (job 437).
   const coachOnScreen =
     selected?.created_by ?? (selectedPersonKey?.startsWith("profile:") ? selectedPersonKey.slice("profile:".length) : null);
+  const ticketOnScreenId = selected?.id || null;
+  const ticketOnScreenTitle = selected?.title?.trim() || "Support chat";
   useEffect(() => {
-    setJobCoachOnScreen(coachOnScreen);
+    setJobCoachOnScreen(coachOnScreen, ticketOnScreenId ? { id: ticketOnScreenId, title: ticketOnScreenTitle } : null);
     return () => setJobCoachOnScreen(null);
-  }, [coachOnScreen]);
+  }, [coachOnScreen, ticketOnScreenId, ticketOnScreenTitle]);
   // Coming back with a screen recording: open the ticket (or new ticket) it's for.
   const recordingKey = useScreenRecorder()?.ready?.target.key ?? null;
   useEffect(() => {
@@ -2228,10 +2235,15 @@ export function AdminSupportPage() {
       {topTab === "settings" ? (
         <SupportCallAdminSettings appOrigin={appOrigin} />
       ) : topTab === "calendar" ? (
-        <SupportCalendar
-          coaches={coaches}
-          defaultHost={adminUserId && adminUserId === pamAssigneeId ? "pam" : "zander"}
-        />
+        // Opens on the calendar of whoever is signed in: wait until we know who that is (Pam's id comes with the admin list).
+        assignees.length ? (
+          <SupportCalendar
+            coaches={coaches}
+            defaultHost={adminUserId && adminUserId === pamAssigneeId ? "pam" : "zander"}
+          />
+        ) : (
+          <p className="p-4 text-sm text-slate-600">Loading…</p>
+        )
       ) : topTab === "dashboard" ? (
         <SupportDashboard />
       ) : topTab === "help" ? (

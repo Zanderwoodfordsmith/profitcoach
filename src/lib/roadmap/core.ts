@@ -38,7 +38,7 @@ export {
 export const ROADMAP_IMAGES_BUCKET = "roadmap-images";
 
 const JOB_COLUMNS =
-  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error, parent_id, assignee, planned_on, planned_time, planned_minutes, recurrence, coach_id";
+  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error, parent_id, assignee, planned_on, planned_time, planned_minutes, recurrence, coach_id, support_ticket_id";
 
 function sanitizeChecklist(value: unknown): RoadmapChecklistItem[] {
   if (!Array.isArray(value)) return [];
@@ -186,6 +186,8 @@ export type CreateRoadmapJobInput = {
   plannedMinutes?: number | null;
   /** The coach it's about (a profile id). */
   coachId?: string | null;
+  /** The Support chat it's made on. */
+  supportTicketId?: string | null;
 };
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -220,6 +222,9 @@ export async function createRoadmapJob(
       ...(isDay(input.plannedOn) && isClock(input.plannedTime) ? { planned_time: input.plannedTime } : {}),
       ...(isMinutes(input.plannedMinutes) ? { planned_minutes: input.plannedMinutes } : {}),
       ...(typeof input.coachId === "string" && UUID.test(input.coachId) ? { coach_id: input.coachId } : {}),
+      ...(typeof input.supportTicketId === "string" && UUID.test(input.supportTicketId)
+        ? { support_ticket_id: input.supportTicketId }
+        : {}),
     })
     .select(JOB_COLUMNS)
     .single();

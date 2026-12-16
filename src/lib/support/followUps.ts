@@ -1,15 +1,20 @@
 /**
  * Which Support chats show under Follow up today, just above Needs coach
- * (7 Dec 2026): a task that's due, or a coach who hasn't answered for five days.
+ * (7 Dec 2026): a job made on the chat that's due, or a coach who hasn't
+ * answered for five days. Tasks became jobs on 16 Dec (job 437).
  */
 
+/** A job made on a chat stays pinned there until it's one of these. */
+export const FINISHED_JOB_STATUSES = ["done", "live", "parked", "vetoed"] as const;
+
+/** A job made on the chat, with its day, or something Ava thinks BCA promised. */
 export type SupportTask = {
   id: string;
   report_id: string;
   body: string;
   /** YYYY-MM-DD */
   due_on: string;
-  /** Ava spotted BCA promising this; it isn't a task until BCA presses Add. */
+  /** Ava spotted BCA promising this; it isn't a job until BCA presses Add job. */
   suggested?: boolean;
   quote?: string | null;
   saidBy?: string | null;
@@ -42,7 +47,7 @@ export function dueLabel(dueOn: string, now = new Date()): string {
 }
 
 export function followUpFor(input: {
-  /** This chat's tasks that aren't ticked, and Ava's suggestions. */
+  /** This chat's jobs with a day that aren't done, and Ava's suggestions. */
   tasks: SupportTask[];
   /** The inbox shows it as Needs coach. */
   waitingOnCoach: boolean;
@@ -57,7 +62,7 @@ export function followUpFor(input: {
   if (next && next.due_on <= dayKey(0, now)) return { kind: "task", text: next.body };
   const promised = byDay.find((t) => t.suggested);
   if (promised && promised.due_on <= dayKey(0, now)) return { kind: "suggested", text: `Promised: ${promised.body}` };
-  // A task for a later day is the plan: don't chase before it.
+  // A job for a later day is the plan: don't chase before it.
   if (next || !input.waitingOnCoach) return null;
 
   const days = Math.floor((now.getTime() - Date.parse(input.lastActivityAt)) / DAY_MS);

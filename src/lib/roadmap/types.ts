@@ -217,6 +217,8 @@ export type RoadmapJob = {
   app_path: string | null;
   /** The coach it's about (a profile id), picked in New job. */
   coach_id?: string | null;
+  /** The Support chat it was made on (16 Dec): pinned there until it's done. */
+  support_ticket_id?: string | null;
   visibility: RoadmapVisibility;
   /** Groups jobs under one piece of work, e.g. "Blueprint". Free text. */
   project: string | null;

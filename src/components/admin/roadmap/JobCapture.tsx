@@ -7,9 +7,9 @@ import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
 import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
 import { isClosedStage, type RoadmapProject } from "@/lib/roadmap/projectTypes";
 import { ROADMAP_AREAS, type RoadmapJob } from "@/lib/roadmap/types";
-import { jobCoachOnScreen } from "./jobCoachOnScreen";
+import { jobCoachOnScreen, jobTicketOnScreen, supportTicketPath, type JobTicket } from "./jobCoachOnScreen";
 import { NewJobComposer } from "./NewJobComposer";
-import { ROADMAP_JOB_ADDED_EVENT, roadmapAuthHeaders } from "./useRoadmapData";
+import { addRoadmapJob, roadmapAuthHeaders } from "./useRoadmapData";
 
 const NOTE_MS = 6_000;
 
@@ -19,8 +19,11 @@ function currentPage(): string | null {
   return pathname.startsWith("/admin/roadmap") ? null : `${pathname}${search}`.slice(0, 300);
 }
 
-/** The New job form over whatever page you're on (JobHotkey). Admins only. */
-export function JobCapture({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * The New job form over whatever page you're on (JobHotkey). Admins only.
+ * On a Support chat the job is made on that chat (job 437).
+ */
+export function JobCapture({ open, ticket = null, onClose }: { open: boolean; ticket?: JobTicket | null; onClose: () => void }) {
   const { profile, profileLoading } = useDashboardProfile();
   const isAdmin = profile?.role === "admin";
   const [projects, setProjects] = useState<string[]>([]);
@@ -52,33 +55,24 @@ export function JobCapture({ open, onClose }: { open: boolean; onClose: () => vo
   }, [added]);
 
   const create = useCallback(async (input: CreateRoadmapJobInput): Promise<boolean> => {
-    const headers = await roadmapAuthHeaders();
-    if (!headers) return false;
-    // The bottom of its column, as Add job does on the board.
-    const lane = await fetch(`/api/admin/roadmap?status=${input.status ?? "todo"}`, { headers }).catch(() => null);
-    const inLane = lane?.ok ? (((await lane.json().catch(() => null)) as { jobs?: RoadmapJob[] } | null)?.jobs ?? []) : [];
-    const res = await fetch("/api/admin/roadmap", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ...input, sortOrder: Math.max(0, ...inLane.map((j) => j.sort_order)) + 1 }),
-    }).catch(() => null);
-    const body = res?.ok ? ((await res.json().catch(() => null)) as { job?: RoadmapJob } | null) : null;
-    if (!body?.job) return false;
-    setAdded(body.job);
-    window.dispatchEvent(new CustomEvent(ROADMAP_JOB_ADDED_EVENT));
+    const job = await addRoadmapJob(input);
+    if (!job) return false;
+    setAdded(job);
     return true;
   }, []);
 
   if (!isAdmin) return null;
+  const onTicket = open ? (ticket ?? jobTicketOnScreen()) : null;
   return (
     <>
       {open ? (
         <NewJobComposer
           areas={[...ROADMAP_AREAS]}
           projects={projects}
-          defaultArea="get-clients"
+          defaultArea={onTicket ? "set-up" : "get-clients"}
           defaultProject={null}
-          page={currentPage()}
+          page={onTicket ? supportTicketPath(onTicket.id) : currentPage()}
+          ticket={onTicket}
           defaultCoachId={jobCoachOnScreen()}
           onCreate={create}
           onClose={onClose}

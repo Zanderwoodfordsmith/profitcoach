@@ -2343,7 +2343,7 @@ function JobPageView({
                         rel="noreferrer"
                         className="px-2 font-medium text-sky-700 hover:underline"
                       >
-                        {job.app_path}
+                        {job.support_ticket_id ? "Support chat" : job.app_path}
                       </a>
                     </MetaRow>
                   </div>

@@ -7,7 +7,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
  * Ava reads what BCA wrote to coaches and suggests a task for each promise
- * (7 Dec 2026). Suggestions only: BCA presses Add or Dismiss on the chat.
+ * (7 Dec 2026). Suggestions only: BCA presses Add job or Dismiss on the chat.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -133,7 +133,7 @@ export async function findPromises(
   if (!ids.length) return { promises: [], settled: [] };
 
   const contextFrom = new Date(Date.now() - CONTEXT_DAYS * DAY_MS).toISOString();
-  const [replies, listed] = await Promise.all([
+  const [replies, listed, jobs] = await Promise.all([
     supabaseAdmin
       .from("community_feedback_replies")
       .select("report_id, created_at, created_by, body, media")
@@ -147,9 +147,16 @@ export async function findPromises(
       .select("id, body, state, done_at")
       .in("report_id", ids)
       .gte("created_at", contextFrom),
+    // Jobs made on these chats (job 437) are listed too, so she doesn't suggest them again.
+    supabaseAdmin
+      .from("roadmap_jobs")
+      .select("id, title, status")
+      .in("support_ticket_id", ids)
+      .gte("created_at", contextFrom),
   ]);
   if (replies.error) throw new Error(replies.error.message);
   if (listed.error) throw new Error(listed.error.message);
+  if (jobs.error) throw new Error(jobs.error.message);
 
   const messages: Message[] = (replies.data ?? []).reverse().map((r) => ({
     report_id: r.report_id as string,
@@ -180,9 +187,10 @@ export async function findPromises(
   }
 
   const coach = reports?.[0]?.coach as unknown as { full_name: string | null } | null;
-  const already = (listed.data ?? []).map(
-    (t) => `${t.id} (${t.done_at ? "done" : t.state}) ${t.body}`
-  );
+  const already = [
+    ...(listed.data ?? []).map((t) => `${t.id} (${t.done_at ? "done" : t.state}) ${t.body}`),
+    ...(jobs.data ?? []).map((j) => `${j.id} (job, ${j.status}) ${j.title}`),
+  ];
   const response = await new Anthropic({ apiKey }).messages.create({
     model: DEFAULT_ANTHROPIC_MODEL,
     max_tokens: 4000,

@@ -25,7 +25,7 @@ import {
   type SupportCopilotMessage,
 } from "@/lib/support/supportCopilot";
 import { launchThread } from "@/lib/launch/threads";
-import { followUpFor, type SupportTask } from "@/lib/support/followUps";
+import { FINISHED_JOB_STATUSES, followUpFor } from "@/lib/support/followUps";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type Person = {
@@ -407,15 +407,21 @@ async function nudgeFor(
   const basedOnAt = bcaSinceCoach[0];
   if (!basedOnAt) return null;
 
-  const { data: tasks, error } = await supabaseAdmin
-    .from("support_tasks")
-    .select("id, report_id, body, due_on")
-    .eq("report_id", ticketId)
-    .eq("state", "added")
-    .is("done_at", null);
+  // A job made on this chat with a day is the plan: no chasing before it.
+  const { data: jobs, error } = await supabaseAdmin
+    .from("roadmap_jobs")
+    .select("id, title, planned_on")
+    .eq("support_ticket_id", ticketId)
+    .not("planned_on", "is", null)
+    .not("status", "in", `(${FINISHED_JOB_STATUSES.join(",")})`);
   if (error) throw new Error(error.message);
   const followUp = followUpFor({
-    tasks: (tasks ?? []) as SupportTask[],
+    tasks: (jobs ?? []).map((job) => ({
+      id: job.id as string,
+      report_id: ticketId,
+      body: job.title as string,
+      due_on: job.planned_on as string,
+    })),
     waitingOnCoach: true,
     lastActivityAt: basedOnAt,
     bcaSinceCoach,

@@ -1,8 +1,9 @@
 "use client";
 
 import { SupportBroadcast } from "@/components/support/SupportBroadcast";
-import { SupportTaskComposer, SupportTaskList } from "@/components/support/SupportTasks";
-import { addSupportTask } from "@/lib/support/tasks";
+import { SupportJobList } from "@/components/support/SupportJobs";
+import { openNewJob } from "@/components/admin/roadmap/JobHotkey";
+import { JobIcon } from "@/components/admin/roadmap/roadmapIcons";
 import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 import { SupportReaction } from "@/components/support/SupportReaction";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
@@ -15,7 +16,6 @@ import {
   ChevronDown,
   Clock,
   Eye,
-  CircleCheck,
   FileText,
   Image as ImageIcon,
   Mail,
@@ -141,7 +141,7 @@ import { blueprintChatPage, type BlueprintChatPage } from "@/lib/practiceKnowled
 import { pageChatKey } from "@/lib/practiceKnowledge/pageChat";
 import { BlueprintPageTabs } from "@/components/support/BlueprintPageTabs";
 
-type ComposerMode = "reply" | "note" | "task";
+type ComposerMode = "reply" | "note";
 
 type ScheduledSupportReply = {
   id: string;
@@ -266,7 +266,7 @@ type AdminTicketRepliesProps = {
   supportCallContact?: SupportCallContactPrefill | null;
   /** Fired after an internal note is saved (for inbox attention refresh). */
   onInternalNoteSaved?: () => void;
-  /** A task was added, moved or ticked: the inbox order may change. */
+  /** A job on the chat was added, moved or ticked: the inbox order may change. */
   onTasksChanged?: () => void;
   /** Bump to reload the thread after a support call is booked. */
   threadRefreshKey?: number;
@@ -322,7 +322,6 @@ export function AdminTicketReplies({
   const [draft, setDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const [composerMode, setComposerMode] = useState<ComposerMode>("reply");
-  const [tasksVersion, setTasksVersion] = useState(0);
   const [pendingImages, setPendingImages] = useState<PendingCommentImage[]>([]);
   const [pendingVoice, setPendingVoice] = useState<PendingSupportVoice | null>(
     null
@@ -1757,24 +1756,12 @@ export function AdminTicketReplies({
     if (data.errors?.length) setError(`Note saved. ${data.errors.join(" ")}`);
   }
 
-  async function saveTask(body: string, dueOn: string) {
-    if (busy || !userId) return;
+  /** Tasks became jobs (16 Dec, job 437): Job opens the same New job form as J, made on this chat. */
+  async function addJob() {
+    setSendAsMenuOpen(false);
     const targetId = await ensureReportId();
     if (!targetId) return;
-    setBusyKind("note");
-    setError(null);
-    try {
-      await addSupportTask({ reportId: targetId, createdBy: userId, body, dueOn });
-      setTasksVersion((n) => n + 1);
-      setComposerMode("reply");
-      setComposerOpen(false);
-      setComposerExpanded(false);
-      onTasksChanged?.();
-    } catch {
-      setError("Could not save the task. Try again.");
-    } finally {
-      setBusyKind(null);
-    }
+    openNewJob({ id: targetId, title: openingMessage?.title?.trim() || "Support chat" });
   }
 
   function submitComposer() {
@@ -1824,13 +1811,12 @@ export function AdminTicketReplies({
       {variant === "inbox" ? (
         <button
           type="button"
-          onClick={() => switchComposerMode("task")}
-          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 ${
-            composerMode === "task" ? "bg-sky-700 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
-          }`}
+          title="Add a job on this chat (J)"
+          onClick={() => void addJob()}
+          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-slate-500 hover:text-slate-800"
         >
-          <CircleCheck className="h-3 w-3" strokeWidth={2} aria-hidden />
-          Task
+          <JobIcon className="h-3 w-3" strokeWidth={2} aria-hidden />
+          Job
         </button>
       ) : null}
     </div>
@@ -2177,16 +2163,12 @@ export function AdminTicketReplies({
             </button>
             <button
               type="button"
-              title="Add a task"
-              onClick={() => {
-                switchComposerMode("task");
-                setComposerOpen(true);
-                setSendAsMenuOpen(false);
-              }}
+              title="Add a job on this chat (J)"
+              onClick={() => void addJob()}
               className="flex shrink-0 items-center justify-center border-l border-slate-200 px-3 py-2 text-slate-500 hover:bg-slate-50"
-              aria-label="Add a task"
+              aria-label="Add a job"
             >
-              <CircleCheck className="h-4 w-4" strokeWidth={2} />
+              <JobIcon className="h-4 w-4" strokeWidth={2} />
             </button>
             <button
               type="button"
@@ -2239,12 +2221,6 @@ export function AdminTicketReplies({
             </div>
           </div>
 
-          {composerMode === "task" ? (
-            <div className="p-3">
-              <SupportTaskComposer key={reportId} busy={busy} onSave={(body, dueOn) => void saveTask(body, dueOn)} />
-              {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
-            </div>
-          ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
             {composerMode === "reply" && pendingImages.length > 0 ? (
               <CommentImagePreviews
@@ -2636,7 +2612,6 @@ export function AdminTicketReplies({
             ) : null}
             {error ? <p className="text-xs text-rose-600">{error}</p> : null}
           </div>
-          )}
         </div>
       )}
       {!composerOpen && (error || notifyNote) ? (
@@ -3076,10 +3051,11 @@ export function AdminTicketReplies({
         ) : null}
 
         {reportId ? (
-          <SupportTaskList
+          <SupportJobList
             reportId={reportId}
+            coachId={useAs?.coachId ?? blueprintCoachId}
             userId={userId}
-            refreshKey={tasksVersion + threadRefreshKey}
+            refreshKey={threadRefreshKey}
             onChanged={() => onTasksChanged?.()}
           />
         ) : null}

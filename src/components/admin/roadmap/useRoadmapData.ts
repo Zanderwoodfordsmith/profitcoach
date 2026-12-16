@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import type { RoadmapProject, RoadmapProjectUpdate } from "@/lib/roadmap/projectTypes";
 import type { RoadmapJob } from "@/lib/roadmap/types";
+import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
 
 /** Sent when a job is added from the J shortcut, so an open board shows it at once. */
 export const ROADMAP_JOB_ADDED_EVENT = "roadmap-job-added";
@@ -15,6 +16,26 @@ export async function roadmapAuthHeaders(): Promise<Record<string, string> | nul
   } = await supabaseClient.auth.getSession();
   if (!session?.access_token) return null;
   return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
+}
+
+/**
+ * Adds a job at the bottom of its column, as Add job does on the board, and
+ * tells an open board (and an open Support chat) at once. Null if it didn't save.
+ */
+export async function addRoadmapJob(input: CreateRoadmapJobInput): Promise<RoadmapJob | null> {
+  const headers = await roadmapAuthHeaders();
+  if (!headers) return null;
+  const lane = await fetch(`/api/admin/roadmap?status=${input.status ?? "todo"}`, { headers }).catch(() => null);
+  const inLane = lane?.ok ? (((await lane.json().catch(() => null)) as { jobs?: RoadmapJob[] } | null)?.jobs ?? []) : [];
+  const res = await fetch("/api/admin/roadmap", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ...input, sortOrder: Math.max(0, ...inLane.map((j) => j.sort_order)) + 1 }),
+  }).catch(() => null);
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { job?: RoadmapJob } | null) : null;
+  if (!body?.job) return null;
+  window.dispatchEvent(new CustomEvent(ROADMAP_JOB_ADDED_EVENT));
+  return body.job;
 }
 
 /** A project row with nothing saved yet (its name only appears on jobs). */
