@@ -10,7 +10,7 @@ Peter, after. Title: Founder, Director School
 
 > I help owners of manufacturing businesses grow profit, not just turnover, by fixing the structure, the team and the numbers.
 >
-> Most owners I meet aren't failing. They're running a good business, working too hard, and the structure hasn't kept up with the growth.
+> Most owners I meet are running a good business. They're working too hard, and the structure hasn't kept up with the growth.
 >
 > What I do:
 > - Build a leadership team that looks forward, not back
