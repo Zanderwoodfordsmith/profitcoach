@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { DEFAULT_FALLBACK_BETA } from "@/lib/agent/model";
 
@@ -27,7 +28,7 @@ export async function ask(opts: {
   maxTokens: number;
   fast?: boolean;
 }): Promise<unknown> {
-  client ??= new Anthropic();
+  client ??= anthropicClient();
   const params = {
     model: opts.fast ? FAST_MODEL : MODEL,
     max_tokens: opts.maxTokens,

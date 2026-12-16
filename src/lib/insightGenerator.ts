@@ -3,6 +3,7 @@
  * One batch API call produces all 23 insight surfaces; result is stored on the assessment.
  */
 
+import { noDashes } from "@/lib/writing/noDashes";
 import { AREAS, PLAYBOOKS } from "./bossData";
 import type { AnswersMap } from "./bossScores";
 import {
@@ -340,7 +341,8 @@ export async function generateInsights(answers: AnswersMap): Promise<StoredInsig
     const data = (await response.json()) as {
       content?: Array<{ type: string; text?: string }>;
     };
-    const text = data.content?.find((c) => c.type === "text")?.text;
+    const raw = data.content?.find((c) => c.type === "text")?.text;
+    const text = raw ? noDashes(raw) : raw;
     if (!text) {
       console.error("InsightGenerator: No text in response");
       return fallbackInsights();

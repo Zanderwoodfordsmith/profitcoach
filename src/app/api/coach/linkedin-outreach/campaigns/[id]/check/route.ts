@@ -18,5 +18,6 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
     .maybeSingle();
   if (!owned) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const issues = await checkCampaignById(auth.coachId, id);
-  return NextResponse.json({ issues });
+  // Warnings are BCA's notes; coaches only see what stops it going live.
+  return NextResponse.json({ issues: auth.bca ? issues : issues.filter((i) => i.level === "blocker"), bca: auth.bca });
 }

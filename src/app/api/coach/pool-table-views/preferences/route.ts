@@ -20,12 +20,20 @@ export async function PATCH(request: Request) {
     const viewOrder = Array.isArray(body.viewOrder)
       ? body.viewOrder.filter((id): id is string => typeof id === "string")
       : undefined;
+    const hiddenTabIds = Array.isArray(body.hiddenTabIds)
+      ? body.hiddenTabIds.filter((id): id is string => typeof id === "string" && id.length <= 64)
+      : undefined;
+    const tabOrder = Array.isArray(body.tabOrder)
+      ? body.tabOrder.filter((id): id is string => typeof id === "string" && id.length <= 64)
+      : undefined;
     const payload = await updatePoolTableViewPreferencesForOwner({
       ownerId: auth.userId,
       activeViewId:
         typeof body.activeViewId === "string" ? body.activeViewId : undefined,
       autosave: typeof body.autosave === "boolean" ? body.autosave : undefined,
       viewOrder,
+      hiddenTabIds,
+      tabOrder,
     });
     return NextResponse.json(payload);
   } catch (err) {

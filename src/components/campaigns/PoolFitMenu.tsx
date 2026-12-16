@@ -9,9 +9,19 @@ import { FIT_OPTIONS, fitOption, type FitLabel } from "@/lib/pool/fit";
 /** What a person picks in a Fit menu (job 278). */
 export type FitPick = FitLabel | "clear" | "blacklist" | "check";
 
-/** Good, OK or Bad as a small pill; Blacklist in grey. Nothing until someone has checked them. */
+/** Blacklist is the strongest call, so its pill is solid black, not a soft tint. */
+const BLACKLIST_PILL =
+  "inline-flex items-center gap-1 rounded-full bg-slate-900 px-2 py-0.5 text-caption font-medium whitespace-nowrap text-white";
+
+/** Good, OK or Bad as a small pill; Blacklist in black. Nothing until someone has checked them. */
 export function FitBadge({ fit, blacklisted = false }: { fit: FitLabel | null | undefined; blacklisted?: boolean }) {
-  if (blacklisted) return <span className={badgeClass("grey")}>Blacklist</span>;
+  if (blacklisted)
+    return (
+      <span className={BLACKLIST_PILL}>
+        <Ban className="h-3 w-3" aria-hidden />
+        Blacklist
+      </span>
+    );
   if (!fit) return <span className="text-slate-300">—</span>;
   const option = fitOption(fit);
   return <span className={badgeClass(option.tone)}>{option.short}</span>;
@@ -45,7 +55,7 @@ export function FitMenuItems({
         </button>
       ))}
       <button type="button" className={item} onClick={() => onPick("blacklist")}>
-        <span className={badgeClass("grey", "mt-0.5 w-11 justify-center")}>
+        <span className={`${BLACKLIST_PILL} mt-0.5 w-11 justify-center`}>
           <Ban className="h-3 w-3" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">

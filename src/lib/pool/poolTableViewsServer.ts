@@ -34,6 +34,8 @@ type PrefsRow = {
   active_view_id: string | null;
   autosave: boolean;
   view_order: string[] | null;
+  hidden_tab_ids: string[] | null;
+  tab_order: string[] | null;
 };
 
 function mapViewRow(row: ViewRow): PoolTableView {
@@ -99,7 +101,7 @@ function assertSettings(settings: unknown): PoolTableViewSettings {
 async function loadPreferences(userId: string): Promise<PrefsRow | null> {
   const { data, error } = await supabaseAdmin
     .from("prospect_table_view_preferences")
-    .select("user_id, surface, active_view_id, autosave, view_order")
+    .select("user_id, surface, active_view_id, autosave, view_order, hidden_tab_ids, tab_order")
     .eq("user_id", userId)
     .eq("surface", SURFACE)
     .maybeSingle();
@@ -112,6 +114,8 @@ async function upsertPreferences(input: {
   activeViewId: string | null;
   autosave: boolean;
   viewOrder: string[];
+  hiddenTabIds?: string[];
+  tabOrder?: string[];
 }): Promise<void> {
   const { error } = await supabaseAdmin
     .from("prospect_table_view_preferences")
@@ -122,6 +126,8 @@ async function upsertPreferences(input: {
         active_view_id: input.activeViewId,
         autosave: input.autosave,
         view_order: input.viewOrder,
+        ...(input.hiddenTabIds ? { hidden_tab_ids: input.hiddenTabIds } : {}),
+        ...(input.tabOrder ? { tab_order: input.tabOrder } : {}),
         updated_at: new Date().toISOString(),
       },
       { onConflict: "user_id,surface" }
@@ -213,6 +219,8 @@ export async function listPoolTableViewsForOwner(input: {
     activeViewId,
     autosave: prefs?.autosave ?? true,
     viewOrder,
+    hiddenTabIds: prefs?.hidden_tab_ids ?? [],
+    tabOrder: prefs?.tab_order ?? [],
   };
 }
 
@@ -336,6 +344,8 @@ export async function updatePoolTableViewPreferencesForOwner(input: {
   activeViewId?: string;
   autosave?: boolean;
   viewOrder?: string[];
+  hiddenTabIds?: string[];
+  tabOrder?: string[];
 }): Promise<PoolTableViewsPayload> {
   if (input.activeViewId) {
     const { data: view, error } = await supabaseAdmin
@@ -364,6 +374,10 @@ export async function updatePoolTableViewPreferencesForOwner(input: {
         ? input.autosave
         : (prefs?.autosave ?? true),
     viewOrder: nextViewOrder,
+    hiddenTabIds: input.hiddenTabIds
+      ? [...new Set(input.hiddenTabIds)].slice(0, 500)
+      : undefined,
+    tabOrder: input.tabOrder ? [...new Set(input.tabOrder)].slice(0, 500) : undefined,
   });
   return listPoolTableViewsForOwner({ ownerId: input.ownerId });
 }

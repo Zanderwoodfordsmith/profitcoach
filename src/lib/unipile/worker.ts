@@ -1570,6 +1570,28 @@ export async function processOutreachJobsTick(options?: {
           patch: { status: "in_sequence" },
         });
       } else if (step.step_type === "email") {
+        // Same rule as LinkedIn: once they have emailed back, or the coach has
+        // emailed them by hand, an automatic email would cut across the talk.
+        const { emailStopReasonBeforeSend, EMAIL_STOP_MESSAGES } = await import(
+          "@/lib/unipile/campaignEmailStop"
+        );
+        const emailStop = await emailStopReasonBeforeSend({
+          coachId: job.coach_id,
+          contactId: (lead.contact_id as string | null) ?? null,
+          leadJoinedAt: (lead.created_at as string | null) ?? null,
+        });
+        if (emailStop) {
+          await supabaseAdmin
+            .from("linkedin_campaign_leads")
+            .update({
+              status: emailStop === "lead_wrote" ? "replied" : "skipped",
+              next_action_at: null,
+            })
+            .eq("id", lead.id);
+          const { cancelOpenSendJobs } = await import("@/lib/unipile/remindQueue");
+          await cancelOpenSendJobs(lead.id as string, EMAIL_STOP_MESSAGES[emailStop]);
+          return;
+        }
         const { text } = await renderedStepBody();
         try {
           providerRef = await sendCampaignEmail({

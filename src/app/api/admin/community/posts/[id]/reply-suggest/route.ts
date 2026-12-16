@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { NextResponse } from "next/server";
 import { DEFAULT_ANTHROPIC_MODEL } from "@/lib/anthropicModel";
 import {
@@ -149,7 +150,7 @@ export async function POST(
   });
 
   try {
-    const anthropic = new Anthropic({ apiKey });
+    const anthropic = anthropicClient({ apiKey });
     const response = await anthropic.messages.create({
       model: DEFAULT_ANTHROPIC_MODEL,
       max_tokens: COMMUNITY_COPILOT_MAX_TOKENS,

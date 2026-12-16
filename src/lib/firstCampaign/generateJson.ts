@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { resolveAnthropicModel, WRITING_MODEL } from "@/lib/anthropicModel";
 
 /**
@@ -17,7 +18,7 @@ export async function generateCampaignJson<T>(opts: {
     return { data: null, raw: "", error: "Ava isn't available right now. Please try again in a few minutes." };
   }
 
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   const model = opts.writing ? WRITING_MODEL : resolveAnthropicModel();
   // Opus 5.5 always thinks, and thinking counts toward max_tokens, so give it room on top of the answer.
   // Capped below ~21k, where the SDK refuses a non-streaming call (the evals capture create, not stream).

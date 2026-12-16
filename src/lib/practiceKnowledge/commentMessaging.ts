@@ -10,7 +10,7 @@ import { isUnipileConfigured, sendUnipileEmail } from "@/lib/unipile/client";
 
 import { blueprintPage } from "./blueprint";
 import { commentPage } from "./pageChat";
-import { addSectionComment, markCommentSent } from "./sectionComments";
+import { addSectionComment, blueprintChatId, markCommentSent, unmarkCommentWhatsApp } from "./sectionComments";
 import type { ScheduledComment } from "./sectionCommentTypes";
 
 /**
@@ -98,7 +98,9 @@ export async function whatsAppCoachAboutComment(input: {
     input.body.trim() === supportComposerFallbackBody({ text: "", voice: true });
   const body = voiceOnly ? "" : input.body.trim();
   const text = [`*${about}*`, body, `See it in the app: ${url}`].filter(Boolean).join("\n\n");
-  return sendCoachMessageOnWhatsApp({ coachId: input.coachId, adminId: input.authorId, text, media: input.media });
+  // The coach's answer on WhatsApp comes back to their Blueprint chat, on this page (16 Dec).
+  const reportId = await blueprintChatId(input.coachId).catch(() => null);
+  return sendCoachMessageOnWhatsApp({ coachId: input.coachId, adminId: input.authorId, text, media: input.media, reportId });
 }
 
 /**
@@ -118,12 +120,18 @@ export async function sendCommentElsewhere(input: {
 }): Promise<{ comment: Awaited<ReturnType<typeof markCommentSent>>; emailed: string | null; whatsappFrom: string | null; errors: string[] }> {
   const errors: string[] = [];
   const failed = (err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : "failed" });
+  // Marked before it goes: WhatsApp echoes each message back within a second,
+  // and an echo of an unmarked message is saved as a second copy.
+  if (input.whatsapp) await markCommentSent(input.coachId, input.commentId, { whatsappWith: null }).catch(() => null);
   const [mail, wa] = await Promise.all([
     input.email ? emailCoachAboutComment(input).catch(failed) : Promise.resolve(null),
     input.whatsapp ? whatsAppCoachAboutComment(input).catch(failed) : Promise.resolve(null),
   ]);
   if (mail && !mail.ok) errors.push(`the email didn't go: ${mail.error}`);
-  if (wa && !wa.ok) errors.push(`WhatsApp didn't go: ${wa.error}`);
+  if (wa && !wa.ok) {
+    errors.push(`WhatsApp didn't go: ${wa.error}`);
+    await unmarkCommentWhatsApp(input.coachId, input.commentId);
+  }
   const emailed = mail?.ok ? mail.emailed : null;
   const whatsappFrom = wa?.ok ? wa.fromName : null;
   const comment =

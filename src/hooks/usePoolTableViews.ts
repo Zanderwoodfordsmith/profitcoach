@@ -23,6 +23,8 @@ import {
   type PoolTableViewsStorage,
 } from "@/lib/pool/poolTableViews";
 
+const EMPTY_IDS: string[] = [];
+
 type Args = {
   currentSettings: PoolTableViewSettings;
   onApplySettings: (settings: PoolTableViewSettings) => void;
@@ -47,6 +49,8 @@ function payloadToStorage(payload: PoolTableViewsPayload): PoolTableViewsStorage
     activeViewId,
     autosave: true,
     viewOrder: nonAllPoolViewOrder(views),
+    hiddenTabIds: payload.hiddenTabIds ?? [],
+    tabOrder: payload.tabOrder ?? [],
   };
 }
 
@@ -475,6 +479,43 @@ export function usePoolTableViews({
     [runMutation]
   );
 
+  /** Hide or show tabs (job 455): saved views and import lists alike, by id. */
+  const setHiddenTabIds = useCallback(
+    async (ids: string[]) => {
+      setStorage((current) => (current ? { ...current, hiddenTabIds: ids } : current));
+      try {
+        await runMutation((headers) =>
+          updatePoolTableViewPreferencesRemote(headers, { hiddenTabIds: ids })
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unable to hide that list.");
+      }
+    },
+    [runMutation]
+  );
+  const hiddenTabIds = storage?.hiddenTabIds;
+
+  /** One order for saved views and import lists (job 455). Shows at once, saves behind. */
+  const setTabOrder = useCallback(
+    async (ids: string[]) => {
+      setStorage((current) => (current ? { ...current, tabOrder: ids } : current));
+      const viewIds = new Set(views.map((view) => view.id));
+      try {
+        // Saved views keep their own order too, for places that list only them.
+        await runMutation((headers) =>
+          updatePoolTableViewPreferencesRemote(headers, {
+            tabOrder: ids,
+            viewOrder: ids.filter((id) => viewIds.has(id)),
+          })
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unable to save the order.");
+      }
+    },
+    [runMutation, views]
+  );
+  const tabOrder = storage?.tabOrder;
+
   return useMemo(
     () => ({
       views,
@@ -500,8 +541,16 @@ export function usePoolTableViews({
       renameView,
       deleteView,
       reorderViews,
+      hiddenTabIds: hiddenTabIds ?? EMPTY_IDS,
+      setHiddenTabIds,
+      tabOrder: tabOrder ?? EMPTY_IDS,
+      setTabOrder,
     }),
     [
+      hiddenTabIds,
+      setHiddenTabIds,
+      tabOrder,
+      setTabOrder,
       activeView,
       addViewFromCurrent,
       addViewWithSettings,

@@ -7,11 +7,11 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 
 ## Pages
 - **Campaigns** `/coach/(get-calls)/campaigns`: Get Calls → Campaigns. Open the Campaigns tab to work with your LinkedIn campaigns that start conversations.
-- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. See how one outreach campaign is doing, write its steps, manage its people and turn it on or off. Tabs: **Overview**, **Prospects**, **Steps**.
+- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: switch it on or off, write its steps, add people and watch how it is doing. Tabs: **Overview**, **Prospects**, **Steps**.
 - **Pending connection requests** `/coach/(get-calls)/campaigns/invites`: Get Calls → Campaigns, then open the pending connection requests page (the link back reads "← Campaigns"). Withdraw old LinkedIn connection requests by hand or turn on auto-clean, so your new invites keep going out.
 - **Contacts** `/coach/(get-calls)/contacts`: Get Calls → Contacts. Open the Contacts tab to see everyone you know or could reach.
 - **Lead Magnets** `/coach/(get-calls)/lead-magnets`: Get Calls → Lead Magnets. Open the page that holds your BOSS Score and other pages people can sign up on.
-- **One lead magnet** `/coach/(get-calls)/lead-magnets/[magnetId]`: Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score). See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails. Tabs: **Overview**, **People**, **Sequences**.
+- **One lead magnet** `/coach/(get-calls)/lead-magnets/[magnetId]`: Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score). See who opted in, started and finished one lead magnet, share its link, and edit the follow-up emails sent to people. Tabs: **Overview**, **People**, **Sequences**.
 - **Classroom** `/coach/academy/classroom`: Academy → Classroom. Browse the training courses, see how far you are through each one, and open a lesson to start or carry on.
 - **System** `/coach/academy/classroom/system`: Academy → Classroom → System (the map of your Get Calls and Win Clients system). See your whole client-getting system as a step-by-step map and open the lesson behind each step.
 - **Weekly Focus** `/coach/academy/classroom/weekly-focus`: Academy → Classroom → This Week's Focus. Read this week's focus and action, listen to the audio and lesson, and look back at past weeks.
@@ -37,7 +37,7 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 - **Income** `/coach/income`: This page is not in the sidebar or the section tabs. The sidebar names given don't include an Income item, so the coach would need a direct link to /coach/income. Log money you have received and see it totalled by client and by month. Tabs: **Income entries**, **Client × month**.
 - **Membership** `/coach/membership`: Not in the sidebar. Open the Membership page at /coach/membership, for example from a membership link or reminder. See your current membership level and billing status, compare the Core, Premium and VIP levels, and join or switch to one.
 - **Newsletter** `/coach/newsletters`: Get Calls → Newsletter. Write, edit, schedule and copy your newsletter issues, and read the ones already published on LinkedIn.
-- **Pipeline** `/coach/pipeline`: Win Clients → Pipeline. See everyone you are talking to and where they are up to, add prospects, and move them through your pipeline.
+- **Win Clients** `/coach/pipeline`: Win Clients (sidebar) → Pipeline. Also reached from Prospects in the sidebar. See everyone you are talking to and where they are up to, add prospects, and decide who to follow up next.
 - **One prospect** `/coach/pipeline/[id]`: Win Clients → Pipeline, then click a prospect (also opens from Contacts, Campaigns or Conversations). See everything about one prospect in one place: their messages and details on the left, and their activity, calls and private notes on the right. Tabs: **Activity**, **Calls**, **Notes**.
 - **Playbooks** `/coach/playbooks`: Keep Clients → Playbooks. Browse ready-made guides to share with your clients, each with your link already added, and open one to use it.
 - **Scoreboard** `/coach/scoreboard`: Win Clients → Scoreboard. Set a monthly income target and see how many leads, calls and clients it takes, then type or drag numbers to try what-ifs.
@@ -91,11 +91,9 @@ Sidebar → **My Blueprint**. Groups, then pages (with their path), then section
 
 ### Win Clients
 - **Your Offer** (`/coach/blueprint/offer`)
+  - Your offer in three lengths
+  - The offer
+  - Price and terms: **Price and terms**
   - The destination: **They get more of**, **They get less of**
   - What you help with: **What you help with**, **First result they can point to**
-  - Your method: **Name**, **The steps, in order**, **Where it came from**
-  - How you deliver: **How you deliver**
   - Guarantee: **Guarantee**
-  - Price and terms: **Price and terms**
-  - The offer
-  - Your offer in three lengths

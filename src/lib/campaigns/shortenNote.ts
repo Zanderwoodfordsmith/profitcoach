@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { WRITING_MODEL } from "@/lib/anthropicModel";
 import { connectionNoteLength } from "@/lib/campaigns/connectionNote";
 
@@ -65,7 +66,7 @@ export async function shortenNote(body: string, max: number): Promise<ShortenRes
 
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return { ok: false, error: "Ava can't write right now." };
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
 
   let draft = tidied;
   // Two goes: if the first is still over, tell her by how much.

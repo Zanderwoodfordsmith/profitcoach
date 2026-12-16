@@ -9,6 +9,7 @@ import {
   type ProfileSectionId,
 } from "./types";
 import { linkedInText } from "./linkedInText";
+import { noDashesDeep } from "@/lib/writing/noDashes";
 import { sanitizeBannerOptions } from "@/lib/linkedinBanner/designs";
 
 function clip(value: string, max: number): string {
@@ -70,7 +71,8 @@ function normalizeCopiedAt(
 /** Drop unknown keys, clip lengths, ignore client-supplied rewrite clock. */
 export function normalizeOptimizerDraft(raw: unknown): ProfileOptimizerDraft {
   if (!raw || typeof raw !== "object") return {};
-  const rec = raw as Record<string, unknown>;
+  // Writing rule 1 (no em dashes, no dash on its own), even in lines copied from the old profile.
+  const rec = noDashesDeep(raw) as Record<string, unknown>;
   const draft: ProfileOptimizerDraft = {};
 
   const headline = asTrimmedString(rec.headline, FIELD_LIMITS.headline);

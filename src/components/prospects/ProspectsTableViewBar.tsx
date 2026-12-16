@@ -2,10 +2,12 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   DndContext,
@@ -33,6 +35,14 @@ import {
   isDefaultProspectTableViewName,
   isProtectedProspectViewName,
 } from "@/lib/prospects/prospectTableViews";
+
+/** List tab looks, shared with the import-list tabs on Contacts. Solid grey so they read on the grey page and apart from the white table. */
+export const VIEW_TAB_ACTIVE_CLASS = "border-b-[3px] border-sky-600 bg-sky-100 text-sky-800";
+export const VIEW_TAB_IDLE_CLASS =
+  "border-b-[3px] border-transparent bg-slate-300/60 text-slate-700 hover:bg-slate-300 hover:text-slate-900";
+/** Smart lists: a shade darker than other lists, with the blue icon. */
+export const VIEW_TAB_SMART_IDLE_CLASS =
+  "border-b-[3px] border-transparent bg-slate-300 text-slate-800 hover:bg-slate-400/50 hover:text-slate-900";
 
 /** Ghost add-tab control — same chrome as Pool, without a filled tab surface. */
 export const VIEW_BAR_ADD_TAB_CLASS =
@@ -64,7 +74,111 @@ type Props = {
   onDuplicateView?: (viewId: string) => void;
   /** Smart lists only: open the rules. */
   onEditRules?: (viewId: string) => void;
+  /**
+   * Contacts (job 455): tabs stop at the right edge instead of scrolling. Tabs that
+   * don't fit are reported here; the page lists them in its More menu. Tabs carry
+   * data-tab-id; controls that always stay (add list, More) carry data-tab-fixed.
+   */
+  onCollapsedChange?: (ids: string[]) => void;
+  /** Tab ids the coach hid: shown only when open. */
+  hiddenIds?: string[];
+  /** Adds Hide to each tab's menu (not All). */
+  onHideView?: (viewId: string) => void;
+  /** The open tab, when it may be one of the page's own (afterViews); kept on the row. */
+  activeTabId?: string | null;
+  /**
+   * Contacts (job 455): each tab's place among the page's own tabs, set in its
+   * All Lists menu. Given, tabs sit in this order and don't drag on the row.
+   */
+  tabOrderIndex?: Map<string, number>;
 };
+
+const NO_IDS: string[] = [];
+
+/** Fallback width for a tab not yet measured. */
+const UNMEASURED_TAB_WIDTH = 120;
+
+/**
+ * Which tabs don't fit on the row. Widths are measured while a tab shows and
+ * remembered, so tucked-away tabs still count. The open tab always stays: tabs
+ * before it give way until it fits.
+ */
+function useCollapsedTabs(
+  navRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  activeId: string | null,
+  hiddenIds: string[],
+  onChange?: (ids: string[]) => void
+): Set<string> {
+  const widthsRef = useRef(new Map<string, number>());
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [navWidth, setNavWidth] = useState(0);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!enabled || !nav) return;
+    const observer = new ResizeObserver(() => setNavWidth(nav.clientWidth));
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [enabled, navRef]);
+
+  // Runs after every render: cheap, and names, counts and new tabs change widths.
+  // setCollapsed only changes state when the result differs, so it settles.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!enabled || !nav) return;
+    const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
+    // In the order they show (CSS order), not the order they're written in.
+    const tabs = Array.from(nav.querySelectorAll<HTMLElement>("[data-tab-id]")).sort(
+      (a, b) => (Number(a.style.order) || 0) - (Number(b.style.order) || 0)
+    );
+    for (const el of tabs) {
+      const width = el.offsetWidth;
+      if (width > 0) widthsRef.current.set(el.dataset.tabId ?? "", width);
+    }
+    const fixed = Array.from(
+      nav.querySelectorAll<HTMLElement>("[data-tab-fixed]")
+    ).reduce((sum, el) => sum + el.offsetWidth + gap, 0);
+    const room = nav.clientWidth - fixed;
+    const hidden = new Set(hiddenIds);
+    const widthOf = (id: string) =>
+      (widthsRef.current.get(id) ?? UNMEASURED_TAB_WIDTH) + gap;
+
+    const shown: string[] = [];
+    const out: string[] = [];
+    let used = 0;
+    for (const el of tabs) {
+      const id = el.dataset.tabId ?? "";
+      if (hidden.has(id) && id !== activeId) continue;
+      if (out.length === 0 && used + widthOf(id) <= room) {
+        shown.push(id);
+        used += widthOf(id);
+      } else {
+        out.push(id);
+      }
+    }
+    if (activeId && out.includes(activeId)) {
+      while (shown.length > 1 && used + widthOf(activeId) > room) {
+        const last = shown.pop() as string;
+        used -= widthOf(last);
+        out.unshift(last);
+      }
+      out.splice(out.indexOf(activeId), 1);
+    }
+    setCollapsed((prev) =>
+      prev.length === out.length && prev.every((id, i) => id === out[i]) ? prev : out
+    );
+  });
+
+  useEffect(() => {
+    if (enabled) onChange?.(collapsed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsed, enabled]);
+
+  void navWidth;
+  return useMemo(() => new Set(collapsed), [collapsed]);
+}
 
 function SortableViewTab({
   view,
@@ -83,6 +197,9 @@ function SortableViewTab({
   canDuplicate,
   onDuplicate,
   onEditRules,
+  onHide,
+  concealed = false,
+  order,
 }: {
   view: SavedViewTab;
   active: boolean;
@@ -100,6 +217,11 @@ function SortableViewTab({
   canDuplicate?: boolean;
   onDuplicate?: () => void;
   onEditRules?: () => void;
+  onHide?: () => void;
+  /** Not on the row: hidden by the coach or no room (job 455). */
+  concealed?: boolean;
+  /** Place on the row when the page sets the order (Contacts); no dragging then. */
+  order?: number;
 }) {
   const isAllView = isDefaultProspectTableViewName(view.name);
   const isProtected = isProtectedProspectViewName(view.name);
@@ -112,10 +234,12 @@ function SortableViewTab({
     isDragging,
   } = useSortable({
     id: view.id,
-    disabled: isProtected,
+    disabled: isProtected || order !== undefined,
   });
+  const draggable = !isProtected && order === undefined;
 
   const style = {
+    order,
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.35 : 1,
@@ -123,14 +247,17 @@ function SortableViewTab({
   };
 
   const tabSurface = active
-    ? "border-b-[3px] border-sky-600 bg-sky-100/90 text-sky-800"
-    : "border-b-[3px] border-transparent bg-slate-200/90 text-slate-600 hover:bg-slate-300/70 hover:text-slate-800";
+    ? VIEW_TAB_ACTIVE_CLASS
+    : view.smart
+      ? VIEW_TAB_SMART_IDLE_CLASS
+      : VIEW_TAB_IDLE_CLASS;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="flex shrink-0 items-stretch"
+      data-tab-id={view.id}
+      className={`shrink-0 items-stretch ${concealed ? "hidden" : "flex"}`}
     >
       {renamingViewId === view.id ? (
         <form
@@ -156,18 +283,10 @@ function SortableViewTab({
       ) : (
         <div
           className={`group relative flex touch-none items-center rounded-tl-md rounded-tr-md ${tabSurface} ${
-            isProtected ? "" : "cursor-grab active:cursor-grabbing"
+            draggable ? "cursor-grab active:cursor-grabbing" : ""
           }`}
-          {...(isProtected ? {} : { ...attributes, ...listeners })}
+          {...(draggable ? { ...attributes, ...listeners } : {})}
         >
-          {!isProtected ? (
-            <span
-              className="ml-0.5 rounded p-0.5 text-slate-400"
-              aria-hidden
-            >
-              <GripVertical className="h-3.5 w-3.5" />
-            </span>
-          ) : null}
           <button
             type="button"
             onClick={() => onSwitchView(view.id)}
@@ -212,6 +331,7 @@ function SortableViewTab({
               onDelete={() => onDeleteView(view.id)}
               onDuplicate={onDuplicate}
               onEditRules={onEditRules}
+              onHide={onHide}
             />
           </div>
         </div>
@@ -233,6 +353,11 @@ export function ProspectsTableViewBar({
   showAddView = true,
   onDuplicateView,
   onEditRules,
+  onCollapsedChange,
+  hiddenIds = NO_IDS,
+  onHideView,
+  activeTabId,
+  tabOrderIndex,
 }: Props) {
   const [addingView, setAddingView] = useState(false);
   const [newViewName, setNewViewName] = useState("");
@@ -241,6 +366,15 @@ export function ProspectsTableViewBar({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLElement>(null);
   useSideWheel(tabsRef);
+  const collapseOverflow = Boolean(onCollapsedChange);
+  const collapsed = useCollapsedTabs(
+    tabsRef,
+    collapseOverflow,
+    activeTabId === undefined ? activeViewId : activeTabId,
+    hiddenIds,
+    onCollapsedChange
+  );
+  const hiddenSet = useMemo(() => new Set(hiddenIds), [hiddenIds]);
   const addInputRef = useRef<HTMLInputElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
@@ -323,7 +457,9 @@ export function ProspectsTableViewBar({
   return (
     <nav
       ref={tabsRef}
-      className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto pt-1"
+      className={`flex min-w-0 flex-1 items-end gap-1 pt-1 ${
+        collapseOverflow ? "overflow-hidden" : "overflow-x-auto"
+      }`}
       aria-label="Saved prospect views"
     >
       <DndContext
@@ -376,6 +512,15 @@ export function ProspectsTableViewBar({
                     ? () => onEditRules(view.id)
                     : undefined
                 }
+                onHide={
+                  onHideView && !isDefaultProspectTableViewName(view.name)
+                    ? () => onHideView(view.id)
+                    : undefined
+                }
+                concealed={
+                  !active && (collapsed.has(view.id) || hiddenSet.has(view.id))
+                }
+                order={tabOrderIndex ? (tabOrderIndex.get(view.id) ?? 0) : undefined}
               />
             );
           })}

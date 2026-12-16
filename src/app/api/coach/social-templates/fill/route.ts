@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { NextResponse } from "next/server";
 import { WRITING_MODEL } from "@/lib/anthropicModel";
 import { readReplyCopilotRepoFile } from "@/lib/messaging/replyCopilotKnowledge";
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     .join("\n");
   const title = typeof body?.title === "string" ? body.title.slice(0, 120) : "";
 
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const response = await anthropic.messages.create({
       model: WRITING_MODEL,

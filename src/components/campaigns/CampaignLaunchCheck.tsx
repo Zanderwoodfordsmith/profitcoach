@@ -16,6 +16,7 @@ export function CampaignLaunchCheck({
   getHeaders: () => Promise<Record<string, string> | null>;
 }) {
   const [issues, setIssues] = useState<Issue[] | null>(null);
+  const [bca, setBca] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -25,8 +26,11 @@ export function CampaignLaunchCheck({
         const headers = await getHeaders();
         if (!headers || cancelled) return;
         const res = await fetch(`/api/coach/linkedin-outreach/campaigns/${encodeURIComponent(campaignId)}/check`, { headers });
-        const body = (await res.json().catch(() => null)) as { issues?: Issue[] } | null;
-        if (!cancelled && res.ok && body?.issues) setIssues(body.issues);
+        const body = (await res.json().catch(() => null)) as { issues?: Issue[]; bca?: boolean } | null;
+        if (!cancelled && res.ok && body?.issues) {
+          setIssues(body.issues);
+          setBca(Boolean(body.bca));
+        }
       })();
     }, 600);
     return () => {
@@ -41,13 +45,13 @@ export function CampaignLaunchCheck({
 
   return (
     <div
-      className={`mt-4 rounded-lg border px-3 py-2 text-sm ${blockers.length ? "border-rose-200 bg-rose-50 text-rose-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}
+      className={`mt-4 rounded-lg border px-3 py-2 text-sm ${blockers.length ? "border-rose-200 bg-rose-50 text-rose-900" : "border-slate-200 bg-slate-50 text-slate-700"}`}
     >
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 text-left">
         <span className="font-medium">
           {blockers.length
             ? `Fix ${blockers.length} thing${blockers.length === 1 ? "" : "s"} before this can go live`
-            : `${warnings.length} thing${warnings.length === 1 ? "" : "s"} likely to cost you replies`}
+            : `${bca ? "BCA notes (coach can't see): " : ""}${warnings.length} thing${warnings.length === 1 ? "" : "s"} likely to cost replies`}
         </span>
         <span className="text-xs underline">{open ? "Hide" : "Show"}</span>
       </button>

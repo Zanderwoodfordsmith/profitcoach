@@ -24,6 +24,8 @@ export type SupportInternalNote = {
   whatsapp_to: string[];
   emailed_to: string[];
   author: SupportTicketAuthor | null;
+  /** Ava's note to BCA (16 Dec): shown as Ava, not the admin it is filed under. */
+  as_ava: boolean;
 };
 
 // "*" rather than names: still loads before the voice note columns are added.
@@ -40,6 +42,7 @@ type NoteRow = {
   media?: unknown;
   whatsapp_to?: string[] | null;
   emailed_to?: string[] | null;
+  as_ava?: boolean | null;
   author?: SupportTicketAuthor | SupportTicketAuthor[] | null;
 };
 
@@ -58,6 +61,7 @@ export function mapSupportInternalNote(row: NoteRow): SupportInternalNote {
     whatsapp_to: row.whatsapp_to ?? [],
     emailed_to: row.emailed_to ?? [],
     author: normalizeSupportAuthor(row.author),
+    as_ava: Boolean(row.as_ava),
   };
 }
 

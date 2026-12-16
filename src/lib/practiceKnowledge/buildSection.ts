@@ -164,12 +164,12 @@ export function changesText(changes: string, base: BlueprintBlock[] | null): str
 export async function draftSection(
   coachId: string,
   key: string,
-  opts?: { changes?: string | null; base?: BlueprintBlock[] | null; linkedinUrl?: string | null }
+  opts?: { changes?: string | null; base?: BlueprintBlock[] | null; linkedinUrl?: string | null; row?: PracticeKnowledgeRow }
 ): Promise<{ blocks: BlueprintBlock[]; linkedin: CoachLinkedIn | null }> {
   const linkedin = writerContract(key).sources.has("linkedin")
     ? await ensureCoachLinkedIn(coachId, { linkedinUrl: opts?.linkedinUrl })
     : null;
-  const { system, user, maxTokens } = await sectionPrompt(coachId, key);
+  const { system, user, maxTokens } = await sectionPrompt(coachId, key, opts?.row);
   const changes = opts?.changes?.trim();
   const { blocks, error } = await writeSectionBlocks(key, {
     system,

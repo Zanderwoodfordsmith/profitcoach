@@ -1,5 +1,5 @@
 import { supportBodyForAi } from "@/lib/support/supportTicketMedia";
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { NextResponse } from "next/server";
 
 import { resolveReference } from "@/lib/agent/context";
@@ -129,7 +129,7 @@ ${rules}`;
     .join("\n\n");
 
   try {
-    const anthropic = new Anthropic({ apiKey });
+    const anthropic = anthropicClient({ apiKey });
     const response = await anthropic.messages.create({
       model: DEFAULT_ANTHROPIC_MODEL,
       max_tokens: 700,

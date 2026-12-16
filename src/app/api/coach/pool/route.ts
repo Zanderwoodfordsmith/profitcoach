@@ -470,12 +470,7 @@ export async function GET(request: Request) {
       if (!owned) {
         return NextResponse.json({ error: "List not found." }, { status: 404 });
       }
-      if (owned.kind === "blacklist") {
-        return NextResponse.json(
-          { error: "Blacklist cannot be opened as a pool tab." },
-          { status: 400 }
-        );
-      }
+      // Blacklist opens read-only from More (job 455): see who is on it, take people off.
       activeList = mapLeadListToSummary(owned);
     }
     const activeListId = activeList.id as string;

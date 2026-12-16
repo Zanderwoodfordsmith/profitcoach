@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   copyLeadListItems,
   createCoachAudienceList,
+  ensureCoachPool,
   insertPeopleOnList,
   isLeadListUuid,
   loadOwnedLeadList,
@@ -347,6 +348,65 @@ export async function POST(request: Request, ctx: Ctx) {
             ? 400
             : 500;
       return NextResponse.json({ error: message }, { status });
+    }
+  }
+
+  /** Off the Blacklist and back on All, so campaigns can take them again (job 455). */
+  if (body.action === "take_off_blacklist") {
+    if (list.kind !== "blacklist") {
+      return NextResponse.json({ error: "Those people aren't on the Blacklist." }, { status: 400 });
+    }
+    const itemIds = parseItemIds(body.item_ids);
+    if (!itemIds.length) {
+      return NextResponse.json({ error: "Select people to take off." }, { status: 400 });
+    }
+    const { data: rows, error: readError } = await supabaseAdmin
+      .from("coach_lead_list_items")
+      .select("id, full_name, first_name, last_name, job_title, company, linkedin_url")
+      .eq("coach_id", auth.userId)
+      .eq("list_id", id)
+      .in("id", itemIds);
+    if (readError) {
+      return NextResponse.json({ error: readError.message }, { status: 500 });
+    }
+    // Off the Blacklist first: adding to All skips anyone still on it.
+    const { error: deleteError } = await supabaseAdmin
+      .from("coach_lead_list_items")
+      .delete()
+      .eq("coach_id", auth.userId)
+      .eq("list_id", id)
+      .in("id", itemIds);
+    if (deleteError) {
+      return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    }
+    const itemCount = await recountLeadListItems(id);
+    const people = mapAudiencePeopleInput(
+      (rows ?? []).map((row) => ({
+        linkedin_url: row.linkedin_url,
+        first_name: row.first_name,
+        last_name: row.last_name,
+        full_name: row.full_name,
+        company: row.company,
+        title: row.job_title,
+      })),
+      "manual"
+    );
+    try {
+      const pool = await ensureCoachPool(auth.userId);
+      const result = people.length
+        ? await insertPeopleOnList({ coachId: auth.userId, listId: pool.id as string, kind: "pool", people })
+        : { added: 0, skipped: 0, blacklisted: 0 };
+      await recountLeadListItems(pool.id as string);
+      return NextResponse.json({ ok: true, removed: (rows ?? []).length, backOnAll: result.added, itemCount });
+    } catch (err) {
+      // They are off the Blacklist either way; only the copy back to All failed.
+      return NextResponse.json({
+        ok: true,
+        removed: (rows ?? []).length,
+        backOnAll: 0,
+        itemCount,
+        warning: err instanceof Error ? err.message : "Could not add them back to All.",
+      });
     }
   }
 

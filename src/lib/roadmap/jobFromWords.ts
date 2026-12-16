@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { ROADMAP_AREAS, ROADMAP_AREA_META } from "@/lib/roadmap/types";
 
@@ -24,7 +24,7 @@ export async function jobFromWords(words: string): Promise<{ title: string; area
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey || !words.trim()) return null;
   try {
-    const anthropic = new Anthropic({ apiKey });
+    const anthropic = anthropicClient({ apiKey });
     const response = await anthropic.messages.create(
       {
         model: MODEL,

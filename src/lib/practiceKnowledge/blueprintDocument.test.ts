@@ -40,7 +40,7 @@ describe("blueprint blocks", () => {
       { type: "table", columns: ["A", "B"], rows: [["1"]] },
     ]);
     assert.equal(blocks.length, 2);
-    assert.deepEqual(blocks[0], { type: "lede", text: "Grew profit - fast" });
+    assert.deepEqual(blocks[0], { type: "lede", text: "Grew profit, fast" });
     assert.deepEqual(blocks[1], { type: "table", columns: ["A", "B"], rows: [["1", ""]] });
   });
 

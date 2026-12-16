@@ -79,3 +79,84 @@ By the end of this 90-minute session, your client should have:
 This sets a strong foundation for creating a focused and actionable 90-day plan in the following session.
 
 **Remember to always follow [How To Finish A Coaching Session](finish-a-session).**
+
+## 3 Year Orbit Questions
+
+Pam's questions for building the 3 Year Orbit with your client. Go round every area at year 3 first, then fill in each area for years 1, 2 and 3.
+
+Pick the questions that fit the business. You don't need to ask all of them. Your job is to get the client to think, and to check their answers add up.
+
+#### Start here
+
+- What need does the business meet? What makes a customer decide to buy?
+- What proof is there that customers have this need?
+- What makes the business different from its competitors?
+- What's going well in the business? What isn't?
+- What will success look like three years from now?
+- Where are you today? Where do you want to be? How will you get there? How will you track progress?
+
+#### Turnover, revenue and profit
+
+- What is the turnover for each year (always ex VAT)? What mix of clients, services and prices makes it up?
+- In year 1, how much does each quarter add to turnover and profit?
+- Where does the revenue come from: new customers or repeat business? Which products or services?
+- What is the net profit each year, and how did they work it out from the revenue?
+- Do the profit margins make sense from year to year? If one year jumps, ask them to explain it. Round numbers usually mean a guess.
+- How much of the market do they have, and do they want more? Skip this if their reporting is weak.
+
+#### Products and services
+
+- What will they sell in each year? Will that change over the three years?
+- How will the products and services meet the customer's needs? What will make them special?
+- What will the split of products and services be in years 1, 2 and 3, and in the next 90 days?
+- What could replace them, make them out of date or make them less wanted? Think about new rules in their industry too.
+
+#### Marketing
+
+- Who is the ideal customer (age, location, job, family)? Will that change over the three years?
+- Which areas will they target? Will that change?
+- How big is the target market? Is it growing, steady or shrinking?
+- What trends are there in their industry?
+- Who are the competitors, what threat do they pose, and how will the business stand out (better service, lower prices, a niche)?
+- Which platforms will they use for marketing? Will they add new ones as they grow?
+- What will they measure to know the marketing works? For example new customers, repeat customers, recurring revenue, average spend and sales by product.
+
+#### Customers and sales
+
+- What are the sales targets for each year, and for each quarter of year 1?
+- What are the prices now, and how will they change over the three years?
+- If prices go up, is that for existing customers, or will they attract a new type of customer who pays more?
+- If they charge more than competitors, what makes it worth it? If they charge less, is it still profitable?
+- How will they win, keep and grow customers over the three years?
+
+#### Team
+
+- Do they have an org chart? Draw one with roles only, then one for each year showing who fills each role.
+- How many people will they need in years 1, 2 and 3, and in what roles (experts, managers, admin)?
+- Will they promote people from within or bring in people from outside?
+- Full time or part time? Salary or hourly pay? What pay and benefits, including pensions?
+- What training will the team and managers need as the business grows?
+- What are the plans for culture, team performance and engagement?
+
+#### Operations and premises
+
+- How do the products and services reach customers? Will that change?
+- Who are the suppliers, and will they change as the business grows?
+- Where will the business be based? Will the current place still be big enough?
+- Will people work on site, from home or both?
+- Will they need new equipment, software or premises to cope with growth?
+- What risks could knock the business off course, and how will they reduce them? What chances could come out of those problems?
+
+#### Finance
+
+- Do they know their overheads and what it costs to run the business for the next 12 months?
+- Do they have a monthly cash flow forecast for year 1, and a 13 week cash forecast?
+- What is the break-even point each week, month, quarter and year? What sales do they need to break even in year 1, and to make a profit after that?
+- How much does the owner need to take out each month?
+- Will they use profit to pay off debts?
+- What will the balance sheet look like (assets, debts, net worth)? How much do they need to spend on equipment?
+- How will they fund growth: overdraft, loans or investment? How would a loan be secured?
+- Who will keep the books, and which advisers (accountant, tax) will they use?
+- Which licences, permits or rules affect the business?
+
+Keep the plan alive. Check it at every quarterly planning session, review it in full once a year, and go back to it whenever something big changes, such as a new law.

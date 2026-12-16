@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import type { MemoryNotes } from "./store";
 
@@ -62,7 +62,7 @@ function clean(raw: string): MemoryNotes | null {
 export async function writeNotes(what: string, title: string, text: string): Promise<NotesResult> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return { notes: null, costUsd: 0 };
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   const body = text.length > MAX_INPUT_CHARS ? `${text.slice(0, MAX_INPUT_CHARS)}\n[Cut here: the rest is in the raw text.]` : text;
   const response = await anthropic.messages.create({
     model: NOTES_MODEL,

@@ -10,7 +10,7 @@ import {
 import { PROFILE_SECTIONS, type ProfileSectionId } from "@/lib/linkedinProfileOptimizer/types";
 import { blocksToMarkdown, editedByHand, sanitizeBlocks } from "@/lib/practiceKnowledge/blocks";
 import { PART_TITLES } from "@/lib/linkedinProfileOptimizer/partTitles";
-import { buildOrder, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
+import { BLUEPRINT_SECTIONS, buildOrder, fieldFilled, sectionByKey } from "@/lib/practiceKnowledge/blueprint";
 import { draftSection, isBuildableSection } from "@/lib/practiceKnowledge/buildSection";
 import { linkedInNote } from "@/lib/practiceKnowledge/coachLinkedIn";
 import { BLUEPRINT_OUTPUTS } from "@/lib/practiceKnowledge/outputs";
@@ -174,6 +174,8 @@ async function sectionDraft(key: string, input: AgentToolInput, ctx: AgentToolCo
     changes,
     base: last.length ? last : (existing?.blocks ?? null),
     linkedinUrl: optStr(input, "linkedin_url"),
+    // Reads the boxes Ava drafted for BCA too (draft_page), as the launch chain does.
+    row: await readableBlueprint(ctx),
   });
   const preview = blocksToMarkdown(blocks);
   return {
@@ -309,6 +311,53 @@ export const blueprintTools: AgentToolDef[] = [
           },
         ],
       };
+    },
+  },
+  {
+    // Outside About You nothing waits on the coach (16 Dec, Zander): Ava fills the empty boxes, then writes the page.
+    name: "draft_page",
+    modes: ["admin"],
+    label: "Drafting the page",
+    needsCoach: true,
+    description:
+      "Draft a whole Blueprint page for BCA in one go (any page after About You, e.g. offer): first fill its empty boxes from what we know (Pam's Blueprint Call notes, the coach's About You answers, their LinkedIn and call transcripts, BCA's standard), then write every section on the page still to write, in order, each reading the one before. Takes one to two minutes. Everything lands in the strip at the top of the panel for BCA to check and Save. For a change to one section already written, use write_blueprint_section with changes.",
+    input_schema: {
+      type: "object",
+      properties: { page: { type: "string", description: 'Page slug, e.g. "offer"' } },
+      required: ["page"],
+    },
+    run: async (input, ctx) => {
+      const coach = coachOf(ctx);
+      const slug = str(input, "page");
+      const [{ bcaAnswerFields, draftPageAnswers }, { runAva }, { pageScope }] = await Promise.all([
+        import("@/lib/launch/avaAuto"),
+        import("@/lib/launch/jobActivity"),
+        import("@/lib/launch/avaWork"),
+      ]);
+      const row = await readableBlueprint(ctx);
+      const empty = bcaAnswerFields(slug).filter(({ field }) => !fieldFilled(row.payload, field));
+      const out: Record<string, unknown> = { where: "In the strip at the top of the panel, for BCA to check and Save." };
+      if (empty.length) {
+        try {
+          const boxes = await draftPageAnswers(coach.id, slug, ctx.actorUserId);
+          out.boxes_filled = (boxes.payload.answers ?? []).map((a) => ({ box: a.label, from: a.from ?? null }));
+          out.boxes_not_filled = (boxes.payload.missing ?? []).map((m) => m.label);
+          out.thinking = boxes.payload.thinking ?? null;
+        } catch (err) {
+          out.boxes_error = err instanceof Error ? err.message : "Ava couldn't fill the boxes.";
+        }
+      }
+      // Only what shows on the page: a hidden section (the bio on Your Offer) isn't drafted here.
+      const shown = BLUEPRINT_SECTIONS.filter((ref) => ref.page.slug === slug && ref.section.face !== "stored").map((ref) => ref.key);
+      try {
+        const draft = await runAva(coach.id, pageScope(slug), ctx.actorUserId, shown);
+        out.sections_written = (draft.payload.sections ?? []).map((s) => s.title);
+        if (draft.payload.failed?.length) out.sections_failed = draft.payload.failed;
+      } catch (err) {
+        out.sections_error = err instanceof Error ? err.message : "Ava couldn't write the page.";
+      }
+      if (!out.boxes_filled && !out.sections_written) throw new AgentToolError(String(out.sections_error ?? out.boxes_error ?? "Nothing to draft on this page."));
+      return out;
     },
   },
   {

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
@@ -121,7 +122,7 @@ export async function writeBusinessType(input: {
   const company = (input.company || "").trim();
   const headline = (input.headline || "").trim();
   if (!apiKey || (!company && !headline)) return null;
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const params = {
       model: MODEL,

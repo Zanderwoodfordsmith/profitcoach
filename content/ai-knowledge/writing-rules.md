@@ -4,7 +4,7 @@ These rules apply to ALL written output across BCA and Profit Coach, in every fo
 
 ## Non-Negotiable
 
-1. **Never use the em dash character.** It is the clearest giveaway of AI-generated writing. Humans almost never use it. Use a normal hyphen (-), a comma, a full stop, or restructure the sentence. No exceptions.
+1. **Never use the em dash (—), and never a dash on its own in a sentence** ("it works – mostly", "fast - and cheap"). Both are the clearest giveaway of AI-generated writing, and coaches have asked us by name never to use them. Use a comma, a full stop, or restructure the sentence. Dashes that join are fine: ranges (10–50, £1m–£5m), joined words (well-run), and bullets. No exceptions, in anything: profile, campaigns, newsletters, scripts, messages, replies. The app strips any that get through, so a sentence built around one comes out clumsy: write it without.
 
 2. **Write like a human.** Short sentences. Conversational. No corporate language. No coaching cliches. If it sounds like a LinkedIn influencer wrote it, rewrite it.
 
@@ -157,7 +157,7 @@ After drafting, run these passes:
 - In an email, ad, or page, turn each feature into what it does for the reader.
 - If a plain fact would do the selling, state the fact.
 - Flip "don't" constructions to "do" where possible.
-- Scan for em dashes. If you find one, rewrite.
+- Scan for em dashes and dashes on their own between words. If you find one, rewrite.
 - Scan for forced negation hooks, staccato runs, and AI vocabulary. Rewrite each.
 - Scan for fake insight, dramatic colons, deep-sounding last lines, vague proof and puffed-up importance. Rewrite or cut each.
 - Run the swap test on any sentence that feels general.

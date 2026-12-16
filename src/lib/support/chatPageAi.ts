@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { CHAT_PAGES } from "./chatPages";
 import { CHAT_TITLE_MODEL } from "./chatTitleAi";
@@ -21,7 +21,7 @@ export async function aiSuggestChatPages(chat: string): Promise<string[]> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey || !chat.trim()) return [];
   const pages = CHAT_PAGES.map((page, i) => `${i + 1}. ${page.group} → ${page.name}: ${page.about}`).join("\n");
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const response = await anthropic.messages.create({
       model: CHAT_TITLE_MODEL,

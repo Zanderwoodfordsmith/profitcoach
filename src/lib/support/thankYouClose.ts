@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { DEFAULT_SUPPORT_REACTION } from "./reactions";
 import { reactOnSupportWhatsApp } from "./whatsapp";
@@ -44,7 +44,7 @@ export async function onlyThanks(input: {
 }): Promise<boolean | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const response = await anthropic.messages.create({
       model: THANKS_MODEL,

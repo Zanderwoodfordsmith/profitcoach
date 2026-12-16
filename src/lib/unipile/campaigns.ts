@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { noDashes } from "@/lib/writing/noDashes";
 import {
   linkedInPublicIdentifier,
   normalizeLinkedInProfileUrl,
@@ -2365,7 +2366,8 @@ export function buildMessageBody(
   lead: OutreachLeadFields,
   extras?: Record<string, string | null | undefined>
 ) {
-  return renderOutreachTemplate(template, outreachTemplateVars(lead, extras));
+  // The last check before LinkedIn: no em dashes, no dash on its own.
+  return noDashes(renderOutreachTemplate(template, outreachTemplateVars(lead, extras)));
 }
 
 export async function applyCampaignPlaybook(

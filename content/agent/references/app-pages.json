@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T15:56:50.547Z",
+  "generatedAt": "2026-12-16T18:18:43.828Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "e053ed2a0d9e9125",
+      "hash": "94fc7b1863b841d8",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "See how one outreach campaign is doing, write its steps, manage its people and turn it on or off.",
+      "summary": "Run one outreach campaign: switch it on or off, write its steps, add people and watch how it is doing.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,21 +49,21 @@
         }
       ],
       "controls": [
-        "**← Campaigns** link at the top, back to the campaign list",
-        "**On/Off** switch next to the campaign name (turns the campaign on or off)",
-        "Campaign name with a pencil button (**Edit campaign name**) to rename it",
+        "**On/Off** switch at the top left, turns the campaign on or off",
+        "**Edit campaign name** pencil next to the campaign name",
+        "**← Campaigns** link back to the campaign list",
         "**Save template** button, saves the steps and sending settings as your own template",
-        "**Duplicate** button, pop-up with **Steps**, **People** or **Steps and people**, then **Duplicate**",
-        "**Settings** button, opens the campaign settings",
-        "**Scheduled for** badge when a start time is set, click to open Settings",
-        "**By status** card in Overview, with **View all** and **Add prospects**",
-        "**Conversion** and **Daily activity** cards in Overview",
-        "**Set up steps** or **Review steps** and **Add people** options when the campaign is empty (**Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**)",
-        "**Choose a template** pop-up in Steps, to fill in the steps from a template",
-        "**Join a BCA group test** box with **Show/Hide**, **Join this test** and **Leave test**",
-        "**Before you launch** warning box, such as **Fix 1 thing before this can go live**, with **Show/Hide**"
+        "**Duplicate** button, copies the steps, the people, or both into a new switched-off campaign",
+        "**Settings** button, opens the campaign settings, where you can also archive or delete it",
+        "**Set up steps** / **Review steps** button on Overview when no one is added yet",
+        "**Add people** options on Overview when empty: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
+        "**By status** card on Overview with **Add prospects** and **View all**",
+        "**Conversion** and **Daily activity** cards on Overview",
+        "**Choose a template** option inside Steps, to fill in the steps from a ready-made template",
+        "**Join a BCA group test** box, with **Join this test** and **Leave test**",
+        "**Before you launch** box, shows things to fix or likely to cost replies, with Show and Hide"
       ],
-      "notes": "The On switch only works once the right account (LinkedIn, email or WhatsApp, matching the campaign) is connected. The group test box does not show on email campaigns. Archived campaigns hide the warning and group test boxes. Admin-only launch-check bars are never shown to coaches."
+      "notes": "The switch can't be turned on until the right account is connected (LinkedIn, email or WhatsApp, depending on the campaign). The group test box does not show for email campaigns. Only admins ever see the Launch bar and Old card link; never offer them to coaches. Campaigns made from a lead magnet open in Lead Magnets instead.}"
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -126,11 +126,11 @@
     {
       "path": "/coach/(get-calls)/lead-magnets/[magnetId]",
       "adminPath": "/admin/(get-calls)/lead-magnets/[magnetId]",
-      "hash": "8433960911269a3c",
+      "hash": "39bf3b45baca26c6",
       "coachVisible": true,
       "title": "One lead magnet",
       "where": "Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score)",
-      "summary": "See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails.",
+      "summary": "See who opted in, started and finished one lead magnet, share its link, and edit the follow-up emails sent to people.",
       "tabs": [
         {
           "label": "Overview",
@@ -146,19 +146,19 @@
         }
       ],
       "controls": [
-        "**Settings** button under the Get Calls tabs: opens **Lead magnet settings**, where you pick **This app** or **My old CRM** to send the emails",
-        "**Share** button at the top: opens a pop-up with **Your public URL** (with **Save**) and share settings",
-        "**Copy** next to the public link: copies the link",
-        "**Add a public link** shown when you have no public link yet: opens the Share pop-up",
-        "**Edit your page** button (BOSS Score only): opens your public page in edit mode",
-        "Date range dropdown (Last 7 days, Last 14 days, Last 30 days, Last 90 days, All time, Custom range) with **From** and **To** dates for a custom range",
-        "Overview: **By stage** chart (click a stage or **View all** to open People) and the **Opted in** and **Completed** dials",
-        "People: stage chips (**All** plus the stages), **Search name or email** box, and a table with Person, Stage, Score, When and Emails",
-        "**Remove** button in the Emails column: takes a person out of the follow-up emails after you confirm",
-        "Sequences: a tab for each follow-up sequence, where you add, edit, reorder, duplicate and delete steps",
-        "**Notify me when** panel on the Sequences tab: **Bell**, **Email** and **WhatsApp** switches and an **Add alert** button"
+        "**Settings** button at the top right: pop-up **Lead magnet settings** with **Who emails people after they take one?** (**This app** or **My old CRM**), plus **Connect your email** and **Rename it** links",
+        "**Share** button: pop-up **Share** with **Your public URL** box (**Save**) and the share settings",
+        "**Add a public link** link, shown when you have no public link yet",
+        "**Copy** next to the public link",
+        "**Edit your page** button (BOSS Score only)",
+        "Date range dropdown (Last 7 days, 14, 30, 90, All time, Custom range); **From** and **To** dates for a custom range",
+        "Overview: **By stage** chart with **View all**, plus **Opted in** and **Completed** dials",
+        "People: stage chips (**All**, **Opted in**, **Started**, **Completed**), **Search name or email** box, and a table with Person, Stage, Score, When and Emails",
+        "**Remove** button in the Emails column of People, to stop someone's follow-up emails",
+        "Sequences: one tab per follow-up sequence, with a step builder to add, edit, reorder, duplicate and delete steps",
+        "**Notify me when** box in Sequences, with **Add alert** and **Bell**, **Email**, **WhatsApp** switches"
       ],
-      "notes": "The People and Sequences tabs open with the link ?tab=people or ?tab=sequences. For the emails to come from you, pick This app in Settings and connect your email in Settings → Integrations. If a lead magnet is not found, the page shows a link back to Lead Magnets."
+      "notes": "The follow-up emails only come from you if you pick This app and connect your email in Settings. A **Views** count shows for the BOSS Score only. If the magnet link is wrong, the page says Lead magnet not found with a link back to lead magnets."
     },
     {
       "path": "/coach/academy-experiences/[courseId]",
@@ -865,28 +865,27 @@
     {
       "path": "/coach/pipeline",
       "adminPath": "/admin/pipeline",
-      "hash": "a3788911e699dd99",
+      "hash": "50ea5fff6b157f7e",
       "coachVisible": true,
-      "title": "Pipeline",
-      "where": "Win Clients → Pipeline",
-      "summary": "See everyone you are talking to and where they are up to, add prospects, and move them through your pipeline.",
+      "title": "Win Clients",
+      "where": "Win Clients (sidebar) → Pipeline. Also reached from Prospects in the sidebar.",
+      "summary": "See everyone you are talking to and where they are up to, add prospects, and decide who to follow up next.",
       "tabs": [],
       "controls": [
-        "**Add prospect** button (top right of the toolbar) opens a form with **Prospect name**, **Email (optional)**, **Business name (optional)**, a tick box to copy your assessment link, then **Create prospect** or **Cancel**",
-        "Pipeline view and List view buttons (top right) switch between a board and a table",
-        "**Search** icon in the toolbar to find prospects by name, business, title, email or phone",
-        "**Filter** menu: Status, Date they replied, Tags, Exclude tags, Assessment, Next call",
-        "**Sort** menu: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
-        "**Group** menu (List view only): Group by and Group order",
-        "**Cards** menu (Pipeline view): tick what shows on cards, plus **Customize pipeline** to rename, show, hide, reorder or add columns and sections",
-        "**Columns** menu (List view): tick, hide and drag columns to reorder",
-        "**Import** icon opens **Import prospects**: **Choose CSV**, **Download template**, check the column matches, then **Import**",
-        "**Export** icon downloads a CSV with **Shown columns** or **All columns**",
-        "Saved view tabs above the table (List view): switch views, **+ View** to add one, and a menu on each tab to rename, duplicate or delete",
-        "Click a prospect to open their page; in List view a status badge can be clicked to change status, and **Add next action** sets a follow-up",
-        "Delete a prospect: you are asked to confirm in a **Delete prospect?** box"
+        "**Search** icon in the toolbar, opens a **Search prospects…** box",
+        "**Filter** in the toolbar: Status, Date they replied, Tags, Exclude tags, Assessment, Next call",
+        "**Sort** in the toolbar: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
+        "**Group** in the toolbar (list view only): Group by and Group order",
+        "**Cards** (pipeline view) or **Columns** (list view) in the toolbar to choose what is shown",
+        "**Customize pipeline** inside the Cards menu: rename, add, hide or reorder columns and sections",
+        "**Import** in the toolbar: **Choose CSV**, **Download template**, match columns, then **Import**",
+        "**Export** in the toolbar: **Shown columns** or **All columns**",
+        "**Pipeline view** and **List view** buttons next to Add prospect",
+        "**Add prospect** button: form with **Prospect name**, **Email (optional)**, **Business name (optional)**, a checkbox to copy your assessment link, then **Create prospect**",
+        "Click a prospect to open their page; in list view, click the status badge to change status and use **Add next action**",
+        "In list view, the view tabs above the table let you save, rename, duplicate, hide or delete views"
       ],
-      "notes": "Page heading on screen is Win Clients. The Group menu and saved view tabs only show in List view, and the Cards menu only in Pipeline view. The Coach column and coach filter are admin-only, so Ava should not offer them."
+      "notes": "The page shows a Pipeline board or a List table, and your choice is remembered. Deleting a prospect asks you to confirm with **Delete**. Booking a call needs a calendar turned on under Calls → Calendar settings."
     },
     {
       "path": "/coach/pipeline/[id]",

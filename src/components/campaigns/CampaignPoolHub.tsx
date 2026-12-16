@@ -24,27 +24,11 @@ import {
   Tags,
   Trash2,
   UserSearch,
-  GripVertical,
   Mail,
   Phone,
   X,
 } from "lucide-react";
 import { formatPhoneDisplay, phoneToTelHref } from "@/lib/formatPhoneDisplay";
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  type DragEndEvent,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  horizontalListSortingStrategy,
-  useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { askAvaAbout, useAvaChanges } from "@/components/ava/avaPageLink";
 import { AGENT_PEOPLE_MAX } from "@/lib/agent/types";
 import { ImportPoolModal } from "@/components/campaigns/ImportPoolModal";
@@ -57,6 +41,8 @@ import {
   type PoolFilterSection,
 } from "@/components/campaigns/PoolFilterMenu";
 import { SmartListRulesPanel } from "@/components/campaigns/SmartListRulesPanel";
+import { ListTabsMoreMenu, type MoreMenuTab } from "@/components/campaigns/ListTabsMoreMenu";
+import { isDefaultProspectTableViewName } from "@/lib/prospects/prospectTableViews";
 import { GoogleMapsImportWaitPanel } from "@/components/campaigns/GoogleMapsImportWaitPanel";
 import { SalesNavImportWaitPanel } from "@/components/campaigns/SalesNavImportWaitPanel";
 import { CampaignOnOffToggle } from "@/components/campaigns/CampaignOnOffToggle";
@@ -75,6 +61,8 @@ import {
 import {
   ProspectsTableViewBar,
   VIEW_BAR_ADD_TAB_CLASS,
+  VIEW_TAB_ACTIVE_CLASS,
+  VIEW_TAB_IDLE_CLASS,
 } from "@/components/prospects/ProspectsTableViewBar";
 import { ProspectLeadSubtitle } from "@/components/prospects/ProspectLeadSubtitle";
 import { ProspectTableAvatar } from "@/components/prospects/ProspectTableAvatar";
@@ -223,33 +211,27 @@ type CampaignOption = {
 
 /** Campaign column: the first campaign's name, "+1" for each other one, all of them on hover. */
 /** A list tab on Contacts the coach can drag to a new place (smart list tabs drag in ProspectsTableViewBar). */
-function SortableListTab({
+/** An import list's tab. Its place on the row comes from the one tab order, set in All Lists (job 455). */
+function ListTab({
   id,
+  order,
   className,
   children,
 }: {
   id: string;
+  order: number;
   className: string;
   children: React.ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <div
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.35 : 1,
-        zIndex: isDragging ? 10 : undefined,
-      }}
-      className={`${className} touch-none cursor-grab active:cursor-grabbing`}
-      {...attributes}
-      {...listeners}
-    >
+    <div style={{ order }} data-tab-id={id} className={className}>
       {children}
     </div>
   );
 }
+
+/** Controls that always stay at the end of the tab row (+ List, All Lists). */
+const TAB_ROW_END_ORDER = 100000;
 
 function PoolCampaignNames({ names }: { names: string[] }) {
   const more = names.length - 1;
@@ -679,6 +661,8 @@ export function CampaignPoolHub({
   }, []);
   const [activeViewId, setActiveViewId] = useState<"pool" | string>("pool");
   const [importLists, setImportLists] = useState<AudienceListSummary[]>([]);
+  /** The coach's Blacklist: opens read-only from More (job 455). */
+  const [blacklistList, setBlacklistList] = useState<{ id: string; count: number } | null>(null);
   /** Lists BCA released that the coach opened this visit (job 322). */
   const seenListIds = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
@@ -895,6 +879,8 @@ export function CampaignPoolHub({
         leadLists?: AudienceListSummary[];
       };
       if (!res.ok) return;
+      const blacklist = (body.leadLists ?? []).find((list) => list.kind === "blacklist");
+      setBlacklistList(blacklist ? { id: blacklist.id, count: blacklist.item_count ?? 0 } : null);
       const lists = (body.leadLists ?? [])
         .filter((list) => list.kind === "audience" && list.from_pool_import)
         .sort((a, b) => {
@@ -916,20 +902,45 @@ export function CampaignPoolHub({
     }
   }, [getAuthHeaders]);
 
-  const listTabSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  /** Lists that don't fit on the tab row (job 455); they're in the More menu. */
+  const [collapsedTabIds, setCollapsedTabIds] = useState<string[]>([]);
+
+  /**
+   * Saved views (smart lists included) and import lists in one order (job 455),
+   * so any list can sit anywhere. All is always first and isn't in it. Lists the
+   * saved order doesn't know yet go at the end: views, then import lists.
+   */
+  const orderedTabIds = useMemo(() => {
+    const known = [
+      ...tableViews.views
+        .filter((view) => !isDefaultProspectTableViewName(view.name))
+        .map((view) => view.id),
+      ...importLists.map((list) => list.id),
+    ];
+    const knownSet = new Set(known);
+    const saved = tableViews.tabOrder.filter((id) => knownSet.has(id));
+    const savedSet = new Set(saved);
+    return [...saved, ...known.filter((id) => !savedSet.has(id))];
+  }, [importLists, tableViews.tabOrder, tableViews.views]);
+  const tabOrderIndex = useMemo(
+    () => new Map(orderedTabIds.map((id, index) => [id, index + 1])),
+    [orderedTabIds]
   );
 
-  function handleListTabDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = importLists.findIndex((list) => list.id === active.id);
-    const newIndex = importLists.findIndex((list) => list.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-    const next = arrayMove(importLists, oldIndex, newIndex).map((list, index) => ({
-      ...list,
-      tab_order: index,
-    }));
+  /** Save the one order; import lists keep their own order too, for other pages. */
+  function reorderTabs(ids: string[]) {
+    void tableViews.setTabOrder(ids);
+    const listIds = new Set(importLists.map((list) => list.id));
+    reorderImportLists(ids.filter((id) => listIds.has(id)));
+  }
+
+  function reorderImportLists(ids: string[]) {
+    const byId = new Map(importLists.map((list) => [list.id, list]));
+    const next = ids
+      .map((id) => byId.get(id))
+      .filter((list): list is (typeof importLists)[number] => Boolean(list))
+      .map((list, index) => ({ ...list, tab_order: index }));
+    if (next.length !== importLists.length) return;
     setImportLists(next);
     void (async () => {
       const headers = await getAuthHeaders();
@@ -940,6 +951,24 @@ export function CampaignPoolHub({
         body: JSON.stringify({ ids: next.map((list) => list.id) }),
       }).catch(() => undefined);
     })();
+  }
+
+  /** Hide a tab (it stays in More) or show it again. Hiding the open tab goes back to All. */
+  function toggleTabHidden(id: string) {
+    const hidden = tableViews.hiddenTabIds;
+    if (hidden.includes(id)) {
+      void tableViews.setHiddenTabIds(hidden.filter((item) => item !== id));
+      return;
+    }
+    const isOpen = activeViewId === "pool" ? tableViews.activeViewId === id : activeViewId === id;
+    if (isOpen) {
+      const allView = tableViews.views.find((view) => isDefaultProspectTableViewName(view.name));
+      if (allView) {
+        setActiveViewId("pool");
+        void tableViews.switchView(allView.id);
+      }
+    }
+    void tableViews.setHiddenTabIds([...hidden, id]);
   }
 
   useEffect(() => {
@@ -1447,10 +1476,15 @@ export function CampaignPoolHub({
     []
   );
 
-  /** Everyone each smart list holds right now (rules only), for the tab counts. */
+  /**
+   * Everyone each smart list holds right now (rules only), for the tab counts.
+   * With another list open, counts come from the pool people already loaded.
+   */
   const smartListCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    if (activeViewId !== "pool" || loading) return counts;
+    const poolPeople =
+      activeViewId === "pool" ? (loading ? null : people) : poolPeopleCache.get("pool") ?? null;
+    if (!poolPeople) return counts;
     const now = Date.now();
     for (const view of tableViews.views) {
       const rules =
@@ -1458,7 +1492,7 @@ export function CampaignPoolHub({
       if (!rules) continue;
       counts.set(
         view.id,
-        people.filter((row) => poolRowMatchesSmartRules(row, rules, now)).length
+        poolPeople.filter((row) => poolRowMatchesSmartRules(row, rules, now)).length
       );
     }
     return counts;
@@ -1907,6 +1941,42 @@ export function CampaignPoolHub({
       setError(err instanceof Error ? err.message : "Find person failed.");
     } finally {
       setFindPersonJobId(null);
+      setBusy(false);
+    }
+  }
+
+  const onBlacklist = Boolean(blacklistList && activeViewId === blacklistList.id);
+
+  /** Off the Blacklist and back on All, so campaigns can take them again (job 455). */
+  async function takeOffBlacklist(ids: string[] = selectedIds) {
+    if (!blacklistList || !ids.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const headers = await getAuthHeaders();
+      if (!headers) throw new Error("Sign in required.");
+      for (let i = 0; i < ids.length; i += 250) {
+        const res = await fetch(
+          `/api/coach/lead-lists/${encodeURIComponent(blacklistList.id)}/items`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action: "take_off_blacklist", item_ids: ids.slice(i, i + 250) }),
+          }
+        );
+        const body = (await res.json().catch(() => ({}))) as { error?: string; warning?: string };
+        if (!res.ok) throw new Error(body.error || "Could not take them off the Blacklist.");
+        if (body.warning) setError(`Off the Blacklist, but not back on All: ${body.warning}`);
+      }
+      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+      // Gone at once; the full reload takes a few seconds.
+      setPeople((prev) => prev.filter((row) => !ids.includes(row.id)));
+      setBlacklistList((prev) => (prev ? { ...prev, count: Math.max(0, prev.count - ids.length) } : prev));
+      poolPeopleCache.clear();
+      await Promise.all([load({ soft: true, keep: true }), loadImportLists()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not take them off the Blacklist.");
+    } finally {
       setBusy(false);
     }
   }
@@ -2771,6 +2841,9 @@ export function CampaignPoolHub({
               row.company || "—"
             ) : option.key === "source" ? (
               poolSourceLabel(row.source)
+            ) : onBlacklist && (option.key === "campaign" || option.key === "tags") ? (
+              // Blacklist is read-only: its one action is Take off Blacklist (job 455).
+              <span className="text-slate-400">—</span>
             ) : option.key === "campaign" ? (
               row.in_campaign ? (
                 <PoolCampaignNames names={rowCampaignNames(row)} />
@@ -3177,6 +3250,23 @@ export function CampaignPoolHub({
           onExportShown={(scope) => handleExport("shown", scope)}
           onExportAll={(scope) => handleExport("all", scope)}
           end={
+            onBlacklist ? (
+              selectedCount > 0 ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void takeOffBlacklist()}
+                  className={buttonClass("main", "normal", "shrink-0")}
+                  title="Back on All, so campaigns can take them again"
+                >
+                  {busy ? "Taking off…" : `Take off Blacklist (${selectedCount})`}
+                </button>
+              ) : (
+                <span className="text-xs text-slate-500">
+                  Campaigns never take these people. Tick people to take them off.
+                </span>
+              )
+            ) : (
             <>
               {selectedCount > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -3729,6 +3819,7 @@ export function CampaignPoolHub({
                 </button>
               )}
             </>
+            )
           }
         />
         {filterCount > 0 || picks.length > 0 ? (
@@ -3814,17 +3905,13 @@ export function CampaignPoolHub({
             setActiveViewId("pool");
             void tableViews.duplicateView(viewId);
           }}
+          onCollapsedChange={setCollapsedTabIds}
+          tabOrderIndex={tabOrderIndex}
+          activeTabId={activeViewId === "pool" ? tableViews.activeViewId : activeViewId}
+          hiddenIds={tableViews.hiddenTabIds}
+          onHideView={toggleTabHidden}
           afterViews={
             <>
-                <DndContext
-                  sensors={listTabSensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleListTabDragEnd}
-                >
-                <SortableContext
-                  items={importLists.map((list) => list.id)}
-                  strategy={horizontalListSortingStrategy}
-                >
                 {importLists.map((list) => {
                   const job = watchedImports.find(
                     (j) => j.saveListId === list.id
@@ -3870,18 +3957,23 @@ export function CampaignPoolHub({
                       : 0;
                   const selected = activeViewId === list.id;
                   const renaming = renamingImportListId === list.id;
+                  const concealed =
+                    !selected &&
+                    (collapsedTabIds.includes(list.id) || tableViews.hiddenTabIds.includes(list.id));
                   const tabSurface = importing
                     ? selected
                       ? "border-b-[3px] border-amber-600 bg-amber-100/90 text-amber-950"
                       : "border-b-[3px] border-transparent bg-amber-100/70 text-amber-800 hover:bg-amber-100"
                     : selected
-                      ? "border-b-[3px] border-sky-600 bg-sky-100/90 text-sky-800"
-                      : "border-b-[3px] border-transparent bg-slate-200/90 text-slate-600 hover:bg-slate-300/70 hover:text-slate-800";
+                      ? VIEW_TAB_ACTIVE_CLASS
+                      : VIEW_TAB_IDLE_CLASS;
 
                   if (renaming) {
                     return (
                       <form
                         key={list.id}
+                        data-tab-id={list.id}
+                        style={{ order: tabOrderIndex.get(list.id) ?? 0 }}
                         className={`flex shrink-0 items-center rounded-tl-md rounded-tr-md px-2 py-1.5 ${tabSurface}`}
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -3920,14 +4012,12 @@ export function CampaignPoolHub({
                   }
 
                   return (
-                    <SortableListTab
+                    <ListTab
                       key={list.id}
                       id={list.id}
-                      className={`group relative flex shrink-0 items-stretch rounded-tl-md rounded-tr-md ${tabSurface}`}
+                      order={tabOrderIndex.get(list.id) ?? 0}
+                      className={`group relative shrink-0 items-stretch rounded-tl-md rounded-tr-md ${concealed ? "hidden" : "flex"} ${tabSurface}`}
                     >
-                      <span className="ml-0.5 flex items-center text-slate-400" aria-hidden>
-                        <GripVertical className="h-3.5 w-3.5" />
-                      </span>
                       <button
                         type="button"
                         onClick={() => {
@@ -3955,7 +4045,7 @@ export function CampaignPoolHub({
                           </span>
                         ) : null}
                         {!importing && list.item_count > 0 ? (
-                          <span className="shrink-0 text-xs font-normal text-slate-500">
+                          <span className="shrink-0 text-xs font-medium text-slate-600">
                             {list.item_count.toLocaleString()}
                           </span>
                         ) : null}
@@ -3985,6 +4075,7 @@ export function CampaignPoolHub({
                               ? { href: list.sales_nav_url, label: "Sales Navigator" }
                               : null
                           }
+                          onHide={() => toggleTabHidden(list.id)}
                         />
                       </div>
                       {importing && targetCount > 0 ? (
@@ -4000,14 +4091,27 @@ export function CampaignPoolHub({
                           />
                         </span>
                       ) : null}
-                    </SortableListTab>
+                    </ListTab>
                   );
                 })}
-                </SortableContext>
-                </DndContext>
+                {onBlacklist && blacklistList ? (
+                  <span
+                    data-tab-id={blacklistList.id}
+                    style={{ order: TAB_ROW_END_ORDER - 1 }}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-tl-md rounded-tr-md px-2 py-1.5 text-sm font-medium ${VIEW_TAB_ACTIVE_CLASS}`}
+                  >
+                    <Ban className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden />
+                    Blacklist
+                    <span className="text-xs font-medium text-slate-600">
+                      {blacklistList.count.toLocaleString()}
+                    </span>
+                  </span>
+                ) : null}
                 {addingList ? (
                   <form
-                    className="flex items-center gap-2 rounded-tl-md rounded-tr-md border-b-[3px] border-transparent px-2 py-1.5"
+                    data-tab-fixed
+                    style={{ order: TAB_ROW_END_ORDER }}
+                    className="flex shrink-0 items-center gap-2 rounded-tl-md rounded-tr-md border-b-[3px] border-transparent px-2 py-1.5"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (newListKind === "smart") void createSmartList(newTabListName);
@@ -4052,6 +4156,8 @@ export function CampaignPoolHub({
                   <button
                     ref={newListBtnRef}
                     type="button"
+                    data-tab-fixed
+                    style={{ order: TAB_ROW_END_ORDER }}
                     disabled={busy}
                     aria-haspopup="menu"
                     aria-expanded={Boolean(newListMenuPos)}
@@ -4074,6 +4180,77 @@ export function CampaignPoolHub({
                     List
                   </button>
                 )}
+                <ListTabsMoreMenu
+                  tabs={[
+                    ...tableViews.views.map((view): MoreMenuTab => {
+                    const smart = Boolean(
+                      view.id === tableViews.activeViewId ? smartRules : view.settings.smartRules
+                    );
+                    const isAll = isDefaultProspectTableViewName(view.name);
+                    return {
+                      id: view.id,
+                      kind: "view",
+                      name: view.name,
+                      pinned: isAll,
+                      smart,
+                      count: smart ? (smartListCounts.get(view.id) ?? null) : null,
+                      canDelete: tableViews.views.length > 1 && view.canEdit && !isAll,
+                      onDuplicate: () => {
+                        setActiveViewId("pool");
+                        void tableViews.duplicateView(view.id);
+                      },
+                      onDelete: () => void tableViews.deleteView(view.id),
+                      onEditRules:
+                        smart && view.canEdit
+                          ? () => {
+                              setActiveViewId("pool");
+                              if (view.id !== tableViews.activeViewId) void tableViews.switchView(view.id);
+                              setRulesPanelOpen(true);
+                            }
+                          : undefined,
+                    };
+                  }),
+                  ...importLists.map((list): MoreMenuTab => {
+                    const importing =
+                      watchedImports.some((j) => j.saveListId === list.id) ||
+                      Boolean(progressViewMatchingList(list.id, activeImports));
+                    return {
+                      id: list.id,
+                      kind: "list",
+                      name: list.name,
+                      count: list.item_count,
+                      importing,
+                      canDelete: !importing,
+                      menuDisabled: busy || importing,
+                      onDuplicate: importing ? undefined : () => void duplicateImportList(list.id),
+                      onDelete: () => void deleteImportList(list.id),
+                      link: list.sales_nav_url
+                        ? { href: list.sales_nav_url, label: "Sales Navigator" }
+                        : null,
+                    };
+                  }),
+                  ].sort(
+                    (a, b) =>
+                      (a.pinned ? 0 : (tabOrderIndex.get(a.id) ?? TAB_ROW_END_ORDER)) -
+                      (b.pinned ? 0 : (tabOrderIndex.get(b.id) ?? TAB_ROW_END_ORDER))
+                  )}
+                  blacklist={blacklistList}
+                  activeId={activeViewId === "pool" ? tableViews.activeViewId : activeViewId}
+                  hiddenIds={tableViews.hiddenTabIds}
+                  onOpen={(kind, id) => {
+                    if (kind === "view") {
+                      setActiveViewId("pool");
+                      void tableViews.switchView(id);
+                      return;
+                    }
+                    setSelectedIds([]);
+                    setActiveViewId(id);
+                    const list = importLists.find((row) => row.id === id);
+                    if (list?.bca_new && !impersonatingCoachId) void markListSeen(id);
+                  }}
+                  onToggleHidden={toggleTabHidden}
+                  onReorder={reorderTabs}
+                />
               </>
           }
         />

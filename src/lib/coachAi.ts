@@ -3,6 +3,7 @@
  * Separate from insightGenerator (Insight AI); used for client-facing coaching conversations.
  */
 
+import { noDashes } from "@/lib/writing/noDashes";
 import { resolveAnthropicModel } from "@/lib/anthropicModel";
 
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
@@ -116,7 +117,7 @@ export async function getAssistantReply(
     const data = (await response.json()) as {
       content?: Array<{ type: string; text?: string }>;
     };
-    const text = data.content?.find((c) => c.type === "text")?.text ?? "";
+    const text = noDashes(data.content?.find((c) => c.type === "text")?.text ?? "");
     return { content: text };
   } catch (err) {
     console.error("CoachAI: Request failed", err);

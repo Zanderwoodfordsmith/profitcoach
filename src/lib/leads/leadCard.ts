@@ -8,7 +8,7 @@
  * the person's profile, so nobody sees a profile view) and every coach shares it.
  */
 
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { unipileFetch } from "@/lib/unipile/client";
 import { normalizeLinkedInProfileUrl } from "@/lib/unipile/linkedinUrl";
@@ -271,7 +271,7 @@ const SUMMARY_MODEL = "claude-haiku-5-5";
 async function summariseCompany(company: LeadCompany): Promise<string | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey || !company.description) return null;
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   const res = await anthropic.messages.create({
     model: SUMMARY_MODEL,
     max_tokens: 120,

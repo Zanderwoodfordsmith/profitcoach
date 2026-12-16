@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { NextResponse } from "next/server";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import { findPracticeKnowledge } from "@/lib/practiceKnowledge/store";
@@ -43,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .join("\n");
 
   try {
-    const res = await new Anthropic({ apiKey }).messages.create({
+    const res = await anthropicClient({ apiKey }).messages.create({
       model: MODEL,
       max_tokens: 600,
       // A short note: thinking would spend the whole budget and leave no text.

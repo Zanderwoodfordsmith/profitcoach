@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient, cleanMessage } from "@/lib/ai/anthropicClient";
+import { dashStreamCleaner } from "@/lib/writing/noDashes";
 import { helpAnswersAsMarkdown } from "@/lib/help/helpAnswers";
 
 import { createPendingAction } from "./actions";
@@ -367,7 +369,7 @@ export async function runAgentTurn(opts: {
     return null;
   }) : null;
   const tally = emptyTally();
-  const client = new Anthropic();
+  const client = anthropicClient();
 
   async function runTool(block: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<{
     content: string;
@@ -510,8 +512,15 @@ export async function runAgentTurn(opts: {
       const stream = client.beta.messages.stream(
         params as unknown as Parameters<typeof client.beta.messages.stream>[0]
       );
-      stream.on("text", (delta) => emit({ type: "text", delta }));
-      const final = await stream.finalMessage();
+      // Writing rule 1: no em dashes, no dash on its own, as Ava types and in what is saved.
+      const dashes = dashStreamCleaner();
+      stream.on("text", (delta) => {
+        const clean = dashes.push(delta);
+        if (clean) emit({ type: "text", delta: clean });
+      });
+      const final = cleanMessage(await stream.finalMessage());
+      const rest = dashes.flush();
+      if (rest) emit({ type: "text", delta: rest });
       addUsage(tally, final.model || model, final.usage);
       messages.push({ role: "assistant", content: final.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
 

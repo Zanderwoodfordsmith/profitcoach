@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MoreVertical, Copy, ExternalLink, Pencil, Trash2, Zap } from "lucide-react";
+import { MoreVertical, Copy, ExternalLink, Eye, EyeOff, Pencil, Trash2, Zap } from "lucide-react";
 
 type Props = {
   label: string;
@@ -17,6 +17,10 @@ type Props = {
   link?: { href: string; label: string } | null;
   /** Smart lists (job 301): change the rules that decide who is on the list. */
   onEditRules?: () => void;
+  /** Contacts list tabs (job 455): tuck the tab away into the More menu. */
+  onHide?: () => void;
+  /** The tab is hidden now: the item reads Show (More menu, job 455). */
+  isHidden?: boolean;
 };
 
 const MENU_WIDTH = 160;
@@ -32,6 +36,8 @@ export function TabOverflowMenu({
   onDuplicate,
   link,
   onEditRules,
+  onHide,
+  isHidden = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(
@@ -87,7 +93,7 @@ export function TabOverflowMenu({
     };
   }, [open]);
 
-  if (!canRename && !canDelete && !canDuplicate && !link && !onEditRules) return null;
+  if (!canRename && !canDelete && !canDuplicate && !link && !onEditRules && !onHide) return null;
 
   const menu =
     open && typeof document !== "undefined"
@@ -166,6 +172,25 @@ export function TabOverflowMenu({
                 Rename
               </button>
             ) : null}
+            {onHide ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onHide();
+                }}
+              >
+                {isHidden ? (
+                  <Eye className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+                )}
+                {isHidden ? "Show" : "Hide"}
+              </button>
+            ) : null}
             {canDelete && onDelete ? (
               <button
                 type="button"
@@ -200,7 +225,7 @@ export function TabOverflowMenu({
           e.stopPropagation();
           setOpen((value) => !value);
         }}
-        className="rounded p-0.5 text-slate-500 opacity-90 transition hover:bg-slate-100 hover:text-slate-700 group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-30"
+        className="rounded p-0.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:opacity-100 disabled:opacity-30"
       >
         <MoreVertical className="h-3.5 w-3.5" aria-hidden />
       </button>

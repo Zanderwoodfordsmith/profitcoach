@@ -40,14 +40,20 @@ async function recordRun(userId: string, patch: Record<string, unknown>) {
     .upsert({ user_id: userId, last_run_at: new Date().toISOString(), ...patch }, { onConflict: "user_id" });
 }
 
-/** Fetch full text for issues that don't have it yet. Stops at the first refusal (likely a login wall). */
+/**
+ * Fetch full text for issues that don't have it yet, and read issues from the
+ * last two weeks again once a day, because coaches fix things on LinkedIn after
+ * publishing (Andy Blocke, SUP-0879). Stops at the first refusal (likely a login wall).
+ */
 export async function fetchIssueBodies(userId: string, limit: number): Promise<number> {
   if (limit <= 0) return 0;
+  const recent = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const stale = new Date(Date.now() - 86_400_000).toISOString();
   const { data } = await supabaseAdmin
     .from("linkedin_newsletter_issues")
     .select("id, url")
     .eq("user_id", userId)
-    .is("body_fetched_at", null)
+    .or(`body_fetched_at.is.null,and(published_at.gte.${recent},body_fetched_at.lt.${stale})`)
     .order("published_at", { ascending: false })
     .limit(limit);
   let done = 0;

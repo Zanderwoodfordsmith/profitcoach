@@ -385,6 +385,30 @@ export async function addSectionComment(opts: {
   return comment;
 }
 
+/**
+ * Ava's note to BCA (16 Dec): a staff-only note on the coach's Blueprint chat
+ * in Support, never a page message the coach sees. The chat goes to BCA to do
+ * unless BCA already has it in hand. False on 3002 for a coach with no chat.
+ */
+export async function addAvaNoteForBca(opts: { coachId: string; sectionKey: string; body: string }): Promise<boolean> {
+  const chatId = await ensureBlueprintChat(opts.coachId);
+  if (!chatId) return false;
+  const { error } = await supabaseAdmin.from("support_ticket_internal_notes").insert({
+    report_id: chatId,
+    created_by: DEFAULT_BCA_ID,
+    as_ava: true,
+    section_key: opts.sectionKey,
+    body: opts.body,
+  });
+  if (error) throw new Error(error.message);
+  await supabaseAdmin
+    .from("community_feedback_reports")
+    .update({ status: "open" })
+    .eq("id", chatId)
+    .in("status", ["waiting_reply", "review", "resolved"]);
+  return true;
+}
+
 /** Change one message, in the Blueprint chat or (before it was made) the old table. */
 async function updateComment(
   coachId: string,
@@ -432,6 +456,11 @@ export async function markCommentSent(
   if (!row) return null;
   const [comment] = await withAuthors([row]);
   return comment;
+}
+
+/** WhatsApp didn't go after all: take the mark off again. */
+export async function unmarkCommentWhatsApp(coachId: string, id: string): Promise<void> {
+  await updateComment(coachId, id, { via_whatsapp: false, whatsapp_with: null }).catch(() => null);
 }
 
 /** Pam and Zander, in that order. Other admin accounts are not assignees. */

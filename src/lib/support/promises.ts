@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { DEFAULT_ANTHROPIC_MODEL } from "@/lib/anthropicModel";
 import { addUsage, emptyTally, logAiUsage } from "@/lib/ai/usageLog";
 import { messageWithQuote } from "@/lib/support/promiseQuote";
@@ -191,7 +191,7 @@ export async function findPromises(
     ...(listed.data ?? []).map((t) => `${t.id} (${t.done_at ? "done" : t.state}) ${t.body}`),
     ...(jobs.data ?? []).map((j) => `${j.id} (job, ${j.status}) ${j.title}`),
   ];
-  const response = await new Anthropic({ apiKey }).messages.create({
+  const response = await anthropicClient({ apiKey }).messages.create({
     model: DEFAULT_ANTHROPIC_MODEL,
     max_tokens: 4000,
     system: SYSTEM,

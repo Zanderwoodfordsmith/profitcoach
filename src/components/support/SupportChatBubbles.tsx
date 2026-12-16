@@ -117,7 +117,7 @@ function SupportInternalNoteCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const authorName = authorDisplayName(note.author) || "Admin";
+  const authorName = note.as_ava ? "Ava (AI)" : authorDisplayName(note.author) || "Admin";
   const sentTo = [
     note.whatsapp_to.length ? `WhatsApp to ${note.whatsapp_to.join(" and ")}` : "",
     note.emailed_to.length ? `Email to ${note.emailed_to.join(" and ")}` : "",

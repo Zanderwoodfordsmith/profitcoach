@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { resolveAnthropicModel } from "@/lib/anthropicModel";
 import { CONNECTION_NOTE_MAX, connectionNoteLength } from "@/lib/campaigns/connectionNote";
@@ -53,7 +54,7 @@ export async function fitConnectionNote(key: string, blocks: BlueprintBlock[]): 
   if (!block || block.type !== "message" || noteLength(block.body) <= CONNECTION_NOTE_MAX) return blocks;
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return blocks;
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const response = await anthropic.messages.create({

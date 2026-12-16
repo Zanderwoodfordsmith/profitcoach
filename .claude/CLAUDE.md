@@ -33,6 +33,10 @@ storage, migrations in `supabase/migrations`), Stripe billing, Vercel hosting.
   sensible default instead of parallel variants. Admin-only tools never go
   inside coach views such as My Blueprint; put them in the admin section
   (Ava, Coaches, Tools and links).
+- **Only About You waits on the coach (the most important rule).** Every
+  other Blueprint box is BCA's: if it's empty, Ava creates it from what we
+  know or research. Never call it "waiting on the coach" or ask them for it.
+  Coaches can still edit.
 - **About You is only the coach's answers:** never put Ava drafts, release
   bars, "to check" items or the voice guide on it.
 - **Copy:** follow `content/ai-knowledge/writing-rules.md` (binding for all

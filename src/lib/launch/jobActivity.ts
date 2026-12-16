@@ -580,13 +580,24 @@ export async function activityBrief(coachId: string, jobKey: string): Promise<st
   const [row, items] = await Promise.all([ensurePracticeKnowledge(coachId), listActivity(coachId, jobKey)]);
   const work = avaWorkFor(jobKey, row);
   const toWrite = new Set(work.toWrite);
-  const sections = avaSectionsFor(jobKey).map((key) => {
+  // Only what's on the page: a hidden section (the bio on Your Offer) is still written, but Ava shouldn't lead with it here.
+  const sections = avaSectionsFor(jobKey).filter((key) => sectionByKey(key)?.section.face !== "stored").map((key) => {
     const skill = SECTION_SKILLS[key];
     return `${sectionByKey(key)?.section.title ?? key} [${key}] ${toWrite.has(key) ? "to write" : "written"}${skill ? `, skill ${skillName(skill.file)}` : ""}`;
   });
   const lines: string[] = [];
   if (sections.length) lines.push(`Sections BCA writes on this page: ${sections.join("; ")}`);
-  if (work.missing.length) lines.push(`Missing before they can be written: ${work.missing.map((m) => missingLabel(m, jobKey)).join(", ")}`);
+  // Only About You waits on the coach (16 Dec, Zander). An empty box anywhere else is BCA's: Ava fills it.
+  const coachOwes = work.missing.filter((m) => m.coach);
+  const bcaBoxes = work.missing.filter((m) => !m.coach && m.kind === "answer");
+  const bcaSections = work.missing.filter((m) => !m.coach && m.kind === "section");
+  if (bcaBoxes.length) {
+    lines.push(
+      `Empty boxes BCA fills: ${bcaBoxes.map((m) => missingLabel(m, jobKey)).join(", ")}. Never wait on the coach for these: draft the page with draft_page (the page each is on): it fills them, then writes.`
+    );
+  }
+  if (bcaSections.length) lines.push(`Write these first: ${bcaSections.map((m) => missingLabel(m, jobKey)).join(", ")}`);
+  if (coachOwes.length) lines.push(`Still open in the coach's About You: ${coachOwes.map((m) => missingLabel(m, jobKey)).join(", ")}`);
   const waiting = items
     .filter((i) => i.status === "open")
     .map((i) =>

@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  ArrowRight,
   BadgeCheck,
   Check,
   ChevronDown,
@@ -1944,7 +1945,18 @@ export function AdminSupportPage() {
             </div>
           </div>
           {row.created_by ? (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+            // Use as (16 Dec): straight to the page the chat is about, as the coach; else their home.
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <a
+                href={adminChatLinkFor(row)?.to ?? `/coach?impersonate=${encodeURIComponent(row.created_by)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={adminChatLinkFor(row) ? `${adminChatLinkFor(row)!.label}, as ${ticketAuthorLabel(row)}` : `Open the app as ${ticketAuthorLabel(row)}`}
+                className={buttonClass("second", "small")}
+              >
+                Use as {ticketAuthorFirstName(row)}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              </a>
               {allChatsCount ? (
                 <button type="button" onClick={() => openAllChats(row)} title={`Every chat with ${ticketAuthorLabel(row)}`} className={quietLink}>
                   <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
@@ -1953,21 +1965,8 @@ export function AdminSupportPage() {
               ) : null}
               <a href={adminCoachHref(row.created_by)} target="_blank" rel="noopener noreferrer" className={quietLink}>
                 <UserRound className="h-3.5 w-3.5" aria-hidden />
-                Profile
+                Admin page
               </a>
-              <a href={`/coach/support?impersonate=${encodeURIComponent(row.created_by)}`} target="_blank" rel="noopener noreferrer" className={quietLink}>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                Their inbox
-              </a>
-              <a href={`/admin/blueprint/coach?coach=${encodeURIComponent(row.created_by)}`} target="_blank" rel="noopener noreferrer" className={quietLink}>
-                <ClipboardList className="h-3.5 w-3.5" aria-hidden />
-                Blueprint
-              </a>
-            </div>
-          ) : null}
-          {row.page_path ? (
-            <div className="mt-4">
-              <SupportSentFrom path={row.page_path} />
             </div>
           ) : null}
 
@@ -2045,7 +2044,9 @@ export function AdminSupportPage() {
               </>
             ) : null}
             {row.created_by ? (
-              <SupportChatPagePicker key={row.id} reportId={row.id} value={row.context_path ?? null} asProperty />
+              <SupportChatPagePicker key={row.id} reportId={row.id} value={row.context_path ?? null} asProperty sentFrom={row.page_path} />
+            ) : row.page_path ? (
+              <SupportSentFrom path={row.page_path} asProperty />
             ) : null}
           </div>
 

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { loadEnrichedProspectById } from "@/lib/prospects/loadEnrichedProspect";
 import { loadThreadMessagePage } from "@/lib/messaging/loadThreadMessages";
 import {
@@ -190,7 +191,7 @@ export async function draftReplyFromParts(input: {
   });
 
   try {
-    const anthropic = new Anthropic({ apiKey: input.apiKey });
+    const anthropic = anthropicClient({ apiKey: input.apiKey });
     const response = await anthropic.messages.create({
       model: resolveReplyCopilotModel(input.storedModel),
       max_tokens: maxTokensForChannel(input.channel),

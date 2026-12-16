@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolveUnipileUser } from "@/lib/unipile/client";
 
@@ -44,7 +44,7 @@ export function fallbackHook(company: string | null | undefined): string {
 export async function writeHook(facts: string): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey || !facts.trim()) return "";
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const res = await anthropic.messages.create({
       model: MODEL,

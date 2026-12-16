@@ -1,3 +1,4 @@
+import { noDashes } from "@/lib/writing/noDashes";
 import type { BlueprintBlock, BuiltSection, NewsletterPublish } from "./types";
 
 /**
@@ -14,8 +15,7 @@ const ROWS = 30;
 const BLOCKS = 80;
 
 function clip(value: unknown, max: number): string {
-  return String(value ?? "")
-    .replace(/—/g, "-")
+  return noDashes(String(value ?? ""))
     .trim()
     .slice(0, max);
 }

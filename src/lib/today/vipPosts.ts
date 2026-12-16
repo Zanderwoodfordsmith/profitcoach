@@ -8,7 +8,7 @@
  * presses the button, and never while an admin is viewing as the coach.
  */
 
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { WRITING_MODEL } from "@/lib/anthropicModel";
 import { blocksToMarkdown } from "@/lib/practiceKnowledge/blocks";
 import { findPracticeKnowledge } from "@/lib/practiceKnowledge/store";
@@ -306,7 +306,7 @@ export async function suggestVipComment(coachId: string, id: string): Promise<st
   } catch {
     voice = "";
   }
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const response = await anthropic.messages.create({
       model: WRITING_MODEL,

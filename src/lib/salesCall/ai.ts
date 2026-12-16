@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { DEFAULT_FALLBACK_BETA } from "@/lib/agent/model";
 
@@ -148,7 +149,7 @@ async function ask(opts: {
   /** The facts check runs on every pause in the notes, so it uses the cheap model. */
   fast?: boolean;
 }): Promise<unknown> {
-  client ??= new Anthropic();
+  client ??= anthropicClient();
   const params = {
     model: opts.fast ? FAST_MODEL : MODEL,
     max_tokens: opts.maxTokens,

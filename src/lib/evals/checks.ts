@@ -1,3 +1,4 @@
+import { noDashes } from "@/lib/writing/noDashes";
 import type { LinkedInProfileSnapshot } from "@/lib/apify/linkedinProfileTypes";
 import { connectionNoteLength } from "@/lib/campaigns/connectionNote";
 import { checkCampaign, unknownTokens, type CheckStep } from "@/lib/campaigns/launchCheck";
@@ -82,9 +83,9 @@ const BUZZWORDS =
   /\b(passionate|results[- ]driven|driving growth|transform(ational|ative|ing)?|empower(ing|ment)?|unlock(ing)?|guru|ninja|synergy|holistic|game[- ]changer|thought leader|seamless|robust|elevate)\b/gi;
 
 function emDash(text: string): CheckResult {
-  return text.includes("—")
-    ? fail("em_dash", "penalty", "Uses the em dash character, which the writing rules ban.", 5)
-    : pass("em_dash", "penalty", "No em dashes.");
+  return noDashes(text) !== text
+    ? fail("em_dash", "penalty", "Uses an em dash or a dash on its own, which the writing rules ban.", 5)
+    : pass("em_dash", "penalty", "No em dashes or dashes on their own.");
 }
 
 /** "It's not X. It's Y", "The problem isn't X. It's Y" and "not just X but Y". An "if it's not X, it's Y" is fine. */

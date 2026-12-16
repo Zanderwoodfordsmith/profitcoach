@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { ApifyClient } from "apify-client";
 
 /**
@@ -782,7 +783,7 @@ export function rankGroups(groups: Group[], mentions: PainMention[], now = Date.
 
 export async function researchMarketPains(input: MarketInput, opts: { onLog?: (line: string) => void } = {}): Promise<MarketPainsResult> {
   const started = Date.now();
-  const client = new Anthropic();
+  const client = anthropicClient();
   const costs = new Costs();
   const log: string[] = [];
   const say = (line: string) => {

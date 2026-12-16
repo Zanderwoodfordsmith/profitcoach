@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 /**
  * Ava reply triage: read a prospect's latest reply and say what it is and what
@@ -91,7 +91,7 @@ export async function triageReply(messages: TriageMessage[]): Promise<TriageResu
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
   if (!messages.some((m) => m.direction === "inbound" && m.text.trim())) return null;
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const response = await anthropic.messages.create({
       model: TRIAGE_MODEL,

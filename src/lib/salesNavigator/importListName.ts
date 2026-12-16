@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { summarizeSalesNavSearch } from "@/lib/salesNavigator/salesNavSearchSummary";
 
@@ -30,7 +30,7 @@ export async function aiSalesNavImportListName(
   try {
     const summary = summarizeSalesNavSearch(salesNavUrl);
     const { suggested_list_name: _unused, ...filters } = summary;
-    const anthropic = new Anthropic({ apiKey });
+    const anthropic = anthropicClient({ apiKey });
     const response = await anthropic.messages.create(
       {
         model: IMPORT_LIST_NAME_MODEL,

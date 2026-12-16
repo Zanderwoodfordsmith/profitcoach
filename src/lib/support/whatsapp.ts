@@ -532,7 +532,7 @@ async function ingestCoachMessage(input: {
       .order("created_at", { ascending: false })
       .limit(5);
     // The "About your question" line isn't saved in the reply, so it's left out of the match.
-    const sentText = msg.text.trim().replace(LEAD_LINE, "").trim();
+    const sentText = sentTextOf(msg.text);
     // That line on its own, sent just ahead of a voice note.
     if (!sentText && !msg.hasFiles && sentFromApp?.length) return "echo_linked";
     const echo = (sentFromApp ?? []).find((r) => String(r.body || "").trim() === sentText);
@@ -1207,6 +1207,18 @@ function hasVoiceNote(media: unknown): boolean {
 
 /** Matches the line supportWhatsAppLeadLine writes. */
 const LEAD_LINE = /^\*About (?:your email|our message in the app|your question in the app)(?:: [^\n]*)?\*(?=\n|$)/;
+/** A Blueprint chat message on WhatsApp: "*About … in your Blueprint*", the message, "See it in the app: link". */
+const APP_LINK_LINE = /\n*See it in the app: \S+\s*$/;
+const BLUEPRINT_LEAD_LINE = /^\*About [^\n]*\*(?=\n|$)/;
+
+/** What BCA typed in the app, without the lines added on the way to WhatsApp. */
+export function sentTextOf(text: string): string {
+  const trimmed = text.trim();
+  if (APP_LINK_LINE.test(trimmed)) {
+    return trimmed.replace(APP_LINK_LINE, "").trim().replace(BLUEPRINT_LEAD_LINE, "").trim();
+  }
+  return trimmed.replace(LEAD_LINE, "").trim();
+}
 
 /**
  * The first WhatsApp message on a chat that began in the app or by email
@@ -1364,12 +1376,19 @@ export async function sendCoachMessageOnWhatsApp(input: {
   adminId: string;
   text: string;
   media?: unknown;
+  /** The Support chat the coach's answer on WhatsApp should land in (their Blueprint chat). */
+  reportId?: string | null;
 }): Promise<{ ok: true; fromName: string } | { ok: false; error: string }> {
   const route = await supportWhatsAppRouteForCoach({ coachId: input.coachId, adminId: input.adminId });
   if (!route.ok) return { ok: false, error: route.reason };
   const sent = await sendOnWhatsApp(route, input.text, input.media ?? null);
   if (!sent.ok) return sent;
-  await rememberChat({ line: route.line, coachId: route.coachId, chatId: sent.chatId });
+  await rememberChat({
+    line: route.line,
+    coachId: route.coachId,
+    chatId: sent.chatId,
+    ...(input.reportId ? { reportId: input.reportId, sentAt: new Date().toISOString() } : {}),
+  });
   return { ok: true, fromName: route.fromName };
 }
 

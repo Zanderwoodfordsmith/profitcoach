@@ -168,6 +168,11 @@ export async function PATCH(request: Request, ctx: Ctx) {
             { status: 422 }
           );
         }
+        // BCA switching on a campaign it's still checking is the Good: the coach sees it now.
+        if (auth.bca && (await campaignIsHidden(id))) {
+          const { showToCoach } = await import("@/lib/launch/campaignWords");
+          await showToCoach(auth.coachId, id);
+        }
       }
       if ("outreach_account_id" in body) {
         await updateCampaign(auth.coachId, id, {

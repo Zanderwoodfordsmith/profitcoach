@@ -69,6 +69,8 @@ export async function updatePoolTableViewPreferencesRemote(
     activeViewId?: string;
     autosave?: boolean;
     viewOrder?: string[];
+    hiddenTabIds?: string[];
+    tabOrder?: string[];
   }
 ): Promise<PoolTableViewsPayload> {
   return requestPayload(

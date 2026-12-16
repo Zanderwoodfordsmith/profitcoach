@@ -13,7 +13,7 @@ import {
 import { formatFieldValue } from "@/lib/practiceKnowledge/exportMarkdown";
 import { sanitizePayloadPatch } from "@/lib/practiceKnowledge/sanitize";
 import { TONE_START, asVoiceTone } from "@/lib/practiceKnowledge/voiceTone";
-import { addSectionComment } from "@/lib/practiceKnowledge/sectionComments";
+import { addAvaNoteForBca } from "@/lib/practiceKnowledge/sectionComments";
 import { sectionWorkflow } from "@/lib/practiceKnowledge/sectionWorkflow";
 import { ensurePracticeKnowledge, patchPracticeKnowledge, saveBuiltSection } from "@/lib/practiceKnowledge/store";
 import type { PracticeKnowledgeRow } from "@/lib/practiceKnowledge/types";
@@ -599,7 +599,7 @@ export const blueprintAvaTools: AgentToolDef[] = [
     label: "Passing it to BCA",
     needsCoach: true,
     description:
-      "Leave a note for the BCA team in a section's Comments, as Ava. Use it when something needs a person: a result that will not firm up after two tries, a decision the coach wants BCA's view on, or a disagreement with BCA's recommendation.",
+      "Leave a note for the BCA team about a section, as Ava. It goes to BCA's Support inbox; the coach never sees it, so write it for BCA. Use it when something needs a person: a result that will not firm up after two tries, a decision the coach wants BCA's view on, or a disagreement with BCA's recommendation.",
     input_schema: {
       type: "object",
       properties: {
@@ -613,7 +613,8 @@ export const blueprintAvaTools: AgentToolDef[] = [
       const ref = sectionRef(input);
       const note = str(input, "note").slice(0, 2_000);
       if (!note) throw new AgentToolError("Write the note for BCA.");
-      await addSectionComment({ coachId: coach.id, sectionKey: ref.key, authorId: null, side: "ava", body: note });
+      const posted = await addAvaNoteForBca({ coachId: coach.id, sectionKey: ref.key, body: `${where(ref)}: ${note}` });
+      if (!posted) throw new AgentToolError("This test server only passes notes to BCA for Zander Demo.");
       return { posted: true, _note: `Passed to BCA on ${where(ref)}` };
     },
   },

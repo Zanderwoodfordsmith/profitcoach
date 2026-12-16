@@ -1,5 +1,5 @@
 import { supportBodyForAi } from "@/lib/support/supportTicketMedia";
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { DEFAULT_ANTHROPIC_MODEL } from "@/lib/anthropicModel";
 import { addUsage, emptyTally, logAiUsage } from "@/lib/ai/usageLog";
 import { loadBrandKnowledgeOverrides } from "@/lib/profitCoachAi/brandKnowledge";
@@ -247,7 +247,7 @@ export async function draftSupportReplyWithConfidence(input: {
   });
   if (!prompt.ok) throw new Error(prompt.error);
 
-  const response = await new Anthropic({ apiKey }).messages.create({
+  const response = await anthropicClient({ apiKey }).messages.create({
     model: DEFAULT_ANTHROPIC_MODEL,
     max_tokens: 2000,
     system: [prompt.system, CONFIDENCE_RULES, input.nudgeDays ? supportNudgeRules(input.nudgeDays) : ""]

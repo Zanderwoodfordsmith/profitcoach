@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { CHAT_TITLE_MAX } from "./chatTitle";
 
@@ -21,7 +21,7 @@ export async function aiChatTitle(message: string): Promise<string | null> {
   if (!apiKey || !message.trim()) return null;
   // Already short ("hey", "Invoice question"): their own words are the best name.
   if (message.trim().split(/\s+/).length <= 6) return null;
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
   try {
     const response = await anthropic.messages.create({
       model: CHAT_TITLE_MODEL,

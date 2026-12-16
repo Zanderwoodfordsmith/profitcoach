@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { DateTime } from "luxon";
 import { NextResponse } from "next/server";
 import { addUsage, emptyTally, logAiUsage } from "@/lib/ai/usageLog";
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     null;
 
   try {
-    const anthropic = new Anthropic({ apiKey });
+    const anthropic = anthropicClient({ apiKey });
     const response = await anthropic.messages.create({
       model: DEFAULT_ANTHROPIC_MODEL,
       max_tokens: ANNOUNCEMENT_WRITER_MAX_TOKENS,

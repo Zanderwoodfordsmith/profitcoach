@@ -75,6 +75,10 @@ export type PoolTableViewsPayload = {
   activeViewId: string;
   autosave: boolean;
   viewOrder: string[];
+  /** Tabs the coach hid (saved views and import lists): only in the More menu (job 455). */
+  hiddenTabIds?: string[];
+  /** Saved views and import lists in one order, set in All Lists (job 455). */
+  tabOrder?: string[];
 };
 
 export type PoolTableViewsStorage = {
@@ -83,6 +87,8 @@ export type PoolTableViewsStorage = {
   activeViewId: string;
   autosave: boolean;
   viewOrder: string[];
+  hiddenTabIds?: string[];
+  tabOrder?: string[];
 };
 
 /** v1: default sort moved from Name A-Z to Sales Nav order. v2: Connections lists sort newest connection first. */

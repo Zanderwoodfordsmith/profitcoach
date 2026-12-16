@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient, cleanMessage } from "@/lib/ai/anthropicClient";
+import { dashStreamCleaner } from "@/lib/writing/noDashes";
 import { loadBlueprintContext } from "@/lib/practiceKnowledge/blueprintContext";
 import { NextResponse } from "next/server";
 
@@ -215,7 +217,7 @@ export async function POST(request: Request) {
   }
 
   const model = resolveAnthropicModel();
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = anthropicClient({ apiKey });
 
   const lastUser = messages[messages.length - 1]!.content;
   let fullAssistant = "";
@@ -269,9 +271,16 @@ export async function POST(request: Request) {
             ...(toolsEnabled ? { tools: ROADMAP_TOOLS } : {}),
           });
 
-          stream.on("text", (delta) => emit(delta));
+          // Writing rule 1: no em dashes, no dash on its own, as it types and in what is saved.
+          const dashes = dashStreamCleaner();
+          stream.on("text", (delta) => {
+            const clean = dashes.push(delta);
+            if (clean) emit(clean);
+          });
 
-          const finalMessage = await stream.finalMessage();
+          const finalMessage = cleanMessage(await stream.finalMessage());
+          const rest = dashes.flush();
+          if (rest) emit(rest);
           addUsage(tally, finalMessage.model || model, finalMessage.usage);
 
           if (!toolsEnabled || finalMessage.stop_reason !== "tool_use") {

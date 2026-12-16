@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient } from "@/lib/ai/anthropicClient";
 
 import { addUsage, emptyTally, type UsageTally } from "@/lib/ai/usageLog";
 import { PROBLEMS, type FixKind, type MarkVerdict } from "@/lib/ava/chatReviewLabels";
@@ -35,7 +36,7 @@ async function ask(opts: {
   maxTokens: number;
   tally: UsageTally;
 }): Promise<unknown> {
-  client ??= new Anthropic();
+  client ??= anthropicClient();
   const params = {
     model: MODEL,
     max_tokens: opts.maxTokens,

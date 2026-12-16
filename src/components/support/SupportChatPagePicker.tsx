@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { Sparkles } from "lucide-react";
 
 import { PropertyRow, propertySelectClass } from "@/components/clients/ClientProperties";
+import { SupportSentFrom, sentFromSameAsAbout } from "@/components/support/SupportSentFrom";
 import { fieldClass } from "@/components/ui/Field";
 import { CHAT_PAGE_GROUPS, CHAT_PAGES, chatPageFor } from "@/lib/support/chatPages";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -23,15 +24,19 @@ async function authHeader(): Promise<Record<string, string> | null> {
 /**
  * `asProperty`: one "About" row among Support V2's chat settings (16 Dec),
  * what the coach sees in its tooltip and Ava's suggested pages under it.
+ * `sentFrom`: the page the coach wrote from, a "Sent from" row under About
+ * only when it says something About doesn't.
  */
 export function SupportChatPagePicker({
   reportId,
   value,
   asProperty = false,
+  sentFrom = null,
 }: {
   reportId: string;
   value: string | null;
   asProperty?: boolean;
+  sentFrom?: string | null;
 }) {
   const id = useId();
   const indent = "pl-[4.75rem]";
@@ -129,6 +134,7 @@ export function SupportChatPagePicker({
             </div>
           </div>
         ) : null}
+        {sentFrom && !sentFromSameAsAbout(sentFrom, path) ? <SupportSentFrom path={sentFrom} asProperty /> : null}
       </>
     );
   }
