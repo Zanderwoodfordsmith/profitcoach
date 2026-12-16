@@ -7,7 +7,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { Copy, Pencil, Save, SlidersHorizontal } from "lucide-react";
+import { Clock, Copy, Pencil, Save, SlidersHorizontal } from "lucide-react";
+import { badgeClass } from "@/components/ui/Badge";
+import { scheduledStartLabel, timeZoneName } from "@/lib/campaigns/scheduledStart";
 import { bcaMembersLeftOut } from "@/lib/pool/bcaMembersLabel";
 import { prospectDetailHref } from "@/lib/prospects/prospectDetailHref";
 import type { CampaignLeadProfile } from "@/lib/unipile/campaignLeadProfile";
@@ -77,6 +79,7 @@ import { DuplicateCampaignModal, type DuplicateCopy } from "@/components/campaig
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
 import type { PoolImportMode } from "@/components/campaigns/poolImportOptions";
 import { cardClass } from "@/components/ui/Card";
+import { useCampaignPeople } from "@/components/campaigns/useCampaignPeople";
 
 const CampaignSequenceBuilder = dynamic(() =>
   import("@/components/campaigns/CampaignSequenceBuilder").then((m) => ({
@@ -128,6 +131,7 @@ type Campaign = {
   send_rules?: unknown;
   stop_on_reply?: boolean | null;
   manual_fallback_hours?: number | null;
+  scheduled_start_at?: string | null;
 };
 
 type Step = {
@@ -230,6 +234,8 @@ function asCampaign(row: unknown): Campaign | null {
     send_rules: c.send_rules,
     stop_on_reply: typeof c.stop_on_reply === "boolean" ? c.stop_on_reply : null,
     manual_fallback_hours: parseManualFallbackHours(c.manual_fallback_hours),
+    scheduled_start_at:
+      typeof c.scheduled_start_at === "string" ? c.scheduled_start_at : null,
   };
 }
 
@@ -318,6 +324,7 @@ export function LinkedInCampaignEditor({
   const [campaign, setCampaign] = useState<Campaign | null>(() => seeded.campaign);
   const [steps, setSteps] = useState<Step[]>(() => seeded.steps);
   const [leads, setLeads] = useState<Lead[]>(() => seeded.leads);
+  const campaignPeople = useCampaignPeople(campaignId || null, impersonatingCoachId, leads.length);
   const [jobs, setJobs] = useState<CampaignActivityJob[]>(() => seeded.jobs);
   const [loading, setLoading] = useState(() => !seeded.campaign);
   const [coreReady, setCoreReady] = useState(() => seeded.coreReady);
@@ -922,6 +929,17 @@ export function LinkedInCampaignEditor({
     }
   }
 
+  async function blacklistLeads(leadIds: string[]) {
+    if (!campaignId || leadIds.length === 0) return;
+    setBusy(true);
+    try {
+      await patchLeadsInBatches(campaignId, leadIds, { action: "blacklist_leads" });
+      await Promise.all([load(), campaignPeople.reload()]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function pauseLeads(leadIds: string[]) {
     if (!campaignId || leadIds.length === 0) return;
     setBusy(true);
@@ -1295,6 +1313,17 @@ export function LinkedInCampaignEditor({
                 </button>
               </div>
             )}
+            {campaign.scheduled_start_at && !running && !archived ? (
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                title={`Turns on by itself at this time (${timeZoneName(campaign.timezone || undefined)}). Change it in Settings.`}
+                className={badgeClass("amber", "shrink-0 hover:bg-amber-100")}
+              >
+                <Clock className="h-3 w-3" aria-hidden />
+                Scheduled for {scheduledStartLabel(campaign.scheduled_start_at, campaign.timezone || undefined)}
+              </button>
+            ) : null}
           </div>
           {/* Same icon-over-word buttons as the lead list toolbar. */}
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -1436,6 +1465,11 @@ export function LinkedInCampaignEditor({
             campaigns={otherCampaigns}
             onAdd={openAddLeads}
             onDelete={(leadIds) => void deleteLeads(leadIds)}
+            onBlacklist={(leadIds) => void blacklistLeads(leadIds)}
+            people={campaignPeople.people}
+            peopleBusy={campaignPeople.busy}
+            onSetFit={(leadId, pick) => void campaignPeople.setFit(leadId, pick)}
+            onSetTags={campaignPeople.setTags}
             onPause={(leadIds) => void pauseLeads(leadIds)}
             onResume={(leadIds) => void resumeLeads(leadIds)}
             onMove={(leadIds, targetId) => void moveLeads(leadIds, targetId)}

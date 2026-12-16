@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Sparkles } from "lucide-react";
 
+import { PropertyRow, propertySelectClass } from "@/components/clients/ClientProperties";
 import { fieldClass } from "@/components/ui/Field";
 import { CHAT_PAGE_GROUPS, CHAT_PAGES, chatPageFor } from "@/lib/support/chatPages";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -19,17 +20,21 @@ async function authHeader(): Promise<Record<string, string> | null> {
  * an "Open … page" button beside it. The AI suggests pages; BCA decides. Many
  * chats need none.
  */
-/** `stacked`: the caller labels it above (Support V2's narrow column), so no side label or indent. */
+/**
+ * `asProperty`: one "About" row among Support V2's chat settings (16 Dec),
+ * what the coach sees in its tooltip and Ava's suggested pages under it.
+ */
 export function SupportChatPagePicker({
   reportId,
   value,
-  stacked = false,
+  asProperty = false,
 }: {
   reportId: string;
   value: string | null;
-  stacked?: boolean;
+  asProperty?: boolean;
 }) {
-  const indent = stacked ? "" : "pl-[4.75rem]";
+  const id = useId();
+  const indent = "pl-[4.75rem]";
   const [path, setPath] = useState<string | null>(value);
   const [suggestions, setSuggestions] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -71,30 +76,74 @@ export function SupportChatPagePicker({
 
   const linked = chatPageFor(path);
   const offered = (suggestions ?? []).filter((s) => s !== path).map(chatPageFor).filter(Boolean);
+  const coachSees = linked ? `The coach sees "← ${linked.button}" by the chat.` : "No page button for the coach.";
+  const options = (
+    <>
+      <option value="">No page</option>
+      {linked && !CHAT_PAGES.some((p) => p.path === linked.path) ? <option value={linked.path}>{linked.name}</option> : null}
+      {CHAT_PAGE_GROUPS.map((group) => (
+        <optgroup key={group} label={group}>
+          {CHAT_PAGES.filter((p) => p.group === group).map((p) => (
+            <option key={p.path} value={p.path}>
+              {p.name}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </>
+  );
+
+  if (asProperty) {
+    return (
+      <>
+        <PropertyRow label="About" htmlFor={id} error={error}>
+          <select
+            id={id}
+            value={path ?? ""}
+            disabled={saving}
+            title={coachSees}
+            onChange={(e) => void save(e.target.value || null)}
+            className={`${propertySelectClass} ${path ? "text-slate-900" : "text-slate-400"}`}
+          >
+            {options}
+          </select>
+        </PropertyRow>
+        {offered.length ? (
+          // Ava's guesses: one tap links the chat to that page.
+          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)]">
+            <span aria-hidden />
+            <div className="flex flex-wrap items-center gap-1 px-2 pb-1">
+              <Sparkles className="h-3 w-3 shrink-0 text-slate-400" aria-label="Suggested" />
+              {offered.map((p) => (
+                <button
+                  key={p!.path}
+                  type="button"
+                  disabled={saving}
+                  title={`Suggested: link this chat to ${p!.name}`}
+                  onClick={() => void save(p!.path)}
+                  className="rounded-full bg-sky-50 px-2 py-0.5 text-caption font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+                >
+                  {p!.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <div className="space-y-2">
       <label className="flex items-center gap-3">
-        <span className={stacked ? "sr-only" : "w-16 shrink-0 text-xs font-medium text-slate-600"}>Page</span>
+        <span className="w-16 shrink-0 text-xs font-medium text-slate-600">Page</span>
         <select
           value={path ?? ""}
           disabled={saving}
           onChange={(e) => void save(e.target.value || null)}
           className={fieldClass("select", "small", "min-w-0 flex-1")}
         >
-          <option value="">No page</option>
-          {linked && !CHAT_PAGES.some((p) => p.path === linked.path) ? (
-            <option value={linked.path}>{linked.name}</option>
-          ) : null}
-          {CHAT_PAGE_GROUPS.map((group) => (
-            <optgroup key={group} label={group}>
-              {CHAT_PAGES.filter((p) => p.group === group).map((p) => (
-                <option key={p.path} value={p.path}>
-                  {p.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          {options}
         </select>
       </label>
       {suggestions === null ? (
@@ -119,7 +168,7 @@ export function SupportChatPagePicker({
         </div>
       ) : null}
       <p className={`${indent} text-xs text-slate-500`}>
-        {error ?? (linked ? `The coach sees "← ${linked.button}" by the chat.` : "No page button for the coach.")}
+        {error ?? coachSees}
       </p>
     </div>
   );

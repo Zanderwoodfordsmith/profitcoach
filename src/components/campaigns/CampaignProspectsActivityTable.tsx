@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRightLeft,
   ArrowUpDown,
+  Ban,
   Bell,
   Check,
   ChevronLeft,
@@ -19,6 +20,7 @@ import {
   Minus,
   Pause,
   Play,
+  Plus,
   Search,
   Trash2,
   X,
@@ -37,6 +39,11 @@ import { TableToolbarButton } from "@/components/table/TableToolbarButton";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { CampaignAudienceEmpty } from "@/components/campaigns/CampaignAudienceEmpty";
+import { PoolFitCell, type FitPick } from "@/components/campaigns/PoolFitMenu";
+import { ProspectTagsPopover } from "@/components/prospects/ProspectTagsPopover";
+import { ProspectTagChip } from "@/components/prospects/ProspectTagChip";
+import { DEFAULT_PROSPECT_TAGS, mergeProspectTagCatalog } from "@/lib/prospects/tagAppearance";
+import type { CampaignPerson } from "@/lib/unipile/campaignPeople";
 import type { CampaignAddChoice } from "@/components/campaigns/CampaignAudienceEmpty";
 import { fieldClass } from "@/components/ui/Field";
 import {
@@ -97,6 +104,13 @@ type Props = {
   busy?: boolean;
   onAdd: (choice?: CampaignAddChoice) => void;
   onDelete: (leadIds: string[]) => void;
+  /** Blacklist (job 444): never message them again, on any campaign. */
+  onBlacklist?: (leadIds: string[]) => void;
+  /** Their Contacts record by lead id: fit, tags and lists. */
+  people?: Record<string, CampaignPerson>;
+  peopleBusy?: boolean;
+  onSetFit?: (leadId: string, pick: Exclude<FitPick, "blacklist">) => void;
+  onSetTags?: (leadId: string, tags: string[]) => Promise<void>;
   onPause: (leadIds: string[]) => void;
   onResume: (leadIds: string[]) => void;
   onMove: (leadIds: string[], campaignId: string) => void;
@@ -138,6 +152,9 @@ const COL_STATUS = "w-28";
 const COL_NEXT = "w-[9rem]";
 const COL_DUE = "w-36";
 const COL_STARTED = "w-16";
+const COL_FIT = "w-20";
+const COL_TAGS = "w-44";
+const COL_LISTS = "w-40";
 const ROW = "flex items-center gap-x-3 px-3";
 const PAGE_SIZE_STORAGE_KEY = "campaign-prospects-page-size-v1";
 const PROGRESS_POPOVER_WIDTH = 360;
@@ -264,6 +281,11 @@ export function CampaignProspectsActivityTable({
   busy = false,
   onAdd,
   onDelete,
+  onBlacklist,
+  people = {},
+  peopleBusy = false,
+  onSetFit,
+  onSetTags,
   onPause,
   onResume,
   onMove,
@@ -284,6 +306,15 @@ export function CampaignProspectsActivityTable({
   const [pageState, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_TABLE_PAGE_SIZE);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const [tagsLeadId, setTagsLeadId] = useState<string | null>(null);
+  const tagCatalog = useMemo(
+    () =>
+      mergeProspectTagCatalog(
+        DEFAULT_PROSPECT_TAGS,
+        ...Object.values(people).map((person) => person.tags)
+      ),
+    [people]
+  );
 
   const jobsByLead = useMemo(() => {
     const map = new Map<string, CampaignActivityJob[]>();
@@ -513,6 +544,20 @@ export function CampaignProspectsActivityTable({
     }
     onDelete(selectedIds);
     setSelectedIds([]);
+  }
+
+  function confirmBlacklist(ids: string[]) {
+    if (!ids.length || !onBlacklist) return;
+    const who = ids.length === 1 ? "this person" : `${ids.length} people`;
+    if (
+      !window.confirm(
+        `Blacklist ${who}? They won't be messaged again, in any campaign. Anyone already contacted stays in this campaign's numbers.`
+      )
+    ) {
+      return;
+    }
+    onBlacklist(ids);
+    setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
   }
 
   return (
@@ -765,6 +810,14 @@ export function CampaignProspectsActivityTable({
                 onClick={confirmDelete}
                 icon={<Trash2 className="h-5 w-5 text-slate-500" aria-hidden />}
               />
+              {onBlacklist ? (
+                <TableToolbarButton
+                  label="Blacklist"
+                  disabled={busy}
+                  onClick={() => confirmBlacklist(selectedIds)}
+                  icon={<Ban className="h-5 w-5 text-slate-500" aria-hidden />}
+                />
+              ) : null}
             </>
           ) : null}
           {repliesHref ? (
@@ -842,6 +895,9 @@ export function CampaignProspectsActivityTable({
             <div className={`hidden ${COL_NEXT} shrink-0 lg:block`}>Next step</div>
             <div className={`hidden ${COL_DUE} shrink-0 xl:block`}>Next step due</div>
             <div className={`hidden ${COL_STARTED} shrink-0 xl:block`}>Started</div>
+            <div className={`${COL_FIT} shrink-0`}>Fit</div>
+            <div className={`hidden ${COL_TAGS} shrink-0 lg:block`}>Tags</div>
+            <div className={`hidden ${COL_LISTS} shrink-0 xl:block`}>Lists</div>
           </div>
           <ul className="w-full">
             {groups.map((group) => (
@@ -924,6 +980,19 @@ export function CampaignProspectsActivityTable({
                           <span className={`hidden ${COL_STARTED} shrink-0 whitespace-nowrap text-sm tabular-nums text-slate-600 xl:block`}>
                             {row.startedAt ? formatShortDate(row.startedAt) : "—"}
                           </span>
+                          <PersonCells
+                            name={row.name}
+                            person={people[row.lead.id]}
+                            busy={busy || peopleBusy}
+                            tagCatalog={tagCatalog}
+                            tagsOpen={tagsLeadId === row.lead.id}
+                            onTagsOpenChange={(open) => setTagsLeadId(open ? row.lead.id : null)}
+                            onPickFit={(pick) => {
+                              if (pick === "blacklist") confirmBlacklist([row.lead.id]);
+                              else onSetFit?.(row.lead.id, pick);
+                            }}
+                            onSetTags={(tags) => onSetTags?.(row.lead.id, tags) ?? Promise.resolve()}
+                          />
                         </div>
                       </li>
                     );
@@ -949,6 +1018,111 @@ export function CampaignProspectsActivityTable({
         </div>
       )}
     </div>
+  );
+}
+
+/** Fit, Tags and Lists (job 444): the person's Contacts record, so a change shows on both pages. */
+function PersonCells({
+  name,
+  person,
+  busy,
+  tagCatalog,
+  tagsOpen,
+  onTagsOpenChange,
+  onPickFit,
+  onSetTags,
+}: {
+  name: string;
+  person: CampaignPerson | undefined;
+  busy: boolean;
+  tagCatalog: string[];
+  tagsOpen: boolean;
+  onTagsOpenChange: (open: boolean) => void;
+  onPickFit: (pick: FitPick) => void;
+  onSetTags: (tags: string[]) => Promise<void>;
+}) {
+  // Not in Contacts (added some other way): nothing to show or change.
+  const editable = Boolean(person?.item_id);
+  const tags = person?.tags ?? [];
+  const lists = person?.lists ?? [];
+  return (
+    <>
+      <span className={`${COL_FIT} shrink-0`}>
+        {editable || person?.blacklisted ? (
+          <PoolFitCell
+            fit={person?.fit}
+            why={person?.fit_why}
+            by={person?.fit_by}
+            blacklisted={Boolean(person?.blacklisted)}
+            disabled={busy || !editable}
+            onPick={onPickFit}
+          />
+        ) : (
+          <span className="text-sm text-slate-400">—</span>
+        )}
+      </span>
+      <div className={`hidden ${COL_TAGS} shrink-0 lg:block`}>
+        {editable ? (
+          <ProspectTagsPopover
+            open={tagsOpen}
+            tags={tags}
+            catalog={tagCatalog}
+            saving={busy}
+            onClose={() => onTagsOpenChange(false)}
+            onChange={onSetTags}
+          >
+            <div className="flex flex-wrap items-center gap-1">
+              {tags.slice(0, 2).map((tag) => (
+                <ProspectTagChip
+                  key={tag}
+                  tag={tag}
+                  title={tag}
+                  disabled={busy}
+                  onRemove={() => {
+                    void onSetTags(tags.filter((item) => item !== tag));
+                  }}
+                />
+              ))}
+              <button
+                type="button"
+                disabled={busy}
+                title={tags.length ? "Add or edit tags" : "Add a tag"}
+                aria-label={`Edit tags for ${name}`}
+                aria-expanded={tagsOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTagsOpenChange(!tagsOpen);
+                }}
+                className={`inline-flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full px-1 text-xs font-medium tabular-nums text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 ${
+                  tags.length ? "" : "-ml-1"
+                }`}
+              >
+                {tags.length > 2 ? <span>{tags.length - 2} more</span> : null}
+                <Plus className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+                {tags.length ? null : "Add"}
+              </button>
+            </div>
+          </ProspectTagsPopover>
+        ) : (
+          <span className="text-sm text-slate-400">—</span>
+        )}
+      </div>
+      <span
+        className={`hidden ${COL_LISTS} shrink-0 items-center gap-1 text-sm text-slate-600 xl:flex`}
+        title={lists.length ? lists.map((list) => list.name).join("\n") : undefined}
+      >
+        {lists.length ? (
+          <>
+            <span className="min-w-0 truncate">{lists[0].name}</span>
+            {lists.length > 1 ? (
+              <span className={badgeClass("grey", "shrink-0 tabular-nums")}>+{lists.length - 1}</span>
+            ) : null}
+          </>
+        ) : (
+          <span className="text-slate-400">—</span>
+        )}
+      </span>
+    </>
   );
 }
 

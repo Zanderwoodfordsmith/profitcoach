@@ -1,8 +1,8 @@
 import { supportTicketPath } from "@/components/admin/roadmap/jobCoachOnScreen";
 import { addRoadmapJob, roadmapAuthHeaders } from "@/components/admin/roadmap/useRoadmapData";
-import { isTeamMember } from "@/lib/roadmap/types";
+import { isTeamMember, type RoadmapJob } from "@/lib/roadmap/types";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { FINISHED_JOB_STATUSES, type SupportTask } from "@/lib/support/followUps";
+import { dayKey, FINISHED_JOB_STATUSES, type SupportTask } from "@/lib/support/followUps";
 
 /**
  * Jobs made on Support chats (16 Dec, job 437): tasks became roadmap jobs, so
@@ -16,22 +16,30 @@ export type ChatJob = {
   /** YYYY-MM-DD, or null for no day. */
   planned_on: string | null;
   assignee: string | null;
-  support_ticket_id: string;
+  /** The chat it was made on; null for a job made elsewhere for the coach. */
+  support_ticket_id: string | null;
+  chat: { title: string | null } | null;
 };
 
-const JOB_SELECT = "id, job_number, title, planned_on, assignee, support_ticket_id";
+const JOB_SELECT = "id, job_number, title, planned_on, assignee, support_ticket_id, chat:community_feedback_reports!support_ticket_id (title)";
 const SUGGESTION_SELECT = "id, report_id, body, due_on, quote, said_by_profile:profiles!said_by (first_name, full_name)";
 
-/** Jobs not done yet: one chat's, or every chat's. */
-export async function loadChatJobs(reportId?: string): Promise<ChatJob[]> {
+/**
+ * Jobs not done yet: one chat's; with its coach, every job for that coach too,
+ * whichever chat (or page) it was made on; or, with no chat, every chat's.
+ */
+export async function loadChatJobs(scope?: { reportId: string; coachId?: string | null }): Promise<ChatJob[]> {
   let query = supabaseClient
     .from("roadmap_jobs")
     .select(JOB_SELECT)
     .not("status", "in", `(${FINISHED_JOB_STATUSES.join(",")})`);
-  query = reportId ? query.eq("support_ticket_id", reportId) : query.not("support_ticket_id", "is", null);
+  if (!scope) query = query.not("support_ticket_id", "is", null);
+  else if (scope.coachId) query = query.or(`support_ticket_id.eq.${scope.reportId},coach_id.eq.${scope.coachId}`);
+  else query = query.eq("support_ticket_id", scope.reportId);
   const { data, error } = await query.order("planned_on", { ascending: true, nullsFirst: false }).order("created_at");
   if (error) throw new Error(error.message);
-  return (data ?? []) as ChatJob[];
+  // One chat per job (a many-to-one join), whatever the generated types say.
+  return (data ?? []) as unknown as ChatJob[];
 }
 
 /** What Ava thinks BCA promised, still to add or dismiss: one chat's, or every chat's. */
@@ -58,7 +66,9 @@ export async function loadAvaSuggestions(reportId?: string): Promise<SupportTask
 export async function loadSupportFollowUps(): Promise<SupportTask[]> {
   const [jobs, suggested] = await Promise.all([loadChatJobs(), loadAvaSuggestions()]);
   const dated = jobs.flatMap((job) =>
-    job.planned_on ? [{ id: job.id, report_id: job.support_ticket_id, body: job.title, due_on: job.planned_on }] : []
+    job.planned_on && job.support_ticket_id
+      ? [{ id: job.id, report_id: job.support_ticket_id, body: job.title, due_on: job.planned_on }]
+      : []
   );
   return [...dated, ...suggested];
 }
@@ -109,9 +119,17 @@ export async function addJobFromSuggestion(
   }
 }
 
-export async function moveSuggestion(id: string, dueOn: string): Promise<void> {
-  const { error } = await supabaseClient.from("support_tasks").update({ due_on: dueOn }).eq("id", id);
-  if (error) throw new Error(error.message);
+/** Typed under the coach's jobs on a chat: the same job the Job button makes, without the form. */
+export function addChatJob(title: string, input: { reportId: string; coachId: string | null }): Promise<RoadmapJob | null> {
+  return addRoadmapJob({
+    title,
+    status: "todo",
+    area: "set-up",
+    plannedOn: dayKey(1),
+    coachId: input.coachId,
+    supportTicketId: input.reportId,
+    appPath: supportTicketPath(input.reportId),
+  });
 }
 
 export async function dismissSuggestion(id: string): Promise<void> {

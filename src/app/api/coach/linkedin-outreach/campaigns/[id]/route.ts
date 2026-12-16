@@ -33,6 +33,7 @@ import {
   loadCampaignLeadProfile,
   openCampaignLeadAsProspect,
 } from "@/lib/unipile/campaignLeadProfile";
+import { blacklistCampaignLeads, loadCampaignPeople } from "@/lib/unipile/campaignPeople";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -61,6 +62,13 @@ export async function GET(request: Request, ctx: Ctx) {
         return NextResponse.json({ error: "Not found." }, { status: 404 });
       }
       return NextResponse.json({ profile });
+    }
+    if (part === "people") {
+      const owned = await campaignOwnedByCoach(auth.coachId, id);
+      if (!owned) {
+        return NextResponse.json({ error: "Not found." }, { status: 404 });
+      }
+      return NextResponse.json({ people: await loadCampaignPeople(auth.coachId, id) });
     }
     if (part === "extras") {
       const owned = await campaignOwnedByCoach(auth.coachId, id);
@@ -261,6 +269,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
     if (body.action === "delete_leads") {
       const result = await deleteCampaignLeads(auth.coachId, id, body.lead_ids);
+      return NextResponse.json(result);
+    }
+
+    if (body.action === "blacklist_leads") {
+      const leadIds = (Array.isArray(body.lead_ids) ? body.lead_ids : [])
+        .filter((value: unknown): value is string => typeof value === "string" && LEAD_ID_RE.test(value))
+        .slice(0, 100);
+      const result = await blacklistCampaignLeads(auth.coachId, id, leadIds);
       return NextResponse.json(result);
     }
 

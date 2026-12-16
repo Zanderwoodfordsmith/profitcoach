@@ -286,13 +286,10 @@ export function createPoolTableView(
   };
 }
 
-/** The list coaches start from: first tab of all, ahead of All (14 Dec). */
+/** The list coaches start from: first tab after All (14 Dec). */
 export const FIRST_POOL_LIST_TEMPLATE = "connected-owners";
 
-/**
- * All comes first, then the coach's order. When Connected owners leads that
- * order it goes ahead of All; drag it further along and All is first again.
- */
+/** All always comes first (16 Dec), then the coach's order. */
 export function orderPoolTableViews(
   views: PoolTableView[],
   viewOrder: string[] = []
@@ -312,10 +309,7 @@ export function orderPoolTableViews(
   for (const view of otherViews) {
     if (byId.has(view.id)) ordered.push(view);
   }
-  if (!allView) return ordered;
-  return ordered[0]?.settings.smartTemplate === FIRST_POOL_LIST_TEMPLATE
-    ? [ordered[0], allView, ...ordered.slice(1)]
-    : [allView, ...ordered];
+  return allView ? [allView, ...ordered] : ordered;
 }
 
 export function uniquePoolViewCopyName(

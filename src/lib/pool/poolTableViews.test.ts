@@ -282,7 +282,7 @@ describe("pool table views", () => {
     assert.equal(turnedOff.grouping.field, null);
   });
 
-  it("puts Connected owners ahead of All while it leads the order (14 Dec)", () => {
+  it("keeps All first, even when Connected owners leads the order (16 Dec)", () => {
     const tab = (id: string, name: string, template?: string) =>
       createPoolTableView(name, template ? templateListSettings(template).settings : createDefaultPoolTableViewSettings(), { id });
     const tabs = [
@@ -292,8 +292,7 @@ describe("pool table views", () => {
       tab("v", "VIP", "vip"),
     ];
     const ids = (order: string[]) => orderPoolTableViews(tabs, order).map((view) => view.id);
-    assert.deepEqual(ids(["o", "c", "v"]), ["o", "all", "c", "v"]);
-    // Dragged further along: All is first again.
+    assert.deepEqual(ids(["o", "c", "v"]), ["all", "o", "c", "v"]);
     assert.deepEqual(ids(["c", "o", "v"]), ["all", "c", "o", "v"]);
     assert.deepEqual(ids(["v", "o", "c"]), ["all", "v", "o", "c"]);
   });

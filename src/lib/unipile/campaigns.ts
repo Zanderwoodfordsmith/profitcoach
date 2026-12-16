@@ -84,7 +84,7 @@ export type CampaignStepInput = {
 };
 
 const CAMPAIGN_LIST_SELECT =
-  "id, name, status, channel, source_playbook_id, daily_invite_limit, daily_message_limit, daily_react_limit, min_action_delay_seconds, timezone, send_rules, outreach_account_id, outreach_priority, outreach_weight, list_order, stats, hidden_from_coach, bca_new, created_at, updated_at";
+  "id, name, status, channel, source_playbook_id, daily_invite_limit, daily_message_limit, daily_react_limit, min_action_delay_seconds, timezone, send_rules, outreach_account_id, outreach_priority, outreach_weight, list_order, stats, hidden_from_coach, bca_new, scheduled_start_at, created_at, updated_at";
 
 type CampaignListRow = {
   id: string;
@@ -107,6 +107,8 @@ type CampaignListRow = {
   hidden_from_coach?: boolean;
   /** BCA added it and the coach hasn't opened it yet. */
   bca_new?: boolean;
+  /** Turns itself On at this time (the 5-minute send run). */
+  scheduled_start_at?: string | null;
   created_at?: string;
   updated_at: string;
 };
@@ -717,10 +719,19 @@ export async function updateCampaign(
     "outreach_priority",
     "outreach_weight",
     "manual_fallback_hours",
+    "scheduled_start_at",
   ];
   const update: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in patch) update[key] = patch[key];
+  }
+  if ("scheduled_start_at" in update) {
+    const at = typeof update.scheduled_start_at === "string" ? new Date(update.scheduled_start_at) : null;
+    update.scheduled_start_at = at && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
+  }
+  // On or archived: a scheduled start has nothing left to do.
+  if (update.status === "running" || update.status === "archived") {
+    update.scheduled_start_at = null;
   }
   if (typeof update.outreach_priority === "number") {
     update.outreach_priority = Math.min(

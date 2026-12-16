@@ -33,7 +33,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Archive, ChevronDown, Copy, GripVertical, MoreVertical, Pencil, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Archive, ChevronDown, Clock, Copy, GripVertical, MoreVertical, Pencil, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
+import { scheduledStartLabel, timeZoneName } from "@/lib/campaigns/scheduledStart";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { fetchHubQuery, invalidateHubQuery, patchHubQuery, peekHubQuery } from "@/lib/getClients/hubQueryCache";
@@ -131,6 +132,9 @@ type Campaign = {
   progress?: CampaignProgress;
   /** BCA added it and the coach hasn't opened it yet. */
   bca_new?: boolean;
+  /** Turns itself On at this time. */
+  scheduled_start_at?: string | null;
+  timezone?: string | null;
   created_at?: string;
   updated_at: string;
   list_order?: number | null;
@@ -558,6 +562,14 @@ function CampaignTableRow({
             </span>
           ) : null}
         </div>
+        {c.scheduled_start_at && !isRunning && !archived ? (
+          <div className="mt-1">
+            <span className={badgeClass("amber", "max-w-full items-start whitespace-normal rounded-lg")} title={`Turns on by itself at this time (${timeZoneName(c.timezone || undefined)}). Change it in the campaign's Settings.`}>
+              <Clock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+              Scheduled for {scheduledStartLabel(c.scheduled_start_at, c.timezone || undefined)}
+            </span>
+          </div>
+        ) : null}
         <div className="mt-1 max-w-[14rem]">
           <CampaignQueueCell
             sent={progress.sent}
@@ -1014,7 +1026,9 @@ export function LinkedInCampaignsOverview() {
     const prevStatus = campaign.status;
     setCampaigns((rows) =>
       rows.map((row) =>
-        row.id === campaign.id ? { ...row, status: next } : row
+        row.id === campaign.id
+          ? { ...row, status: next, ...(next === "running" ? { scheduled_start_at: null } : {}) }
+          : row
       )
     );
     setError(null);

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T10:06:12.713Z",
+  "generatedAt": "2026-12-16T15:56:50.547Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "d9d9529bae902b26",
+      "hash": "e053ed2a0d9e9125",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one campaign: switch it on or off, set up its steps, add and manage its people, and see how it is doing.",
+      "summary": "See how one outreach campaign is doing, write its steps, manage its people and turn it on or off.",
       "tabs": [
         {
           "label": "Overview",
@@ -50,20 +50,20 @@
       ],
       "controls": [
         "**← Campaigns** link at the top, back to the campaign list",
-        "On/Off switch at the top left (turn campaign on or off)",
-        "Campaign name with a pencil (**Edit campaign name**) to rename it",
-        "**Save template** button, saves the steps and sending settings as your own template (not the people)",
-        "**Duplicate** button, pick **Steps**, **People** or **Steps and people**; the copy starts switched off",
-        "**Settings** button, opens the campaign settings, where you can also archive or delete it",
-        "**Overview** tab: **By status** chart (with **View all**), **Add prospects** button, **Conversion** dials and **Daily activity** chart",
-        "**Prospects** tab: the people in this campaign, with add, pause, resume, move, delete and replies link",
-        "**Steps** tab: build the message sequence; **Choose a template** pop-up writes the steps for you",
-        "**Set up steps** / **Review steps** button on an empty Overview",
-        "**Add people** options: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
-        "**Before you launch** box (shows **Fix … before this can go live** or likely reply-costing issues), with **Show** / **Hide**",
-        "**Join a BCA group test** box with **Show** / **Hide**, **Join this test** and **Leave test**"
+        "**On/Off** switch next to the campaign name (turns the campaign on or off)",
+        "Campaign name with a pencil button (**Edit campaign name**) to rename it",
+        "**Save template** button, saves the steps and sending settings as your own template",
+        "**Duplicate** button, pop-up with **Steps**, **People** or **Steps and people**, then **Duplicate**",
+        "**Settings** button, opens the campaign settings",
+        "**Scheduled for** badge when a start time is set, click to open Settings",
+        "**By status** card in Overview, with **View all** and **Add prospects**",
+        "**Conversion** and **Daily activity** cards in Overview",
+        "**Set up steps** or **Review steps** and **Add people** options when the campaign is empty (**Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**)",
+        "**Choose a template** pop-up in Steps, to fill in the steps from a template",
+        "**Join a BCA group test** box with **Show/Hide**, **Join this test** and **Leave test**",
+        "**Before you launch** warning box, such as **Fix 1 thing before this can go live**, with **Show/Hide**"
       ],
-      "notes": "The On switch only works once the right account is connected: LinkedIn, email or WhatsApp, depending on the campaign. The group test box shows only if tests are available and the campaign is not email, and neither box shows for archived campaigns. The launch-check bar and \"old card\" link shown when the page opens with check=1 are admin-only, so never offer them."
+      "notes": "The On switch only works once the right account (LinkedIn, email or WhatsApp, matching the campaign) is connected. The group test box does not show on email campaigns. Archived campaigns hide the warning and group test boxes. Admin-only launch-check bars are never shown to coaches."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",
@@ -126,11 +126,11 @@
     {
       "path": "/coach/(get-calls)/lead-magnets/[magnetId]",
       "adminPath": "/admin/(get-calls)/lead-magnets/[magnetId]",
-      "hash": "b4c080b2e80a69bc",
+      "hash": "8433960911269a3c",
       "coachVisible": true,
       "title": "One lead magnet",
-      "where": "Get Calls → Lead Magnets → open a lead magnet (for example BOSS Score)",
-      "summary": "See who opted in, started and finished a lead magnet, share its public link, and edit the follow-up emails people get.",
+      "where": "Get Calls → Lead Magnets, then open a lead magnet (for example the BOSS Score)",
+      "summary": "See who opted in, started and finished one lead magnet, share its public link, and edit the follow-up emails.",
       "tabs": [
         {
           "label": "Overview",
@@ -146,18 +146,19 @@
         }
       ],
       "controls": [
-        "**Settings** button at the top right: opens \"Lead magnet settings\", where you choose **This app** or **My old CRM** to email people after they take a magnet",
-        "**Share** button: opens a \"Share\" pop-up with **Your public URL** field and a **Save** link",
-        "**Add a public link** link: shown under the title when you have no public link yet",
+        "**Settings** button under the Get Calls tabs: opens **Lead magnet settings**, where you pick **This app** or **My old CRM** to send the emails",
+        "**Share** button at the top: opens a pop-up with **Your public URL** (with **Save**) and share settings",
         "**Copy** next to the public link: copies the link",
-        "**Edit your page** button: BOSS Score only, opens your public page in edit mode",
-        "Date range dropdown (Last 7 days, Last 14 days, Last 30 days, Last 90 days, All time, Custom range) on Overview and People, with **From** and **To** dates for a custom range",
-        "**By stage** card on Overview with a **View all** link, plus **Opted in** and **Completed** dials",
-        "People tab: stage chips (**All**, **Opted in**, **Started**, **Completed**), **Search name or email** box, and an **Emails** column with a **Remove** button",
-        "Sequences tab: a tab for each follow-up email sequence, where you add, edit, reorder and delete steps",
-        "**Notify me when** box on the Sequences tab: **Bell**, **Email** and **WhatsApp** switches and an **Add alert** button"
+        "**Add a public link** shown when you have no public link yet: opens the Share pop-up",
+        "**Edit your page** button (BOSS Score only): opens your public page in edit mode",
+        "Date range dropdown (Last 7 days, Last 14 days, Last 30 days, Last 90 days, All time, Custom range) with **From** and **To** dates for a custom range",
+        "Overview: **By stage** chart (click a stage or **View all** to open People) and the **Opted in** and **Completed** dials",
+        "People: stage chips (**All** plus the stages), **Search name or email** box, and a table with Person, Stage, Score, When and Emails",
+        "**Remove** button in the Emails column: takes a person out of the follow-up emails after you confirm",
+        "Sequences: a tab for each follow-up sequence, where you add, edit, reorder, duplicate and delete steps",
+        "**Notify me when** panel on the Sequences tab: **Bell**, **Email** and **WhatsApp** switches and an **Add alert** button"
       ],
-      "notes": "Opted-in rate and view counts show for BOSS Score only. For emails to come from you, connect your email in Settings → Integrations; the Settings pop-up links to it as **Connect your email**. If the lead magnet is not found, the page shows a link back to the lead magnets list."
+      "notes": "The People and Sequences tabs open with the link ?tab=people or ?tab=sequences. For the emails to come from you, pick This app in Settings and connect your email in Settings → Integrations. If a lead magnet is not found, the page shows a link back to Lead Magnets."
     },
     {
       "path": "/coach/academy-experiences/[courseId]",
@@ -674,10 +675,10 @@
     {
       "path": "/coach/community/members",
       "adminPath": "/admin/community/members",
-      "hash": "482d197d0cdebad5",
+      "hash": "670ebc5f076ca897",
       "coachVisible": true,
       "title": "Members",
-      "where": "Academy → Members (inside the Community area)",
+      "where": "Academy → Members (inside the community section)",
       "summary": "Browse everyone in the Profit Coach community as a list or on a map, see who is online, and add your own location to the map.",
       "tabs": [
         {
@@ -690,18 +691,18 @@
         }
       ],
       "controls": [
-        "**List** / **Map** switch at the top to change the view",
-        "**Members**, **Online** and **Admins** filter buttons, each with a count",
-        "Sort button (arrows icon) with options **Last online**, **Name** and **Program level**, each in either direction",
-        "Member cards showing photo, name, @handle, business name, short bio, **Online**/**Offline** tag, last seen, **Joined** date and location",
-        "**View profile** button on a member card (only for members listed in the directory)",
-        "**Previous** and **Next** buttons and page numbers under the list (20 members per page)",
+        "**Members**, **Online** and **Admins** filter buttons at the top of the list, each with a count",
+        "**List** / **Map** switch at the top",
+        "Sort button (arrows icon) with a menu: **Last online**, **Name**, **Program level**, each in both directions",
+        "Member cards showing photo, name, **Online** or **Offline** tag, **Admin** tag, @name, business, bio, last seen, joined date and location",
+        "**View profile** button on a card, only for members listed in the directory",
+        "Page buttons **Previous**, numbers and **Next** below the list when there are more than 20 members",
         "**Your location** box on the map, with a **City, region, country** field and a save button",
-        "**Place pin on map** button (shows **Update map pin** once you have a pin), which opens a **Your map pin** pop-up with **Save pin** and **Cancel**",
-        "Right-hand side card **Profit Coach Community** with member counts, **Recently active** photos and **View all**",
-        "**This Week's Calls** card with **View full calendar →** link"
+        "**Place pin on map** button (becomes **Update map pin** once you have a pin), opening a pop-up with **Save pin** and **Cancel**",
+        "Right-hand side panel: **Profit Coach Community** card with member counts, **Recently active** avatars and **View all**",
+        "**This Week's Calls** card with **View full calendar →**"
       ],
-      "notes": "The map only shows members who have saved a location with a pin. The green Online dot never shows on your own photo. The **Add event** button in the side card is only for admins on the calendar page and does not appear here."
+      "notes": "The map only shows members who have saved a location and a pin. The side panel is hidden on the map view. The sidebar's **Add event** button is not on this page.}"
     },
     {
       "path": "/coach/content",
@@ -864,29 +865,28 @@
     {
       "path": "/coach/pipeline",
       "adminPath": "/admin/pipeline",
-      "hash": "5653d9c3aaf22b19",
+      "hash": "a3788911e699dd99",
       "coachVisible": true,
       "title": "Pipeline",
-      "where": "Win Clients (sidebar) → Pipeline tab. Also reachable from Prospects in the sidebar.",
-      "summary": "See everyone you are talking to and where they are up to, add or import prospects, and open one to follow up.",
+      "where": "Win Clients → Pipeline",
+      "summary": "See everyone you are talking to and where they are up to, add prospects, and move them through your pipeline.",
       "tabs": [],
       "controls": [
-        "**Add prospect** button (top right) opens a box with **Prospect name**, **Email (optional)**, **Business name (optional)** and a checkbox to copy your assessment link, then **Create prospect** or **Cancel**",
-        "**Pipeline view** and **List view** buttons (top right) switch between the board and the table",
-        "**Search** icon in the toolbar, opens a **Search prospects…** box",
+        "**Add prospect** button (top right of the toolbar) opens a form with **Prospect name**, **Email (optional)**, **Business name (optional)**, a tick box to copy your assessment link, then **Create prospect** or **Cancel**",
+        "Pipeline view and List view buttons (top right) switch between a board and a table",
+        "**Search** icon in the toolbar to find prospects by name, business, title, email or phone",
         "**Filter** menu: Status, Date they replied, Tags, Exclude tags, Assessment, Next call",
         "**Sort** menu: Sort by (Name, Company, Date created, Last assessed, BOSS score, Next call) and Order",
-        "**Group** menu (list view only): Group by and Group order",
-        "**Cards** menu (board view): tick what shows on cards, plus **Customize pipeline** to rename, reorder, show or hide columns and sections",
-        "**Columns** menu (list view): tick and drag columns to choose what shows and in what order",
-        "**Import** icon opens **Import prospects**: **Choose CSV**, **Download template**, match your columns, then **Import**",
-        "**Export** icon: **Shown columns** or **All columns** as a CSV",
-        "Saved view tabs above the list (list view only), with **+ View** to add one, and a three-dot menu to rename, duplicate or delete",
-        "Status badge in the list: click it to change it or choose **Use auto**",
-        "**Add next action** in a row to set a next step and date",
-        "Click a prospect to open their page"
+        "**Group** menu (List view only): Group by and Group order",
+        "**Cards** menu (Pipeline view): tick what shows on cards, plus **Customize pipeline** to rename, show, hide, reorder or add columns and sections",
+        "**Columns** menu (List view): tick, hide and drag columns to reorder",
+        "**Import** icon opens **Import prospects**: **Choose CSV**, **Download template**, check the column matches, then **Import**",
+        "**Export** icon downloads a CSV with **Shown columns** or **All columns**",
+        "Saved view tabs above the table (List view): switch views, **+ View** to add one, and a menu on each tab to rename, duplicate or delete",
+        "Click a prospect to open their page; in List view a status badge can be clicked to change status, and **Add next action** sets a follow-up",
+        "Delete a prospect: you are asked to confirm in a **Delete prospect?** box"
       ],
-      "notes": "Export, Group and the saved view tabs only show in the view that supports them. The Coach filter and column are admin-only, so never offer them. If there are no prospects yet, the page says to add one or share your assessment link."
+      "notes": "Page heading on screen is Win Clients. The Group menu and saved view tabs only show in List view, and the Cards menu only in Pipeline view. The Coach column and coach filter are admin-only, so Ava should not offer them."
     },
     {
       "path": "/coach/pipeline/[id]",
@@ -1013,10 +1013,10 @@
     {
       "path": "/coach/search",
       "adminPath": "/admin/search",
-      "hash": "08269bbf0a99b09a",
+      "hash": "4e3db71775c01cb8",
       "coachVisible": true,
       "title": "Search",
-      "where": "Open Search from the page header or sidebar (the /coach/search page); press Esc to go back to the page you came from",
+      "where": "Open Search from the page header at /coach/search (or press Esc on it to go back to the page you came from). The sidebar and tab names don't list a Search item, so Ava should not name a sidebar button for it.",
       "summary": "Search lessons, videos, resources, community posts and members from one box.",
       "tabs": [
         {
@@ -1033,19 +1033,18 @@
         }
       ],
       "controls": [
-        "**Search lessons, videos, posts and people** box at the top (type at least 2 characters, press Enter)",
-        "**Clear search** (X) button in the box, shows once you have typed",
-        "**Ask Ava** button in the box, sends your words to Ava",
-        "**Recently opened** list shown when the box is empty (lessons, resources, prospects, clients)",
-        "**Classroom**, **Community** and **Members** tabs with a result count on each",
-        "Classroom results: lessons (with where it was said in the video) and resources",
-        "Community results: post cards with like and comment buttons, plus matching comments",
-        "Members results: name, @handle, short bio, Member or Admin, and joined date",
-        "**Nothing in…** message with buttons like **3 in Community** to jump to another tab",
-        "**Ask Ava instead** button when there are no results",
-        "**Previous**, page numbers and **Next** at the bottom when there are many results"
+        "**Search lessons, videos, posts and people** box at the top (type at least 2 letters)",
+        "**Clear search** (X) button inside the box, shown once you type",
+        "**Ask Ava** button inside the box, sends what you typed to Ava",
+        "**Recently opened** list under the box when it is empty (lessons, resources, prospects, clients)",
+        "**Classroom**, **Community** and **Members** tabs with a count on each, shown once you search",
+        "Classroom results: lessons (with the spot said in the video transcript) and Resources",
+        "Community results: posts with a like button, a comment button and matching comments",
+        "Members results: name, @handle, short bio and join month",
+        "**Previous**, page numbers and **Next** at the bottom when there are many results",
+        "**Ask Ava instead** button and buttons like **3 in Members** when a tab has no results"
       ],
-      "notes": "Results only show after you type 2 or more characters; the tabs and results appear then. The Ask Ava buttons only show when Ava is switched on for the coach. Recently opened shows what you opened on this device, plus lessons from any device."
+      "notes": "Nothing shows until you type 2 or more letters; before that you see Recently opened or a hint. The Ask Ava buttons only appear when Ava is switched on for the coach. In Members, an Admin label appears on admin profiles."
     },
     {
       "path": "/coach/settings",

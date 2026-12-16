@@ -14,7 +14,7 @@ import {
   ChevronDown,
   ChartColumn,
   List,
-  ListFilter,
+  Zap,
   ListMinus,
   ListPlus,
   Loader2,
@@ -3710,7 +3710,7 @@ export function CampaignPoolHub({
                   className={buttonClass("main", "normal", "shrink-0")}
                   title="Rules decide who is on a smart list"
                 >
-                  <ListFilter className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                  <Zap className="h-4 w-4" strokeWidth={2.25} aria-hidden />
                   Edit rules
                 </button>
               ) : (
@@ -4015,7 +4015,7 @@ export function CampaignPoolHub({
                     }}
                   >
                     {newListKind === "smart" ? (
-                      <ListFilter className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
+                      <Zap className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden />
                     ) : null}
                     <input
                       ref={addListInputRef}
@@ -4089,7 +4089,7 @@ export function CampaignPoolHub({
               {(
                 [
                   { kind: "list", label: "List", hint: "Pick people for it by hand", icon: Plus },
-                  { kind: "smart", label: "Smart list", hint: "Fills itself from rules you set", icon: ListFilter },
+                  { kind: "smart", label: "Smart list", hint: "Fills itself from rules you set", icon: Zap },
                 ] as const
               ).map((option) => (
                 <button
@@ -4126,7 +4126,7 @@ export function CampaignPoolHub({
                   }}
                   className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50"
                 >
-                  <ListFilter className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden />
+                  <Zap className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-slate-800">{t.name}</span>
                     <span className="block text-xs text-slate-500">{t.hint}</span>

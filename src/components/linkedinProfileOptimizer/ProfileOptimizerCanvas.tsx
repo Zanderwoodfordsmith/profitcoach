@@ -328,6 +328,25 @@ export function ProfileOptimizerCanvas({
   const bannerCopy = draft.bannerCopy ?? "";
   const featuredNotes = draft.featuredNotes ?? "";
   const featuredItems = snapshot.featured ?? [];
+  // Numbered Featured advice ("1. … 2. … 3. …") goes on its own card, shown on hover or click.
+  const noteItems = onFeaturedPlan ? null : splitFeaturedNotes(featuredNotes);
+  const [openCard, setOpenCard] = useState<number | null>(null);
+  const featuredRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (openCard == null) return;
+    const close = (e: MouseEvent) => {
+      if (!featuredRef.current?.contains(e.target as Node)) setOpenCard(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenCard(null);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [openCard]);
   const connectionsLabel = formatConnections(snapshot.connectionsCount);
   const currentCompany = snapshot.experiences.find((e) => e.company)?.company;
   const school = snapshot.education[0]?.school;
@@ -541,19 +560,38 @@ export function ProfileOptimizerCanvas({
             </h3>
             {chipButton("featured")}
           </div>
-          <ul className="mt-4 grid grid-cols-3 gap-2">
+          <ul ref={featuredRef} className="mt-4 grid grid-cols-3 gap-2">
             {FEATURED_SLOTS.map((slot, i) => {
               const planned = featuredPlan?.[i];
+              const note = noteItems?.items[i];
               const item =
                 onFeaturedPlan && planned && (planned.title || planned.url)
                   ? { title: planned.title || slot, subtitle: planned.url ? hostOf(planned.url) : null, url: null, imageUrl: null }
-                  : (featuredItems[i] ?? null);
+                  : note
+                    ? { title: noteTitle(note) || slot, subtitle: noteWhy(note), url: null, imageUrl: null }
+                    : (featuredItems[i] ?? null);
+              const planOrNote = Boolean(note || (onFeaturedPlan && planned && (planned.title || planned.url)));
               return (
                 <FeaturedCard
                   key={slot}
                   item={item as LinkedInFeaturedItem | null}
                   emptyLabel={slot}
-                  onSelect={() => onSelect("featured")}
+                  cover={planOrNote ? i : null}
+                  align={i === 0 ? "left" : i === 1 ? "center" : "right"}
+                  details={note}
+                  pinned={activeSection === "featured" && openCard === i}
+                  onDetails={
+                    noteItems && note != null
+                      ? (text) =>
+                          onFeaturedNotes(
+                            joinFeaturedNotes(noteItems.intro, noteItems.items.map((t, j) => (j === i ? text : t)))
+                          )
+                      : undefined
+                  }
+                  onSelect={() => {
+                    setOpenCard(note != null ? i : null);
+                    onSelect("featured");
+                  }}
                 />
               );
             })}
@@ -566,6 +604,12 @@ export function ProfileOptimizerCanvas({
           {onFeaturedPlan ? (
             activeSection === "featured" ? (
               <FeaturedPlanEditor plan={featuredPlan ?? []} onChange={onFeaturedPlan} />
+            ) : null
+          ) : noteItems ? (
+            noteItems.intro ? (
+              <p className="mt-3 whitespace-pre-wrap [overflow-wrap:anywhere] text-ui leading-[1.4] text-[#191919]">
+                {noteItems.intro}
+              </p>
             ) : null
           ) : activeSection === "featured" ? (
             <AutoTextarea
@@ -696,15 +740,96 @@ function FeaturedPlanEditor({
   );
 }
 
+/** Split numbered Featured advice into its items, in order. Null when it isn't numbered. */
+function splitFeaturedNotes(text: string): { intro: string; items: string[] } | null {
+  const marks: { at: number; end: number }[] = [];
+  for (const m of text.matchAll(/(^|\n)[ \t]*([1-3])\.[ \t]+/g)) {
+    if (Number(m[2]) !== marks.length + 1) continue;
+    marks.push({ at: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  }
+  if (marks.length < 2) return null;
+  return {
+    intro: text.slice(0, marks[0].at).trim(),
+    items: marks.map((m, i) => text.slice(m.end, marks[i + 1]?.at ?? text.length).trim()),
+  };
+}
+
+function joinFeaturedNotes(intro: string, items: string[]): string {
+  return [intro, ...items.map((t, i) => `${i + 1}. ${t}`)].filter(Boolean).join("\n\n");
+}
+
+/** The card's name: the item's opening words, up to the first comma, colon or full stop. */
+function noteTitle(note: string): string {
+  const first = note.split("\n")[0] ?? "";
+  return (first.split(/[,:.]\s/)[0] ?? first).trim();
+}
+
+function noteWhy(note: string): string | null {
+  const line = note.split("\n").find((l) => /^why:/i.test(l.trim()));
+  return line ? line.trim().replace(/^why:\s*/i, "") : null;
+}
+
+/** Stand-in pictures for the three slots until each coach has their own. */
+function FeaturedCover({ slot, title }: { slot: number; title: string }) {
+  if (slot === 1 || slot === 2) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- static stand-in from public/
+      <img
+        src={slot === 1 ? "/how-it-works/nine-step-roadmap.png" : "/boss-grid-placeholder.png"}
+        alt=""
+        className={`h-full w-full bg-white ${slot === 1 ? "object-contain p-1" : "object-cover object-top"}`}
+      />
+    );
+  }
+  return (
+    <div className="flex h-full w-full items-center bg-[#051e36] px-3">
+      <p className="line-clamp-3 text-sm font-bold leading-tight text-white sm:text-base">{title}</p>
+    </div>
+  );
+}
+
 function FeaturedCard({
   item,
   emptyLabel,
   onSelect,
+  cover = null,
+  align = "left",
+  details,
+  pinned = false,
+  onDetails,
 }: {
   item: LinkedInFeaturedItem | null;
   emptyLabel: string;
   onSelect: () => void;
+  /** Which slot's stand-in picture to show when the item has none. */
+  cover?: number | null;
+  align?: "left" | "center" | "right";
+  /** What to pin and why, shown over the card on hover or click. */
+  details?: string;
+  pinned?: boolean;
+  onDetails?: (next: string) => void;
 }) {
+  const popover = details ? (
+    <div
+      className={`absolute top-full z-30 w-[min(24rem,80vw)] pt-2 ${pinned ? "block" : "hidden group-hover:block"} ${
+        align === "left" ? "left-0" : align === "right" ? "right-0" : "left-1/2 -translate-x-1/2"
+      }`}
+    >
+      <div className="max-h-[26rem] overflow-y-auto rounded-lg border border-[#e0e0e0] bg-white p-3 text-left shadow-[0_8px_24px_rgba(5,30,54,0.16)]">
+        {pinned && onDetails ? (
+          <AutoTextarea
+            value={details}
+            onChange={onDetails}
+            maxLength={FIELD_LIMITS.featuredNotes}
+            className="whitespace-pre-wrap [overflow-wrap:anywhere] text-ui leading-[1.4] text-[#191919]"
+          />
+        ) : (
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-ui leading-[1.4] text-[#191919]">{details}</p>
+        )}
+      </div>
+    </div>
+  ) : null;
+
   const className =
     "flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#e0e0e0] bg-white text-left";
 
@@ -733,6 +858,8 @@ function FeaturedCard({
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- remote LinkedIn CDN URL
           <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
+        ) : cover != null ? (
+          <FeaturedCover slot={cover} title={label} />
         ) : (
           <div className="flex h-full items-center justify-center text-xl font-semibold text-[#666] sm:text-2xl">
             {label.slice(0, 1).toUpperCase()}
@@ -753,7 +880,7 @@ function FeaturedCard({
   );
 
   return (
-    <li className="min-w-0">
+    <li className="group relative min-w-0">
       {item.url ? (
         <a
           href={item.url}
@@ -764,10 +891,15 @@ function FeaturedCard({
           {inner}
         </a>
       ) : (
-        <button type="button" onClick={onSelect} className={`${className} w-full`}>
+        <button
+          type="button"
+          onClick={onSelect}
+          className={`${className} w-full ${details ? "hover:border-[#0a66c2]" : ""} ${pinned ? "ring-2 ring-[#0a66c2]" : ""}`}
+        >
           {inner}
         </button>
       )}
+      {popover}
     </li>
   );
 }

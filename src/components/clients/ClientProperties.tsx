@@ -7,6 +7,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 const VALUE =
   "block w-full min-w-0 truncate rounded-md px-2 py-1 text-left text-ui outline-none transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#0c5290]/30";
 
+/** A property's dropdown: no box, grey on hover, like the text values (Support's chat settings use it too). */
+export const propertySelectClass = `${VALUE} cursor-pointer appearance-none border-0 bg-transparent bg-none`;
+
 function saveError(err: unknown): string {
   return err instanceof Error ? err.message : "That didn't save. Try again.";
 }
@@ -141,7 +144,7 @@ export function ChoiceProperty({
           setError(null);
           onSave(e.target.value).catch((err) => setError(saveError(err)));
         }}
-        className={`${VALUE} cursor-pointer appearance-none border-0 bg-transparent bg-none ${value ? "text-slate-900" : "text-slate-500"}`}
+        className={`${propertySelectClass} ${value ? "text-slate-900" : "text-slate-500"}`}
       >
         <option value="">{value ? "Not set" : "Add"}</option>
         {options.map(([key, text]) => (

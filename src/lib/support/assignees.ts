@@ -51,11 +51,14 @@ export function isDeltaIqContractor(
 
 /**
  * Admins who work behind the scenes (11 Dec: Alex, fractional head of client
- * success). They see everything but never show to coaches: not a Support
- * reply author, not in the member directory or @mention picker.
+ * success; 16 Dec: contractors Jesse and Jay). They see everything but never
+ * show to coaches: not a Support reply author, not in the member directory,
+ * the Admins count or the @mention picker. Coaches only see Zander and Pam.
  */
 const BEHIND_THE_SCENES_ADMIN_IDS = new Set<string>([
   "c5812f2c-8149-419d-9277-b9f65890b355", // Alex, alex@clientsuccess.solutions
+  "efc0c2a3-2c89-45d2-99e9-544af18eb50e", // Jesse, contractor
+  "5b781382-8406-4ec5-ab2a-c88454395a1b", // Jay, contractor
 ]);
 
 /** Delta IQ contractor or a behind-the-scenes admin: never shown to coaches. */

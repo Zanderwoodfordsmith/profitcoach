@@ -268,6 +268,8 @@ type AdminTicketRepliesProps = {
   onInternalNoteSaved?: () => void;
   /** A job on the chat was added, moved or ticked: the inbox order may change. */
   onTasksChanged?: () => void;
+  /** The coach's jobs show in the column beside the chat, so none are pinned above it. */
+  jobsBeside?: boolean;
   /** Bump to reload the thread after a support call is booked. */
   threadRefreshKey?: number;
   /**
@@ -306,6 +308,7 @@ export function AdminTicketReplies({
   supportCallContact = null,
   onInternalNoteSaved,
   onTasksChanged,
+  jobsBeside = false,
   messageLayout = "bubbles",
   extraReplies,
   createReport,
@@ -3050,7 +3053,7 @@ export function AdminTicketReplies({
           </div>
         ) : null}
 
-        {reportId ? (
+        {reportId && !jobsBeside ? (
           <SupportJobList
             reportId={reportId}
             coachId={useAs?.coachId ?? blueprintCoachId}

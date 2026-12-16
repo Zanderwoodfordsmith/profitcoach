@@ -23,10 +23,14 @@ const cache = new Map<string, LoadedPayments>();
 
 export function SupportTicketCoachPayments({
   coachId,
+  bare = false,
 }: {
   coachId: string | null;
+  /** Just the payments, for Support's Payments tab (16 Dec). */
+  bare?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [folded, setOpen] = useState(false);
+  const open = bare || folded;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<LoadedPayments | null>(null);
@@ -93,6 +97,50 @@ export function SupportTicketCoachPayments({
 
   const summary = loaded?.summary ?? null;
 
+  const body = (
+    <>
+      {!coachId ? (
+        <p className="px-0.5 text-xs text-slate-500">
+          Link a coach to see their payments.
+        </p>
+      ) : loading && !summary ? (
+        <p className="px-0.5 text-xs text-slate-500">Loading payments…</p>
+      ) : error ? (
+        <p className="px-0.5 text-xs text-rose-700">{error}</p>
+      ) : summary && !loaded?.slug ? (
+        <p className="px-0.5 text-xs text-slate-500">
+          This person doesn&apos;t have a coach profile.
+        </p>
+      ) : summary && summary.succeeded_count === 0 ? (
+        <p className="px-0.5 text-xs text-slate-500">No payments yet.</p>
+      ) : summary ? (
+        <>
+          <ul className="space-y-0.5">
+            {summary.recent_payments.map((payment) => (
+              <li
+                key={payment.id}
+                className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-2 px-0.5 py-0.5"
+              >
+                <span className="tabular-nums text-xs text-slate-400">
+                  {formatPaymentDate(payment.paid_at)}
+                </span>
+                <span
+                  className={`inline-flex max-w-full truncate rounded-full px-1.5 py-0.5 text-caption font-medium ${paymentBillingKindBadgeClass(payment.billing_kind)}`}
+                >
+                  {paymentBillingKindLabel(payment.billing_kind)}
+                </span>
+                <span className="shrink-0 tabular-nums text-sm text-slate-700">
+                  {formatPaymentMoney(payment.amount_cents, payment.currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </>
+  );
+
+  if (bare) return <div>{body}</div>;
   return (
     <div className="mt-2 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
       <button
@@ -113,48 +161,7 @@ export function SupportTicketCoachPayments({
         />
       </button>
 
-      {open ? (
-        <div className="border-t border-slate-200 px-2.5 py-2">
-          {!coachId ? (
-            <p className="px-0.5 text-xs text-slate-500">
-              Link a coach to see their payments.
-            </p>
-          ) : loading && !summary ? (
-            <p className="px-0.5 text-xs text-slate-500">Loading payments…</p>
-          ) : error ? (
-            <p className="px-0.5 text-xs text-rose-700">{error}</p>
-          ) : summary && !loaded?.slug ? (
-            <p className="px-0.5 text-xs text-slate-500">
-              This person doesn&apos;t have a coach profile.
-            </p>
-          ) : summary && summary.succeeded_count === 0 ? (
-            <p className="px-0.5 text-xs text-slate-500">No payments yet.</p>
-          ) : summary ? (
-            <>
-              <ul className="space-y-0.5">
-                {summary.recent_payments.map((payment) => (
-                  <li
-                    key={payment.id}
-                    className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-2 px-0.5 py-0.5"
-                  >
-                    <span className="tabular-nums text-xs text-slate-400">
-                      {formatPaymentDate(payment.paid_at)}
-                    </span>
-                    <span
-                      className={`inline-flex max-w-full truncate rounded-full px-1.5 py-0.5 text-caption font-medium ${paymentBillingKindBadgeClass(payment.billing_kind)}`}
-                    >
-                      {paymentBillingKindLabel(payment.billing_kind)}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-sm text-slate-700">
-                      {formatPaymentMoney(payment.amount_cents, payment.currency)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+      {open ? <div className="border-t border-slate-200 px-2.5 py-2">{body}</div> : null}
     </div>
   );
 }

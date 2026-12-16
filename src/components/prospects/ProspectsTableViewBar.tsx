@@ -24,7 +24,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ListFilter, Lock, Plus } from "lucide-react";
+import { GripVertical, Lock, Plus, Zap } from "lucide-react";
 import { TabOverflowMenu } from "@/components/table/TabOverflowMenu";
 import { useSideWheel } from "@/components/table/useSideWheel";
 import { fieldClass } from "@/components/ui/Field";
@@ -188,13 +188,13 @@ function SortableViewTab({
             {isProtected ? (
               <Lock className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
             ) : view.smart ? (
-              <ListFilter className="h-3.5 w-3.5 shrink-0 opacity-80" aria-label="Smart list" />
+              <Zap className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-label="Smart list" />
             ) : null}
             <span className={active ? "whitespace-nowrap" : "max-w-[12rem] truncate"}>
               {isAllView ? DEFAULT_PROSPECT_TABLE_VIEW_NAME : view.name}
             </span>
             {view.smart && typeof view.count === "number" ? (
-              <span className="shrink-0 text-xs font-normal text-slate-500">
+              <span className="shrink-0 text-xs font-medium text-sky-600">
                 {view.count.toLocaleString()}
               </span>
             ) : null}

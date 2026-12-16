@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Handshake, ListFilter, Star, UserRoundCheck, Users } from "lucide-react";
+import { Handshake, Star, UserRoundCheck, Users, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ProspectTagChip } from "@/components/prospects/ProspectTagChip";
@@ -108,7 +108,7 @@ export function SmartListEmptyState({
   );
   const rulesButton = (
     <button type="button" onClick={onShowRules} className={buttonClass("second")}>
-      <ListFilter className="h-4 w-4" aria-hidden />
+      <Zap className="h-4 w-4" aria-hidden />
       See the rules
     </button>
   );
@@ -191,7 +191,7 @@ export function SmartListEmptyState({
   }
 
   return (
-    <Shell icon={<ListFilter className="h-5 w-5" aria-hidden />}>
+    <Shell icon={<Zap className="h-5 w-5" aria-hidden />}>
       <Heading>Nobody matches yet</Heading>
       <Body>People join this list by themselves as soon as they match its rules.</Body>
       <Actions>{rulesButton}</Actions>

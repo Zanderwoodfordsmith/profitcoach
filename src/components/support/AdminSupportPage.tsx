@@ -42,6 +42,9 @@ import {
   notifySupportCountsChanged,
 } from "@/components/layout/useNewFeedbackCount";
 import { AdminTicketReplies } from "@/components/support/AdminTicketReplies";
+import { SupportJobList } from "@/components/support/SupportJobs";
+import { SupportCoachTabs } from "@/components/support/SupportCoachTabs";
+import { PropertyRow, propertySelectClass } from "@/components/clients/ClientProperties";
 import { CoachTimeline, type TimelineChat } from "@/components/support/CoachTimeline";
 import { JobStatusChip, JobStatusCircle } from "@/components/jobs/jobParts";
 import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock } from "@/components/support/AdminSupportDock";
@@ -177,9 +180,71 @@ type CoachOption = {
   full_name: string | null;
   first_name: string | null;
   last_name: string | null;
+  avatar_url?: string | null;
   role?: string | null;
   access_removed_at?: string | null;
 };
+
+function coachOptionLabel(coach: CoachOption): string {
+  return (
+    coach.full_name?.trim() ||
+    [coach.first_name, coach.last_name].filter((p) => p?.trim()).join(" ").trim() ||
+    "Coach"
+  );
+}
+
+/**
+ * Searching: coaches whose name matches but who have no ticket in the list as filtered
+ * (e.g. all their chats are Done). Click one to see all their tickets, or start one.
+ */
+function SearchOtherCoaches({
+  heading,
+  coaches,
+  onOpen,
+}: {
+  heading: string;
+  coaches: { coach: CoachOption; ticketCount: number }[];
+  onOpen: (coach: CoachOption, ticketCount: number) => void;
+}) {
+  if (coaches.length === 0) return null;
+  return (
+    <>
+      <li className="sticky top-0 z-[1] bg-slate-100 px-3.5 py-1.5">
+        <span className="flex items-center gap-1.5 text-slate-500">
+          <span className="min-w-0 truncate text-kicker font-semibold uppercase">{heading}</span>
+          <span className="text-caption font-semibold tabular-nums tracking-wide">{coaches.length}</span>
+        </span>
+      </li>
+      {coaches.map(({ coach, ticketCount }) => {
+        const label = coachOptionLabel(coach);
+        return (
+          <li key={coach.id} className="px-2 py-0.5">
+            <button
+              type="button"
+              onClick={() => onOpen(coach, ticketCount)}
+              className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-slate-50"
+            >
+              <ListAvatar label={label} avatarUrl={coach.avatar_url?.trim() || null} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-900">{label}</span>
+                <span className="mt-0.5 block truncate text-xs text-slate-500">
+                  {ticketCount > 0
+                    ? `${ticketCount} ticket${ticketCount === 1 ? "" : "s"} · see them all`
+                    : "No tickets yet · start one"}
+                </span>
+              </span>
+              {ticketCount > 0 ? (
+                <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-slate-300" aria-hidden />
+              ) : (
+                <Plus className="mt-2 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+              )}
+            </button>
+          </li>
+        );
+      })}
+    </>
+  );
+}
 
 /** Timeline (11 Dec): trial beside By coach, every chat with one coach in one line of messages. */
 type GroupMode = "tickets" | "people" | "timeline";
@@ -726,7 +791,11 @@ export function AdminSupportPage() {
     useState<SupportStatusFilter>("open");
   const [groupMode, setGroupMode] = useState<GroupMode>("tickets");
   const [timelineKey, setTimelineKey] = useState<string | null>(null);
+  /** New ticket started from a coach found by search: that coach comes picked. */
+  const [newTicketCoachId, setNewTicketCoachId] = useState<string | null>(null);
   const desktop = useMatchesBreakpoint("lg");
+  /** Wide enough for V2's details column, where the coach's jobs show. */
+  const detailsShown = useMatchesBreakpoint("xl") === true;
   const dock = useAdminSupportDock();
   // V2 (picked 11 Nov) on wide screens. Phones show the same ticket, one pane at a time.
   const v2 = desktop === true && Boolean(dock);
@@ -793,7 +862,7 @@ export function AdminSupportPage() {
 
     const { data: coachProfiles } = await supabaseClient
       .from("profiles")
-      .select("id, full_name, first_name, last_name, role, access_removed_at")
+      .select("id, full_name, first_name, last_name, avatar_url, role, access_removed_at")
       .in("role", ["coach", "admin"])
       .order("full_name", { ascending: true })
       .limit(500);
@@ -1154,6 +1223,50 @@ export function AdminSupportPage() {
       return a.latestAt < b.latestAt ? 1 : -1;
     });
   }, [filteredRows, listStatus, pamAssigneeId]);
+
+  /** Searching: coaches whose name matches but who have nothing in the list as filtered. */
+  const searchOtherCoaches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || inCoach || groupMode === "timeline") return [];
+    const shown = new Set(filteredRows.map(ticketPersonKey));
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const key = ticketPersonKey(row);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return coaches
+      .filter((coach) => coach.role !== "admin" && !coach.access_removed_at)
+      .filter((coach) => !shown.has(`profile:${coach.id}`))
+      .filter((coach) => coachOptionLabel(coach).toLowerCase().includes(q))
+      .map((coach) => ({ coach, ticketCount: counts.get(`profile:${coach.id}`) ?? 0 }));
+  }, [searchQuery, inCoach, groupMode, filteredRows, rows, coaches]);
+
+  const searchOtherHeading = (() => {
+    const status =
+      listStatus === "all"
+        ? ""
+        : listStatus === "open"
+          ? "open "
+          : `${STATUS_FILTER_OPTIONS.find((o) => o.id === listStatus)?.label ?? ""} `;
+    const who = assigneeFilter === "zander" ? " for Zander" : assigneeFilter === "pam" ? " for Pam" : "";
+    return `No ${status}tickets${who}`;
+  })();
+
+  /** A coach found by search: all their tickets if they have any, or a new ticket for them. */
+  function openSearchedCoach(coach: CoachOption, ticketCount: number) {
+    const key = `profile:${coach.id}`;
+    if (ticketCount > 0) {
+      const latest = rows
+        .filter((r) => ticketPersonKey(r) === key)
+        .sort((a, b) => ((a.lastActivityAt || a.created_at) < (b.lastActivityAt || b.created_at) ? 1 : -1))[0];
+      if (latest) {
+        openAllChats(latest);
+        return;
+      }
+    }
+    setNewTicketCoachId(coach.id);
+    setCreateOpen(true);
+  }
 
   // ?ticket=<id>: open that ticket (links from the Dashboard tab).
   const linkedTicket = searchParams.get("ticket");
@@ -1782,7 +1895,6 @@ export function AdminSupportPage() {
     const useAsHref = ticketUseAs(row)?.href;
     const contact = supportCallContact ?? ticketSupportCallContact(row);
     const guestLabel = [contact.firstName, contact.lastName].filter(Boolean).join(" ").trim() || ticketAuthorLabel(row);
-    const label = "mb-1.5 block text-caption font-medium text-slate-500";
     const quietLink = "inline-flex items-center gap-1 text-caption font-medium text-[#0c5290] hover:underline";
     return (
       <div className="flex min-h-0 flex-1 flex-col">
@@ -1859,13 +1971,11 @@ export function AdminSupportPage() {
             </div>
           ) : null}
 
-          <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
+          {/* The chat's settings as rows: label left, the value to click on the right (the client page's look). */}
+          <div className="mt-4 space-y-0.5 border-t border-slate-100 pt-3">
             {/* Assignee: tap a face; tap the chosen one again to leave it with anyone. */}
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-caption font-medium text-slate-500">
-                {row.assignee ? <>Assigned to <span className="text-slate-900">{assigneeShortName(row.assignee)}</span></> : "Not assigned"}
-              </span>
-              <div className="flex shrink-0 items-center gap-1.5">
+            <PropertyRow label="Assignee">
+              <div className="flex items-center gap-1.5 px-2 py-1">
                 {assigneePickerOptions(assignees, row.assignee).map((a) => {
                   const chosen = row.assigned_to === a.id;
                   const name = assigneeShortName(a);
@@ -1878,28 +1988,29 @@ export function AdminSupportPage() {
                       aria-label={chosen ? `Unassign ${name}` : `Assign to ${name}`}
                       aria-pressed={chosen}
                       onClick={() => void updateRow(row.id, { assigned_to: chosen ? null : a.id })}
-                      className={`rounded-full transition ${chosen ? "ring-2 ring-sky-600 ring-offset-2" : "opacity-60 hover:opacity-100"}`}
+                      className={`rounded-full transition ${chosen ? "ring-2 ring-sky-600 ring-offset-1" : "opacity-50 hover:opacity-100"}`}
                     >
                       {a.avatar_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={a.avatar_url} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full object-cover" />
+                        <img src={a.avatar_url} alt="" referrerPolicy="no-referrer" className="h-6 w-6 rounded-full object-cover" />
                       ) : (
-                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-caption font-semibold text-slate-700">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-700">
                           {initialsFromLabel(authorDisplayName(a))}
                         </span>
                       )}
                     </button>
                   );
                 })}
+                {row.assignee ? null : <span className="ml-1 text-ui text-slate-400">Anyone</span>}
               </div>
-            </div>
-            <label className="block">
-              <span className={label}>Type</span>
+            </PropertyRow>
+            <PropertyRow label="Type" htmlFor={`type-${row.id}`}>
               <select
+                id={`type-${row.id}`}
                 value={row.type}
                 disabled={busy}
                 onChange={(e) => void updateRow(row.id, { type: e.target.value as SupportTicketType })}
-                className={fieldClass("select", "small", "[color-scheme:light]")}
+                className={`${propertySelectClass} text-slate-900 [color-scheme:light]`}
               >
                 {(Object.keys(SUPPORT_TYPE_LABELS) as SupportTicketType[]).map((t) => (
                   <option key={t} value={t}>
@@ -1907,17 +2018,17 @@ export function AdminSupportPage() {
                   </option>
                 ))}
               </select>
-            </label>
+            </PropertyRow>
             {row.type === "idea" ? (
-              <div className="grid grid-cols-2 gap-2">
+              <>
                 {(["importance", "ease"] as const).map((key) => (
-                  <label key={key} className="block">
-                    <span className={label}>{key === "importance" ? "Importance" : "Ease"}</span>
+                  <PropertyRow key={key} label={key === "importance" ? "Importance" : "Ease"} htmlFor={`${key}-${row.id}`}>
                     <select
+                      id={`${key}-${row.id}`}
                       value={row[key] ?? ""}
                       disabled={busy}
                       onChange={(e) => void updateRow(row.id, { [key]: e.target.value ? Number(e.target.value) : null })}
-                      className={fieldClass("select", "small")}
+                      className={`${propertySelectClass} ${row[key] ? "text-slate-900" : "text-slate-400"}`}
                     >
                       <option value="">None</option>
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -1926,33 +2037,51 @@ export function AdminSupportPage() {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </PropertyRow>
                 ))}
-                <p className="col-span-2 text-caption text-slate-500">Score: {supportTicketScore(row) ?? "none yet"}</p>
-              </div>
+                <PropertyRow label="Score">
+                  <span className="block px-2 py-1 text-ui text-slate-900">{supportTicketScore(row) ?? "None yet"}</span>
+                </PropertyRow>
+              </>
             ) : null}
             {row.created_by ? (
-              <div>
-                <span className={label}>What it&apos;s about</span>
-                <SupportChatPagePicker key={row.id} reportId={row.id} value={row.context_path ?? null} stacked />
-              </div>
+              <SupportChatPagePicker key={row.id} reportId={row.id} value={row.context_path ?? null} asProperty />
             ) : null}
           </div>
 
-          <div className="mt-5 border-t border-slate-100 pt-3">
-            <SupportTicketCalls
-              key={`${row.id}:${pamAssigneeId ?? ""}`}
-              ticketId={row.id}
-              defaultHost={defaultSupportHost(row.assigned_to, pamAssigneeId)}
-              guestLabel={guestLabel}
-              guestEmail={contact.email?.trim() || null}
-              onOpenSettings={() => selectTopTab("settings")}
-              onBooked={() => {
-                setThreadRefreshKey((n) => n + 1);
-                void loadAttention();
-              }}
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <SupportCoachTabs
+              key={row.id}
+              jobs={
+                // What BCA owes this coach, from any of their chats; the chat in the middle pins none.
+                detailsShown ? (
+                  <SupportJobList
+                    side
+                    reportId={row.id}
+                    coachId={ticketUseAs(row)?.coachId ?? (isBlueprintChat(row.topic) ? row.created_by : null)}
+                    userId={adminUserId}
+                    refreshKey={threadRefreshKey}
+                    onChanged={() => void loadTickets({ silent: true })}
+                  />
+                ) : null
+              }
+              calls={
+                <SupportTicketCalls
+                  bare
+                  key={`${row.id}:${pamAssigneeId ?? ""}`}
+                  ticketId={row.id}
+                  defaultHost={defaultSupportHost(row.assigned_to, pamAssigneeId)}
+                  guestLabel={guestLabel}
+                  guestEmail={contact.email?.trim() || null}
+                  onOpenSettings={() => selectTopTab("settings")}
+                  onBooked={() => {
+                    setThreadRefreshKey((n) => n + 1);
+                    void loadAttention();
+                  }}
+                />
+              }
+              payments={<SupportTicketCoachPayments bare coachId={row.created_by} />}
             />
-            <SupportTicketCoachPayments coachId={row.created_by} />
           </div>
         </div>
 
@@ -1977,7 +2106,7 @@ export function AdminSupportPage() {
   }
 
   /** A ticket's thread with every admin tool: in the page (V1), or docked on the right (V2). */
-  function ticketThread(row: AdminTicketRow, layout: SupportThreadLayout) {
+  function ticketThread(row: AdminTicketRow, layout: SupportThreadLayout, jobsBeside = false) {
     return (
       <AdminTicketReplies
         reportId={row.id}
@@ -2047,6 +2176,7 @@ export function AdminSupportPage() {
           void loadAttention();
         }}
         onTasksChanged={() => void loadTickets({ silent: true })}
+        jobsBeside={jobsBeside}
         threadRefreshKey={threadRefreshKey}
         footnote={
           row.status === "resolved" && row.ava_closed_at ? (
@@ -2280,7 +2410,10 @@ export function AdminSupportPage() {
                 onAssigneeFilter={setAssigneeFilter}
                 searchQuery={searchQuery}
                 onSearchQuery={setSearchQuery}
-                onNewTicket={() => setCreateOpen(true)}
+                onNewTicket={() => {
+                  setNewTicketCoachId(null);
+                  setCreateOpen(true);
+                }}
               />
 
               {error ? (
@@ -2300,9 +2433,11 @@ export function AdminSupportPage() {
                       Loading support tickets…
                     </li>
                   ) : personGroups.length === 0 ? (
-                    <li className="px-4 py-8 text-sm text-slate-500">
-                      No people match these filters.
-                    </li>
+                    searchOtherCoaches.length > 0 ? null : (
+                      <li className="px-4 py-8 text-sm text-slate-500">
+                        No people match these filters.
+                      </li>
+                    )
                   ) : (
                     personGroups.map((group, index) => {
                       const ageBand = personListBand(group, listStatus);
@@ -2400,6 +2535,11 @@ export function AdminSupportPage() {
                       );
                     })
                   )}
+                  <SearchOtherCoaches
+                    heading={searchOtherHeading}
+                    coaches={searchOtherCoaches}
+                    onOpen={openSearchedCoach}
+                  />
                 </ul>
               ) : (
                 <ul className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
@@ -2422,9 +2562,11 @@ export function AdminSupportPage() {
                       Loading support tickets…
                     </li>
                   ) : listTickets.length === 0 ? (
-                    <li className="px-4 py-8 text-sm text-slate-500">
-                      No tickets match these filters.
-                    </li>
+                    searchOtherCoaches.length > 0 ? null : (
+                      <li className="px-4 py-8 text-sm text-slate-500">
+                        No tickets match these filters.
+                      </li>
+                    )
                   ) : (
                     listTickets.map((row, index) => {
                       const active = selectedId === row.id && !createOpen;
@@ -2555,6 +2697,11 @@ export function AdminSupportPage() {
                       );
                     })
                   )}
+                  <SearchOtherCoaches
+                    heading={searchOtherHeading}
+                    coaches={searchOtherCoaches}
+                    onOpen={openSearchedCoach}
+                  />
                 </ul>
               )}
             </aside>
@@ -2563,11 +2710,12 @@ export function AdminSupportPage() {
               // New ticket opens here, in the middle, drawn like an open ticket.
               <section className="bp-doc bp-clean-side bp-chat-side flex min-h-0 min-w-0 flex-col overflow-hidden max-lg:[grid-area:1/1]">
                 <SupportCreateTicketComposer
+                  key={newTicketCoachId ?? "new"}
                   layout="column"
                   coachOptions={coaches}
                   assigneeOptions={assignees}
                   createdByAdminId={adminUserId}
-                  initialCoachId={timelineRows[0]?.created_by ?? null}
+                  initialCoachId={newTicketCoachId ?? timelineRows[0]?.created_by ?? null}
                   onClose={() => setCreateOpen(false)}
                   onCreated={onTicketCreated}
                 />
@@ -2635,7 +2783,7 @@ export function AdminSupportPage() {
                       link={link ? <AdminChatLinkPill link={link} onOpen={() => openChatPage(selected, link.to)} /> : null}
                       rename={{ value: selected.title ?? "", onSave: (next) => void updateRow(selected.id, { title: next }) }}
                     >
-                      {ticketThread(selected, "cards")}
+                      {ticketThread(selected, "cards", detailsShown)}
                     </AdminChatPanel>
                   );
                 })()

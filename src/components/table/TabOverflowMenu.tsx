@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MoreVertical, Copy, ExternalLink, ListFilter, Pencil, Trash2 } from "lucide-react";
+import { MoreVertical, Copy, ExternalLink, Pencil, Trash2, Zap } from "lucide-react";
 
 type Props = {
   label: string;
@@ -116,7 +116,7 @@ export function TabOverflowMenu({
                   onEditRules();
                 }}
               >
-                <ListFilter className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+                <Zap className="h-3.5 w-3.5 text-slate-400" aria-hidden />
                 Edit rules
               </button>
             ) : null}
@@ -200,7 +200,7 @@ export function TabOverflowMenu({
           e.stopPropagation();
           setOpen((value) => !value);
         }}
-        className="rounded p-0.5 text-slate-400 opacity-80 transition hover:bg-slate-100 hover:text-slate-600 group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-30"
+        className="rounded p-0.5 text-slate-500 opacity-90 transition hover:bg-slate-100 hover:text-slate-700 group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-30"
       >
         <MoreVertical className="h-3.5 w-3.5" aria-hidden />
       </button>

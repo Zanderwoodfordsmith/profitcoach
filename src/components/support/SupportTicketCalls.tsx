@@ -73,8 +73,14 @@ function CallRow({ call, coming }: { call: CoachCall; coming: boolean }) {
   );
 }
 
-/** Calls with this coach, coming and past (12 Dec). Book a call opens under Coming up. */
-export function SupportTicketCalls(props: Omit<ComponentProps<typeof SupportTicketBookCall>, "open" | "onOpenChange">) {
+/**
+ * Calls with this coach, coming and past (12 Dec). Book a call opens under
+ * Coming up. `bare`: just the calls, for Support's Calls tab (16 Dec).
+ */
+export function SupportTicketCalls({
+  bare = false,
+  ...props
+}: Omit<ComponentProps<typeof SupportTicketBookCall>, "open" | "onOpenChange"> & { bare?: boolean }) {
   const { ticketId, onBooked } = props;
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -118,7 +124,79 @@ export function SupportTicketCalls(props: Omit<ComponentProps<typeof SupportTick
         ? ""
         : "Checking…";
   const heading = "text-ui font-semibold text-slate-900";
+  const pad = bare ? "" : "px-3";
 
+  const body = (
+    <>
+      <div className={`${pad} pb-3 ${bare ? "" : "pt-3"}`}>
+        <div className="flex items-center justify-between gap-2">
+          <p className={heading}>Coming up</p>
+          <button
+            type="button"
+            aria-expanded={booking}
+            onClick={() => setBooking((current) => !current)}
+            className={buttonClass(booking ? "quiet" : "main", "small")}
+          >
+            {booking ? "Cancel" : "Book a call"}
+          </button>
+        </div>
+        <div className={booking ? "py-3" : ""}>
+          <SupportTicketBookCall
+            {...props}
+            open={booking}
+            onOpenChange={setBooking}
+            onBooked={() => {
+              setBookedCount((n) => n + 1);
+              onBooked();
+            }}
+          />
+        </div>
+        {failed ? <p className="mt-2 text-xs text-rose-700">Couldn&apos;t load calls.</p> : null}
+        {!loaded && !failed ? <p className="mt-2 text-xs text-slate-500">Checking both calendars…</p> : null}
+        {loaded && !loaded.calendarsRead ? (
+          <p className="mt-2 text-xs text-amber-800">A calendar couldn&apos;t be read, so some calls may be missing.</p>
+        ) : null}
+        {coming.length ? (
+          <ul className="mt-1.5">{coming.map((c) => <CallRow key={c.id} call={c} coming />)}</ul>
+        ) : loaded ? (
+          <p className="mt-2 text-xs text-slate-500">Nothing booked.</p>
+        ) : null}
+      </div>
+      {past.length ? (
+        <div className={`border-t border-slate-100 ${pad} py-3`}>
+          <button
+            type="button"
+            aria-expanded={pastOpen}
+            onClick={() => setPastOpen((current) => !current)}
+            className="flex w-full items-center gap-1.5 text-left"
+          >
+            <span className={heading}>Past</span>
+            <span className="text-xs tabular-nums text-slate-500">{past.length}</span>
+            <ChevronDown
+              className={`ml-auto h-3.5 w-3.5 text-slate-400 transition-transform ${pastOpen ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </button>
+          {pastOpen ? (
+            <>
+              <ul className="mt-1.5">
+                {(allPast ? past : past.slice(0, PAST_SHOWN)).map((c) => (
+                  <CallRow key={c.id} call={c} coming={false} />
+                ))}
+              </ul>
+              {past.length > PAST_SHOWN && !allPast ? (
+                <button type="button" onClick={() => setAllPast(true)} className="mt-1 text-xs font-medium text-sky-700 hover:underline">
+                  Show all {past.length}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (bare) return <div>{body}</div>;
   return (
     <div className="mt-2 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
       <button
@@ -135,75 +213,7 @@ export function SupportTicketCalls(props: Omit<ComponentProps<typeof SupportTick
           aria-hidden
         />
       </button>
-      {open ? (
-        <div className="border-t border-slate-200">
-          <div className="px-3 pb-3 pt-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className={heading}>Coming up</p>
-              <button
-                type="button"
-                aria-expanded={booking}
-                onClick={() => setBooking((current) => !current)}
-                className={buttonClass(booking ? "quiet" : "main", "small")}
-              >
-                {booking ? "Cancel" : "Book a call"}
-              </button>
-            </div>
-            <div className={booking ? "py-3" : ""}>
-              <SupportTicketBookCall
-                {...props}
-                open={booking}
-                onOpenChange={setBooking}
-                onBooked={() => {
-                  setBookedCount((n) => n + 1);
-                  onBooked();
-                }}
-              />
-            </div>
-            {failed ? <p className="mt-2 text-xs text-rose-700">Couldn&apos;t load calls.</p> : null}
-            {!loaded && !failed ? <p className="mt-2 text-xs text-slate-500">Checking both calendars…</p> : null}
-            {loaded && !loaded.calendarsRead ? (
-              <p className="mt-2 text-xs text-amber-800">A calendar couldn&apos;t be read, so some calls may be missing.</p>
-            ) : null}
-            {coming.length ? (
-              <ul className="mt-1.5">{coming.map((c) => <CallRow key={c.id} call={c} coming />)}</ul>
-            ) : loaded ? (
-              <p className="mt-2 text-xs text-slate-500">Nothing booked.</p>
-            ) : null}
-          </div>
-          {past.length ? (
-            <div className="border-t border-slate-100 px-3 py-3">
-              <button
-                type="button"
-                aria-expanded={pastOpen}
-                onClick={() => setPastOpen((current) => !current)}
-                className="flex w-full items-center gap-1.5 text-left"
-              >
-                <span className={heading}>Past</span>
-                <span className="text-xs tabular-nums text-slate-500">{past.length}</span>
-                <ChevronDown
-                  className={`ml-auto h-3.5 w-3.5 text-slate-400 transition-transform ${pastOpen ? "rotate-180" : ""}`}
-                  aria-hidden
-                />
-              </button>
-              {pastOpen ? (
-                <>
-                  <ul className="mt-1.5">
-                    {(allPast ? past : past.slice(0, PAST_SHOWN)).map((c) => (
-                      <CallRow key={c.id} call={c} coming={false} />
-                    ))}
-                  </ul>
-                  {past.length > PAST_SHOWN && !allPast ? (
-                    <button type="button" onClick={() => setAllPast(true)} className="mt-1 text-xs font-medium text-sky-700 hover:underline">
-                      Show all {past.length}
-                    </button>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {open ? <div className="border-t border-slate-200">{body}</div> : null}
     </div>
   );
 }

@@ -182,8 +182,9 @@ export function CommunitySidebar({
             ) : (
               <div className="flex flex-wrap gap-2">
                 {recentTwelve.map((m) => {
+                  // You're on the page, so you're online.
                   const online =
-                    m.id !== myUserId &&
+                    m.id === myUserId ||
                     isCommunityOnline(lastSeenByUserId[m.id], clock);
                   const name = displayNameShort(m);
                   const initials = profileInitialsFromName(name);

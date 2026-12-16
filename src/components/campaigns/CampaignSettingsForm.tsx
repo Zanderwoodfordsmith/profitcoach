@@ -4,6 +4,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
+import { fieldClass } from "@/components/ui/Field";
+import {
+  DEFAULT_CAMPAIGN_TZ,
+  fromDateTimeLocal,
+  nextMondayAt8,
+  timeZoneName,
+  toDateTimeLocal,
+} from "@/lib/campaigns/scheduledStart";
 import {
   CAMPAIGN_PRIORITY_LEVELS,
   campaignPriorityLevelFromStored,
@@ -18,6 +26,8 @@ type CampaignSettings = {
   outreach_weight?: number | null;
   stop_on_reply?: boolean | null;
   source_playbook_id?: string | null;
+  scheduled_start_at?: string | null;
+  timezone?: string | null;
 };
 
 type CampaignLife = "live" | "archive" | "delete";
@@ -156,6 +166,17 @@ export function CampaignSettingsModal({
     campaign.outreach_priority,
     campaign.outreach_weight
   );
+  const scheduled = Boolean(campaign.scheduled_start_at);
+  const tz = campaign.timezone || DEFAULT_CAMPAIGN_TZ;
+  const savedStart = campaign.scheduled_start_at ? toDateTimeLocal(new Date(campaign.scheduled_start_at), tz) : "";
+  const [startDraft, setStartDraft] = useState(savedStart);
+  // The saved time changed (switch, or a save came back): show it.
+  const [shownStart, setShownStart] = useState(savedStart);
+  if (shownStart !== savedStart) {
+    setShownStart(savedStart);
+    setStartDraft(savedStart);
+  }
+  const [startInPast, setStartInPast] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -180,6 +201,19 @@ export function CampaignSettingsModal({
     const next = campaignPriorityValues(level);
     onCampaignChange(next);
     onSave(next);
+  }
+
+  function saveStart(iso: string | null) {
+    onCampaignChange({ scheduled_start_at: iso });
+    onSave({ scheduled_start_at: iso });
+  }
+
+  function commitStartDraft() {
+    if (!startDraft || startDraft === savedStart) return;
+    const at = fromDateTimeLocal(startDraft, tz);
+    const past = at.getTime() <= Date.now();
+    setStartInPast(past);
+    if (!past) saveStart(at.toISOString());
   }
 
   function setLife(next: CampaignLife) {
@@ -227,6 +261,58 @@ export function CampaignSettingsModal({
         </div>
 
         <div className="space-y-5 px-5 py-5">
+          {campaign.status !== "running" && !archived ? (
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Schedule campaign</p>
+                  <p className="mt-0.5 text-xs leading-snug text-slate-500">
+                    It stays off until this time, then turns on by itself.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={scheduled}
+                  aria-label="Schedule campaign"
+                  disabled={busy}
+                  onClick={() => saveStart(scheduled ? null : nextMondayAt8(tz).toISOString())}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600/40 focus-visible:ring-offset-2 disabled:opacity-50 ${
+                    scheduled ? "bg-sky-600" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                      scheduled ? "translate-x-5" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+              {scheduled ? (
+                <div className="mt-3">
+                  <input
+                    type="datetime-local"
+                    aria-label="Start on"
+                    value={startDraft}
+                    onChange={(e) => {
+                      setStartDraft(e.target.value);
+                      setStartInPast(false);
+                    }}
+                    onBlur={commitStartDraft}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitStartDraft();
+                    }}
+                    className={fieldClass("input", "normal", "w-full")}
+                  />
+                  <p className="mt-1 text-xs text-slate-500">{timeZoneName(tz)}</p>
+                  {startInPast ? (
+                    <p className="mt-1 text-xs text-rose-700">Pick a time that hasn&apos;t passed yet.</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div>
             <p className="text-sm font-semibold text-slate-900">Priority</p>
             <p className="mt-0.5 text-xs leading-snug text-slate-500">

@@ -3,6 +3,7 @@ import { isCronRequest } from "@/lib/cronAuth";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { processOutreachJobsTick } from "@/lib/unipile/worker";
 import { raiseOutreachAlert } from "@/lib/unipile/outreachAlerts";
+import { startScheduledCampaigns } from "@/lib/unipile/scheduledCampaignStart";
 
 export const maxDuration = 60;
 
@@ -14,9 +15,21 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: admin.error }, { status: 401 });
     }
   }
+  // Campaigns scheduled to start: turned On first, so their people queue in this run. Fenced off from sends.
+  let scheduled = { started: 0, failed: 0 };
+  try {
+    scheduled = await startScheduledCampaigns();
+  } catch (err) {
+    if (cron) {
+      await raiseOutreachAlert({
+        title: "Campaigns: scheduled starts failed",
+        details: `Campaigns set to turn on at a time were not turned on.\n\nError: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+  }
   try {
     const result = await processOutreachJobsTick();
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, scheduled, ...result });
   } catch (err) {
     if (cron) {
       await raiseOutreachAlert({
