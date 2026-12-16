@@ -49,15 +49,16 @@ export function supportCallHostPath(slug: string): string | null {
   return hit?.path ?? null;
 }
 
-/** Calendar invite title: "BCA Support Call : Jane Smith & Zander". */
+/** Calendar invite title: "BCA Support Call : Jane Smith & Zander" ("BCA Kick-off Call : …" for a launch call). */
 export function supportCallEventTitle(
   hostSlug: string,
-  memberName: string
+  memberName: string,
+  callName = "Support Call"
 ): string | null {
   if (!isSupportCallHostSlug(hostSlug)) return null;
   const member = memberName.trim() || "Member";
   const host = supportCallHostDisplayName(hostSlug);
-  return `BCA Support Call : ${member} & ${host}`;
+  return `BCA ${callName} : ${member} & ${host}`;
 }
 
 /** Location string for support calendars (branded short link, not raw Zoom). */

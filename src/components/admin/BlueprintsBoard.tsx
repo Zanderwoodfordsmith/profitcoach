@@ -22,6 +22,7 @@ import { dayString, groupCoaches, LAUNCH_GROUPS, launchDue, launchFacts, launchG
 import { launchPercent, launchPieces } from "@/lib/launch/launchProgress";
 import { formatSupportRelativeCompact } from "@/lib/support/tickets";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 import { TablePaginationFooter } from "@/components/table/TablePaginationFooter";
 import { TableToolbarButton } from "@/components/table/TableToolbarButton";
 import { usePagedRows } from "@/components/table/usePagedRows";
@@ -2282,7 +2283,7 @@ function CoachHead({ coach, facts, onSave, className }: { coach: BoardCoach; fac
   );
   const nameClass = "block w-full min-w-0 text-xs font-semibold leading-tight text-slate-900";
   const name = coach.slug ? (
-    <Link href={`/admin/coaches/${encodeURIComponent(coach.slug)}`} className={`${nameClass} hover:underline`} title={coach.name}>
+    <Link href={adminCoachHref(coach.slug)} className={`${nameClass} hover:underline`} title={coach.name}>
       {lines}
     </Link>
   ) : (
@@ -2292,7 +2293,13 @@ function CoachHead({ coach, facts, onSave, className }: { coach: BoardCoach; fac
   );
   return (
     <div className={`flex min-w-0 flex-col items-center gap-1 px-1 pb-2 pt-1 text-center ${className}`}>
-      <Face coach={coach} size={28} />
+      {coach.slug ? (
+        <Link href={adminCoachHref(coach.slug)} tabIndex={-1} aria-hidden className="rounded-full hover:opacity-80">
+          <Face coach={coach} size={28} />
+        </Link>
+      ) : (
+        <Face coach={coach} size={28} />
+      )}
       {name}
       <button
         type="button"
@@ -2563,10 +2570,16 @@ function PageLanes({
                 {onReorder ? (
                   <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-300 hover:text-slate-500" aria-label="Drag to reorder" />
                 ) : null}
-                <Face coach={lane.coach} />
+                {lane.coach.slug ? (
+                  <Link href={adminCoachHref(lane.coach.slug)} tabIndex={-1} aria-hidden className="shrink-0 rounded-full hover:opacity-80">
+                    <Face coach={lane.coach} />
+                  </Link>
+                ) : (
+                  <Face coach={lane.coach} />
+                )}
                 {lane.coach.slug ? (
                   <Link
-                    href={`/admin/coaches/${encodeURIComponent(lane.coach.slug)}`}
+                    href={adminCoachHref(lane.coach.slug)}
                     className="truncate text-sm font-semibold text-slate-900 hover:underline"
                     title={lane.coach.name}
                   >

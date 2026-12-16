@@ -18,6 +18,7 @@ import { DepartmentTag } from "./DepartmentDropdown";
 import { PriorityIcon } from "./ProjectPriority";
 import { StageIcon } from "./RoadmapProjectsView";
 import { RoadmapWriteUp } from "./RoadmapWriteUp";
+import { AreaScoreSection } from "./areaScore/AreaScoreSection";
 import { JobPageBar, PAGE_HEADING, SidePanel } from "./roadmapPage";
 import { SPACE_TAG, projectSpace } from "./spaces";
 import { areaHref, projectHref, roadmapAuthHeaders, useRoadmapData } from "./useRoadmapData";
@@ -118,7 +119,9 @@ export function RoadmapAreasTab() {
       {!state.areas || !state.projects ? (
         <p className="py-10 text-sm text-slate-500">Loading areas…</p>
       ) : (
-        <div className="mt-6 overflow-x-auto lg:overflow-visible">
+        <>
+        <AreaScoreSection areas={state.areas} />
+        <div className="mt-10 overflow-x-auto lg:overflow-visible">
           <table className="table-fixed text-left text-sm" style={{ width }}>
             <colgroup>
               {AREA_COLUMNS.map((c) => (
@@ -186,6 +189,7 @@ export function RoadmapAreasTab() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

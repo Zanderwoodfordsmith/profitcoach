@@ -64,21 +64,6 @@ function ticketPagePath(row: { context_path?: string | null; page_path: string |
 }
 
 /**
- * The coach's name and photo in Support (12 Dec): "Use as" them, on the page
- * the chat is about, or Community (where the app opens) when it has none.
- */
-export function coachViewHref(row: {
-  created_by: string | null;
-  context_path?: string | null;
-  page_path: string | null;
-}): string | null {
-  if (!row.created_by) return null;
-  const url = new URL(ticketPagePath(row) ?? "/coach/community", "https://app.invalid");
-  url.searchParams.set("impersonate", row.created_by);
-  return `${url.pathname}${url.search}${url.hash}`;
-}
-
-/**
  * The page a ticket is about, for the chat's "Open … page" pill: the page BCA
  * or the AI linked, else where the coach wrote it from. Blueprint pages open
  * in admin's Blueprint for that coach, beside the chat; other coach pages open

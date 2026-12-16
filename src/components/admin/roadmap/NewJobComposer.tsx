@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ChevronRight, Gauge, Link2, Loader2, Square, Tag, X, Zap } from "lucide-react";
+import { AudioLines, ChevronRight, CircleUserRound, Gauge, Link2, Loader2, Square, Tag, UserRound, X, Zap } from "lucide-react";
 import { useVoiceInput } from "@/components/practice/composer";
 import { buttonClass } from "@/components/ui/Button";
 import {
   ROADMAP_AREA_META,
   ROADMAP_EASE_LEVELS,
   ROADMAP_IMPACT_LEVELS,
+  TEAM_MEMBERS,
   type RoadmapStatus,
 } from "@/lib/roadmap/types";
 import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
 import { transcribeBlob } from "@/lib/speech/microphone";
+import { JobCoachPicker, useCoachDirectory } from "./JobCoachPicker";
+import { OwnerBubble } from "./JobPlanFields";
 import { JobIcon, ProjectIcon } from "./roadmapIcons";
 import { PropertyPill, ScorePillDropdown } from "./roadmapPills";
 import { MetaDropdown, ROADMAP_STATUS_META } from "./roadmapUi";
@@ -54,6 +57,7 @@ export function NewJobComposer({
   defaultProject,
   lockedProject,
   page = null,
+  defaultCoachId = null,
   onCreate,
   onClose,
 }: {
@@ -65,6 +69,8 @@ export function NewJobComposer({
   lockedProject?: string;
   /** The app page the job is about, when it's added from that page. */
   page?: string | null;
+  /** The coach on screen when it opened (a Support ticket, or viewing as them). */
+  defaultCoachId?: string | null;
   onCreate: (input: CreateRoadmapJobInput) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -77,6 +83,11 @@ export function NewJobComposer({
   /** Picked by hand, so the AI leaves it alone. */
   const [areaPicked, setAreaPicked] = useState(false);
   const [appPath, setAppPath] = useState(page);
+  const [pickedCoach, setCoachId] = useState<string | null>(defaultCoachId);
+  const coaches = useCoachDirectory();
+  // A ticket from someone who isn't a coach: no coach.
+  const coachId = pickedCoach && (!coaches.length || coaches.some((c) => c.id === pickedCoach)) ? pickedCoach : null;
+  const [owner, setOwner] = useState<string | null>(null);
   const [impact, setImpact] = useState<number | null>(null);
   const [ease, setEase] = useState<number | null>(null);
   const [more, setMore] = useState(false);
@@ -126,6 +137,8 @@ export function NewJobComposer({
       area: named?.area && !areaPicked ? named.area : area,
       impact,
       ease,
+      coachId,
+      assignee: owner,
     });
     setSaving(false);
     if (!ok) {
@@ -263,6 +276,38 @@ export function NewJobComposer({
                 onClear={project ? () => setProject(null) : undefined}
               />
             )}
+            <MetaDropdown
+              bare
+              display={
+                <PropertyPill muted={!owner}>
+                  {owner ? <OwnerBubble name={owner} className="h-4 w-4 text-[9px]" /> : <UserRound className="h-3.5 w-3.5 text-slate-400" aria-hidden />}
+                  {owner ?? "Owner"}
+                </PropertyPill>
+              }
+              options={TEAM_MEMBERS.map((m) => ({
+                key: m,
+                selected: owner === m,
+                onSelect: () => setOwner(m),
+                node: (
+                  <span className="flex items-center gap-2">
+                    <OwnerBubble name={m} />
+                    {m}
+                  </span>
+                ),
+              }))}
+              onClear={owner ? () => setOwner(null) : undefined}
+            />
+            <JobCoachPicker
+              bare
+              value={coachId}
+              onChange={setCoachId}
+              display={(name) => (
+                <PropertyPill muted={!name}>
+                  <CircleUserRound className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+                  {name ?? "Coach"}
+                </PropertyPill>
+              )}
+            />
             <MetaDropdown
               bare
               display={

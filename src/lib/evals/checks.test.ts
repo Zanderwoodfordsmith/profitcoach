@@ -108,6 +108,28 @@ describe("runChecks", () => {
     assert.ok(ids.includes("banned_other_coaches"));
   });
 
+  it("AI tells: flags Ava's, leaves plain sentences and a coach's own words alone", () => {
+    const ids = (text: string, authorship: "ava" | "coach" = "ava") =>
+      failed(runChecks("reply.draft", { text }, { authorship, facts: "" })).filter((id) => ["negation_hook", "ai_phrases"].includes(id));
+    for (const bad of [
+      "It's not about working harder. It's about margin.",
+      "It’s not a sales problem, it’s a pricing problem.",
+      "The problem isn't your team. It's pricing.",
+      "This is not just a score but a plan.",
+    ])
+      assert.deepEqual(ids(bad), ["negation_hook"], bad);
+    for (const bad of ["Here's what most owners get wrong.", "Studies show owners work too much.", "The best part: it's free."])
+      assert.deepEqual(ids(bad), ["ai_phrases"], bad);
+    for (const good of [
+      "If it's not a good time, it's fine to leave it.",
+      "It's not urgent. Shall we speak Tuesday?",
+      "The margin isn't where you want it. Where does it go?",
+      "What most owners want is their evenings back.",
+    ])
+      assert.deepEqual(ids(good), [], good);
+    assert.deepEqual(ids("It's not about working harder. It's about margin. Studies show it.", "coach"), []);
+  });
+
   it("headline: discreet coaches must not be called a coach", () => {
     const ids = failed(runChecks("linkedin.headline", { text: "Business Coach for contractors" }, { authorship: "ava", discreet: true, facts: "" }));
     assert.ok(ids.includes("discreet_coach_word"));

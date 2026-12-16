@@ -84,7 +84,7 @@ export function useRoadmapData() {
   }, []);
 
   /** A new job in a project (quick add on a project or the Planner), as To do. Null if it didn't save. */
-  const addJob = useCallback(async (project: string, title: string, extra?: { assignee?: string | null; plannedOn?: string | null; plannedTime?: string | null; plannedMinutes?: number | null }): Promise<RoadmapJob | null> => {
+  const addJob = useCallback(async (project: string, title: string, extra?: { assignee?: string | null; plannedOn?: string | null; plannedTime?: string | null; plannedMinutes?: number | null; sortOrder?: number; area?: string }): Promise<RoadmapJob | null> => {
     const headers = await roadmapAuthHeaders();
     if (!headers) return null;
     const res = await fetch("/api/admin/roadmap", { method: "POST", headers, body: JSON.stringify({ title, project, status: "todo", ...extra }) }).catch(() => null);
@@ -98,7 +98,15 @@ export function useRoadmapData() {
   const patchJob = useCallback(
     async (
       id: string,
-      patch: { assignee?: string | null; plannedOn?: string | null; plannedTime?: string | null; plannedMinutes?: number | null; status?: RoadmapJob["status"] },
+      patch: {
+        assignee?: string | null;
+        plannedOn?: string | null;
+        plannedTime?: string | null;
+        plannedMinutes?: number | null;
+        status?: RoadmapJob["status"];
+        impact?: number | null;
+        ease?: number | null;
+      },
     ) => {
       setJobs(
         (prev) =>
@@ -112,6 +120,8 @@ export function useRoadmapData() {
                   ...(patch.plannedTime !== undefined ? { planned_time: patch.plannedTime } : {}),
                   ...(patch.plannedMinutes !== undefined ? { planned_minutes: patch.plannedMinutes } : {}),
                   ...(patch.status ? { status: patch.status } : {}),
+                  ...(patch.impact !== undefined ? { impact: patch.impact } : {}),
+                  ...(patch.ease !== undefined ? { ease: patch.ease } : {}),
                 }
               : j,
           ) ?? prev,
@@ -135,12 +145,28 @@ export function useRoadmapData() {
     if (!res?.ok) setError("That status didn't save. Refresh and try again.");
   }, []);
 
+  /** A project's jobs in a new order (dragged in an open project row, 16 Dec): numbered 1, 2, 3… Shown at once, then saved. */
+  const reorderJobs = useCallback(async (ordered: RoadmapJob[]) => {
+    const order = new Map(ordered.map((j, i) => [j.id, i + 1]));
+    const changed = ordered.filter((j) => j.sort_order !== order.get(j.id)).map((j) => j.id);
+    if (!changed.length) return;
+    setJobs((prev) => prev?.map((j) => (order.has(j.id) ? { ...j, sort_order: order.get(j.id)! } : j)) ?? prev);
+    const headers = await roadmapAuthHeaders();
+    if (!headers) return;
+    const results = await Promise.all(
+      changed.map((id) =>
+        fetch(`/api/admin/roadmap/${id}`, { method: "PATCH", headers, body: JSON.stringify({ sortOrder: order.get(id) }) }).catch(() => null),
+      ),
+    );
+    if (results.some((r) => !r?.ok)) setError("That order didn't save. Refresh and try again.");
+  }, []);
+
   /** A new update becomes the project's latest straight away. */
   const noteUpdate = useCallback((update: RoadmapProjectUpdate) => {
     setLatest((prev) => new Map(prev).set(update.project, update));
   }, []);
 
-  return { jobs, projects, latest, error, canSeePersonal, saveProject, addJob, patchJob, setJobStatus, noteUpdate };
+  return { jobs, projects, latest, error, canSeePersonal, saveProject, addJob, patchJob, setJobStatus, reorderJobs, noteUpdate };
 }
 
 /** A project's page, or one of its tabs (updates, jobs). */

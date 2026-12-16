@@ -1,0 +1,833 @@
+/*
+ * Area Score (16 Dec): copied from Stryv's Life Score (life-score.css and the
+ * bar and row rules from growth.css), class names kept so the two stay easy
+ * to compare. Changes: BCA blue accent, the balance page covers the whole
+ * window, desktop layout from 1024px.
+ */
+
+.area-score-vars {
+  --ink: #17181a;
+  --ink-soft: #6f7277;
+  --ink-faint: #b4b6ba;
+  --accent: #0c5290;
+  --shadow-soft: 0 24px 60px -18px rgba(40, 35, 30, 0.18);
+}
+
+.area-score {
+  position: relative;
+  max-width: 70rem;
+  margin-top: 8px;
+}
+
+.area-score-balance-trigger {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+/* From growth.css: rows, progress track and the fly-up cascade */
+
+.area-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(23, 24, 26, 0.06);
+  overflow: hidden;
+}
+
+.area-progress-fill {
+  height: 100%;
+  width: var(--progress, 0%);
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--area-color, var(--accent)) 88%, black),
+    var(--area-color, var(--accent)),
+    color-mix(in srgb, var(--area-color, var(--accent)) 76%, white)
+  );
+}
+
+.area-progress--goal {
+  margin-top: 3px;
+}
+
+.area-progress--goal .area-progress-track {
+  height: 11px;
+  background: rgba(23, 24, 26, 0.08);
+  box-shadow: inset 0 1px 2px rgba(23, 24, 26, 0.04);
+}
+
+.area-progress--goal .area-progress-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--area-color, var(--accent)) 86%, black),
+    var(--area-color, var(--accent)),
+    color-mix(in srgb, var(--area-color, var(--accent)) 74%, white)
+  );
+}
+
+.growth-goal-stack {
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: var(--shadow-soft);
+  overflow: visible;
+}
+
+.growth-goal-row {
+  padding: 11px 22px;
+  cursor: pointer;
+  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.growth-goal-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.growth-goal-row-title {
+  min-width: 0;
+  flex: 1;
+  font-size: 1.12rem;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  font-weight: 500;
+  margin: 0;
+  color: var(--ink);
+}
+
+.growth-goal-pct {
+  flex-shrink: 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  color: var(--area-color, var(--accent));
+}
+
+@keyframes growth-goal-cascade {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(72vh + var(--cascade-i, 0) * 72px)) scale(0.94);
+  }
+  18% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* From life-score.css */
+
+.life-wheel-section {
+  margin-bottom: 20px;
+}
+
+.life-wheel-card {
+  position: relative;
+  padding: clamp(0px, 0.5vw, 4px) clamp(16px, 3vw, 32px) clamp(8px, 1.5vw, 14px);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: var(--shadow-soft);
+}
+
+.life-wheel-svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.life-score-meta {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: -34px;
+  padding: 0 22px;
+}
+
+.life-score-meta-spacer {
+  grid-column: 2;
+  width: 1px;
+}
+
+
+.life-wheel-score {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.life-wheel-score-num {
+  font-size: clamp(2.4rem, 6vw, 3.4rem);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.life-wheel-score-pct {
+  margin-left: 1px;
+  font-size: 0.38em;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.life-wheel-score-label {
+  margin-top: 7px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.life-score-stack {
+  padding: 8px 0;
+}
+
+.life-score-row {
+  cursor: default;
+}
+
+.life-score-row + .life-score-row {
+  margin-top: 3px;
+}
+
+/* Fly-up entrance, same keyframes as the goals stack (defined in growth.css).
+   Shared by the wheel card, the score/last-updated meta row, and the area rows
+   so the whole page cascades in one sequence (--cascade-i orders them). */
+.life-score-cascade {
+  animation: growth-goal-cascade 1.15s cubic-bezier(0.12, 1, 0.28, 1) backwards;
+  animation-delay: calc(180ms + var(--cascade-i, 0) * 120ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .life-score-cascade {
+    animation: none;
+  }
+}
+
+/* Mirrors the Life Score block on the left: date up top, label underneath.
+   Nudged up slightly — it's mathematically flush with the big score but the
+   smaller text reads as sitting lower, so this optically levels them. */
+.life-score-updated {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+  text-align: right;
+  padding-bottom: 2px;
+}
+
+.life-score-updated-date {
+  font-size: 1.3rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.life-score-updated-label {
+  margin-top: 7px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.life-score-save-trigger {
+  justify-self: center;
+  /* Nudge below the wheel's edge without shifting the row layout. */
+  transform: translateY(22px);
+  padding: 7px 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(12, 82, 144, 0.28);
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.life-score-save-trigger:active {
+  transform: translateY(22px) scale(0.97);
+}
+
+.life-score-row-head {
+  align-items: center;
+  gap: 12px;
+}
+
+.life-score-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--area-color, var(--accent));
+  color: #fff;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--area-color, var(--accent)) 35%, transparent);
+}
+
+.life-score-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Icon + label link through to the life area page. */
+.life-score-row-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.life-score-row-chevron {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -10px;
+  fill: none;
+  stroke: var(--text-tertiary, #9aa0a6);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Draggable score bar */
+
+.life-score-bar {
+  position: relative;
+  /* Padding enlarges the touch target; margin + padding put the track
+     ~6px below the icon/name head. */
+  padding: 8px 0;
+  margin-top: -2px;
+  margin-bottom: -4px;
+  touch-action: pan-y;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.life-score-bar.is-dragging {
+  cursor: grabbing;
+}
+
+.life-score-bar:focus-visible {
+  outline: 2px solid var(--area-color, var(--accent));
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+.life-score-bar .area-progress-fill {
+  transition: width 0.18s ease;
+}
+
+.life-score-nub {
+  position: absolute;
+  left: var(--progress, 0%);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--area-color, var(--accent));
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(23, 24, 26, 0.28);
+  pointer-events: none;
+  transition: left 0.18s ease, transform 0.14s ease;
+}
+
+.life-score-bar.is-dragging .area-progress-fill {
+  transition: none;
+}
+
+.life-score-bar.is-dragging .life-score-nub {
+  transition: transform 0.14s ease;
+  transform: translate(-50%, -50%) scale(1.35);
+}
+
+.life-score-denom {
+  font-size: 0.85em;
+  font-weight: 600;
+  opacity: 0.55;
+}
+
+.life-score-unset {
+  color: var(--ink-faint);
+}
+
+
+.life-balance-trigger {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 24, 26, 0.08);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.life-balance-trigger:hover {
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ink);
+}
+
+.life-balance-trigger svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Balance — full page */
+
+
+.life-balance-page {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  bottom: var(--app-bottom-nav-height, 0px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #f6f4f2);
+  padding:
+    calc(12px + env(safe-area-inset-top, 0px))
+    var(--page-pad-x)
+    12px;
+}
+
+.life-balance-page-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.life-balance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.life-balance-head-start {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.life-balance-head-start h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.life-balance-back {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.life-balance-back svg {
+  width: 22px;
+  height: 22px;
+}
+
+.life-balance-readout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.life-balance-readout-row {
+  margin: 2px 0 8px;
+}
+
+.life-balance-readout strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #d97706;
+}
+
+.life-balance-readout.is-balanced strong {
+  color: var(--accent);
+}
+
+.life-balance-readout-dot {
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+
+.life-balance-readout-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.life-balance-readout.is-balanced .life-balance-readout-label {
+  color: var(--accent);
+}
+
+.life-balance-spread {
+  margin-left: 2px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Battery */
+
+.life-balance-zone {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  transition: opacity 0.2s ease;
+}
+
+.life-balance-frame {
+  position: absolute;
+  top: var(--headroom);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border: 1.5px dashed rgba(23, 24, 26, 0.18);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.life-balance-fill-line {
+  position: absolute;
+  top: calc(var(--headroom) - 18px);
+  right: 2px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+.life-balance-stack {
+  position: absolute;
+  left: var(--stack-inset);
+  right: var(--stack-inset);
+  bottom: var(--stack-inset);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.life-balance-segment {
+  position: relative;
+  overflow: hidden;
+  background: var(--area-color);
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.life-balance-segment.is-active {
+  cursor: grabbing;
+  filter: brightness(1.06);
+  z-index: 1;
+}
+
+.life-balance-segment-surface {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 28px 0 17px;
+  background: var(--area-color);
+  color: #fff;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.18s ease;
+}
+
+.life-balance-segment-surface.is-swiping {
+  transition: none;
+}
+
+.life-balance-segment-reveal {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 14px;
+  overflow: hidden;
+  background: #ef4444;
+  color: #fff;
+  transition: background 0.15s ease;
+}
+
+.life-balance-segment-reveal.is-armed {
+  background: #dc2626;
+}
+
+.life-balance-segment-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.life-balance-segment-pct {
+  flex-shrink: 0;
+  padding-left: 2px;
+  min-width: calc(2.6rem - 5px);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.life-balance-segment-pct-only {
+  min-width: 0;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.life-balance-segment-name-sm {
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+/* Compact pct that keeps the normal column width so names stay aligned */
+.life-balance-segment-pct-sm {
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.life-balance-grip {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 7px;
+  border-top: 2px solid rgba(255, 255, 255, 0.75);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.75);
+}
+
+.life-balance-overflow {
+  position: absolute;
+  left: var(--stack-inset);
+  right: var(--stack-inset);
+  bottom: calc(100% - var(--headroom));
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(217, 119, 6, 0.22),
+    rgba(217, 119, 6, 0.22) 6px,
+    rgba(217, 119, 6, 0.08) 6px,
+    rgba(217, 119, 6, 0.08) 12px
+  );
+  border-radius: 12px 12px 0 0;
+  pointer-events: none;
+}
+
+/* Footer */
+
+.life-balance-reset {
+  border: none;
+  background: none;
+  padding: 6px 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.life-balance-save {
+  padding: 13px 30px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(12, 82, 144, 0.28);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.life-balance-save.is-ready {
+  background: var(--accent);
+  color: #fff;
+}
+
+.life-balance-save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Save pill floating in the headroom gap above the battery */
+.life-balance-save-float {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: calc(var(--headroom) - 12px);
+  min-width: 138px;
+  padding: 0 36px;
+  z-index: 2;
+}
+
+.life-balance-error {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: #b91c1c;
+}
+
+.life-balance-page {
+  left: 0;
+  bottom: 0;
+  z-index: 80;
+  background: var(--app-canvas-base, #e9eef4);
+  padding: 20px 24px;
+}
+
+@media (max-width: 760px) {
+  .life-wheel-card {
+    padding: 0 8px 4px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .life-score-meta {
+    padding: 0;
+    margin-top: -32px;
+    gap: 8px;
+  }
+
+  .growth-goal-stack {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .life-score-row {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* Wheel left, area bars right — no card chrome on desktop. */
+@media (min-width: 1024px) {
+  .life-score-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.72fr);
+    gap: clamp(52px, 7vw, 96px);
+    align-items: end;
+    margin-top: 20px;
+  }
+
+  .life-wheel-section {
+    margin-bottom: 0;
+  }
+
+  .area-score .life-wheel-card {
+    padding-left: 0;
+    padding-right: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .area-score .life-wheel-svg {
+    width: 100%;
+    height: auto;
+    max-width: none;
+    margin: 0 auto;
+  }
+
+  .area-score .life-score-meta {
+    margin-top: 12px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .area-score .life-score-save-trigger {
+    transform: none;
+  }
+
+  .area-score .life-score-save-trigger:active {
+    transform: scale(0.97);
+  }
+
+  .area-score .growth-goal-stack {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .area-score .growth-goal-row {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  /* Align meta row bottom with the last bar track, not extra row padding. */
+  .area-score .life-score-row:last-child {
+    padding-bottom: 0;
+  }
+
+  .area-score .life-score-row:last-child .life-score-bar {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+}

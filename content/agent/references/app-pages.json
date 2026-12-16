@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T16:36:23.153Z",
+  "generatedAt": "2026-12-16T08:43:41.815Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -522,11 +522,11 @@
     {
       "path": "/coach/calls",
       "adminPath": "/admin/calls",
-      "hash": "221ea3fb18c76b92",
+      "hash": "945a72bfba3a397f",
       "coachVisible": true,
       "title": "Calls",
       "where": "Get Calls → Calls",
-      "summary": "See every booked sales call in a calendar or a list, change a call's status, add a call for a prospect, and manage your booking calendars.",
+      "summary": "See every booked sales call in a calendar or list, add a call for a prospect, mark how a call went, and manage your booking calendars.",
       "tabs": [
         {
           "label": "Calendar view",
@@ -542,19 +542,21 @@
         }
       ],
       "controls": [
-        "**Calendar view** and **List view** icon buttons at the top left to switch how calls are shown",
-        "**Today**, previous and next arrows, and **Day** / **Week** / **Month** buttons above the calendar",
-        "**Search** icon: opens a **Search calls…** box",
-        "**Filter** icon: in Calendar view choose calendars (**Calendars** section) and **Type**; in List view choose **Timing** (All, Upcoming, Past) and **Call status**",
-        "**Sort** icon (List view only): **Sort by** (Call time, Date added, Prospect, Call status) and **Order**",
-        "**Calendar settings** button: opens your booking calendars, with a **Calls** back link",
-        "**Add a call** button: pick a prospect in the **Add a call** pop-up, then choose a calendar and time and press **Confirm**",
-        "List columns: **Prospect**, **Contact info**, **Date added**, **Call time**, **Calendar**, **Call status** (change it with the drop-down)",
-        "Click a call in the calendar to see its details pop-up: status buttons (Confirmed, Completed, No-show, Cancelled), **Join meeting**, **Watch recording**, transcript, and **Open contact** or **Close**",
-        "**Connect calendar** box above the calendar: shows your Google or Outlook events next to your calls",
-        "**Calendar provider** drop-down in Calendar settings: **Profit Coach calendars** or **CRM calendar** (CRM shows extra fields and **Save CRM details**)"
+        "**Calendar** and **List** view buttons (icons) at the top left switch how calls are shown",
+        "**Search** icon opens a **Search calls…** box",
+        "**Filter** button: in Calendar view it has **Calendars** (tick which to show) and **Type**; in List view it has **Timing** (All, Upcoming, Past) and **Call status**",
+        "**Sort** button (List view only): **Sort by** (Call time, Date added, Prospect, Call status) and **Order**",
+        "**Today**, previous and next arrows, and **Day** / **Week** / **Month** buttons in Calendar view",
+        "Colour key under the calendar: Confirmed, Completed, No-show, Cancelled, Imported",
+        "**Connect calendar** prompt in Calendar view links your Google or Outlook calendar so events show next to your calls",
+        "List columns: **Prospect**, **Contact info**, **Date added**, **Call time**, **Calendar**, **Call status**",
+        "**Call status** drop-down in each list row to mark Confirmed, Completed, No-show or Cancelled",
+        "Click a call to open its pop-up with the time, status buttons, **Join meeting**, **Watch recording**, a transcript and **Open contact**",
+        "**Calendar settings** button opens your booking calendars, with a **Calls** back link",
+        "**Add a call** button opens **Add a call**: search and pick a prospect, then pick a calendar, date and time, and press **Confirm**",
+        "In Calendar settings: **Calendar provider** choice (Profit Coach calendars or CRM calendar) and **Edit calendars** link"
       ],
-      "notes": "Bookings work without a connected calendar. Connecting Google or Outlook in Calendar settings shows your busy times and adds meeting links to new calls. Clicking a call row or Open contact only opens the client page if the coach has access to the client hub. The calendar Filter menu and calendar filtering of the list are admin-only, and a Coach column and filter never show for coaches. The page heading reads \"Get Calls\".}"
+      "notes": "The page heading says Get Calls and the Calls tab sits in the Get Calls tab row. Clicking a call row in List view opens the contact only if the coach has Client Hub access. If Google or Outlook is not connected, bookings still work but events and busy times do not show; the CRM calendar option shows extra fields such as **CRM location ID** and **Save CRM details**.}"
     },
     {
       "path": "/coach/clients",

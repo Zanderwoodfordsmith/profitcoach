@@ -44,7 +44,8 @@ import {
 import { AdminTicketReplies } from "@/components/support/AdminTicketReplies";
 import { CoachTimeline, type TimelineChat } from "@/components/support/CoachTimeline";
 import { JobStatusChip, JobStatusCircle } from "@/components/jobs/jobParts";
-import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock, coachViewHref } from "@/components/support/AdminSupportDock";
+import { AdminChatLinkPill, AdminChatPanel, adminChatLinkFor, useAdminSupportDock } from "@/components/support/AdminSupportDock";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 import { UseAsCoachLink, type SupportThreadLayout } from "@/components/support/SupportChatBubbles";
 import { useMatchesBreakpoint } from "@/hooks/useBreakpoint";
 import { useScreenRecorder } from "@/contexts/ScreenRecorderContext";
@@ -110,6 +111,8 @@ import { buttonClass } from "@/components/ui/Button";
 import { fieldClass } from "@/components/ui/Field";
 import { HelpCentre } from "@/components/support/HelpCentre";
 import { SupportDashboard } from "@/components/support/SupportDashboard";
+import { SupportCalendar } from "@/components/support/SupportCalendar";
+import { setJobCoachOnScreen } from "@/components/admin/roadmap/jobCoachOnScreen";
 type AdminTicketRow = {
   id: string;
   created_at: string;
@@ -693,6 +696,7 @@ export function AdminSupportPage() {
   const tabParam = searchParams.get("tab");
   // Help: the same pages coaches see, so admins can check what they read.
   // Dashboard: how support is going, admin only like the rest of this page (job 237).
+  // Calendar: Zander's or Pam's week, click a time to book a coach's call (job 434).
   const topTab =
     tabParam === "settings"
       ? "settings"
@@ -700,7 +704,9 @@ export function AdminSupportPage() {
         ? "help"
         : tabParam === "dashboard"
           ? "dashboard"
-          : "inbox";
+          : tabParam === "calendar"
+            ? "calendar"
+            : "inbox";
   // Support email and WhatsApp live in Settings; the Settings tab warns when one is down.
   const [emailDown, setEmailDown] = useState(false);
   const [whatsAppDown, setWhatsAppDown] = useState(false);
@@ -760,7 +766,7 @@ export function AdminSupportPage() {
     setAppOrigin(window.location.origin);
   }, []);
 
-  function selectTopTab(tab: "inbox" | "dashboard" | "settings" | "help") {
+  function selectTopTab(tab: "inbox" | "calendar" | "dashboard" | "settings" | "help") {
     router.replace(
       tab === "inbox" ? "/admin/support" : `/admin/support?tab=${tab}`,
       { scroll: false }
@@ -1181,6 +1187,13 @@ export function AdminSupportPage() {
     () => listTickets.find((r) => r.id === selectedId) ?? null,
     [listTickets, selectedId]
   );
+  // Press J on a ticket and the new job starts with its coach (or the coach whose tickets are open).
+  const coachOnScreen =
+    selected?.created_by ?? (selectedPersonKey?.startsWith("profile:") ? selectedPersonKey.slice("profile:".length) : null);
+  useEffect(() => {
+    setJobCoachOnScreen(coachOnScreen);
+    return () => setJobCoachOnScreen(null);
+  }, [coachOnScreen]);
   // Coming back with a screen recording: open the ticket (or new ticket) it's for.
   const recordingKey = useScreenRecorder()?.ready?.target.key ?? null;
   useEffect(() => {
@@ -1553,7 +1566,7 @@ export function AdminSupportPage() {
             {selected.created_by ? (
               <div className="mt-2 grid grid-cols-2 overflow-hidden rounded-lg border border-sky-200 bg-sky-50">
                 <a
-                  href={`/admin/coaches/${encodeURIComponent(selected.created_by)}`}
+                  href={adminCoachHref(selected.created_by)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Open coach profile"
@@ -1819,7 +1832,7 @@ export function AdminSupportPage() {
                   All chats ({allChatsCount})
                 </button>
               ) : null}
-              <a href={`/admin/coaches/${encodeURIComponent(row.created_by)}`} target="_blank" rel="noopener noreferrer" className={quietLink}>
+              <a href={adminCoachHref(row.created_by)} target="_blank" rel="noopener noreferrer" className={quietLink}>
                 <UserRound className="h-3.5 w-3.5" aria-hidden />
                 Profile
               </a>
@@ -1950,10 +1963,10 @@ export function AdminSupportPage() {
     );
   }
 
-  /** The ticket's coach and where "Use as" opens for them; null for a guest or BCA's own ticket. */
+  /** The ticket's coach, whose photo and name open their admin page with notes; null for a guest or BCA's own ticket. */
   function ticketUseAs(row: AdminTicketRow): { coachId: string; href: string } | null {
-    const href = row.author?.role === "admin" ? null : coachViewHref(row);
-    return href && row.created_by ? { coachId: row.created_by, href } : null;
+    if (row.author?.role === "admin" || !row.created_by) return null;
+    return { coachId: row.created_by, href: adminCoachHref(row.created_by) };
   }
 
   /** A ticket's thread with every admin tool: in the page (V1), or docked on the right (V2). */
@@ -2141,6 +2154,8 @@ export function AdminSupportPage() {
                 ? "The help pages coaches see."
                 : topTab === "dashboard"
                   ? "How support is going: what's waiting, how fast we reply, and what coaches ask about."
+                : topTab === "calendar"
+                  ? "Zander's and Pam's weeks. Click a free time to book a coach's call."
                 : "Ticket inbox for coach questions, bugs, ideas, and private lesson asks."
           }
           tabs={
@@ -2153,6 +2168,13 @@ export function AdminSupportPage() {
                   label: "Inbox",
                   active: topTab === "inbox",
                   onClick: () => selectTopTab("inbox"),
+                },
+                {
+                  kind: "button",
+                  id: "calendar",
+                  label: "Calendar",
+                  active: topTab === "calendar",
+                  onClick: () => selectTopTab("calendar"),
                 },
                 {
                   kind: "button",
@@ -2205,6 +2227,11 @@ export function AdminSupportPage() {
       </section>
       {topTab === "settings" ? (
         <SupportCallAdminSettings appOrigin={appOrigin} />
+      ) : topTab === "calendar" ? (
+        <SupportCalendar
+          coaches={coaches}
+          defaultHost={adminUserId && adminUserId === pamAssigneeId ? "pam" : "zander"}
+        />
       ) : topTab === "dashboard" ? (
         <SupportDashboard />
       ) : topTab === "help" ? (
@@ -2634,7 +2661,7 @@ export function AdminSupportPage() {
                     ) : null}
                     {phoneTicket.created_by ? (
                       <a
-                        href={`/admin/coaches/${encodeURIComponent(phoneTicket.created_by)}`}
+                        href={adminCoachHref(phoneTicket.created_by)}
                         aria-label="Open coach profile"
                         className="grid h-10 w-10 place-items-center rounded-md text-sky-700"
                       >

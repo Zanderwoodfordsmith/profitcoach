@@ -215,6 +215,8 @@ export type RoadmapJob = {
   status: RoadmapStatus;
   blocked_by: string | null;
   app_path: string | null;
+  /** The coach it's about (a profile id), picked in New job. */
+  coach_id?: string | null;
   visibility: RoadmapVisibility;
   /** Groups jobs under one piece of work, e.g. "Blueprint". Free text. */
   project: string | null;

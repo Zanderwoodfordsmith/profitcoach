@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { AlignLeft, CalendarRange, ChevronDown, Loader2, Lock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlignLeft, CalendarRange, ChevronDown, GripVertical, Loader2, Lock, Plus } from "lucide-react";
+import { AddJobComposer, JobMetaBadges, JobNumber, QuickWinIcon, TotalBadge, UrgentFlag, areaMeta } from "./RoadmapJobsBoard";
 import {
   PROJECT_EASE_LEVELS,
   PERSONAL_DEPARTMENT,
@@ -18,7 +19,7 @@ import {
   type RoadmapProject,
   type RoadmapProjectUpdate,
 } from "@/lib/roadmap/projectTypes";
-import { ROADMAP_IMPACT_LEVELS, type RoadmapJob, type RoadmapStatus } from "@/lib/roadmap/types";
+import { ROADMAP_AREAS, ROADMAP_EASE_LEVELS, ROADMAP_IMPACT_LEVELS, type RoadmapJob, type RoadmapStatus } from "@/lib/roadmap/types";
 import { cardClass } from "@/components/ui/Card";
 import { fieldClass } from "@/components/ui/Field";
 import { HealthChip } from "./roadmapHealth";
@@ -67,8 +68,12 @@ type Props = {
   /** Only Zander: whether to show the Personal department (the API already leaves it out for others). */
   canSeePersonal: boolean;
   jobs: RoadmapJob[];
-  /** Change a job's status from its icon in an open project row. */
-  onJobStatus: (id: string, status: RoadmapStatus) => void;
+  /** Change a job's status, impact or ease from an open project row. */
+  onPatchJob: (id: string, patch: { status?: RoadmapStatus; impact?: number | null; ease?: number | null }) => void;
+  /** A project's open jobs in the order they were dragged to. */
+  onReorderJobs: (ordered: RoadmapJob[]) => void;
+  /** A new To do job at the foot of an open project row. Null if it didn't save. */
+  onAddJob: (project: string, title: string, area: string, sortOrder: number) => Promise<RoadmapJob | null>;
   authHeaders: () => Promise<Record<string, string> | null>;
   onOpenProject: (name: string) => void;
   /** Height of the sticky page header, so the column headings stick under it. */
@@ -152,7 +157,7 @@ export function RoadmapProjectsView(props: Props) {
   return <ProjectsTable {...props} />;
 }
 
-function ProjectsTable({ show, departments, closed, group, canSeePersonal, jobs, onJobStatus, authHeaders, onOpenProject, stickyTop }: Props) {
+function ProjectsTable({ show, departments, closed, group, canSeePersonal, jobs, onPatchJob, onReorderJobs, onAddJob, authHeaders, onOpenProject, stickyTop }: Props) {
   const [saved, setSaved] = useState<RoadmapProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Each project's latest update, for the health chip on board cards. */
@@ -379,7 +384,9 @@ function ProjectsTable({ show, departments, closed, group, canSeePersonal, jobs,
                               })
                             }
                             onSave={save}
-                            onJobStatus={onJobStatus}
+                            onPatchJob={onPatchJob}
+                            onReorderJobs={onReorderJobs}
+                            onAddJob={(title, area, sortOrder) => onAddJob(row.name, title, area, sortOrder)}
                             onOpenJobs={() => onOpenProject(row.name)}
                           />
                         ))
@@ -412,7 +419,9 @@ function ProjectRows({
   expanded,
   onToggle,
   onSave,
-  onJobStatus,
+  onPatchJob,
+  onReorderJobs,
+  onAddJob,
   onOpenJobs,
 }: {
   row: Row;
@@ -420,16 +429,42 @@ function ProjectRows({
   expanded: boolean;
   onToggle: () => void;
   onSave: (name: string, patch: Partial<RoadmapProject>) => void;
-  onJobStatus: (id: string, status: RoadmapStatus) => void;
+  onPatchJob: Props["onPatchJob"];
+  onReorderJobs: (ordered: RoadmapJob[]) => void;
+  onAddJob: (title: string, area: string, sortOrder: number) => Promise<RoadmapJob | null>;
   onOpenJobs: () => void;
 }) {
+  const router = useRouter();
+  /** The job being dragged, and where it would land: before or after another job. */
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
+  const [adding, setAdding] = useState(false);
   const c = counts(jobs);
   // Every job not yet live, ideas and parked ones included, so it matches the project's own page.
+  // In the order they were dragged to (16 Dec); jobs never dragged fall back to how far along they are.
   const openJobs = jobs
     .filter((j) => j.status !== "live" && j.status !== "vetoed")
-    .sort((a, b) => JOB_ORDER.indexOf(a.status) - JOB_ORDER.indexOf(b.status) || a.sort_order - b.sort_order);
+    .sort((a, b) => a.sort_order - b.sort_order || JOB_ORDER.indexOf(a.status) - JOB_ORDER.indexOf(b.status) || a.job_number - b.job_number);
   const ideas = jobs.filter((j) => j.status === "evaluate").length;
   const parked = jobs.filter((j) => j.status === "parked").length;
+  // A new job is added in the project's usual category.
+  const usualArea = (() => {
+    const tally = new Map<string, number>();
+    for (const j of jobs) tally.set(j.area, (tally.get(j.area) ?? 0) + 1);
+    return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "platform";
+  })();
+  const areas = [...new Set<string>([...ROADMAP_AREAS, ...jobs.map((j) => j.area)])];
+
+  const drop = () => {
+    if (dragId && over && dragId !== over.id) {
+      const moving = openJobs.find((j) => j.id === dragId);
+      const rest = openJobs.filter((j) => j.id !== dragId);
+      const at = rest.findIndex((j) => j.id === over.id) + (over.after ? 1 : 0);
+      if (moving) onReorderJobs([...rest.slice(0, at), moving, ...rest.slice(at)]);
+    }
+    setDragId(null);
+    setOver(null);
+  };
   return (
     <>
       <tr className="group/row border-t border-slate-200 align-middle transition hover:bg-white/70">
@@ -506,28 +541,98 @@ function ProjectRows({
         </td>
       </tr>
       {expanded
-        ? openJobs.map((j) => (
-            <tr key={j.id} className="align-middle transition hover:bg-white/70">
-              <td colSpan={COLUMNS.length} className="py-1 pl-11 pr-4">
-                {/* The status icon opens a status menu; the rest of the row opens the job. */}
-                <div className="flex min-w-0 items-center gap-1.5 text-sm">
-                  <JobStatusMenu status={j.status} onChange={(st) => onJobStatus(j.id, st)} />
-                  <Link href={`/admin/roadmap/jobs/${j.job_number}`} className="group/job flex min-w-0 flex-1 items-center gap-2 py-0.5">
-                    <span className="w-8 shrink-0 tabular-nums text-slate-400">{j.job_number}</span>
-                    <span className="truncate text-slate-700 group-hover/job:text-[#0c5290]">{j.title}</span>
-                  </Link>
-                </div>
-              </td>
-            </tr>
-          ))
+        ? openJobs.map((j) => {
+            const line = over?.id === j.id && dragId !== j.id ? (over.after ? "shadow-[inset_0_-2px_0_rgb(14_165_233)]" : "shadow-[inset_0_2px_0_rgb(14_165_233)]") : "";
+            return (
+              // Like a row in the Jobs list grouped by project. Drag anywhere on it to change the order; click to open the job.
+              <tr
+                key={j.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/plain", j.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragId(j.id);
+                }}
+                onDragOver={(e) => {
+                  if (!dragId) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  const box = e.currentTarget.getBoundingClientRect();
+                  const after = e.clientY > box.top + box.height / 2;
+                  if (over?.id !== j.id || over.after !== after) setOver({ id: j.id, after });
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  drop();
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setOver(null);
+                }}
+                onClick={() => router.push(`/admin/roadmap/jobs/${j.job_number}`)}
+                className={`group/job cursor-pointer border-t border-slate-200 align-middle transition hover:bg-white/70 ${dragId === j.id ? "opacity-40" : ""} ${line}`}
+              >
+                <td colSpan={4} className="relative py-2.5 pl-6 pr-4">
+                  <GripVertical
+                    aria-hidden
+                    className="absolute left-1 top-1/2 h-4 w-4 -translate-y-1/2 cursor-grab text-slate-300 opacity-0 transition group-hover/job:opacity-100"
+                  />
+                  <div className="flex min-w-0 items-center gap-2">
+                    <JobStatusMenu status={j.status} onChange={(status) => onPatchJob(j.id, { status })} />
+                    <span className="w-8 shrink-0 text-right text-xs font-medium text-slate-400">
+                      <JobNumber n={j.job_number} />
+                    </span>
+                    {j.urgent ? <UrgentFlag /> : null}
+                    {j.quick_win ? <QuickWinIcon /> : null}
+                    <span className="truncate font-medium text-slate-900">{j.title}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <JobMetaBadges job={j} />
+                    </span>
+                  </div>
+                </td>
+                <td className="px-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
+                  <ScoreDropdown compact={{ label: "Impact" }} value={j.impact} names={ROADMAP_IMPACT_LEVELS} onChange={(impact) => onPatchJob(j.id, { impact })} />
+                </td>
+                <td className="px-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
+                  <ScoreDropdown compact={{ label: "Ease" }} value={j.ease} names={ROADMAP_EASE_LEVELS} onChange={(ease) => onPatchJob(j.id, { ease })} />
+                </td>
+                <td className="px-3 py-2.5">
+                  <TotalBadge total={j.impact && j.ease ? j.impact + j.ease : null} />
+                </td>
+                <td className="px-3 py-2.5">
+                  <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${areaMeta(j.area).dot}`} />
+                    <span className="truncate">{areaMeta(j.area).label}</span>
+                  </span>
+                </td>
+              </tr>
+            );
+          })
         : null}
       {expanded ? (
         <tr>
-          <td colSpan={COLUMNS.length} className="pb-2.5 pl-12 pr-4 pt-0.5 text-sm text-slate-400">
-            {openJobs.length ? null : "No open jobs. "}
-            <button type="button" onClick={onOpenJobs} className="font-medium text-[#0c5290] hover:underline">
-              Open the project
-            </button>
+          <td colSpan={COLUMNS.length} className="pb-1 pl-5 pt-0.5">
+            <div className="max-w-sm">
+              {adding ? (
+                <AddJobComposer
+                  areas={areas}
+                  defaultArea={usualArea}
+                  onSubmit={async (title, area) => {
+                    // At the bottom of the project's jobs.
+                    await onAddJob(title, area, Math.max(0, ...openJobs.map((j) => j.sort_order)) + 1);
+                  }}
+                  onCancel={() => setAdding(false)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAdding(true)}
+                  className="flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-slate-400/80 transition hover:bg-slate-200/60 hover:text-slate-600"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add
+                </button>
+              )}
+            </div>
           </td>
         </tr>
       ) : null}

@@ -175,9 +175,25 @@ export default function AdminCoachDetailPage({
   const loadedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>(() => (searchParams.get("tab") === "getting-live" ? "getting-live" : "overview"));
-  const [notesOpen, setNotesOpen] = useState(false);
+  // A coach's name or photo elsewhere in admin lands here with notes open (?notes=1).
+  const [notesOpen, setNotesOpen] = useState(() => searchParams.get("notes") === "1");
   const coachNotes = useCoachNotes(coach?.id ?? null);
   const chrome = useDashboardChrome();
+  // Ava's panel sits over the notes, so it starts closed. In a fresh tab the layout
+  // hasn't read Ava's saved state yet, so close it there instead.
+  useEffect(() => {
+    if (searchParams.get("notes") !== "1") return;
+    if (chrome?.aiPanelOpen) chrome.onToggleAi();
+    else {
+      try {
+        window.localStorage.setItem("coach-ai-panel-open", "0");
+      } catch {
+        /* noop */
+      }
+    }
+    // Once, on arrival: Ava opened later stays open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [allPayments, setAllPayments] = useState(false);
   const [editingAccess, setEditingAccess] = useState(false);
   const [accessDraft, setAccessDraft] = useState<{

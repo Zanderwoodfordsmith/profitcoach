@@ -38,7 +38,7 @@ export {
 export const ROADMAP_IMAGES_BUCKET = "roadmap-images";
 
 const JOB_COLUMNS =
-  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error, parent_id, assignee, planned_on, planned_time, planned_minutes, recurrence";
+  "id, job_number, title, notes, done_when, urgent, quick_win, area, project, status, blocked_by, app_path, visibility, impact, ease, checklist, comments, images, sort_order, created_at, updated_at, agent_status, agent_branch, agent_session_url, agent_log, agent_head_sha, agent_applied_sha, agent_applied_at, agent_pull_error, parent_id, assignee, planned_on, planned_time, planned_minutes, recurrence, coach_id";
 
 function sanitizeChecklist(value: unknown): RoadmapChecklistItem[] {
   if (!Array.isArray(value)) return [];
@@ -184,7 +184,11 @@ export type CreateRoadmapJobInput = {
   /** Start time on that day (HH:MM), for the Planner's hour grid. */
   plannedTime?: string | null;
   plannedMinutes?: number | null;
+  /** The coach it's about (a profile id). */
+  coachId?: string | null;
 };
+
+const UUID = /^[0-9a-f-]{36}$/i;
 
 export async function createRoadmapJob(
   input: CreateRoadmapJobInput
@@ -215,6 +219,7 @@ export async function createRoadmapJob(
       ...(isDay(input.plannedOn) ? { planned_on: input.plannedOn } : {}),
       ...(isDay(input.plannedOn) && isClock(input.plannedTime) ? { planned_time: input.plannedTime } : {}),
       ...(isMinutes(input.plannedMinutes) ? { planned_minutes: input.plannedMinutes } : {}),
+      ...(typeof input.coachId === "string" && UUID.test(input.coachId) ? { coach_id: input.coachId } : {}),
     })
     .select(JOB_COLUMNS)
     .single();
@@ -252,6 +257,8 @@ export type UpdateRoadmapJobInput = {
   plannedMinutes?: number | null;
   /** How it repeats, or null to stop it repeating. */
   recurrence?: unknown;
+  /** The coach it's about, or null for none. */
+  coachId?: string | null;
 };
 
 function isDay(v: unknown): v is string {
@@ -297,6 +304,9 @@ export async function updateRoadmapJob(
   }
   if (patch.appPath !== undefined) {
     update.app_path = patch.appPath?.trim() || null;
+  }
+  if (patch.coachId !== undefined) {
+    update.coach_id = typeof patch.coachId === "string" && UUID.test(patch.coachId) ? patch.coachId : null;
   }
   if (patch.visibility !== undefined) {
     if (!isRoadmapVisibility(patch.visibility)) {

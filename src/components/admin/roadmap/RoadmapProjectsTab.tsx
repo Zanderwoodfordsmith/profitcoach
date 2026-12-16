@@ -62,7 +62,7 @@ function remember(key: string, value: string) {
 /** Product → Projects: every project as a list, a board by stage, on the impact and ease grid, or on the 12-week timeline. */
 export function RoadmapProjectsTab() {
   const router = useRouter();
-  const { jobs, error, canSeePersonal, setJobStatus } = useRoadmapData();
+  const { jobs, error, canSeePersonal, patchJob, reorderJobs, addJob } = useRoadmapData();
   const [creating, setCreating] = useState(false);
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -198,7 +198,9 @@ export function RoadmapProjectsTab() {
           group={group}
           canSeePersonal={canSeePersonal}
           jobs={jobs}
-          onJobStatus={(id, status) => void setJobStatus(id, status)}
+          onPatchJob={(id, patch) => void patchJob(id, patch)}
+          onReorderJobs={(ordered) => void reorderJobs(ordered)}
+          onAddJob={(project, title, area, sortOrder) => addJob(project, title, { area, sortOrder })}
           stickyTop={headerHeight}
           authHeaders={roadmapAuthHeaders}
           onOpenProject={(name) => router.push(projectHref(name))}

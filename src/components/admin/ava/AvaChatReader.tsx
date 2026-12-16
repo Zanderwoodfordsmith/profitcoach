@@ -22,6 +22,7 @@ import { commentWhen } from "@/components/practice/comments/SectionCommentsUI";
 import { buttonClass } from "@/components/ui/Button";
 import type { ReviewChatDetail } from "@/lib/agent/chatReview";
 import type { AgentDisplayItem } from "@/lib/agent/types";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 import {
   FIX_KINDS,
   FIX_LABEL,
@@ -238,7 +239,7 @@ export function AvaChatReader({
 
 function coachLink(coach: NonNullable<ReviewChatDetail["coach"]>) {
   return coach.slug ? (
-    <Link href={`/admin/coaches/${coach.slug}`} className="font-medium text-slate-700 hover:text-[#0c5290] hover:underline">
+    <Link href={adminCoachHref(coach.slug)} className="font-medium text-slate-700 hover:text-[#0c5290] hover:underline">
       {coach.name}
     </Link>
   ) : (

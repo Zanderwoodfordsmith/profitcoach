@@ -11,6 +11,7 @@ import { StickyPageHeader } from "@/components/layout";
 import { CoachToolsHubTabs } from "@/components/layout/CoachToolsHubTabs";
 import type { RosterClientRow, RosterCoach } from "@/lib/clientRoster/load";
 import { getValidSupabaseAccessToken } from "@/lib/supabaseAccessToken";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 
 type CoachOption = RosterCoach & { clients: number };
 
@@ -233,7 +234,7 @@ function CoachBar({ coach, coaches, onChoose }: { coach: CoachOption; coaches: C
         </span>
       ) : null}
       {coach.slug ? (
-        <Link href={`/admin/coaches/${encodeURIComponent(coach.slug)}`} className="ml-auto shrink-0 text-caption font-medium text-[#0c5290] hover:underline">
+        <Link href={adminCoachHref(coach.slug)} className="ml-auto shrink-0 text-caption font-medium text-[#0c5290] hover:underline">
           Open coach page
         </Link>
       ) : null}

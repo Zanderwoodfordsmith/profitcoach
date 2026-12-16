@@ -14,6 +14,7 @@ import {
   CalendarDays,
   Repeat,
   UserRound,
+  CircleUserRound,
   CornerLeftUp,
   ArrowDown,
   ArrowUp,
@@ -28,6 +29,7 @@ import {
   Flag,
   Folder,
   Gauge,
+  GripVertical,
   ImageIcon,
   ImagePlus,
   Layers,
@@ -50,6 +52,7 @@ import {
 import { LessonImportTabs } from "@/components/admin/LessonImportTabs";
 import { ClaudePanel, HandToClaudeButton, claudeIsBusy, claudeWaitingFor3002 } from "@/components/admin/roadmap/ClaudePanel";
 import { NewJobComposer } from "@/components/admin/roadmap/NewJobComposer";
+import { JobCoachPicker } from "@/components/admin/roadmap/JobCoachPicker";
 import { ROADMAP_JOB_ADDED_EVENT } from "@/components/admin/roadmap/useRoadmapData";
 import { ProjectIcon } from "@/components/admin/roadmap/roadmapIcons";
 import { JobPageBar, MetaRow, PAGE_HEADING, SidePanel } from "@/components/admin/roadmap/roadmapPage";
@@ -79,7 +82,7 @@ import {
   type RoadmapStatus,
 } from "@/lib/roadmap/types";
 
-function areaMeta(area: string) {
+export function areaMeta(area: string) {
   return (
     ROADMAP_AREA_META[area] ?? {
       label: area,
@@ -205,7 +208,7 @@ const BOARD_SORTS: { key: BoardSort; label: string }[] = [
 const NO_PROJECT = "__none__";
 
 /** Red flag for urgent jobs. */
-function UrgentFlag({ className = "h-3.5 w-3.5" }: { className?: string }) {
+export function UrgentFlag({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return (
     <span title="Urgent" className="inline-flex shrink-0">
       <Flag className={`${className} fill-rose-500 text-rose-500`} aria-label="Urgent" />
@@ -214,7 +217,7 @@ function UrgentFlag({ className = "h-3.5 w-3.5" }: { className?: string }) {
 }
 
 /** Green timer for jobs Claude can finish in under 15 minutes. */
-function QuickWinIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+export function QuickWinIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return (
     <span title="Quick win: under 15 minutes" className="inline-flex shrink-0">
       <Timer className={`${className} text-emerald-600`} aria-label="Quick win" />
@@ -223,7 +226,7 @@ function QuickWinIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
 }
 
 /** Short job reference, e.g. #12. */
-function JobNumber({ n }: { n: number }) {
+export function JobNumber({ n }: { n: number }) {
   return (
     <span className="shrink-0 tabular-nums">
       <span className="opacity-60">#</span>
@@ -575,11 +578,12 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
       const headers = await authHeaders();
       if (!headers) return;
       // Show the change straight away (API names map onto the row's columns).
-      const { doneWhen, blockedBy, ...rest } = patch;
+      const { doneWhen, blockedBy, coachId, ...rest } = patch;
       const onScreen = {
         ...rest,
         ...(doneWhen !== undefined ? { done_when: doneWhen || null } : {}),
         ...(blockedBy !== undefined ? { blocked_by: blockedBy || null } : {}),
+        ...(coachId !== undefined ? { coach_id: coachId || null } : {}),
       };
       setJobs((prev) =>
         prev.map((j) => (j.id === id ? ({ ...j, ...onScreen } as RoadmapJob) : j))
@@ -1595,7 +1599,7 @@ export function RoadmapJobsBoard({ project, subheader, jobNumber }: RoadmapJobsB
   );
 }
 
-function JobMetaBadges({
+export function JobMetaBadges({
   job,
   showBlocked = true,
   subJobs,
@@ -2205,6 +2209,15 @@ function JobPageView({
                   <MetaRow narrow icon={UserRound} label="Owner">
                     <OwnerDropdown value={job.assignee ?? null} onChange={(assignee) => void onPatch(job.id, { assignee })} />
                   </MetaRow>
+                  <MetaRow narrow icon={CircleUserRound} label="Coach">
+                    <JobCoachPicker
+                      value={job.coach_id ?? null}
+                      onChange={(coachId) => void onPatch(job.id, { coachId })}
+                      display={(name) =>
+                        name ? <span className="truncate font-medium text-slate-800">{name}</span> : <span className="text-slate-400">No coach</span>
+                      }
+                    />
+                  </MetaRow>
                   <MetaRow narrow icon={CalendarDays} label="Planned">
                     <PlannedDayField value={job.planned_on ?? null} onChange={(plannedOn) => void onPatch(job.id, { plannedOn })} />
                   </MetaRow>
@@ -2275,39 +2288,7 @@ function JobPageView({
 
   const checklistItems = (
               <div className="flex flex-col gap-1.5">
-                {checklist.map((item) => (
-                  <div key={item.id} className="group flex items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      onChange={() =>
-                        saveChecklist(
-                          checklist.map((c) =>
-                            c.id === item.id ? { ...c, done: !c.done } : c
-                          )
-                        )
-                      }
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-sky-600 focus:ring-sky-400"
-                    />
-                    <span
-                      className={`flex-1 text-sm leading-snug ${
-                        item.done ? "text-slate-400 line-through" : "text-slate-800"
-                      }`}
-                    >
-                      {item.text}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Remove item"
-                      onClick={() =>
-                        saveChecklist(checklist.filter((c) => c.id !== item.id))
-                      }
-                      className="rounded p-0.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+                <ChecklistRows items={checklist} onChange={saveChecklist} />
                 <input
                   value={newItem}
                   onChange={(e) => setNewItem(e.target.value)}
@@ -2536,6 +2517,149 @@ function JobPageView({
 }
 
 /** Text you click to edit, sized to its words with no box, like Linear's issue page. */
+/**
+ * A job's checklist items (16 Dec): tick one, click its words to change them
+ * (Enter or click away saves, Escape undoes), drag one to a new place.
+ */
+function ChecklistRows({
+  items,
+  onChange,
+}: {
+  items: RoadmapChecklistItem[];
+  onChange: (next: RoadmapChecklistItem[]) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
+
+  const finishEdit = (id: string) => {
+    const text = draft.trim();
+    setEditing(null);
+    const item = items.find((c) => c.id === id);
+    if (item && text && text !== item.text) onChange(items.map((c) => (c.id === id ? { ...c, text } : c)));
+  };
+  const drop = () => {
+    if (dragId && over && dragId !== over.id) {
+      const moving = items.find((c) => c.id === dragId);
+      const rest = items.filter((c) => c.id !== dragId);
+      const at = rest.findIndex((c) => c.id === over.id) + (over.after ? 1 : 0);
+      if (moving) onChange([...rest.slice(0, at), moving, ...rest.slice(at)]);
+    }
+    setDragId(null);
+    setOver(null);
+  };
+
+  return (
+    <>
+      {items.map((item) => {
+        const line =
+          over?.id === item.id && dragId !== item.id
+            ? over.after
+              ? "shadow-[0_2px_0_rgb(14_165_233)]"
+              : "shadow-[0_-2px_0_rgb(14_165_233)]"
+            : "";
+        return (
+          <div
+            key={item.id}
+            draggable={editing !== item.id}
+            onDragStart={(e) => {
+              e.dataTransfer.setData("text/plain", item.id);
+              e.dataTransfer.effectAllowed = "move";
+              setDragId(item.id);
+            }}
+            onDragOver={(e) => {
+              if (!dragId) return;
+              e.preventDefault();
+              const box = e.currentTarget.getBoundingClientRect();
+              const after = e.clientY > box.top + box.height / 2;
+              if (over?.id !== item.id || over.after !== after) setOver({ id: item.id, after });
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drop();
+            }}
+            onDragEnd={() => {
+              setDragId(null);
+              setOver(null);
+            }}
+            className={`group relative flex items-start gap-2.5 ${dragId === item.id ? "opacity-40" : ""} ${line}`}
+          >
+            <GripVertical
+              aria-hidden
+              className="absolute -left-4 top-0.5 h-4 w-4 cursor-grab text-slate-300 opacity-0 transition group-hover:opacity-100"
+            />
+            <input
+              type="checkbox"
+              checked={item.done}
+              onChange={() => onChange(items.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)))}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-sky-600 focus:ring-sky-400"
+            />
+            {editing === item.id ? (
+              <textarea
+                autoFocus
+                rows={1}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onFocus={(e) => {
+                  const el = e.currentTarget;
+                  el.style.height = `${el.scrollHeight}px`;
+                  el.setSelectionRange(el.value.length, el.value.length);
+                }}
+                onInput={(e) => {
+                  const el = e.currentTarget;
+                  el.style.height = "auto";
+                  el.style.height = `${el.scrollHeight}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    finishEdit(item.id);
+                  }
+                  if (e.key === "Escape") setEditing(null);
+                }}
+                onBlur={() => finishEdit(item.id)}
+                aria-label="Checklist item"
+                className="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-sm leading-snug text-slate-800 focus:outline-none focus:ring-0"
+              />
+            ) : (
+              <span
+                role="button"
+                tabIndex={0}
+                title="Click to change"
+                onClick={() => {
+                  setDraft(item.text);
+                  setEditing(item.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    setDraft(item.text);
+                    setEditing(item.id);
+                  }
+                }}
+                className={`min-w-0 flex-1 cursor-text rounded text-sm leading-snug ${
+                  item.done ? "text-slate-400 line-through" : "text-slate-800"
+                }`}
+              >
+                {item.text}
+              </span>
+            )}
+            <button
+              type="button"
+              aria-label="Remove item"
+              onClick={() => onChange(items.filter((c) => c.id !== item.id))}
+              className="rounded p-0.5 text-slate-300 opacity-0 transition hover:text-rose-600 group-hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function PlainTextarea({
   value,
   className = "",
@@ -2641,7 +2765,7 @@ function JobActivity({
   );
 }
 
-function AddJobComposer({
+export function AddJobComposer({
   areas,
   defaultArea,
   onSubmit,
@@ -2732,7 +2856,7 @@ function AddJobComposer({
  * segment to set it; click the current one to clear.
  */
 /** Impact plus ease as a pill, red at 2 to green at 10. */
-function TotalBadge({
+export function TotalBadge({
   total,
   size = "md",
 }: {

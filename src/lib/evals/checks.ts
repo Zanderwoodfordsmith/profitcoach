@@ -87,6 +87,36 @@ function emDash(text: string): CheckResult {
     : pass("em_dash", "penalty", "No em dashes.");
 }
 
+/** "It's not X. It's Y", "The problem isn't X. It's Y" and "not just X but Y". An "if it's not X, it's Y" is fine. */
+const NEGATION_HOOK = new RegExp(
+  [
+    /(?<!\b(?:if|when|because|since|whether|while)\s)\b(?:(?:it|this|that)(?:['’]s| is) not|(?:it|this|that) isn['’]t)\b[^.!?\n]{1,80}[.,;:]\s*(?:it['’]s|it is|they['’]re)\b(?! not\b)/,
+    /\b(?:isn['’]t|aren['’]t)\b[^.!?,\n]{1,80}\.\s*(?:it['’]s|it is|they['’]re)\b(?! not\b)/,
+    /\bnot (?:just|only)\b[^.!?\n]{1,80}\bbut\b/,
+  ]
+    .map((re) => re.source)
+    .join("|"),
+  "i"
+);
+
+const AI_PHRASES =
+  /\bwhat (?:nobody|no one) (?:tells|told) you\b|\bwhat most (?:\w+ ){1,3}(?:get wrong|miss)\b|\bthe part (?:everyone|most people) (?:miss(?:es)?|skips?)\b|\bhere['’]s the thing\b|\bthe (?:uncomfortable|hard) truth is\b|\bthe best part:|\bexperts agree\b|\bstudies show\b|\bindustry reports? suggests?\b|\ba testament to\b|\bpivotal moment\b|\bplays a vital role\b/gi;
+
+/** Stock AI patterns from writing-rules.md (rule 11). Ava only: a coach's own words keep their score. */
+function aiTells(text: string, ctx: CheckContext): CheckResult[] {
+  if (ctx.authorship !== "ava") return [];
+  const hook = text.match(NEGATION_HOOK)?.[0];
+  const phrases = [...new Set((text.match(AI_PHRASES) ?? []).map((p) => p.toLowerCase()))];
+  return [
+    hook
+      ? fail("negation_hook", "penalty", `Says what it isn't before what it is ("${hook}"). Just say what it is.`, 5)
+      : pass("negation_hook", "penalty", 'No "it\'s not X, it\'s Y".'),
+    phrases.length
+      ? fail("ai_phrases", "penalty", `Stock AI phrases: ${phrases.join(", ")}. Make the point without them.`, 5)
+      : pass("ai_phrases", "penalty", "No stock AI phrases."),
+  ];
+}
+
 function buzzwords(text: string): CheckResult {
   const hits = [...new Set((text.match(BUZZWORDS) ?? []).map((w) => w.toLowerCase()))];
   return hits.length
@@ -186,6 +216,7 @@ function noteChecks(text: string, ctx: CheckContext): CheckResult[] {
     ...tokens(text, ctx),
     ...banned(text, ["sells_coaching", "fake_scarcity", "other_coaches", "just_checking"]),
     emDash(text),
+    ...aiTells(text, ctx),
     ...invented(text, ctx),
   ];
 }
@@ -220,7 +251,7 @@ function followupChecks(input: ArtifactInput, ctx: CheckContext): CheckResult[] 
       ? fail("length_long", "penalty", `Long messages: ${long.map((m) => `message ${m.i} (${m.n})`).join(", ")}. Keep messages under about 300 characters.`, 5)
       : pass("length_long", "penalty", "No message over 700 characters.")
   );
-  out.push(...tokens(input.text, ctx), ...banned(input.text, ["sells_coaching", "fake_scarcity", "other_coaches", "just_checking", "mentions_note"]), emDash(input.text));
+  out.push(...tokens(input.text, ctx), ...banned(input.text, ["sells_coaching", "fake_scarcity", "other_coaches", "just_checking", "mentions_note"]), emDash(input.text), ...aiTells(input.text, ctx));
   if (ctx.authorship === "ava") out.push(...launchCheck(messages, true));
   out.push(...invented(input.text, ctx));
   return out;
@@ -239,7 +270,7 @@ function nurtureChecks(input: ArtifactInput, ctx: CheckContext): CheckResult[] {
       ? fail("link_placeholder", "penalty", `No link to the tool in message ${noLink.map((m) => m.i).join(", ")}.`, Math.min(9, noLink.length * 3))
       : pass("link_placeholder", "penalty", "Every message links to its tool.")
   );
-  out.push(...tokens(input.text, ctx), ...banned(input.text, ["sells_coaching", "fake_scarcity", "other_coaches", "just_checking"]), emDash(input.text), ...invented(input.text, ctx));
+  out.push(...tokens(input.text, ctx), ...banned(input.text, ["sells_coaching", "fake_scarcity", "other_coaches", "just_checking"]), emDash(input.text), ...aiTells(input.text, ctx), ...invented(input.text, ctx));
   return out;
 }
 
@@ -251,7 +282,7 @@ function replyChecks(text: string, ctx: CheckContext): CheckResult[] {
       ? fail("questions", "penalty", `${questions} questions. Ask one at a time.`, 5)
       : pass("questions", "penalty", `${questions} question(s).`)
   );
-  out.push(...banned(text, ["sells_coaching", "fake_scarcity", "just_checking", "chat_cliches"]), emDash(text));
+  out.push(...banned(text, ["sells_coaching", "fake_scarcity", "just_checking", "chat_cliches"]), emDash(text), ...aiTells(text, ctx));
   if (ctx.expectedStep && !["calendar", "confirm_time"].includes(ctx.expectedStep)) {
     out.push(
       /https?:\/\/|calendly|www\./i.test(text)
@@ -362,11 +393,12 @@ export function runChecks(kind: ArtifactKind, input: ArtifactInput, ctx: CheckCo
   const text = input.text;
   switch (kind) {
     case "linkedin.headline":
-      return [...length(text, { gateMax: 220, label: "The headline" }), emDash(text), buzzwords(text), ...discreet(text, ctx), ...invented(text, ctx)];
+      return [...length(text, { gateMax: 220, label: "The headline" }), emDash(text), ...aiTells(text, ctx), buzzwords(text), ...discreet(text, ctx), ...invented(text, ctx)];
     case "linkedin.about":
       return [
         ...length(text, { gateMax: 2600, min: 1200, label: "The About" }),
         emDash(text),
+        ...aiTells(text, ctx),
         buzzwords(text),
         ...discreet(text, ctx),
         ...invented(text, ctx),
@@ -375,6 +407,7 @@ export function runChecks(kind: ArtifactKind, input: ArtifactInput, ctx: CheckCo
       return [
         ...length(experienceDescription(text), { gateMax: 2000, min: 200, label: "The role description" }),
         emDash(text),
+        ...aiTells(text, ctx),
         buzzwords(text),
         ...discreet(text, ctx),
         ...invented(text, ctx),

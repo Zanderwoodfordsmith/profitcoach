@@ -160,7 +160,7 @@ function groupByDay(
   return byDay;
 }
 
-function formatEventCardTimeRange(start: DateTime, end: DateTime): string {
+export function formatEventCardTimeRange(start: DateTime, end: DateTime): string {
   const sameMeridiem = start.toFormat("a") === end.toFormat("a");
   const clock = (dt: DateTime, omitMeridiem: boolean) => {
     const meridiem = dt.toFormat("a").toLowerCase();
@@ -177,7 +177,7 @@ function formatEventCardTimeRange(start: DateTime, end: DateTime): string {
 /** Shorter events are too small for two lines: title only, like Google. */
 const TITLE_ONLY_UNDER_MINUTES = 45;
 
-function EventCardCopy({
+export function EventCardCopy({
   title,
   timeRange,
   titleOnly = false,
@@ -222,7 +222,7 @@ type TimedLayout = {
  * - inside the earlier one: sits on top, indented a little;
  * - only partly overlapping: sits on top, starting halfway across.
  */
-function layoutTimedEvents(
+export function layoutTimedEvents(
   items: { start: number; end: number }[]
 ): TimedLayout[] {
   const placed: TimedLayout[] = [];
@@ -263,7 +263,7 @@ function layoutTimedEvents(
   return placed;
 }
 
-function timedLayoutStyle(layout: TimedLayout) {
+export function timedLayoutStyle(layout: TimedLayout) {
   return {
     left: `calc(${layout.leftPct}% + ${layout.indentPx}px)`,
     right: `calc(${layout.rightPct}% + 8px)`,

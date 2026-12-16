@@ -54,7 +54,11 @@ Candidate one-liner (Zander, Aug 2026, undecided): "The Scalable for founders do
 - Voice: operational, not therapeutic. Data before emotion. Short human sentences. Never an em dash. Binding rules: `content/ai-knowledge/writing-rules.md`.
 - Visual direction (set by Zander, binding): Apple-grade premium, modern and futuristic. Clean whites, generous spacing, the navy-to-sky brand gradient as the signature element. Elite positioning over mass-market. An earlier dark-plus-gold direction is retired.
 - Logos: `public/profit-coach-logo.svg` (colour, transparent), `public/brand/profit-coach-logo-white.svg` (white). The "colour-no-bg" PNG has a baked black background; avoid it.
-- Tagline: Less chaos. More profit. Real freedom.
+- Headline (Zander, 16 Dec 2026): Turn your business into an asset that pays you more and needs you less.
+- Line below the headline: Keep it, step back from it, or sell it one day. It's up to you.
+- Tagline: Less chaos. More profit. Real freedom. Proposed replacement, undecided: "Pays you more. Needs you less." Never on the same screen as the headline.
+- Profit-Freedom Matrix (the old Profit-Fun Matrix, renamed 16 Dec 2026): two scores out of five, "How profitable is your business?" and "How much freedom does it give you?" High on both is "An asset". The client Masterfile and Session 1 still say "fun" until Zander approves the new wording.
+- Full wording, the five freedom scores and the reasons: BCA Playbook page "The ten answers: Profit Coach" (`content/playbook/64-profit-coach-ten-answers.md` in the bca-website repo).
 
 ## Evidence on Hand
 

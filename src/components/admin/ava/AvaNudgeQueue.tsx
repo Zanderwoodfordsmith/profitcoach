@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/Modal";
 import { NUDGE_RULES, NUDGE_SECTION, NUDGE_TEMPLATES, nudgeSection } from "@/lib/ava/nudgeRules";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
 import { sectionByKey } from "@/lib/practiceKnowledge/blueprint";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 
 type View = "queued" | "approved" | "rejected";
 type Action = "approve" | "reject" | "save" | "snooze";
@@ -279,7 +280,7 @@ function NudgeRow({
             title={row.level === "red" ? "Red: stuck" : row.level === "amber" ? "Amber: slowing down" : "Green"}
             aria-hidden
           />
-          <Link href={`/admin/coaches/${row.coach_slug}`} className="truncate font-medium text-slate-900 hover:underline" title={row.next_step ? `Coach health says: ${row.next_step}` : undefined}>
+          <Link href={adminCoachHref(row.coach_slug)} className="truncate font-medium text-slate-900 hover:underline" title={row.next_step ? `Coach health says: ${row.next_step}` : undefined}>
             {name}
           </Link>
         </div>

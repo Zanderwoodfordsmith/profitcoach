@@ -44,6 +44,7 @@ import { formatShortDate, formatShortTime } from "@/lib/formatShortDate";
 import { bossProHubPath } from "@/lib/isBossWorkshopPath";
 import { useRecordRecentVisit } from "@/lib/search/recentVisits";
 import { getValidSupabaseAccessToken } from "@/lib/supabaseAccessToken";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 
 const TABS = [
   ["overview", "Overview"],
@@ -326,7 +327,7 @@ export function ClientPage({ contactId }: { contactId: string }) {
               {coach && admin ? (
                 <PropertyRow label="Coach">
                   <Link
-                    href={coach.slug ? `/admin/coaches/${encodeURIComponent(coach.slug)}` : "/admin?view=all"}
+                    href={coach.slug ? adminCoachHref(coach.slug) : "/admin?view=all"}
                     className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-ui text-slate-900 transition-colors hover:bg-slate-100"
                   >
                     <ClientAvatar name={coach.name} photoUrl={coach.avatarUrl} size="crumb" />

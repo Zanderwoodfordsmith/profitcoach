@@ -7,6 +7,7 @@ import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
 import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
 import { isClosedStage, type RoadmapProject } from "@/lib/roadmap/projectTypes";
 import { ROADMAP_AREAS, type RoadmapJob } from "@/lib/roadmap/types";
+import { jobCoachOnScreen } from "./jobCoachOnScreen";
 import { NewJobComposer } from "./NewJobComposer";
 import { ROADMAP_JOB_ADDED_EVENT, roadmapAuthHeaders } from "./useRoadmapData";
 
@@ -78,6 +79,7 @@ export function JobCapture({ open, onClose }: { open: boolean; onClose: () => vo
           defaultArea="get-clients"
           defaultProject={null}
           page={currentPage()}
+          defaultCoachId={jobCoachOnScreen()}
           onCreate={create}
           onClose={onClose}
         />

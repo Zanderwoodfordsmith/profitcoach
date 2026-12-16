@@ -284,7 +284,7 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "app",
     question: "How do I book a call with Zander or Pam?",
     answer:
-      "Ask in [Support](/coach/support) and say what you want to talk about. We send you a link to book a 20-minute call at a time that suits you.\n\nMany questions are quicker in Support, so try there first. If it needs a proper talk, we book the call.",
+      "Ask in [Support](/coach/support) and say what you want to talk about. We send you a link to book a 20-minute call at a time that suits you.\n\nMany questions are quicker in Support, so try there first. If it needs a proper talk, we book the call. You can also bring any question to a [group call](/coach/support?tab=help&a=group-calls), Monday or Thursday at 4pm UK time.",
     aliases: ["book time with zander", "call with pam", "can we have a call", "one to one", "1:1 call", "support call"],
     sources: ["ticket 17 Nov (Book Wednesday or Friday call)", "ticket 3 Sep (Call with Zander request)"],
   },
@@ -423,6 +423,15 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     sources: ["SUP-550", "SUP-565", "SUP-570", "SUP-591"],
   },
   {
+    id: "start-quietly",
+    topic: "blueprint",
+    question: "Can I start quietly while I still have a job, and go public later?",
+    answer:
+      "Yes. In About You on your [Blueprint](/coach/blueprint), the question \"Can you market yourself openly?\" sets this. Choose Not yet, keep it quiet.\n\nEverything we write for you then stays low-key:\n\n1. Your LinkedIn profile shows you as an expert adviser in your field. It never says \"coach\".\n2. Messages never name the firm you work for now.\n3. Nothing asks people to book a call. The next step we offer is your BOSS Score.\n\nYour campaign can still run, so owners get to know your name before you go public. Newsletters and posts can wait. To keep colleagues and your employer's clients out of your campaigns, put them on your Blacklist. See [take people off your lists](/coach/support?tab=help&a=remove-from-lists).\n\nWhen you are free to go public, change the answer to Yes, I can say I'm a coach, and tell us the date in Support. We rewrite your LinkedIn profile and messages to say what you do, ready for you to copy into LinkedIn on the day. See [changing your LinkedIn profile](/coach/support?tab=help&a=linkedin-profile-changes).",
+    aliases: ["soft launch", "keep it quiet", "still employed", "non-compete", "discreet", "under the radar", "go public", "change my linkedin later"],
+    sources: ["SUP-829", "content/practice-skills/linkedin-profile.md", "app"],
+  },
+  {
     id: "instagram-facebook",
     topic: "blueprint",
     question: "Do I need Instagram or Facebook pages for my coaching business?",
@@ -488,6 +497,26 @@ export const HELP_ANSWERS: HelpAnswer[] = [
       "Open [Contacts](/coach/contacts) and click Add people. Choose how. Your connections brings in owners you already know on LinkedIn. Sales Navigator uses a search we build from your Blueprint, or one you paste in. Google Maps and Google Search find businesses by trade and town. Upload CSV takes a spreadsheet, and Add one person is for someone you met.\n\nEveryone lands in Contacts. You can also put them on a list as they come in. If someone is already in your Contacts, they stay as one person, however many times you add them.",
     aliases: ["import prospects", "import linkedin connections", "google maps import", "upload csv", "add leads", "build my list"],
     sources: ["SUP-508", "SUP-511", "ticket 19 Nov", "app"],
+  },
+  {
+    id: "add-person-or-company",
+    topic: "get-clients",
+    group: "prospects",
+    question: "How do I add a particular person or company to my lists?",
+    answer:
+      "For someone you can name, open [Contacts](/coach/contacts), click Add people and choose Add one person. Type their name and company, then add their LinkedIn link, email or phone. Got a handful? Click Paste several LinkedIn links under the form and paste one link per line.\n\nFor a company where you don't know who to talk to yet:\n\n1. On LinkedIn, open the company page, click People and find the owner or managing director. Then add them as above.\n2. For several companies, search Sales Navigator by Current company, with titles such as Owner, Founder and Managing Director. Copy the address of the results and paste it into Add people, then Sales Navigator. See [import a Sales Navigator search](/coach/support?tab=help&a=sales-nav-import).\n3. Or send us the company names in Support. We find the owner at each one and add them for you.\n\nA long list in a spreadsheet? Choose Upload CSV. Each row needs a name plus an email, phone, LinkedIn link or website.",
+    aliases: ["add a company", "add named people", "add someone I know", "add linkedin links", "target companies", "add a business"],
+    sources: ["SUP-829", "app"],
+  },
+  {
+    id: "remove-from-lists",
+    topic: "get-clients",
+    group: "prospects",
+    question: "How do I take people off my lists so they never get a message?",
+    answer:
+      "Open [Contacts](/coach/contacts) and the list they are on. Tick the people, then choose from the bar at the top:\n\n1. Remove: takes them off this list. They stay in your Contacts.\n2. Set fit, then Bad: for the wrong kind of business. Your Connected owners list leaves out anyone marked Bad.\n3. Blacklist: for anyone you never want to message, such as a friend, a client or someone at your work. No campaign takes them, from any list.\n\nA smart list, such as Connected owners, picks people by its rules, so Remove won't take them off it. Use Set fit or Blacklist there.\n\nIf a campaign has already started with them, take them out of it too. Open the campaign, go to its Prospects tab, tick them and click Remove.\n\nEasier to send us the names? Paste them into Support and we do it for you.",
+    aliases: ["remove contacts", "remove linkedin connections", "don't want to contact", "take off list", "exclude people", "clean my list", "tidy my lists", "bad fit"],
+    sources: ["SUP-829", "app"],
   },
   {
     id: "need-sales-navigator",
@@ -623,6 +652,16 @@ export const HELP_ANSWERS: HelpAnswer[] = [
       "It depends on what you want most: more connections, or calls in your diary soon.\n\nHere is what we found across our coaches' campaigns on the old platform:\n\n1. Blank request, no note: 17.8% accepted, 0.12 meeting requests per 100 sent.\n2. Any note: 14.2% accepted, 0.19 meetings per 100.\n3. A short note with a real result (a proof note): 11.9% accepted, 0.31 meetings per 100.\n4. A note with a link in it: 11.2% accepted, no meetings at all.\n\nSo a blank request gets a few more people to accept, but a proof note books 2 to 3 times as many meetings. Fewer accept a note, but more of them meet you.\n\nIf you are playing the long game, building an audience who read your newsletter and turning them into clients over months, blank requests grow your network fastest. If you want calls in your diary as soon as you can, use a proof note. The shape is: \"I see you run a UK [industry] company. Are you looking to [simple result]? I ask because [as a role, or with a client like them] I used a simple system to [before to after, with numbers] in [time]. Is this of interest?\" Never put a link in the note.\n\nTake the numbers as a guide. Some notes were weak, and some coaches wrote to sectors that hardly use LinkedIn. Whichever you pick, [test both](/coach/support?tab=help&a=ab-testing) on the same kind of people and count meetings, not just connections. Our [campaign templates](/coach/support?tab=help&a=start-new-campaign) have both: Connection sends a blank request, and Tribe connection sends a short note, and [the numbers to watch](/coach/support?tab=help&a=campaign-kpis) explains what to count.",
     aliases: ["connection request note", "connect without a note", "acceptance rate", "blank connection request", "proof note"],
     sources: ["community 26 Oct", "content/ai-knowledge/outreach-research.md"],
+  },
+  {
+    id: "campaign-message-style",
+    topic: "get-clients",
+    group: "campaigns",
+    question: "What do my first message and follow-ups say, and who writes them?",
+    answer:
+      "We write them for you from your About You answers, so they sound like you. You read them and tell us what to change before anything goes out.\n\nYour LinkedIn campaign has six steps:\n\n1. Connection request: a short note with one real result from your work. No link and no selling.\n2. A few minutes after they accept: two things owners like them want, your result in a little more detail, then \"Is this of interest?\"\n3. A day later: a problem owners like them often talk about. Is it true for them?\n4. Two days later: the offer of a simple sheet that sorts their week into £10, £100 and £1,000 jobs.\n5. Four days later: the offer of your BOSS Score. The link goes only once they say yes.\n6. Two weeks later: a friendly close that leaves the door open.\n\nEvery message is short, in plain words and about the owner. Each ends with one easy question they can answer in a few seconds. Nothing offers coaching or a call until they show interest.\n\nThe emails come later. When someone takes your BOSS Score, they get their report from you at once, then follow-ups over about three weeks that offer your Constraint Call. See [who sends the BOSS Score emails](/coach/support?tab=help&a=boss-score-emails).\n\nTo change any words, see [change a message in your campaign](/coach/support?tab=help&a=edit-campaign-message). Keeping your coaching quiet for now? See [start quietly](/coach/support?tab=help&a=start-quietly).",
+    aliases: ["first message", "follow up messages", "email style", "what do the messages say", "message content", "follow-up emails", "campaign wording"],
+    sources: ["SUP-829", "content/practice-skills/connection-campaign.md", "content/practice-skills/connection-campaign/follow-ups.md"],
   },
   {
     id: "edit-campaign-message",
@@ -778,6 +817,16 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     sources: ["SUP-572"],
   },
   // get-clients / boss-score
+  {
+    id: "learn-boss",
+    topic: "get-clients",
+    group: "boss-score",
+    question: "How does the BOSS system work, and where do I learn it properly?",
+    answer:
+      "BOSS stands for Business Operating System Score. It works in three steps:\n\n1. An owner takes your BOSS Score: 10 quick questions plus 3, in about three minutes. It is your lead magnet, the free thing that gets owners talking to you.\n2. They get their report from you, then emails that offer your Constraint Call.\n3. On that call, or once they are a client, you run BOSS Pro with them: 50 questions, one for each box of the [Profit System](/coach/support?tab=help&a=profit-system). It shows what to fix first.\n\nTo learn it properly, go through these in order:\n\n1. [How to Use the BOSS Score Assessment](/coach/academy/classroom/get-calls/get-calls-boss-assessment-marketing-how-to-use-the-boss-score-assessment): using the short score to get calls.\n2. [The Profit System](/coach/academy/classroom/coach-clients/coach-clients-client-onboarding-profit-system): the 5 levels, 3 pillars and 9 steps every question sits on.\n3. [BOSS / BOSS Pro Overview](/coach/academy/classroom/win-clients/profit-coach-os-boss-suite-boss-boss-pro-overview), then [How to Use BOSS Pro in Value Sessions](/coach/academy/classroom/win-clients/profit-coach-os-boss-suite-use-boss-pro-in-value-sessions).\n4. Run BOSS Pro once on a demo or a friend's business before you use it with a prospect. See [running BOSS Pro](/coach/support?tab=help&a=run-boss-pro).\n\nQuestions as you go? Bring them to a [group call](/coach/support?tab=help&a=group-calls).",
+    aliases: ["boss system", "understand boss", "learn boss", "how does boss work", "boss training", "boss score explained"],
+    sources: ["SUP-829", "Classroom"],
+  },
   {
     id: "what-are-lead-magnets",
     topic: "get-clients",
@@ -982,6 +1031,16 @@ export const HELP_ANSWERS: HelpAnswer[] = [
       "Yes. Open [Scripts](/coach/scripts) and click Start practising on the Call simulator, or go straight to the [call simulator](/coach/call-practice). You talk out loud with an AI owner, from a cold call to the close.\n\nPick the call, choose the objections you want to face or press Surprise me, and start. Afterwards you get a score and notes beside your lines, saved so you can look again.\n\nYou get a set number of practice minutes each month. They reset on the 1st.",
     aliases: ["practice", "role play", "sales simulator", "ai practice call"],
     sources: ["SUP-602", "app"],
+  },
+  {
+    id: "what-to-charge",
+    topic: "get-clients",
+    group: "calls",
+    question: "What should I charge, and is there a set price?",
+    answer:
+      "There is a price we suggest, and the choice is yours. Most of our coaches sell the same coaching in one of two ways:\n\n1. Monthly: start at £1,450 a month. Raise it by £500 every 2 to 4 clients you sign, so £1,950, then £2,450.\n2. Six months up front: £7,800 or £9,600 for six months, with a monthly payment plan for owners who would rather spread it.\n\nMonthly suits you if your clients stay for years. Six months up front brings cash in sooner, and the owner judges the whole six months rather than one slow month. Some coaches with strong results charge over £5,000 a month from the start.\n\nUse one price for every client instead of agreeing each one from scratch. It is easier to say on a call, and you raise it as you sign more clients.\n\nWatch [Pricing and Payment Options](/coach/academy/classroom/win-clients/win-clients-design-your-coaching-offer?chapter=pricing) for the full lesson, and [Price Pitch](/coach/academy/classroom/win-clients/win-clients-post-pitch-price-and-close?chapter=price-pitch) for how to say your price on a call. Want a second opinion on your price? Ask in Support.",
+    aliases: ["pricing", "how much should I charge", "price structure", "coaching fees", "monthly or upfront", "payment plan for clients", "job by job"],
+    sources: ["SUP-829", "Classroom: Design Your Coaching Offer, Pricing and Payment Options"],
   },
   // keep-clients
   {

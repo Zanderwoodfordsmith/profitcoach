@@ -66,6 +66,8 @@ export type CreateCalendarBookingInput = {
   durationMinutes?: number;
   /** From a campaign's personal booking link (?lead=), for an exact link back. */
   leadId?: string | null;
+  /** The calendar event's title, in place of the one the calendar gives it. */
+  eventTitle?: string | null;
 };
 
 export type CreateCalendarBookingSuccess = {
@@ -286,6 +288,7 @@ export async function createCalendarBooking(
     }
     descriptionParts.unshift(`Join: ${PROGRAMME_ORIENTATION_JOIN_URL}`);
   }
+  if (input.eventTitle?.trim()) eventTitle = input.eventTitle.trim();
 
   const eventInput = {
     coachId: coach.id,

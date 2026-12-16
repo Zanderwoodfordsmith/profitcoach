@@ -11,15 +11,25 @@ export async function GET(request: Request) {
   const auth = await requireAdmin(request);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: 401 });
   const personal = await canSeePersonal(auth.userId);
-  const { data, error } = await supabaseAdmin.from("roadmap_areas").select("name, brief, updated_at");
+  const { data, error } = await supabaseAdmin
+    .from("roadmap_areas")
+    .select("name, brief, updated_at, score, weight, score_updated_at");
   if (error) {
     console.error("roadmap areas GET:", error.message);
     return NextResponse.json({ error: "Could not load areas." }, { status: 500 });
   }
   const byName = new Map(((data ?? []) as RoadmapArea[]).map((a) => [a.name, a]));
-  const areas = DEPARTMENTS.filter((d) => personal || d !== PERSONAL_DEPARTMENT).map(
-    (d) => byName.get(d) ?? { name: d, brief: null, updated_at: null },
-  );
+  const areas: RoadmapArea[] = DEPARTMENTS.filter((d) => personal || d !== PERSONAL_DEPARTMENT).map((d) => {
+    const a = byName.get(d);
+    return {
+      name: d,
+      brief: a?.brief ?? null,
+      updated_at: a?.updated_at ?? null,
+      score: a?.score ?? null,
+      weight: a?.weight == null ? null : Number(a.weight),
+      score_updated_at: a?.score_updated_at ?? null,
+    };
+  });
   return NextResponse.json({ areas, personal });
 }
 
@@ -43,4 +53,38 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Could not save the area." }, { status: 500 });
   }
   return NextResponse.json({ area: data });
+}
+
+/**
+ * Area scores (16 Dec): { scores: { [area]: 0–10 } } saves the scores,
+ * { weights: { [area]: % } } saves each area's share of the wheel.
+ */
+export async function PUT(request: Request) {
+  const auth = await requireAdmin(request);
+  if (auth.error) return NextResponse.json({ error: auth.error }, { status: 401 });
+  const personal = await canSeePersonal(auth.userId);
+  const body = (await request.json().catch(() => null)) as {
+    scores?: Record<string, unknown>;
+    weights?: Record<string, unknown>;
+  } | null;
+  const now = new Date().toISOString();
+  const rows: Array<{ name: string; score?: number; weight?: number; score_updated_at?: string }> = [];
+  const allowed = (name: string) => isDepartment(name) && (personal || name !== PERSONAL_DEPARTMENT);
+  for (const [name, v] of Object.entries(body?.scores ?? {})) {
+    if (!allowed(name) || typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 10) continue;
+    rows.push({ name, score: v, score_updated_at: now });
+  }
+  for (const [name, v] of Object.entries(body?.weights ?? {})) {
+    if (!allowed(name) || typeof v !== "number" || !(v > 0) || v > 100) continue;
+    rows.push({ name, weight: Math.round(v * 10) / 10 });
+  }
+  if (!rows.length) return NextResponse.json({ error: "Nothing to save." }, { status: 400 });
+  for (const { name, ...patch } of rows) {
+    const { error } = await supabaseAdmin.from("roadmap_areas").upsert({ name, ...patch });
+    if (error) {
+      console.error("roadmap areas PUT:", error.message);
+      return NextResponse.json({ error: "Could not save the scores." }, { status: 500 });
+    }
+  }
+  return NextResponse.json({ ok: true, saved_at: now });
 }

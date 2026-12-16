@@ -109,6 +109,7 @@ import {
 } from "@/lib/coachBilling";
 import { LADDER_LEVELS, ladderAdminSelectLabel } from "@/lib/ladder";
 import { getCalendarSyncStatus, validateCrmLocationId } from "@/lib/ghlCalendarSync";
+import { adminCoachHref } from "@/lib/admin/coachProfileHref";
 
 const CRM_LOCATION_BASE_URL = "https://app.procoachplatform.com/v2/location";
 
@@ -3013,12 +3014,14 @@ export default function AdminPage() {
                   <td className="w-max whitespace-nowrap bg-inherit px-2 py-1.5 align-middle md:sticky md:left-8 md:z-[1] md:shadow-[inset_-1px_0_0_var(--color-slate-200)]">
                     {/* Same face + name as Launches (21 Nov). */}
                     <span className="flex items-center gap-2">
-                      <CoachFace
-                        name={coach.full_name ?? coach.slug}
-                        avatarUrl={coach.avatar_url}
-                      />
+                      <Link href={adminCoachHref(coach.slug)} tabIndex={-1} aria-hidden className="shrink-0 rounded-full hover:opacity-80">
+                        <CoachFace
+                          name={coach.full_name ?? coach.slug}
+                          avatarUrl={coach.avatar_url}
+                        />
+                      </Link>
                       <Link
-                        href={`/admin/coaches/${encodeURIComponent(coach.slug)}`}
+                        href={adminCoachHref(coach.slug)}
                         title={coach.full_name ?? undefined}
                         className={`max-w-[10rem] truncate text-sm font-semibold hover:underline ${
                           isDoNotContactCoach(coach)

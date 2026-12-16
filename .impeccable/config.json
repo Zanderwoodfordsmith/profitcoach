@@ -449,6 +449,15 @@
         ],
         "createdAt": "2026-12-11T09:05:28.834Z",
         "reason": "Claude: flagged lines are on/off ternaries; slate text only when off (white or no background), white text on sky-600 when on"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/support/SupportCalendar.tsx"
+        ],
+        "createdAt": "2026-12-16T08:26:06.695Z",
+        "reason": "Claude: toggle ternary, slate-700 only on the unselected white button; selected state is white on sky-600"
       }
     ]
   }

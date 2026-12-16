@@ -280,7 +280,7 @@ type AdminTicketRepliesProps = {
   createReport?: () => Promise<string | null>;
   /** Shown at the top of the thread in place of the opening message. */
   header?: ReactNode;
-  /** The chat's coach: their photo and name open the app as them. */
+  /** The chat's coach: their photo and name open their admin page, notes open. */
   useAs?: { coachId: string; href: string } | null;
   /** A quiet line under the last message, e.g. "Ava marked this Done". */
   footnote?: ReactNode;

@@ -32,7 +32,16 @@ export function isDepartment(v: unknown): v is Department {
 }
 
 /** An area's own page (table roadmap_areas, 11 Dec): its write-up. */
-export type RoadmapArea = { name: Department; brief: string | null; updated_at: string | null };
+export type RoadmapArea = {
+  name: Department;
+  brief: string | null;
+  updated_at: string | null;
+  /** Area score (16 Dec): 0–10, scored on the Areas wheel. */
+  score: number | null;
+  /** Share of the wheel in %; null = equal shares. */
+  weight: number | null;
+  score_updated_at: string | null;
+};
 
 /** Priority, as in Linear (11 Dec): Urgent, then High, Medium, Low. Null is No priority. */
 export const PROJECT_PRIORITIES = ["urgent", "high", "medium", "low"] as const;

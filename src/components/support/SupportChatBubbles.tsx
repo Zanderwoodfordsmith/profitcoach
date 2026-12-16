@@ -298,7 +298,7 @@ function SupportInternalNoteCard({
   );
 }
 
-/** A coach's photo or name in admin Support: opens the app as them, in a new tab. Plain when there's no link. */
+/** A coach's photo or name in admin Support: opens their admin page with notes open, in a new tab (16 Dec; was "Use as"). Plain when there's no link. */
 export function UseAsCoachLink({
   href,
   className = "",
@@ -317,7 +317,7 @@ export function UseAsCoachLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title="Use as this coach, in a new tab"
+      title="Open their profile and notes, in a new tab"
       tabIndex={photo ? -1 : undefined}
       aria-hidden={photo || undefined}
       className={`${photo ? "shrink-0 rounded-full hover:opacity-80" : "hover:underline"} ${className}`}
@@ -520,7 +520,7 @@ type BubbleProps = {
   continued?: boolean;
   /** Cards layout: drawn in the name line after the time (its reaction). */
   meta?: ReactNode;
-  /** Cards layout, admin only: the photo and name open the app as this coach. */
+  /** Cards layout, admin only: the photo and name open this coach's admin page, notes open. */
   useAsHref?: string | null;
   /** What Delete asks first, when it removes more than this message. */
   deleteConfirm?: string;
@@ -928,7 +928,7 @@ type ThreadProps = {
   openedAt?: string;
   /** BCA reacts to a coach's message instead of replying (was "Seen", 5 Nov; 19 Nov). Null takes it off. Shows reactions when given. */
   onSeen?: (replyId: string, reaction: string | null) => void;
-  /** Admin only: the chat's coach, whose photo and name open the app as them. */
+  /** Admin only: the chat's coach, whose photo and name open their admin page, notes open. */
   useAs?: { coachId: string; href: string } | null;
 };
 
