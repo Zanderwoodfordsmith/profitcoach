@@ -474,9 +474,19 @@ export const HELP_ANSWERS: HelpAnswer[] = [
     group: "prospects",
     question: "What's the difference between Contacts and Pipeline?",
     answer:
-      "[Contacts](/coach/contacts) is everyone you might contact: imports, searches and spreadsheets. You sort it into lists and add people from it to campaigns.\n\n[Pipeline](/coach/pipeline) is the people you have added, or who took your BOSS Score. Open someone there to see their score, their messages and what happens next.",
+      "[Contacts](/coach/contacts) is everyone you might contact: imports, searches and spreadsheets. You sort it into lists and add people from it to campaigns.\n\n[Pipeline](/coach/pipeline) is the people you are talking to, and anyone who took your BOSS Score. Open someone there to see their score, their messages and what happens next.\n\nTo move someone across, see [add people from Contacts to Pipeline](/coach/support?tab=help&a=contacts-to-pipeline).",
     aliases: ["what is the pool", "pool or prospects", "where are my leads"],
     sources: ["ticket 20 Nov", "app"],
+  },
+  {
+    id: "contacts-to-pipeline",
+    topic: "get-clients",
+    group: "prospects",
+    question: "How do I add people from Contacts to Pipeline?",
+    answer:
+      "1. Open [Contacts](/coach/contacts) and tick the people you want.\n2. Click Add to Pipeline, in the row of buttons above the list.\n3. Pick their stage: Replied, Interested, Booked or Follow-up.\n\nThey show on [Pipeline](/coach/pipeline) in that stage straight away, and they stay in Contacts too. You can add up to 200 at a time.\n\nSomeone already on Pipeline keeps the stage they have. To change it, click their status on Pipeline and pick a new one.\n\nKeep Pipeline for the people you are talking to. Everyone else can stay in Contacts until they reply.",
+    aliases: ["add contacts to pipeline", "move contacts to pipeline", "contacts not showing in pipeline", "add to pipeline", "pipeline is empty", "get people into pipeline"],
+    sources: ["SUP-904 Amer Fasihi 18 Dec", "app"],
   },
   {
     id: "prospect-stages",

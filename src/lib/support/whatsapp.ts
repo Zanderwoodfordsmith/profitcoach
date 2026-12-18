@@ -20,7 +20,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { coachLastReadAfterWhatsAppSeen, supportChatOpenedByBca } from "@/lib/support/tickets";
 import { supportComposerFallbackBody } from "@/lib/support/supportTicketMedia";
 import { couldBeBlast, undoBlastStatus } from "@/lib/support/whatsappBlasts";
-import { isDoneReaction, reactionFromBca } from "@/lib/support/whatsappTickRules";
+import { isDoneReaction, reactionFromBca, reactionFromBcaOnMessage } from "@/lib/support/whatsappTickRules";
 import { transcribeAudio } from "@/lib/support/voiceTranscript";
 import { voiceNoteAsM4a } from "@/lib/support/voiceNoteM4a";
 import {
@@ -38,6 +38,7 @@ import {
   deleteUnipileAccount,
   downloadUnipileMessageAttachment,
   getUnipileAccount,
+  getUnipileMessage,
   getUnipileDsn,
   isUnipileConfigured,
   listUnipileAccounts,
@@ -1083,7 +1084,13 @@ export async function handleSupportWhatsAppReactionWebhook(
   const messageId = flags.parentId || (dedicated ? String(body.message_id || "").trim() : "");
   if (!messageId) return "reaction_no_message";
   const reaction = dedicated ? String(body.reaction ?? "") : extractReactionEmoji(flags.text);
-  return applySupportWhatsAppReaction({ line, messageId, reaction, fromBca: reactionFromBca(body, line.phone) });
+  let fromBca = reactionFromBca(body, line.phone);
+  // WhatsApp hid the phone number (@lid): Unipile's copy of the message says whose it is.
+  if (fromBca == null) {
+    const held = await getUnipileMessage(messageId);
+    if (held.ok && held.data) fromBca = reactionFromBcaOnMessage(body, reaction, held.data);
+  }
+  return applySupportWhatsAppReaction({ line, messageId, reaction, fromBca });
 }
 
 /** BCA reacted in the app to a coach's WhatsApp message: send it on WhatsApp too ("" takes it off). */

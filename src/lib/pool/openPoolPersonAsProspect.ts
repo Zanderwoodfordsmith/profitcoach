@@ -105,7 +105,10 @@ export async function openPoolPersonAsProspect(opts: {
   coachId: string;
   itemId: string;
   admin?: boolean;
+  /** False skips the chat lookup: Add to Pipeline makes many people at once and opens none. */
+  conversation?: boolean;
 }): Promise<OpenPoolPersonResult> {
+  const wantConversation = opts.conversation !== false;
   const { data: item, error } = await supabaseAdmin
     .from("coach_lead_list_items")
     .select(
@@ -124,7 +127,9 @@ export async function openPoolPersonAsProspect(opts: {
       contactId: existingContactId,
       created: false,
       href: workspaceHref(existingContactId, opts.admin),
-      conversation: await conversationForOpen(opts.coachId, existingContactId),
+      conversation: wantConversation
+        ? await conversationForOpen(opts.coachId, existingContactId)
+        : null,
     };
   }
 
@@ -225,7 +230,9 @@ export async function openPoolPersonAsProspect(opts: {
 
   const [, conversation] = await Promise.all([
     persist,
-    conversationForOpen(opts.coachId, resolved.contactId),
+    wantConversation
+      ? conversationForOpen(opts.coachId, resolved.contactId)
+      : Promise.resolve(null),
   ]);
 
   return {

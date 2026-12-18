@@ -17,6 +17,8 @@ import {
   type AudienceItemSource,
 } from "@/lib/leadLists/audienceLists";
 import { syncPersonAcrossLists } from "@/lib/leadLists/syncPersonAcrossLists";
+import { addPoolPeopleToPipeline } from "@/lib/pool/addPoolPeopleToPipeline";
+import { asPipelineAddStage, MAX_PIPELINE_ADD } from "@/lib/pool/pipelineAddStages";
 import { asFitLabel } from "@/lib/pool/fit";
 import { checkPeopleFit, rerateListFit, setPeopleFit } from "@/lib/pool/fitCheck";
 import { asFitBefore, asFitCall, makeFitCall, setFitReason, undoFitCall } from "@/lib/pool/fitCalls";
@@ -91,6 +93,7 @@ export async function POST(request: Request, ctx: Ctx) {
     call?: unknown;
     reason?: unknown;
     before?: unknown;
+    stage?: unknown;
   };
 
   // Check fit (job 285): one call at a time, its reason, Undo, then Ava re-sorts the rest.
@@ -233,6 +236,53 @@ export async function POST(request: Request, ctx: Ctx) {
       updated: updates.length,
       items: updates,
     });
+  }
+
+  // Add to Pipeline (job 462): the ticked people get a Pipeline stage.
+  if (body.action === "add_to_pipeline") {
+    if (list.kind === "blacklist") {
+      return NextResponse.json(
+        { error: "Take them off the Blacklist first." },
+        { status: 400 }
+      );
+    }
+    const stage = asPipelineAddStage(body.stage);
+    const asked = Array.isArray(body.item_ids) ? body.item_ids.length : 0;
+    const itemIds = parseItemIds(body.item_ids, MAX_PIPELINE_ADD);
+    if (!itemIds.length || !stage) {
+      return NextResponse.json(
+        { error: "Select people and a stage." },
+        { status: 400 }
+      );
+    }
+    if (asked > MAX_PIPELINE_ADD) {
+      return NextResponse.json(
+        { error: `Add up to ${MAX_PIPELINE_ADD} people to Pipeline at a time.` },
+        { status: 400 }
+      );
+    }
+    const { data: rows, error: loadError } = await supabaseAdmin
+      .from("coach_lead_list_items")
+      .select("id")
+      .eq("coach_id", auth.userId)
+      .eq("list_id", id)
+      .in("id", itemIds);
+    if (loadError) {
+      return NextResponse.json({ error: loadError.message }, { status: 500 });
+    }
+    try {
+      const result = await addPoolPeopleToPipeline({
+        coachId: auth.userId,
+        itemIds: (rows ?? []).map((row) => row.id as string),
+        stage,
+      });
+      return NextResponse.json({ ok: true, ...result });
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Could not add them to Pipeline." },
+        { status: 500 }
+      );
+    }
   }
 
   if (body.action === "copy_to_list") {

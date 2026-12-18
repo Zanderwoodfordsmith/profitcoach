@@ -1178,7 +1178,7 @@ export function buildCampaignDials(input: {
     dials.push({
       id: "connect",
       label: "Connect rate",
-      hint: "Accepted of invites sent",
+      hint: "Invites that were accepted",
       numerator: connectedOrBeyond,
       denominator: invitedOrBeyond,
     });
@@ -1188,15 +1188,16 @@ export function buildCampaignDials(input: {
     ? connectedOrBeyond + openProfileReached
     : messagedOrBeyond || invitedOrBeyond;
 
-  const replyOf = openProfileReached > 0 ? "connected or messaged" : "connected";
+  const replyOf =
+    openProfileReached > 0 ? "connected with or messaged" : "connected with";
 
   if (interested > 0) {
     dials.push({
       id: "interest",
       label: "Interest rate",
       hint: hasInviteStep
-        ? `Interested of ${replyOf}`
-        : "Interested of reached",
+        ? `Interest from people you ${replyOf}`
+        : "Interest from people you reached",
       numerator: interested,
       denominator: replyDenom,
     });
@@ -1204,7 +1205,9 @@ export function buildCampaignDials(input: {
     dials.push({
       id: "reply",
       label: "Reply rate",
-      hint: hasInviteStep ? `Replied of ${replyOf}` : "Replied of reached",
+      hint: hasInviteStep
+        ? `Replies from people you ${replyOf}`
+        : "Replies from people you reached",
       numerator: repliedUnique,
       denominator: replyDenom,
     });

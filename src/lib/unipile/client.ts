@@ -734,6 +734,14 @@ export async function reactUnipilePost(input: {
   });
 }
 
+/** One chat message as Unipile holds it now, with its reactions. */
+export async function getUnipileMessage(messageId: string) {
+  return unipileFetch<Record<string, unknown>>(
+    "GET",
+    `/api/v1/messages/${encodeURIComponent(messageId)}`
+  );
+}
+
 /** React to a chat message (WhatsApp, LinkedIn…) with a native emoji; "" takes it off. */
 export async function reactUnipileMessage(input: { message_id: string; reaction: string }) {
   return unipileFetch<{ object?: string; success?: boolean }>(

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T18:18:43.828Z",
+  "generatedAt": "2026-12-18T14:15:50.726Z",
   "model": "claude-sonnet-5-5",
   "pages": [
     {
@@ -29,11 +29,11 @@
     {
       "path": "/coach/(get-calls)/campaigns/[id]",
       "adminPath": "/admin/(get-calls)/campaigns/[id]",
-      "hash": "94fc7b1863b841d8",
+      "hash": "01eb4a34bc295b99",
       "coachVisible": true,
       "title": "One campaign",
       "where": "Get Calls → Campaigns, then click a campaign",
-      "summary": "Run one outreach campaign: switch it on or off, write its steps, add people and watch how it is doing.",
+      "summary": "Set up, switch on and watch one outreach campaign: its steps, its people and how it is doing.",
       "tabs": [
         {
           "label": "Overview",
@@ -49,21 +49,22 @@
         }
       ],
       "controls": [
-        "**On/Off** switch at the top left, turns the campaign on or off",
-        "**Edit campaign name** pencil next to the campaign name",
-        "**← Campaigns** link back to the campaign list",
-        "**Save template** button, saves the steps and sending settings as your own template",
-        "**Duplicate** button, copies the steps, the people, or both into a new switched-off campaign",
+        "**← Campaigns** link at the top, back to the campaigns list",
+        "**On/Off** switch next to the campaign name, turns the campaign on or off",
+        "Campaign name with a pencil button (**Edit campaign name**) to rename it",
+        "**Scheduled for** badge, shown when a start time is set; opens Settings",
+        "**Save template** button, saves the steps and sending settings as your own template (name it, then **Save template**)",
+        "**Duplicate** button, pick **Steps**, **People** or **Steps and people**, then **Duplicate**; the copy starts switched off",
         "**Settings** button, opens the campaign settings, where you can also archive or delete it",
-        "**Set up steps** / **Review steps** button on Overview when no one is added yet",
-        "**Add people** options on Overview when empty: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
-        "**By status** card on Overview with **Add prospects** and **View all**",
-        "**Conversion** and **Daily activity** cards on Overview",
-        "**Choose a template** option inside Steps, to fill in the steps from a ready-made template",
-        "**Join a BCA group test** box, with **Join this test** and **Leave test**",
-        "**Before you launch** box, shows things to fix or likely to cost replies, with Show and Hide"
+        "Overview: **By status** card (click a status to see those people, **View all**), **Add prospects** button, **Conversion** card and **Daily activity** chart",
+        "Empty campaign: **Set up steps** or **Review steps**, plus **Add people** choices: **Already in the system**, **Add one person**, **Sales Navigator**, **Google Maps**, **Google Search**, **Upload CSV**",
+        "Prospects tab: table of the people in the campaign, with pause, resume, move, delete, fit, tags and a link to their replies",
+        "Steps tab: build the message steps, with **Choose a template** to fill them in for you",
+        "**Before you launch** panel: **Fix … before this can go live** or **… likely to cost replies**, click **Show** for details",
+        "**Join a BCA group test** box (**Show**, pick a **Test**, **Join this test**); once in, **Leave test** is shown",
+        "**Dismiss** on the small note that says who was left out of the last add"
       ],
-      "notes": "The switch can't be turned on until the right account is connected (LinkedIn, email or WhatsApp, depending on the campaign). The group test box does not show for email campaigns. Only admins ever see the Launch bar and Old card link; never offer them to coaches. Campaigns made from a lead magnet open in Lead Magnets instead.}"
+      "notes": "The On switch is greyed out until the right account (LinkedIn, email or WhatsApp) is connected; the Steps tab offers to connect. The group test box is not shown for email campaigns, and archived campaigns hide the launch check and test box. A campaign made from a lead magnet opens on the Lead Magnets page instead; admin-only launch review bars are never seen by coaches."
     },
     {
       "path": "/coach/(get-calls)/campaigns/invites",

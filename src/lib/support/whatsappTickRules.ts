@@ -33,3 +33,35 @@ export function reactionFromBca(
   if (!rec && !raw && typeof body.is_sender === "boolean") return body.is_sender;
   return null;
 }
+
+/**
+ * When the webhook's id is opaque (@lid, 18 Dec): who reacted, read from the
+ * message as Unipile holds it, where each reaction and the message itself are
+ * marked as this phone's or not. Null = still can't tell.
+ */
+export function reactionFromBcaOnMessage(
+  body: Record<string, unknown>,
+  emoji: string,
+  message: Record<string, unknown>
+): boolean | null {
+  const raw = body.reaction_sender;
+  const rec = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  const ids = (rec ? [rec.attendee_provider_id, rec.provider_id, rec.attendee_id] : [raw])
+    .map((id) => String(id || "").trim())
+    .filter(Boolean);
+  const known = (...values: unknown[]) => values.some((v) => ids.includes(String(v || "").trim()));
+  const plain = (value: unknown) => String(value || "").replace(/\uFE0F/g, "").trim();
+  const reactions = Array.isArray(message.reactions) ? (message.reactions as Record<string, unknown>[]) : [];
+
+  // The same person's reaction on the message.
+  const theirs = reactions.find((r) => known(r.sender_id, r.sender_attendee_id));
+  if (theirs) return Boolean(theirs.is_sender);
+  // The same emoji, on one side only.
+  const sides = new Set(
+    reactions.filter((r) => emoji && plain(r.value) === plain(emoji)).map((r) => Boolean(r.is_sender))
+  );
+  if (sides.size === 1) return [...sides][0];
+  // They wrote the message too (covers taking their own reaction off).
+  if (known(message.sender_id, message.sender_attendee_id)) return Boolean(message.is_sender);
+  return null;
+}

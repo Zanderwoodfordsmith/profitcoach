@@ -23,6 +23,7 @@ import {
   Sparkles,
   Tags,
   Trash2,
+  UserPlus,
   UserSearch,
   Mail,
   Phone,
@@ -79,6 +80,13 @@ import {
   sortProspectTagCatalog,
 } from "@/lib/prospects/tagAppearance";
 import { normalizeProspectTag, normalizeProspectTags } from "@/lib/prospects/tagNormalize";
+import {
+  MAX_PIPELINE_ADD,
+  PIPELINE_ADD_STAGES,
+  pipelineAddNotice,
+  pipelineAddStageLabel,
+  type PipelineAddStage,
+} from "@/lib/pool/pipelineAddStages";
 import { usePoolTableViews } from "@/hooks/usePoolTableViews";
 import {
   moveKeyInOrder,
@@ -788,7 +796,7 @@ export function CampaignPoolHub({
   const [fitMenuOpen, setFitMenuOpen] = useState(false);
   /** Check fit menu: do it yourself (swipe) or ask Ava. */
   const [checkFitMenuOpen, setCheckFitMenuOpen] = useState(false);
-  const [listMenuOpen, setListMenuOpen] = useState<"add" | "remove" | null>(
+  const [listMenuOpen, setListMenuOpen] = useState<"add" | "remove" | "pipeline" | null>(
     null
   );
   const [newListName, setNewListName] = useState("");
@@ -2008,6 +2016,50 @@ export function CampaignPoolHub({
       await reloadPeople();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not blacklist.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Add to Pipeline (job 462): the ticked people land on Pipeline at the stage picked. */
+  async function addSelectedToPipeline(stage: PipelineAddStage) {
+    if (!listId || !selectedIds.length) return;
+    if (selectedIds.length > MAX_PIPELINE_ADD) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const headers = await getAuthHeaders();
+      if (!headers) throw new Error("Sign in required.");
+      const res = await fetch(
+        `/api/coach/lead-lists/${encodeURIComponent(listId)}/items`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            action: "add_to_pipeline",
+            item_ids: selectedIds,
+            stage,
+          }),
+        }
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        added?: number;
+        already?: number;
+        skipped?: number;
+      };
+      if (!res.ok) throw new Error(body.error || "Could not add them to Pipeline.");
+      setListMenuOpen(null);
+      setNotice(
+        pipelineAddNotice(stage, {
+          added: body.added ?? 0,
+          already: body.already ?? 0,
+          skipped: body.skipped ?? 0,
+        })
+      );
+      await reloadPeople();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add them to Pipeline.");
     } finally {
       setBusy(false);
     }
@@ -3333,6 +3385,58 @@ export function CampaignPoolHub({
                         }
                       />
                     </ProspectTagsPopover>
+                    <div className="relative" data-pool-list-menu="">
+                      <TableToolbarButton
+                        label="Add to Pipeline"
+                        title="Put them on your Pipeline at the stage you pick"
+                        disabled={actionBusy}
+                        active={listMenuOpen === "pipeline"}
+                        aria-expanded={listMenuOpen === "pipeline"}
+                        aria-haspopup="menu"
+                        onClick={() => {
+                          setCampaignMenu(null);
+                          setTagsMenuOpen(false);
+                          setListMenuOpen((open) =>
+                            open === "pipeline" ? null : "pipeline"
+                          );
+                        }}
+                        icon={
+                          <UserPlus
+                            className="h-5 w-5 text-slate-500"
+                            aria-hidden
+                          />
+                        }
+                      />
+                      {listMenuOpen === "pipeline" ? (
+                        <div
+                          role="menu"
+                          className="absolute right-0 z-30 mt-1 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+                        >
+                          <p className="px-3 py-1.5 text-kicker font-medium uppercase text-slate-400">
+                            Add to Pipeline as
+                          </p>
+                          {selectedIds.length > MAX_PIPELINE_ADD ? (
+                            <p className="px-3 py-2 text-sm text-slate-500">
+                              Pipeline is for people you are talking to. Tick{" "}
+                              {MAX_PIPELINE_ADD} or fewer at a time.
+                            </p>
+                          ) : (
+                            PIPELINE_ADD_STAGES.map((stage) => (
+                              <button
+                                key={stage}
+                                type="button"
+                                role="menuitem"
+                                disabled={actionBusy}
+                                onClick={() => void addSelectedToPipeline(stage)}
+                                className="flex w-full items-center px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                              >
+                                {pipelineAddStageLabel(stage)}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
                     <div className="relative" data-pool-list-menu="">
                       <TableToolbarButton
                         label="Add to list"

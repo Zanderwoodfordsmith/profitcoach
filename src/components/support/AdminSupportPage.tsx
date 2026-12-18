@@ -1014,7 +1014,8 @@ export function AdminSupportPage() {
       const list = replyLists.get(row.id) ?? [];
       const lastCoachIndex = list.findIndex((r) => !r.staff);
       next.followUp = followUpFor({
-        tasks: tasksByTicket.get(row.id) ?? [],
+        // A Done chat's jobs live on the job list (linked back here): they don't bring it back to the inbox.
+        tasks: (tasksByTicket.get(row.id) ?? []).filter((t) => row.status !== "resolved" || t.suggested),
         waitingOnCoach: shownTicketStatus(next) === "waiting_reply" && !launchThread(row.topic),
         lastActivityAt: next.lastActivityAt,
         bcaSinceCoach: [
@@ -1468,8 +1469,8 @@ export function AdminSupportPage() {
       prev.map((r) => {
         if (r.id !== id) return r;
         const next = { ...r, ...patch };
-        // Done ends the "No reply for 5 days" reminder straight away; tasks still keep the chat in the list.
-        if (patch.status === "resolved" && next.followUp?.kind === "quiet") next.followUp = null;
+        // Done takes it out of Follow up straight away: its jobs stay on the job list. Only Ava's unadded promises keep it.
+        if (patch.status === "resolved" && next.followUp && next.followUp.kind !== "suggested") next.followUp = null;
         if (patch.assigned_to !== undefined) {
           next.assignee =
             assignees.find((a) => a.id === patch.assigned_to) ?? null;
