@@ -31,6 +31,28 @@ async function mediaToAttachments(
   return out;
 }
 
+const TRACKING_PARAM = /^(trackingid|utm_.+|fbclid|gclid|li_fat_id|lipi|trk|mc_cid|mc_eid)$/i;
+
+/**
+ * Drop tracking bits from a shared link. LinkedIn rejects links copied from
+ * inside LinkedIn ("…/pulse/…/?trackingId=yh%2B…%3D%3D") with "Please check
+ * input data and retry." (SUP-0901).
+ */
+export function cleanShareLink(raw: string | null | undefined): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    for (const key of [...url.searchParams.keys()]) {
+      if (TRACKING_PARAM.test(key)) url.searchParams.delete(key);
+    }
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return value;
+  }
+}
+
 /**
  * Publish via Unipile (same LinkedIn session as outreach).
  * Prefer this over official OAuth for coach Content.
@@ -52,7 +74,7 @@ export async function publishPostViaUnipile(input: {
       account_id: input.unipileAccountId,
       text: input.content,
       attachments: attachments.length ? attachments : undefined,
-      external_link: input.articleUrl?.trim() || null,
+      external_link: cleanShareLink(input.articleUrl),
     });
 
     if (!res.ok) {

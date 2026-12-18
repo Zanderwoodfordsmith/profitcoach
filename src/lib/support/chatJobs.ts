@@ -1,5 +1,6 @@
 import { supportTicketPath } from "@/components/admin/roadmap/jobCoachOnScreen";
 import { addRoadmapJob, roadmapAuthHeaders } from "@/components/admin/roadmap/useRoadmapData";
+import { MEMBER_WORK_PROJECT } from "@/lib/roadmap/projectTypes";
 import { isTeamMember, type RoadmapJob } from "@/lib/roadmap/types";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { dayKey, FINISHED_JOB_STATUSES, type SupportTask } from "@/lib/support/followUps";
@@ -125,6 +126,7 @@ export function addChatJob(title: string, input: { reportId: string; coachId: st
     title,
     status: "todo",
     area: "set-up",
+    project: MEMBER_WORK_PROJECT,
     plannedOn: dayKey(1),
     coachId: input.coachId,
     supportTicketId: input.reportId,

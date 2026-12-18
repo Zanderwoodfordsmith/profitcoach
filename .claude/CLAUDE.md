@@ -90,6 +90,8 @@ The Academy roadmap (/admin/roadmap, table `roadmap_jobs`) is the one queue.
   to pages coaches already see are not gated; they go live with `ship`.
 - Zander releases by name, never by job number: "release Scripts" = remove
   that page's admin gate and move its jobs to Live.
+- A job about one coach goes in the **Member work** project, titled "Coach
+  name: what's owed", linked to their Support chat. Never in a product project.
 - A new idea mid-session goes to Ideas → Evaluate as a new job; don't start
   building it unless Zander says so.
 - Every job has a **Done when** (its own field, above Scope): what finished

@@ -12,6 +12,7 @@ import {
   type RoadmapStatus,
 } from "@/lib/roadmap/types";
 import type { CreateRoadmapJobInput } from "@/lib/roadmap/core";
+import { MEMBER_WORK_PROJECT } from "@/lib/roadmap/projectTypes";
 import { transcribeBlob } from "@/lib/speech/microphone";
 import { dayKey, dueLabel } from "@/lib/support/followUps";
 import { JobCoachPicker, useCoachDirectory } from "./JobCoachPicker";
@@ -83,7 +84,9 @@ export function NewJobComposer({
   const [notes, setNotes] = useState("");
   const [doneWhen, setDoneWhen] = useState("");
   const [status, setStatus] = useState<RoadmapStatus>("todo");
-  const [project, setProject] = useState<string | null>(lockedProject ?? defaultProject);
+  const [pickedProject, setProject] = useState<string | null>(lockedProject ?? defaultProject);
+  /** Picked by hand, so a coach on the job doesn't move it to Member work. */
+  const [projectPicked, setProjectPicked] = useState(false);
   const [area, setArea] = useState(defaultArea);
   /** Picked by hand, so the AI leaves it alone. */
   const [areaPicked, setAreaPicked] = useState(false);
@@ -95,6 +98,8 @@ export function NewJobComposer({
   const coaches = useCoachDirectory();
   // A ticket from someone who isn't a coach: no coach.
   const coachId = pickedCoach && (!coaches.length || coaches.some((c) => c.id === pickedCoach)) ? pickedCoach : null;
+  // A job about one coach goes in Member work, unless a project was picked or is fixed.
+  const project = lockedProject ?? (coachId && !projectPicked ? MEMBER_WORK_PROJECT : pickedProject);
   const [owner, setOwner] = useState<string | null>(null);
   const [impact, setImpact] = useState<number | null>(null);
   const [ease, setEase] = useState<number | null>(null);
@@ -280,10 +285,20 @@ export function NewJobComposer({
                 options={projects.map((p) => ({
                   key: p,
                   selected: project === p,
-                  onSelect: () => setProject(p),
+                  onSelect: () => {
+                    setProject(p);
+                    setProjectPicked(true);
+                  },
                   node: <span className="truncate">{p}</span>,
                 }))}
-                onClear={project ? () => setProject(null) : undefined}
+                onClear={
+                  project
+                    ? () => {
+                        setProject(null);
+                        setProjectPicked(true);
+                      }
+                    : undefined
+                }
               />
             )}
             <MetaDropdown

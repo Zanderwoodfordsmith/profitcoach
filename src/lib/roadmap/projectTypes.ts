@@ -15,6 +15,12 @@ export const PROJECT_STAGE_META: Record<ProjectStage, { label: string; hint: str
   canceled: { label: "Canceled", hint: "Stopped. Kept for the record." },
 };
 
+/**
+ * Every job about one coach (18 Dec): a promise in their Support chat, a document
+ * to check, a campaign to switch on. Product projects keep work built for everyone.
+ */
+export const MEMBER_WORK_PROJECT = "Member work";
+
 /** Lists put what's moving first: In Progress, Planned, Backlog, then the closed ones. */
 export const PROJECT_LIST_ORDER: ProjectStage[] = ["now", "next", "backlog", "done", "canceled"];
 
