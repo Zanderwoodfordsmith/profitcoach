@@ -92,6 +92,8 @@ function filledPersonPatch(record: PoolRecordInput): Record<string, unknown> {
   put("last_name", record.last_name);
   put("job_title", record.job_title);
   put("company", record.company);
+  put("team_size", record.team_size);
+  put("industry", record.industry);
   put("email", record.email);
   put("phone", record.phone);
   put("website", record.website);
@@ -204,6 +206,8 @@ export async function insertPoolRecords(opts: {
       last_name: record.last_name,
       job_title: record.job_title,
       company: record.company,
+      team_size: record.team_size ?? null,
+      industry: record.industry ?? null,
       linkedin_url: linkedin,
       email: record.email,
       phone: record.phone,

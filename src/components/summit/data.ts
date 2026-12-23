@@ -1,15 +1,19 @@
 /**
- * John McCarthy's site (Summit Business, roadmap job 328), built on the Beyondlean design. It lives at
- * theprofitcoach.com/summit until it moves to his own domain.
+ * John McCarthy's site (Summit Business, roadmap job 328), built on the Beyondlean design. Set NEXT_PUBLIC_SUMMIT_DOMAIN
+ * (e.g. "summitbusinesses.com") at the switch-over and it's served at that domain's root (next.config.ts); until
+ * then it lives at theprofitcoach.com/summit.
  */
-export const SITE_BASE = "/summit";
+export const SUMMIT_DOMAIN = process.env.NEXT_PUBLIC_SUMMIT_DOMAIN ?? "";
+/** Where the site's pages start: "" on John's domain, "/summit" on theprofitcoach.com. */
+export const SITE_BASE = SUMMIT_DOMAIN ? "" : "/summit";
 /** Every "Book a Constraint Call" button goes to the offer page, which has the calendar on it. */
 export const BOOK_HREF = `${SITE_BASE}/constraint-call`;
 /** John's booking calendar, shown on the offer page. */
 export const BOOKING = { slug: "john-mccarthy", calendar: "discovery" };
 /** Length of his Constraint Call calendar (coach_calendars "discovery"). */
 export const CALL_MINUTES = 15;
-export const SCORE_HREF = "/score/john-mccarthy";
+/** The BOSS Score lives on theprofitcoach.com, so on John's domain the link goes there in full. */
+export const SCORE_HREF = SUMMIT_DOMAIN ? "https://www.theprofitcoach.com/score/john-mccarthy" : "/score/john-mccarthy";
 export const PHONE = "07825 371263";
 export const PHONE_HREF = "tel:+447825371263";
 export const WHATSAPP_HREF = "https://wa.me/447825371263";

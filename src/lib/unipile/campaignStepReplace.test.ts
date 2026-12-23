@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cleanCampaignStepsForSave } from "./campaignStepReplace";
+import { cleanCampaignStepsForSave, reuseStepIds } from "./campaignStepReplace";
 
 describe("cleanCampaignStepsForSave", () => {
   it("keeps invite A/B variants and reindexes positions", () => {
@@ -98,5 +98,64 @@ describe("cleanCampaignStepsForSave", () => {
     assert.equal(cleaned.length, 1);
     assert.equal(cleaned[0]?.position, 0);
     assert.equal(cleaned[0]?.body, "Hi");
+  });
+});
+
+describe("reuseStepIds", () => {
+  const id = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
+  const old = [
+    { id: id(1), step_type: "invite", body: "as COO" },
+    { id: id(2), step_type: "wait", body: null, wait_hours: "2.0" },
+    { id: id(3), step_type: "message", body: "First" },
+    { id: id(4), step_type: "wait", body: null, wait_hours: 24 },
+    { id: id(5), step_type: "message", body: "Second" },
+  ];
+  const ids = (steps: Parameters<typeof cleanCampaignStepsForSave>[0]) =>
+    reuseStepIds(cleanCampaignStepsForSave(steps), old).map((s) => s.id);
+
+  it("keeps every id when Ava changes one word", () => {
+    assert.deepEqual(
+      ids([
+        { step_type: "invite", body: "as Ops Director" },
+        { step_type: "wait", wait_hours: 2 },
+        { step_type: "message", body: "First" },
+        { step_type: "wait", wait_hours: 24 },
+        { step_type: "message", body: "Second" },
+      ]),
+      [id(1), id(2), id(3), id(4), id(5)]
+    );
+  });
+
+  it("matches unchanged messages first when one is added or dropped", () => {
+    assert.deepEqual(
+      ids([
+        { step_type: "invite", body: "as COO" },
+        { step_type: "message", body: "New" },
+        { step_type: "message", body: "First" },
+        { step_type: "message", body: "Second" },
+      ]),
+      [id(1), undefined, id(3), id(5)]
+    );
+    assert.deepEqual(ids([{ step_type: "message", body: "Second" }]), [id(5)]);
+  });
+
+  it("never uses an id twice, and never across step types", () => {
+    const got = ids([
+      { step_type: "message", body: "a" },
+      { step_type: "message", body: "b" },
+      { step_type: "message", body: "c" },
+      { step_type: "email", body: "d" },
+    ]);
+    assert.deepEqual(got, [id(3), id(5), undefined, undefined]);
+  });
+
+  it("leaves the editor's steps alone", () => {
+    assert.deepEqual(
+      ids([
+        { id: id(1), step_type: "invite", body: "as COO" },
+        { step_type: "message", body: "Added in the editor" },
+      ]),
+      [id(1), undefined]
+    );
   });
 });

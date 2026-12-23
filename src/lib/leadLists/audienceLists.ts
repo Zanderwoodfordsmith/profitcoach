@@ -36,6 +36,7 @@ export const AUDIENCE_ITEM_SOURCES = [
   "search",
   "google_maps",
   "google_search",
+  "a_leads",
 ] as const;
 export type AudienceItemSource = (typeof AUDIENCE_ITEM_SOURCES)[number];
 

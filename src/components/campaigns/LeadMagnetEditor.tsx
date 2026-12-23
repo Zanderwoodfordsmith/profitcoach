@@ -19,6 +19,7 @@ import { CoachWatchRulesPanel } from "@/components/campaigns/CoachWatchRulesPane
 import { LeadMagnetOverview } from "@/components/leadMagnets/LeadMagnetOverview";
 import { LeadMagnetPeople, type PersonEmails } from "@/components/leadMagnets/LeadMagnetPeople";
 import { LeadMagnetShareModal } from "@/components/leadMagnets/LeadMagnetShareModal";
+import { ContentCrumbs } from "@/components/content/ContentCrumbs";
 import { LeadMagnetSettingsButton } from "@/components/leadMagnets/ScorecardEmailSenderPanel";
 import { PageHeaderUnderlineTabs } from "@/components/layout/PageHeaderUnderlineTabs";
 import {
@@ -655,6 +656,7 @@ export function LeadMagnetEditor() {
       <CampaignsSubTabs
         prefix={prefix}
         active="magnets"
+        lead={<ContentCrumbs items={[{ label: "Lead magnets", href: `${prefix}/lead-magnets` }, { label: magnet.title }]} />}
         actions={<LeadMagnetSettingsButton impersonatingCoachId={impersonatingCoachId} prefix={prefix} />}
       />
 

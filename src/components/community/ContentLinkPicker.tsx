@@ -18,6 +18,7 @@ import {
 import { supabaseClient } from "@/lib/supabaseClient";
 import {
   coachClientsTabItems,
+  contentHubPages,
   getCallsTabItems,
   mainNavItems,
   winClientsTabItems,
@@ -131,6 +132,7 @@ export function coachPages(): PageLink[] {
       }));
   const getClients: PageLink[] = [
     ...hubLinks(getCallsTabItems("/coach"), "Get Calls"),
+    ...hubLinks(contentHubPages("/coach"), "Get Calls"),
     ...hubLinks(winClientsTabItems("/coach"), "Win Clients"),
   ];
   const keepClients: PageLink[] = coachClientsTabItems("/coach")

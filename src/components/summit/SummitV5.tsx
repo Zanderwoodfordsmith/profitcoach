@@ -317,8 +317,8 @@ function About() {
             My family lost their business when I was a teenager. Years later, my own franchise failed too. Before
             moving into business coaching, I spent 15 years training soldiers in the Army Reserves, 12 years developing
             and implementing growth strategies and training commercial sales teams, and ran £5m worth of NHS services.
-            Today, I help business owners grow their profits, win back their time and build successful, valuable
-            businesses.
+            Today, as a multi-award-winning Global Business Coach, having helped 100+ business owners, I help business
+            owners grow their profits, win back their time and build successful, valuable businesses.
           </p>
           <ul className="v5-about-points">
             <li>

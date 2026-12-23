@@ -11,7 +11,6 @@ import {
   Loader2,
   PenLine,
   RefreshCw,
-  Settings2,
   BarChart3,
 } from "lucide-react";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -25,6 +24,9 @@ import {
 } from "@/components/ui/ConnectGate";
 import { fieldClass } from "@/components/ui/Field";
 import { LinkedInComposeTab } from "./linkedin/LinkedInComposeTab";
+import { InsightsRangeSwitch, LinkedInInsights } from "./linkedin/LinkedInInsights";
+import type { RangeDays } from "@/lib/linkedinHistory/insights";
+import { Modal } from "@/components/ui/Modal";
 import {
   displayName,
   LI_BLUE,
@@ -41,8 +43,7 @@ import {
   type ContentStatusPayload,
 } from "@/lib/getClients/hubFetchers";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
-import { useLinkedInHistory } from "./linkedin/useLinkedInHistory";
-import { LinkedInHistoryStats } from "./linkedin/LinkedInHistoryStats";
+import { daysAgoLabel, useLinkedInHistory } from "./linkedin/useLinkedInHistory";
 
 const LinkedInCalendarTab = dynamic(() =>
   import("./linkedin/LinkedInCalendarTab").then((m) => ({
@@ -59,19 +60,13 @@ const LinkedInQueueTab = dynamic(() =>
     default: m.LinkedInQueueTab,
   }))
 );
-const LinkedInInsightsTab = dynamic(() =>
-  import("./linkedin/LinkedInInsightsTab").then((m) => ({
-    default: m.LinkedInInsightsTab,
-  }))
-);
 
 type TabId =
   | "compose"
   | "queue"
   | "calendar"
   | "library"
-  | "insights"
-  | "settings";
+  | "insights";
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof PenLine }> = [
   { id: "compose", label: "Compose", icon: PenLine },
@@ -79,7 +74,6 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof PenLine }> = [
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "library", label: "Library", icon: FolderOpen },
   { id: "insights", label: "Insights", icon: BarChart3 },
-  { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
 export function LinkedInSchedulerPanel() {
@@ -115,6 +109,8 @@ export function LinkedInSchedulerPanel() {
     quote_handle: cachedStatus?.profile.quoteHandle ?? "Profit Coach",
   });
   const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [insightsRange, setInsightsRange] = useState<RangeDays>(90);
   const [items, setItems] = useState<LinkedInPostItem[]>(
     () => (cachedScheduled?.items as LinkedInPostItem[]) ?? []
   );
@@ -125,7 +121,7 @@ export function LinkedInSchedulerPanel() {
     Boolean(cachedScheduled)
   );
   const [connecting, setConnecting] = useState(false);
-  const [publishingDue, setPublishingDue] = useState(false);
+  const [, setPublishingDue] = useState(false);
   const publishingDueRef = useRef(false);
   const [seed, setSeed] = useState<LinkedInPostItem | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -244,10 +240,14 @@ export function LinkedInSchedulerPanel() {
       tabParam === "queue" ||
       tabParam === "calendar" ||
       tabParam === "library" ||
-      tabParam === "insights" ||
-      tabParam === "settings"
+      tabParam === "insights"
     ) {
       setTab(tabParam);
+    }
+    // Settings was a tab until 21 Dec 2026; it's the pencil on the Composer now.
+    if (tabParam === "settings") {
+      setTab("compose");
+      setSettingsOpen(true);
     }
 
     if (tabParam !== "compose" && searchParams.get("compose") == null) return;
@@ -332,6 +332,7 @@ export function LinkedInSchedulerPanel() {
       };
       if (!res.ok || !body.ok) throw new Error(body.error || "Could not save settings.");
       onMessage("Composer settings saved.", "success");
+      setSettingsOpen(false);
       await loadPanel();
     } catch (err) {
       onMessage(
@@ -507,14 +508,32 @@ export function LinkedInSchedulerPanel() {
             );
           })}
         </nav>
-        <button
-          type="button"
-          onClick={() => void loadPanel()}
-          className={buttonClass("quiet", "small", "ml-auto")}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
+        {shownTab === "insights" ? (
+          <div className="ml-auto flex items-center gap-3">
+            {history.data?.last_import?.last_ok_at ? (
+              <button
+                type="button"
+                onClick={() => void handleImportHistory()}
+                disabled={history.importing}
+                title="Bring in the latest posts and views from LinkedIn"
+                className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 disabled:opacity-60"
+              >
+                {history.importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                {history.importing ? "Updating…" : `Updated ${daysAgoLabel(history.data.last_import.days_since_ok)}`}
+              </button>
+            ) : null}
+            <InsightsRangeSwitch value={insightsRange} onChange={setInsightsRange} />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void loadPanel()}
+            className={buttonClass("quiet", "small", "ml-auto")}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+        )}
       </div>
 
       <div>
@@ -528,6 +547,7 @@ export function LinkedInSchedulerPanel() {
             onRefresh={loadPanel}
             seed={seed}
             onSeedConsumed={() => setSeed(null)}
+            onEditSettings={() => setSettingsOpen(true)}
           />
         ) : null}
         {shownTab === "queue" ? (
@@ -586,68 +606,78 @@ export function LinkedInSchedulerPanel() {
           )
         ) : null}
         {shownTab === "insights" ? (
-          !scheduledReady ? (
-            <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading insights…
-            </div>
-          ) : (
-          <div className="space-y-6">
-            <LinkedInHistoryStats
-              history={history.data}
-              loading={history.loading}
-              importing={history.importing}
-              onImport={() => void handleImportHistory()}
-            />
-            <LinkedInInsightsTab
-              items={items}
-              getToken={getToken}
-              onMessage={onMessage}
-            />
-          </div>
-          )
+          <LinkedInInsights
+            history={history.data}
+            loading={history.loading}
+            importing={history.importing}
+            onImport={() => void handleImportHistory()}
+            range={insightsRange}
+            onRangeChange={setInsightsRange}
+            onCompose={() => setTab("compose")}
+            newslettersHref={newslettersHref}
+          />
         ) : null}
-        {shownTab === "settings" ? (
-          <div className={cardClass("plain", "mx-auto max-w-lg space-y-5 p-6")}>
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 overflow-hidden rounded-full bg-slate-200">
-                {profile.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={profile.photoUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div
-                    className="flex h-full w-full items-center justify-center text-sm font-bold text-white"
-                    style={{ backgroundColor: LI_BLUE }}
-                  >
-                    {displayName(profile).slice(0, 1)}
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900">
-                  {displayName(profile)}
-                </p>
-                <p className="truncate text-xs text-slate-500">
-                  {profile.email || "Connected"}
-                </p>
-              </div>
-              <span className={badgeClass("green", "ml-auto")}>
-                Connected
-              </span>
+        <Modal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          busy={savingSettings}
+          title="How your posts look"
+          subtitle="What shows under your name in the preview and on quote pictures."
+          maxWidthClassName="max-w-lg"
+          footer={
+            <div className="flex w-full flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => void handleConnect()}
+                disabled={connecting}
+                className={buttonClass("quiet")}
+              >
+                {connecting ? "Opening LinkedIn…" : "Reconnect LinkedIn"}
+              </button>
+              <button
+                type="button"
+                disabled={savingSettings}
+                onClick={() => void handleSaveSettings()}
+                className={buttonClass("main", "normal", "ml-auto")}
+              >
+                {savingSettings ? "Saving…" : "Save"}
+              </button>
             </div>
+          }
+        >
+          <div className="space-y-4 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="h-12 w-12 overflow-hidden rounded-full bg-slate-200">
+                  {profile.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={profile.photoUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center text-sm font-bold text-white"
+                      style={{ backgroundColor: LI_BLUE }}
+                    >
+                      {displayName(profile).slice(0, 1)}
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-900">
+                    {displayName(profile)}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">
+                    {profile.email || "Connected"}
+                  </p>
+                </div>
+                <span className={badgeClass("green", "ml-auto")}>
+                  Connected
+                </span>
+              </div>
 
             <div className="space-y-3 border-t border-slate-100 pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Composer preview
-              </p>
-              <p className="text-caption text-slate-500">
-                Headline defaults from your LinkedIn profile scrape. Override here
-                only if you want different preview copy.
-              </p>
               <label className="block text-xs font-medium text-slate-600">
                 Headline
                 <input
@@ -707,46 +737,9 @@ export function LinkedInSchedulerPanel() {
               <p className="text-caption text-slate-500">
                 Shown under your name on generated quote images (instead of @handle).
               </p>
-              <button
-                type="button"
-                disabled={savingSettings}
-                onClick={() => void handleSaveSettings()}
-                className={buttonClass("main")}
-              >
-                {savingSettings ? "Saving…" : "Save composer settings"}
-              </button>
-            </div>
-
-            {profile.tokenExpiry ? (
-              <p className="text-xs text-slate-500">
-                Token expires {new Date(profile.tokenExpiry).toLocaleString()}
-              </p>
-            ) : null}
-            {Array.isArray(profile.scopes) && profile.scopes.length ? (
-              <p className="text-caption text-slate-400">
-                Scopes: {profile.scopes.join(", ")}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => void handleConnect()}
-                disabled={connecting}
-                className={buttonClass("second")}
-              >
-                {connecting ? "Redirecting…" : "Reconnect"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handlePublishDue()}
-                disabled={publishingDue}
-                className={buttonClass("second")}
-              >
-                {publishingDue ? "Running…" : "Run due posts"}
-              </button>
             </div>
           </div>
-        ) : null}
+        </Modal>
       </div>
       </ConnectGate>
     </div>

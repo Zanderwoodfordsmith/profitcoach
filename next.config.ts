@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
 import beyondleanRedirects from "./content/beyondlean/redirects.json";
+import summitRedirects from "./content/summit/redirects.json";
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
@@ -56,6 +57,51 @@ function beyondleanDomainRewrites() {
   ];
 }
 
+/**
+ * John McCarthy's site on his own domain, the same way as Paul's. Off until NEXT_PUBLIC_SUMMIT_DOMAIN is set (e.g.
+ * "summitbusinesses.com"). /about and /how-it-works have the same address on both sites, so they need no redirect.
+ */
+const SUMMIT_DOMAIN = process.env.NEXT_PUBLIC_SUMMIT_DOMAIN;
+const SUMMIT_HOST = [{ type: "host" as const, value: "(www\\.)?summitbusinesses\\.com" }];
+
+function summitDomainRedirects() {
+  if (!SUMMIT_DOMAIN) return [];
+  const old = Object.entries(summitRedirects.redirects).map(([source, destination]) => ({
+    source,
+    destination,
+    permanent: true,
+    has: SUMMIT_HOST,
+  }));
+  return [
+    ...old,
+    // Links that still carry the preview prefix
+    { source: "/summit", destination: "/", permanent: true, has: SUMMIT_HOST },
+    { source: `/summit/:path(${NOT_A_FILE}.*)`, destination: "/:path", permanent: true, has: SUMMIT_HOST },
+    // The preview on theprofitcoach.com moves to John's domain
+    { source: "/summit", destination: `https://${SUMMIT_DOMAIN}/`, permanent: true, missing: SUMMIT_HOST },
+    {
+      source: `/summit/:path(${NOT_A_FILE}.*)`,
+      destination: `https://${SUMMIT_DOMAIN}/:path`,
+      permanent: true,
+      missing: SUMMIT_HOST,
+    },
+  ];
+}
+
+function summitDomainRewrites() {
+  if (!SUMMIT_DOMAIN) return [];
+  return [
+    { source: "/", destination: "/summit", has: SUMMIT_HOST },
+    { source: "/sitemap.xml", destination: "/summit/sitemap.xml", has: SUMMIT_HOST },
+    { source: "/robots.txt", destination: "/summit/robots.txt", has: SUMMIT_HOST },
+    {
+      source: `/:path((?!_next/|api/|summit(?:/|$))${NOT_A_FILE}.+)`,
+      destination: "/summit/:path",
+      has: SUMMIT_HOST,
+    },
+  ];
+}
+
 const nextConfig: NextConfig = {
   experimental: {
     viewTransition: true,
@@ -104,8 +150,9 @@ const nextConfig: NextConfig = {
       // The homepage is the Scrollcraft build (copied into public/site-v4 at build time).
       // beforeFiles so it wins over src/app/page.tsx.
       beforeFiles: [
-        // Paul's domain first, so beyondlean.com/ doesn't get the BCA homepage
+        // Coaches' own domains first, so they don't get the BCA homepage
         ...beyondleanDomainRewrites(),
+        ...summitDomainRewrites(),
         { source: "/", destination: "/site-v4/index.html" },
         { source: "/our-story", destination: "/site-v4/our-story.html" },
         { source: "/profit-system", destination: "/site-v4/profit-system.html" },
@@ -115,6 +162,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...beyondleanDomainRedirects(),
+      ...summitDomainRedirects(),
       {
         source: "/academy",
         destination: "/new-academy",

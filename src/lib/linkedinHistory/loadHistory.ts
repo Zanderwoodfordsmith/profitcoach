@@ -18,7 +18,27 @@ export type HistoryPostItem = {
   reactions: number;
   comments: number;
   reposts: number;
+  /** Full length of the post before `text` is clipped. */
+  text_length: number;
+  /** What the post carries: a picture, a document (PDF carousel), a video, or nothing. */
+  media: "image" | "document" | "video" | null;
+  /** The post's first picture, or the newsletter issue's cover. LinkedIn links, may stop working. */
+  image_url: string | null;
 };
+
+/** Unipile attachment types to the one thing a post carries. */
+function firstImage(attachments: unknown): string | null {
+  const list = Array.isArray(attachments) ? (attachments as Array<{ type?: string; url?: string | null }>) : [];
+  return list.find((a) => /img|image|photo/i.test(String(a?.type ?? "")) && a?.url)?.url ?? null;
+}
+
+function mediaOf(attachments: unknown): HistoryPostItem["media"] {
+  const types = Array.isArray(attachments) ? (attachments as Array<{ type?: string }>).map((a) => String(a?.type ?? "")) : [];
+  if (types.some((t) => /video/i.test(t))) return "video";
+  if (types.some((t) => /file|document|pdf/i.test(t))) return "document";
+  if (types.some((t) => /img|image|photo/i.test(t))) return "image";
+  return null;
+}
 
 export type NewsletterIssueItem = {
   id: string;
@@ -138,7 +158,7 @@ export async function loadLinkedInHistory(userId: string): Promise<LinkedInHisto
     ),
     supabaseAdmin
       .from("linkedin_post_history")
-      .select("id, posted_at, kind, text, share_url, article_id, impressions, reactions, comments, reposts")
+      .select("id, posted_at, kind, text, share_url, article_id, impressions, reactions, comments, reposts, attachments")
       .eq("user_id", userId)
       .gte("posted_at", since)
       .order("posted_at", { ascending: false })
@@ -178,6 +198,7 @@ export async function loadLinkedInHistory(userId: string): Promise<LinkedInHisto
     comments: Number(r.comments ?? 0),
   }));
 
+  const covers = new Map(issueItems.filter((i) => i.cover_url).map((i) => [i.article_id, i.cover_url!]));
   const posts: HistoryPostItem[] = (recent.data ?? []).map((r) => ({
       id: r.id as string,
       posted_at: r.posted_at as string,
@@ -189,6 +210,9 @@ export async function loadLinkedInHistory(userId: string): Promise<LinkedInHisto
       reactions: Number(r.reactions ?? 0),
       comments: Number(r.comments ?? 0),
       reposts: Number(r.reposts ?? 0),
+      text_length: String(r.text ?? "").length,
+      media: mediaOf(r.attachments),
+      image_url: firstImage(r.attachments) ?? (r.article_id ? covers.get(r.article_id as string) ?? null : null),
     }));
 
   const practice = (knowledge.data?.payload as PracticeKnowledgePayload | null)?.practice;

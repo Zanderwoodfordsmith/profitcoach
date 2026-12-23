@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ownWords, thanksVerdict, type ThanksReply } from "./thankYouCloseRules";
+import { ownWords, sharingVerdict, thanksVerdict, type ThanksReply } from "./thankYouCloseRules";
 
 const ticket = { created_by: "coach", source: "direct" };
 const bca = (body = "Hi Bruce, nothing for you to do."): ThanksReply => ({ id: "b", created_by: "zander", body });
@@ -53,5 +53,47 @@ describe("thanksVerdict", () => {
 describe("ownWords", () => {
   it("drops the quoted email", () => {
     assert.equal(ownWords("Many thanks\n\nOn 6 Nov 2026, at 13:53, Support wrote:\n> Hi"), "Many thanks");
+  });
+});
+
+describe("sharingVerdict", () => {
+  const wa = { created_by: "coach", source: "whatsapp" };
+  const msg = (id: string, body: string, extra: Partial<ThanksReply> = {}): ThanksReply => ({
+    id,
+    created_by: "coach",
+    body,
+    ...extra,
+  });
+
+  it("WhatsApp only", () => {
+    assert.equal(sharingVerdict(ticket, [bca(), msg("1", "https://youtu.be/x")]).kind, "none");
+  });
+
+  it("asks about every coach message since BCA last wrote, with what came before", () => {
+    const v = sharingVerdict(wa, [msg("0", "Hi"), bca("Hi John"), msg("1", "Sent a video"), msg("2", "https://youtu.be/x")]);
+    assert.equal(v.kind, "ask");
+    assert.deepEqual(v.kind === "ask" && v.run.map((r) => r.id), ["1", "2"]);
+    assert.deepEqual(v.kind === "ask" && v.earlier.map((r) => r.body), ["Hi", "Hi John"]);
+  });
+
+  it("starts after a message BCA reacted to or Ava closed on", () => {
+    const v = sharingVerdict(wa, [bca(), msg("1", "Sent an image", { seen_reaction: "😂" }), msg("2", "https://youtu.be/x")]);
+    assert.deepEqual(v.kind === "ask" && v.run.map((r) => r.id), ["2"]);
+    const w = sharingVerdict(wa, [msg("1", "joke", { ava_thanks_check: "shared" }), msg("2", "another")]);
+    assert.deepEqual(w.kind === "ask" && w.run.map((r) => r.id), ["2"]);
+    assert.deepEqual(w.kind === "ask" && w.earlier.map((r) => r.id), ["1"]);
+  });
+
+  it("reads each message once", () => {
+    assert.equal(sharingVerdict(wa, [bca(), msg("1", "joke", { ava_thanks_check: "shared" })]).kind, "none");
+    assert.equal(sharingVerdict(wa, [msg("1", "Hi"), bca()]).kind, "none");
+  });
+
+  it("stays open without asking when an earlier message is waiting on BCA, or there are too many", () => {
+    const v = sharingVerdict(wa, [bca(), msg("1", "Can you check my list?", { ava_thanks_check: "kept" }), msg("2", "Sent a video")]);
+    assert.equal(v.kind, "keep");
+    assert.deepEqual(v.kind === "keep" && v.replies.map((r) => r.id), ["2"]);
+    const many = Array.from({ length: 11 }, (_, i) => msg(String(i), "Sent a video"));
+    assert.equal(sharingVerdict(wa, [bca(), ...many]).kind, "keep");
   });
 });

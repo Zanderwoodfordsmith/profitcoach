@@ -1,0 +1,21 @@
+{
+  "note": "Old summitbusinesses.com (Go High Level) addresses and where they go on the new site. Copy of the old site: ~/Coding/profit-coach-archive/summitbusinesses-old-site-2026-12-23.",
+  "redirects": {
+    "/case-studies-john-mccarthy": "/case-studies",
+    "/andrew-foleyjones-mackenziejones-303525": "/case-studies/solicitors-operating-profit",
+    "/case-study-tomlowday-shevpring-theoutdoorsgroup": "/case-studies/outdoor-education-growth",
+    "/chriswilliams-cspfengineering": "/case-studies/engineering-hours-halved",
+    "/kim-simmonds-law365": "/case-studies/legal-firm-600k-profit-found",
+    "/phil-jo-jones-chiropractors": "/case-studies/clinic-profit-doubled",
+    "/stephenward-clerksroom": "/case-studies/barristers-chambers-10x-profit",
+    "/adamrobbins-halpin-robbins": "/case-studies/ecology-consultancy-10x",
+    "/discovery-call": "/constraint-call",
+    "/landing-page-page": "/constraint-call",
+    "/workshop": "/constraint-call",
+    "/live-workshop": "/constraint-call",
+    "/roadmap": "/how-it-works",
+    "/profitmaximiser-page": "https://www.theprofitcoach.com/score/john-mccarthy",
+    "/faq": "/",
+    "/you-asked-so-i-answered": "/"
+  }
+}

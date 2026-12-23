@@ -30,7 +30,7 @@
         "rule": "gray-on-color",
         "value": "text-slate-500",
         "createdAt": "2026-09-01T07:51:07.461Z",
-        "reason": "Pre-existing admin edit pencil affordance: slate icon on white control; hover swaps to sky — not gray-on-color washout"
+        "reason": "Pre-existing admin edit pencil affordance: slate icon on white control; hover swaps to sky \u2014 not gray-on-color washout"
       },
       {
         "rule": "gray-on-color",
@@ -42,7 +42,7 @@
         "rule": "gray-on-color",
         "value": "text-slate-700",
         "createdAt": "2026-09-01T07:53:40.015Z",
-        "reason": "Admin form labels and cancel/pencil controls on white cards — standard Operate UI, not washed gray-on-color"
+        "reason": "Admin form labels and cancel/pencil controls on white cards \u2014 standard Operate UI, not washed gray-on-color"
       },
       {
         "rule": "gray-on-color",
@@ -467,6 +467,26 @@
         ],
         "createdAt": "2026-12-16T15:19:39.541Z",
         "reason": "Claude: false positive, slate text is only on the white unselected tab; selected is bg-sky-600 text-white (CallsViewSwitcher pattern)"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/findLeads/FilterPanel.tsx",
+          "src/components/findLeads/FindLeadsPage.tsx",
+          "src/components/findLeads/CompanyResults.tsx"
+        ],
+        "createdAt": "2026-12-20T16:05:59.530Z",
+        "reason": "Claude: grey text is on the white unselected toggle only; selected state is sky-600 + white (approved active-toggle look)"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "src/components/admin/linkedin/LinkedInInsights.tsx"
+        ],
+        "createdAt": "2026-12-21T07:28:23.323Z",
+        "reason": "Claude: L137 is a conditional class; slate-700 only applies with bg-white, active state is white on sky-600"
       }
     ]
   }

@@ -1970,7 +1970,9 @@ export function StepInlineEditor({
                     {isBest || rate != null ? (
                       <span className="shrink-0 text-caption font-medium tabular-nums text-slate-400">
                         {isBest ? "Best " : ""}
-                        {rate != null ? `${rate}%` : ""}
+                        {rate != null
+                          ? `${stepStats?.[variant.key]?.[metric.key] ?? 0}/${stepStats?.[variant.key]?.assigned ?? 0} · ${rate}%`
+                          : ""}
                       </span>
                     ) : null}
                   </button>
@@ -2089,7 +2091,9 @@ export function StepInlineEditor({
                         }`}
                       >
                         {isBest ? "Best " : ""}
-                        {rate != null ? `${rate}%` : ""}
+                        {rate != null
+                          ? `${stepStats?.[variant.key]?.[metric.key] ?? 0}/${stepStats?.[variant.key]?.assigned ?? 0} · ${rate}%`
+                          : ""}
                       </span>
                     ) : null}
                   </button>

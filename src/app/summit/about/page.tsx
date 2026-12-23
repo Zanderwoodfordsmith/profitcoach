@@ -49,7 +49,7 @@ export default function AboutPage() {
       <PageHero
         light="I've seen a business lost."
         strong="So I know what's at stake."
-        lede="From military service and sports development to commercial leadership and the NHS boardroom. Having helped 100+ business owners, I now help owners grow profits, win back their time and build more valuable businesses."
+        lede="From military service and sports development to commercial leadership and the NHS boardroom. Now a multi-award-winning Global Business Coach, having helped 100+ business owners, I now help owners grow profits, win back their time and build more valuable businesses."
       />
 
       <section className="v5-section v5-white" aria-labelledby="v5-story-title">

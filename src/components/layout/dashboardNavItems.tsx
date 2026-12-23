@@ -355,7 +355,7 @@ export type CoachClientsTabItem = {
  * link pickers). The tab bars use {@link getCallsTabItems} and {@link winClientsTabItems}.
  */
 export function getClientsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[] {
-  return [...getCallsTabItems(prefix), ...winClientsTabItems(prefix)];
+  return [...getCallsTabItems(prefix), ...contentHubPages(prefix), ...winClientsTabItems(prefix)];
 }
 
 /** Paths that belong to Get Calls or Win Clients (tabs + Create / Content satellites). */
@@ -371,6 +371,8 @@ export function getClientsHubPaths(prefix: "/coach" | "/admin"): string[] {
     `${prefix}/lead-magnets`,
     `${prefix}/pipeline`,
     `${prefix}/content`,
+    `${prefix}/content-hub`,
+    `${prefix}/newsletters`,
     `${prefix}/toolkit/links`,
     `${prefix}/toolkit`,
   ];
@@ -443,6 +445,12 @@ export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[]
       description: "LinkedIn campaigns that start conversations",
     },
     {
+      href: `${prefix}/content-hub`,
+      label: "Content",
+      icon: PenLine,
+      description: "Posts, your newsletter and lead magnets",
+    },
+    {
       href: `${prefix}/conversations`,
       label: "Conversations",
       icon: MessageCircle,
@@ -454,11 +462,20 @@ export function getCallsTabItems(prefix: "/coach" | "/admin"): ToolsHubTabItem[]
       icon: Phone,
       description: "Sales calls in your calendar, with recordings",
     },
+  ];
+}
+
+/**
+ * The pages inside the Content tab (job 475, 21 Dec 2026): the three boxes and
+ * the Toolkit banner under them. Listed for page pickers, Support and warm-up.
+ */
+export function contentHubPages(prefix: "/coach" | "/admin"): ToolsHubTabItem[] {
+  return [
     {
       href: prefix === "/admin" ? "/admin/content" : "/coach/content",
-      label: "Content",
+      label: "Posts",
       icon: PenLine,
-      description: "Plan and write your LinkedIn posts",
+      description: "Plan and write your posts",
     },
     {
       href: `${prefix}/newsletters`,
@@ -528,6 +545,22 @@ export function isGetClientsToolkitPath(pathname: string | null): boolean {
     pathMatches(pathname, "/coach/toolkit/links") ||
     pathMatches(pathname, "/admin/toolkit") ||
     pathMatches(pathname, "/coach/toolkit")
+  );
+}
+
+/**
+ * The Content tab (job 475) stays lit on its
+ * three boxes, each page they open, and the Toolkit under them.
+ */
+export function isContentHubPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  const prefix = pathname.startsWith("/admin") ? "/admin" : "/coach";
+  return (
+    pathMatches(pathname, `${prefix}/content-hub`) ||
+    pathMatches(pathname, `${prefix}/newsletters`) ||
+    pathMatches(pathname, `${prefix}/lead-magnets`) ||
+    isGetClientsContentPath(pathname) ||
+    isGetClientsToolkitPath(pathname)
   );
 }
 

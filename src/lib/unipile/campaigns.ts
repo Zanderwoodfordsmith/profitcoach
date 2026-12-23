@@ -17,7 +17,7 @@ import {
   type CampaignStepMediaKind,
   type CampaignStepType,
 } from "@/lib/unipile/campaignStepTypes";
-import { cleanCampaignStepsForSave } from "@/lib/unipile/campaignStepReplace";
+import { cleanCampaignStepsForSave, reuseStepIds } from "@/lib/unipile/campaignStepReplace";
 import {
   isOpenLeadStatus,
   patchesAfterDeletedWait,
@@ -802,17 +802,15 @@ export async function replaceCampaignSteps(
   options?: { releaseWaitPosition?: number }
 ) {
   const releaseWaitPosition = options?.releaseWaitPosition;
-  let oldSteps: Array<{ position: number; step_type: string; config?: unknown }> =
-    [];
-  if (releaseWaitPosition != null) {
-    const { data } = await supabaseAdmin
-      .from("linkedin_campaign_steps")
-      .select("position, step_type, config")
-      .eq("campaign_id", campaignId)
-      .order("position", { ascending: true });
-    oldSteps = data ?? [];
-  }
-  const cleaned = cleanCampaignStepsForSave(steps);
+  const { data: oldStepRows, error: oldStepsError } = await supabaseAdmin
+    .from("linkedin_campaign_steps")
+    .select("id, position, step_type, body, wait_hours, send_mode, config")
+    .eq("campaign_id", campaignId)
+    .order("position", { ascending: true });
+  // Saving without the old ids would delete the send records, so stop instead.
+  if (oldStepsError) throw new Error(oldStepsError.message);
+  const oldSteps = oldStepRows ?? [];
+  const cleaned = reuseStepIds(cleanCampaignStepsForSave(steps), oldSteps);
 
   const { data, error } = await supabaseAdmin.rpc(
     "replace_linkedin_campaign_steps",
@@ -822,6 +820,27 @@ export async function replaceCampaignSteps(
     }
   );
   if (error) throw new Error(error.message);
+
+  // Ava switched a manual step to automatic: clear what was parked for the
+  // coach on it, so the queueing below sends it by itself.
+  if (!steps.some((s) => s.id)) {
+    const nowAuto = cleaned
+      .filter(
+        (s) =>
+          s.send_mode === "auto" &&
+          oldSteps.some((old) => old.id === s.id && old.send_mode === "remind")
+      )
+      .map((s) => s.id as string);
+    if (nowAuto.length) {
+      const { error: parkedError } = await supabaseAdmin
+        .from("linkedin_send_jobs")
+        .delete()
+        .eq("campaign_id", campaignId)
+        .in("step_id", nowAuto)
+        .eq("status", "awaiting_coach");
+      if (parkedError) throw new Error(parkedError.message);
+    }
+  }
 
   if (releaseWaitPosition != null) {
     const wait = oldSteps.find((s) => s.position === releaseWaitPosition);

@@ -1,18 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ArrowRight,
   ChevronRight,
   FileSpreadsheet,
   Globe,
+  Lock,
   MapPin,
+  ScanSearch,
   Search,
   Sparkles,
   UserPlus,
   Users,
 } from "lucide-react";
 import { cardClass } from "@/components/ui/Card";
+import { useDashboardProfile } from "@/components/layout/useDashboardProfile";
+import { FIND_LEADS_FOR_COACHES } from "@/lib/aleads/types";
 import type { PoolImportMode } from "@/components/campaigns/poolImportOptions";
 import { getStoredImpersonatingCoachId } from "@/lib/coachAuthHeaders";
 import { loadPractice } from "@/lib/practiceKnowledge/practiceApi";
@@ -130,6 +136,11 @@ export function PoolImportPicker({
   leadingOption?: { title: string; body: string; onSelect: () => void };
 }) {
   const industries = useBlueprintStart()?.industries ?? [];
+  const pathname = usePathname() ?? "";
+  const { profile } = useDashboardProfile();
+  const isAdmin = profile?.role === "admin";
+  const showFindLeads = FIND_LEADS_FOR_COACHES || isAdmin;
+  const findLeadsHref = `${pathname.startsWith("/admin") ? "/admin" : "/coach"}/contacts/find`;
 
   return (
     <div className="space-y-4">
@@ -187,6 +198,35 @@ export function PoolImportPicker({
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
         </button>
+      ) : null}
+
+      {showFindLeads ? (
+        <Link
+          href={findLeadsHref}
+          className={cardClass(
+            "raised",
+            "group flex w-full items-center gap-4 p-4 text-left transition hover:border-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c5290]/40"
+          )}
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0c5290] text-white">
+            <ScanSearch className="h-5 w-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 text-base font-semibold text-slate-900">
+              Find Leads
+              {!FIND_LEADS_FOR_COACHES ? (
+                <span className="inline-flex items-center gap-1 text-caption font-medium text-slate-400">
+                  <Lock className="h-3 w-3" aria-hidden />
+                  Admin only for now
+                </span>
+              ) : null}
+            </span>
+            <span className="mt-0.5 block text-sm leading-snug text-slate-600">
+              Search business owners by job, team size and industry, and get their checked emails.
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </Link>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

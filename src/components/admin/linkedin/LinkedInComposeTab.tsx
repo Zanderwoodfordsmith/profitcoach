@@ -7,7 +7,7 @@ import {
   ImagePlus,
   Link2,
   Loader2,
-  MoreHorizontal,
+  Pencil,
   Send,
   Upload,
   Video,
@@ -47,6 +47,8 @@ type Props = {
   onRefresh: () => Promise<void>;
   seed?: LinkedInPostItem | null;
   onSeedConsumed?: () => void;
+  /** Opens the post-look settings (headline, website button, quote name). */
+  onEditSettings?: () => void;
 };
 
 type MediaPanel = "image" | "video" | "document" | "link" | null;
@@ -92,6 +94,7 @@ export function LinkedInComposeTab({
   onRefresh,
   seed,
   onSeedConsumed,
+  onEditSettings,
 }: Props) {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -814,13 +817,17 @@ export function LinkedInComposeTab({
                 </span>
               </p>
             </div>
-            <button
-              type="button"
-              className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
-              aria-label="More"
-            >
-              <MoreHorizontal className="h-5 w-5" />
-            </button>
+            {onEditSettings ? (
+              <button
+                type="button"
+                onClick={onEditSettings}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Edit how your posts look"
+                title="Edit your headline, website button and quote picture name"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
 
           <div className="px-4 pt-3">

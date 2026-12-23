@@ -42,7 +42,16 @@ export default async function CaseStudyPage({ params }: Props) {
         light={`${study.client}.`}
         strong={study.title}
         lede={study.summary}
-      />
+      >
+        {study.pdf && (
+          <div className="v5-case-pdf">
+            <a className="v5-cbtn v5-cbtn-blue" href={study.pdf} target="_blank" rel="noreferrer">
+              Download the Full Case Study
+              <FileDown aria-hidden />
+            </a>
+          </div>
+        )}
+      </PageHero>
 
       <section className="v5-section v5-white" aria-label="The case study">
         <div className="v5-wrap">
@@ -107,15 +116,6 @@ export default async function CaseStudyPage({ params }: Props) {
                   </div>
                 )}
               </dl>
-              {study.pdf && (
-                <a className="v5-case-pdf" href={study.pdf} target="_blank" rel="noreferrer">
-                  <FileDown aria-hidden />
-                  <span>
-                    <strong>Download the full case study</strong>
-                    <small>PDF</small>
-                  </span>
-                </a>
-              )}
               <div className="v5-side-cta">
                 <h3>Want this kind of result?</h3>
                 <p>Book a Constraint Call and we&apos;ll find the one thing holding your business back.</p>

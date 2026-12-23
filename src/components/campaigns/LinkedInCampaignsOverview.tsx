@@ -56,6 +56,8 @@ import { CampaignInvitesRailCard } from "@/components/campaigns/CampaignInvitesR
 import { CampaignOnOffToggle } from "@/components/campaigns/CampaignOnOffToggle";
 import { CampaignsSubTabs } from "@/components/campaigns/CampaignsSubTabs";
 import { LeadMagnetSettingsButton } from "@/components/leadMagnets/ScorecardEmailSenderPanel";
+import { leadMagnetsVersion } from "@/components/leadMagnets/LeadMagnetsVersionSwitch";
+import { ContentCrumbs } from "@/components/content/ContentCrumbs";
 import { LinkedInSolidIcon } from "@/components/icons/LinkedInSolidIcon";
 import {
   ConnectGate,
@@ -727,6 +729,8 @@ export function LinkedInCampaignsOverview() {
     !impersonatingCoachId || isSamplePreviewCoachSlug(slugForSample);
   const view = campaignsHubViewForPath(pathname);
   const magnetsTab = view === "magnets";
+  // Cards for admins while Zander compares (switch in the top bar); coaches keep rows.
+  const magnetCards = prefix === "/admin" && leadMagnetsVersion(searchParams.get("v")) === "cards";
   const poolTab = view === "pool";
   const [poolHubMounted, setPoolHubMounted] = useState(poolTab);
   const linkedinConnected = searchParams.get("linkedin");
@@ -1184,6 +1188,7 @@ export function LinkedInCampaignsOverview() {
         <CampaignsSubTabs
           prefix={prefix}
           active={magnetsTab ? "magnets" : poolTab ? "pool" : "campaigns"}
+          lead={magnetsTab ? <ContentCrumbs items={[{ label: "Lead magnets" }]} /> : undefined}
           actions={
             magnetsTab ? (
               <LeadMagnetSettingsButton impersonatingCoachId={impersonatingCoachId} prefix={prefix} />
@@ -1685,6 +1690,23 @@ export function LinkedInCampaignsOverview() {
         {loading && !preview && !coachSlug ? (
           <div className="py-16 text-center text-sm text-slate-500">
             Loading lead magnets…
+          </div>
+        ) : magnetCards ? (
+          <div className="mx-auto w-[80%] max-w-6xl pt-7">
+            <div data-tour="magnets-url" className="mb-5 flex justify-end">
+              <PublicSlugEditor
+                slug={coachSlug ?? ""}
+                onSlugChange={(next) => setCoachSlug(next)}
+                framed={false}
+                layout="inline"
+              />
+            </div>
+            {!coachSlug ? (
+              <p className="mb-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Add your public URL slug so shareable links work.
+              </p>
+            ) : null}
+            <LeadMagnetsList coachSlug={coachSlug} appOrigin={appOrigin} />
           </div>
         ) : (
           <div className={cardClass("plain", "overflow-hidden")}>

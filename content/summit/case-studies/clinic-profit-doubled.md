@@ -9,7 +9,7 @@ figureLabel: "in 2 years"
 summary: "Phil and Jo Jones ran a clinic that needed them both there every day, weekends too. Two years on, profit has doubled, turnover is up 300% and the clinic runs without them."
 timeframe: "2 years"
 photo: "/summit/clients/taunton-phil-and-jo-jones.jpg"
-pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/taunton-chiropractic.pdf"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/taunton-chiropractic-dec-2026.pdf"
 order: "3"
 confirm: "From John's case study PDF (ticket 858, Dec 2026): turnover +300% and profit more than doubled in 2 years; Phil's hours -50%, Jo's -80% by choice; team more than doubled; 5-year goals in 3 years, 10-year goals in 5; three small children."
 ---

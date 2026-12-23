@@ -150,6 +150,8 @@ type AdminTicketRow = {
   opening_broadcast?: boolean;
   /** Ava marked it Done because the coach only said thanks (job 364). */
   ava_closed_at?: string | null;
+  /** Why: "sharing" = a WhatsApp joke, video or link (21 Dec); otherwise thanks. */
+  ava_closed_reason?: string | null;
   /** A task is due, or the coach has gone quiet: the chat goes to the top. */
   followUp?: SupportFollowUp | null;
   /**
@@ -239,6 +241,73 @@ function SearchOtherCoaches({
               ) : (
                 <Plus className="mt-2 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
               )}
+            </button>
+          </li>
+        );
+      })}
+    </>
+  );
+}
+
+function ticketMatchesSearch(row: AdminTicketRow, q: string): boolean {
+  if (!q) return true;
+  const hay = [
+    row.title,
+    row.details,
+    formatSupportTicketId(row.ticket_number),
+    ticketAuthorLabel(row),
+    row.lastMessage?.firstName,
+    row.lastMessage?.body,
+    row.contact_email,
+    SUPPORT_TYPE_LABELS[row.type],
+    SUPPORT_SOURCE_LABELS[row.source],
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+/**
+ * Searching: tickets that match but the filters hide (e.g. a Done ticket while on All open).
+ * Click one to widen the filters and open it.
+ */
+function SearchOtherTickets({
+  heading,
+  tickets,
+  onOpen,
+}: {
+  heading: string;
+  tickets: AdminTicketRow[];
+  onOpen: (row: AdminTicketRow) => void;
+}) {
+  if (tickets.length === 0) return null;
+  return (
+    <>
+      <li className="sticky top-0 z-[1] bg-slate-100 px-3.5 py-1.5">
+        <span className="flex items-center gap-1.5 text-slate-500">
+          <span className="min-w-0 truncate text-kicker font-semibold uppercase">{heading}</span>
+          <span className="text-caption font-semibold tabular-nums tracking-wide">{tickets.length}</span>
+        </span>
+      </li>
+      {tickets.map((row) => {
+        const label = ticketAuthorLabel(row);
+        return (
+          <li key={row.id} className="px-2 py-0.5">
+            <button
+              type="button"
+              onClick={() => onOpen(row)}
+              className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-slate-50"
+            >
+              <ListAvatar label={label} avatarUrl={ticketAuthorAvatarUrl(row)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-900">{row.title || label}</span>
+                <span className="mt-0.5 block truncate text-xs text-slate-500">
+                  {formatSupportTicketId(row.ticket_number)} · {label} ·{" "}
+                  {SUPPORT_STATUS_ADMIN_LABELS[shownTicketStatus(row)]}
+                </span>
+              </span>
+              <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-slate-300" aria-hidden />
             </button>
           </li>
         );
@@ -932,6 +1001,7 @@ export function AdminSupportPage() {
           whatsapp_admin_id,
           opening_broadcast,
           ava_closed_at,
+          ava_closed_reason,
           author:profiles!created_by ( id, full_name, first_name, last_name, avatar_url, role, phone ),
           opener:profiles!created_by_admin ( id, full_name, first_name, last_name, avatar_url, role ),
           assignee:profiles!assigned_to ( id, full_name, first_name, last_name, avatar_url, role )
@@ -1130,22 +1200,7 @@ export function AdminSupportPage() {
         if ((listStatus === "bca_todo" ? "open" : listStatus) !== shown) return false;
       }
 
-      if (!q) return true;
-      const hay = [
-        row.title,
-        row.details,
-        formatSupportTicketId(row.ticket_number),
-        ticketAuthorLabel(row),
-        row.lastMessage?.firstName,
-        row.lastMessage?.body,
-        row.contact_email,
-        SUPPORT_TYPE_LABELS[row.type],
-        SUPPORT_SOURCE_LABELS[row.source],
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+      return ticketMatchesSearch(row, q);
     });
 
     if (listStatus !== "open") return next;
@@ -1242,6 +1297,27 @@ export function AdminSupportPage() {
       .filter((coach) => coachOptionLabel(coach).toLowerCase().includes(q))
       .map((coach) => ({ coach, ticketCount: counts.get(`profile:${coach.id}`) ?? 0 }));
   }, [searchQuery, inCoach, groupMode, filteredRows, rows, coaches]);
+
+  /** Searching: tickets that match but the filters hide. */
+  const searchOtherTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || inCoach || groupMode === "timeline") return [];
+    const shown = new Set(filteredRows.map((r) => r.id));
+    return rows.filter((row) => !shown.has(row.id) && ticketMatchesSearch(row, q)).slice(0, 50);
+  }, [searchQuery, inCoach, groupMode, filteredRows, rows]);
+
+  /** A hidden ticket found by search: widen the filters so it shows, then open it. */
+  function openSearchedTicket(row: AdminTicketRow) {
+    setGroupMode("tickets");
+    setSelectedPersonKey(null);
+    setAssigneeFilter("anyone");
+    if (statusFilter !== "all") {
+      setStatusFilter(row.status === "resolved" ? "all" : "open");
+    }
+    setCreateOpen(false);
+    setSelectedId(row.id);
+    setPhonePane("chat");
+  }
 
   const searchOtherHeading = (() => {
     const status =
@@ -1949,7 +2025,8 @@ export function AdminSupportPage() {
             // Use as (16 Dec): straight to the page the chat is about, as the coach; else their home.
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <a
-                href={adminChatLinkFor(row)?.to ?? `/coach?impersonate=${encodeURIComponent(row.created_by)}`}
+                // Their home is Community: bare /coach doesn't read ?impersonate= and drops BCA back to admin.
+                href={adminChatLinkFor(row)?.to ?? `/coach/community?impersonate=${encodeURIComponent(row.created_by)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={adminChatLinkFor(row) ? `${adminChatLinkFor(row)!.label}, as ${ticketAuthorLabel(row)}` : `Open the app as ${ticketAuthorLabel(row)}`}
@@ -2183,7 +2260,10 @@ export function AdminSupportPage() {
         footnote={
           row.status === "resolved" && row.ava_closed_at ? (
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500">
-              <span>Ava marked this Done: {ticketAuthorFirstName(row) || "the coach"} only said thanks.</span>
+              <span>
+                Ava marked this Done: {ticketAuthorFirstName(row) || "the coach"}{" "}
+                {row.ava_closed_reason === "sharing" ? "was only sharing." : "only said thanks."}
+              </span>
               <button
                 type="button"
                 onClick={() => void updateRow(row.id, { status: "in_progress" })}
@@ -2435,7 +2515,7 @@ export function AdminSupportPage() {
                       Loading support tickets…
                     </li>
                   ) : personGroups.length === 0 ? (
-                    searchOtherCoaches.length > 0 ? null : (
+                    searchOtherCoaches.length > 0 || searchOtherTickets.length > 0 ? null : (
                       <li className="px-4 py-8 text-sm text-slate-500">
                         No people match these filters.
                       </li>
@@ -2537,6 +2617,11 @@ export function AdminSupportPage() {
                       );
                     })
                   )}
+                  <SearchOtherTickets
+                    heading="Not in this filter"
+                    tickets={searchOtherTickets}
+                    onOpen={openSearchedTicket}
+                  />
                   <SearchOtherCoaches
                     heading={searchOtherHeading}
                     coaches={searchOtherCoaches}
@@ -2564,7 +2649,7 @@ export function AdminSupportPage() {
                       Loading support tickets…
                     </li>
                   ) : listTickets.length === 0 ? (
-                    searchOtherCoaches.length > 0 ? null : (
+                    searchOtherCoaches.length > 0 || searchOtherTickets.length > 0 ? null : (
                       <li className="px-4 py-8 text-sm text-slate-500">
                         No tickets match these filters.
                       </li>
@@ -2699,6 +2784,11 @@ export function AdminSupportPage() {
                       );
                     })
                   )}
+                  <SearchOtherTickets
+                    heading="Not in this filter"
+                    tickets={searchOtherTickets}
+                    onOpen={openSearchedTicket}
+                  />
                   <SearchOtherCoaches
                     heading={searchOtherHeading}
                     coaches={searchOtherCoaches}

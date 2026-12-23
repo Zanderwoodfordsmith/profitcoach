@@ -1,9 +1,8 @@
 /**
  * BOSS Score report and follow-up emails sent by the app (job 214, 12 Nov).
  *
- * Each coach chooses who sends them: the app (their own Gmail or Outlook) or
- * their old CRM (the lead webhook). Not chosen yet = old CRM when a lead
- * webhook is set, otherwise the app, so nobody gets the same email twice.
+ * The app always sends them, from the coach's own Gmail or Outlook. (The
+ * "old CRM sends them" choice was removed 21 Dec: no coach used it.)
  *
  * Finishing adds the person to the coach's "Completed" sequence; stopping part
  * way adds them to "Started, not finished". A coach with no email connected
@@ -12,7 +11,6 @@
 import { BCA_SUPPORT_EMAIL } from "@/config/businessContact";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export type ScorecardEmailSender = "app" | "crm";
 export type ScorecardKind = "boss_scorecard" | "diagnostic_50";
 type SequenceEvent = "started" | "completed";
 
@@ -25,34 +23,6 @@ const SEQUENCE_PLAYBOOKS: Record<ScorecardKind, Record<SequenceEvent, string>> =
 };
 
 const ALL_SEQUENCE_PLAYBOOKS = Object.values(SEQUENCE_PLAYBOOKS).flatMap((p) => Object.values(p));
-
-export function resolveScorecardEmailSender(row: {
-  scorecard_email_sender?: string | null;
-  lead_webhook_url?: string | null;
-}): ScorecardEmailSender {
-  if (row.scorecard_email_sender === "app" || row.scorecard_email_sender === "crm") {
-    return row.scorecard_email_sender;
-  }
-  return row.lead_webhook_url?.trim() ? "crm" : "app";
-}
-
-export async function loadScorecardEmailSender(coachId: string): Promise<{
-  sender: ScorecardEmailSender;
-  chosen: boolean;
-  hasCrmLink: boolean;
-}> {
-  const { data } = await supabaseAdmin
-    .from("coaches")
-    .select("scorecard_email_sender, lead_webhook_url")
-    .eq("id", coachId)
-    .maybeSingle();
-  const row = (data ?? {}) as { scorecard_email_sender?: string | null; lead_webhook_url?: string | null };
-  return {
-    sender: resolveScorecardEmailSender(row),
-    chosen: row.scorecard_email_sender === "app" || row.scorecard_email_sender === "crm",
-    hasCrmLink: Boolean(row.lead_webhook_url?.trim()),
-  };
-}
 
 /** The call named in the emails: the same calendar the report page books into. */
 export async function reviewCallName(coachId: string): Promise<string> {
@@ -111,8 +81,6 @@ export async function startScorecardFollowUp(input: {
   const { coachId, contactId, kind, event } = input;
   if (!contactId) return;
   try {
-    const { sender } = await loadScorecardEmailSender(coachId);
-    if (sender !== "app") return;
     if (event === "started" && (await hasFinished(contactId, kind))) return;
 
     const { resolveAccountIdForChannel } = await import("@/lib/messaging/startConversation");

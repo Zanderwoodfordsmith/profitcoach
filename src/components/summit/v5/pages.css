@@ -4683,37 +4683,7 @@
   }
 }
 
-/* Case study: John's full PDF, under the facts. */
+/* Case study: John's full PDF, at the top of the page. */
 .v5-case-pdf {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
-  border-radius: 22px;
-  border: 1px solid var(--v5-line);
-  background: #fff;
-  color: var(--v5-ink);
-  text-decoration: none;
-  transition: border-color 200ms var(--v5-ease), box-shadow 200ms var(--v5-ease);
-}
-
-.v5-case-pdf:hover {
-  border-color: var(--v5-sky);
-  box-shadow: var(--v5-shadow-2);
-}
-
-.v5-case-pdf svg {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  color: var(--v5-sky);
-}
-
-.v5-case-pdf span {
-  display: flex;
-  flex-direction: column;
-}
-
-.v5-case-pdf small {
-  color: var(--v5-mute);
+  margin-top: 28px;
 }

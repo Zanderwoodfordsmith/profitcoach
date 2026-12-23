@@ -19,6 +19,7 @@ export type GetClientsLastTabKey =
   | "script"
   | "call-practice"
   | "content"
+  | "content-hub"
   | "newsletters"
   | "links"
   | "toolkit"
@@ -35,6 +36,7 @@ export const GET_CLIENTS_LAST_TAB_KEYS: readonly GetClientsLastTabKey[] = [
   "script",
   "call-practice",
   "content",
+  "content-hub",
   "newsletters",
   "links",
   "toolkit",
@@ -57,6 +59,7 @@ const TAB_HREF: Record<GetClientsLastTabKey, (prefix: HubPrefix) => string> = {
   script: (prefix) => `${prefix}/scripts`,
   "call-practice": (prefix) => `${prefix}/call-practice`,
   content: (prefix) => `${prefix}/content`,
+  "content-hub": (prefix) => `${prefix}/content-hub`,
   newsletters: (prefix) => `${prefix}/newsletters`,
   links: (prefix) => `${prefix}/toolkit/links`,
   toolkit: (prefix) => `${prefix}/toolkit`,

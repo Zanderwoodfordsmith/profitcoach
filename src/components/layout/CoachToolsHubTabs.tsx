@@ -7,10 +7,9 @@ import {
   coachClientsTabActive,
   coachClientsTabItems,
   getCallsTabItems,
-  isGetClientsContentPath,
+  isContentHubPath,
   isWinClientsPath,
   winClientsTabItems,
-  isGetClientsToolkitPath,
   navLinkActive,
   type CoachClientsTabItem,
   type ToolsHubTabItem,
@@ -133,15 +132,13 @@ function GetClientsTabsNav({
   const tabItems = win ? winClientsTabItems(prefix) : getCallsTabItems(prefix);
   const onCampaigns = navLinkActive(pathname, `${prefix}/campaigns`);
   const onPool = navLinkActive(pathname, `${prefix}/contacts`);
-  const onMagnets = navLinkActive(pathname, `${prefix}/lead-magnets`);
   const simulatorHref = `${prefix}/call-practice`;
+  const contentHubHref = `${prefix}/content-hub`;
   const items = tabItems.filter((item: ToolsHubTabItem) => {
     if (item.adminPreview && !showAdminPreview) return false;
     if (item.adminOnly && !isAdminUser) return false;
     return true;
   });
-  const contentHref = `${prefix}/content`;
-  const toolkitHref = `${prefix}/toolkit/links`;
   return (
     <PageHeaderUnderlineTabs
       ariaLabel={win ? "Win Clients tools" : "Get Calls tools"}
@@ -167,14 +164,10 @@ function GetClientsTabsNav({
           previewTabLabel(item.label, preview)
         );
         const active =
-          item.href === contentHref
-            ? isGetClientsContentPath(pathname)
-            : item.href === toolkitHref
-              ? isGetClientsToolkitPath(pathname)
-              : item.href === `${prefix}/contacts`
+          item.href === contentHubHref
+            ? isContentHubPath(pathname)
+            : item.href === `${prefix}/contacts`
                   ? onPool
-                  : item.href === `${prefix}/lead-magnets`
-                    ? onMagnets
                   : item.href === `${prefix}/campaigns`
                     ? onCampaigns
                     : item.href === `${prefix}/scripts`

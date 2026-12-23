@@ -38,6 +38,7 @@ import "@/components/practice/document/blueprint.css";
 import "@/components/practice/document/blueprint-clean.css";
 import "./newsletter-editor.css";
 import { CoverMaker } from "./CoverMaker";
+import { ContentCrumbBar } from "@/components/content/ContentCrumbs";
 import { fetchProfileRole } from "@/lib/getClients/cachedProfileRole";
 import { getSessionUser } from "@/lib/supabaseAccessToken";
 import { badgeClass } from "@/components/ui/Badge";
@@ -1237,13 +1238,6 @@ export function NewsletterIssuesTab({
               <ChevronLeft className="h-4 w-4" aria-hidden />
               Issues
             </button>
-            <p className="hidden min-w-0 items-center gap-2 text-sm md:flex">
-              <span className="shrink-0 text-slate-500">Newsletter</span>
-              <span className="select-none text-slate-300" aria-hidden>
-                /
-              </span>
-              <span className="min-w-0 truncate font-semibold text-slate-900">{selected.title}</span>
-            </p>
           </>
         ),
         right: (
@@ -1260,7 +1254,10 @@ export function NewsletterIssuesTab({
     : null;
 
   return (
-    // Edge to edge, as on a Blueprint page: flush to the sidebar and the header, no frame (Zander, 25 Nov 2026).
+    <>
+    {/* Content › Newsletter › issue: the way back to the three Content cards. */}
+    <ContentCrumbBar items={selected ? [{ label: "Newsletter" }, { label: selected.title }] : [{ label: "Newsletter" }]} />
+    {/* Edge to edge, as on a Blueprint page: flush to the sidebar and the header, no frame (Zander, 25 Nov 2026). */}
     <div className="bp-doc bp-clean -mx-4 flex min-h-[calc(100dvh-var(--nl-sticky-top,0px))] bg-white md:-mx-8 md:-mb-6">
       <aside
         className={`w-full shrink-0 border-r border-[var(--app-subnav-rule)] bg-[var(--app-subnav-bg)] md:block md:w-72 ${openIssueId ? "hidden" : "block"}`}
@@ -1321,5 +1318,6 @@ export function NewsletterIssuesTab({
         )}
       </main>
     </div>
+    </>
   );
 }

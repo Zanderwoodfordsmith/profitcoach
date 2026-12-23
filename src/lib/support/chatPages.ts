@@ -1,5 +1,6 @@
 import {
   coachClientsTabItems,
+  contentHubPages,
   getCallsTabItems,
   winClientsTabItems,
 } from "@/components/layout/dashboardNavItems";
@@ -49,6 +50,7 @@ const TAB_ABOUT: Record<string, string> = {
   "/coach/campaigns": "LinkedIn campaigns: the messages BCA writes for the coach (connection notes, follow-ups), sending, pausing, results",
   "/coach/conversations": "LinkedIn replies and conversations with prospects",
   "/coach/calls": "booked sales calls with prospects, booking page, recordings",
+  "/coach/content-hub": "the Content tab: posts, newsletter, lead magnets and the toolkit in one place",
   "/coach/content": "writing and scheduling LinkedIn posts",
   "/coach/newsletters": "the coach's LinkedIn newsletter: writing, editing and checking issues, their headings and covers",
   "/coach/lead-magnets": "the coach's BOSS Score sign-up page (scorecard) and other pages people sign up on",
@@ -84,6 +86,7 @@ export const CHAT_PAGES: ChatPage[] = [
     })
   ),
   ...tabPages("Get Calls", getCallsTabItems("/coach")),
+  ...tabPages("Get Calls", contentHubPages("/coach")),
   ...tabPages("Win Clients", winClientsTabItems("/coach")),
   ...tabPages("Keep Clients", coachClientsTabItems("/coach")),
   { path: "/coach/community", group: "Academy", name: "Community", button: "Open Community", about: "community posts and members" },

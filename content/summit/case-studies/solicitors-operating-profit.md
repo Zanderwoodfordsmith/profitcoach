@@ -10,7 +10,7 @@ summary: "One senior partner wanted to retire and one wanted to step back, but t
 timeframe: "12 months"
 photo: "/summit/clients/mackenzie-jones-partners.jpg"
 photoText: "£500k extra profit"
-pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/mackenzie-jones.pdf"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/mackenzie-jones-dec-2026.pdf"
 order: "5"
 confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 4 partners, 23 staff, £2.8m revenue, £571k starting net profit (20%); operating profit first half-year £191,260 to £305,345 (60%); £800k profit found as department plans (residential £500k, private client £100k, commercial £200k). John's edits doc (ticket 858, 14 Dec) confirms the 12-month results: £600k+ more operating profit, £500k+ more net profit, £800k+ more cash flow; one partner retired, one cut his hours. He asked for these in place of the £191k to £305k six-month figure. The introducer story and 'series of islands' are from his web page."
 ---

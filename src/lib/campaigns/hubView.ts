@@ -16,7 +16,10 @@ export function campaignsHubViewForPath(pathname: string | null | undefined): Ca
   return match ? SEGMENT_VIEW[match[1]!] ?? null : null;
 }
 
-/** A client's own pages (playbooks) live under /coach/contacts/<id>; they are not the Contacts tab. */
+/**
+ * A client's own pages (playbooks) live under /coach/contacts/<id>; they are not the Contacts tab.
+ * /coach/contacts/find is Find Leads, which is.
+ */
 export function isClientRecordPath(pathname: string | null | undefined): boolean {
-  return /^\/coach\/contacts\/[^/]+/.test(pathname ?? "");
+  return /^\/coach\/contacts\/(?!find(?:\/|$))[^/]+/.test(pathname ?? "");
 }

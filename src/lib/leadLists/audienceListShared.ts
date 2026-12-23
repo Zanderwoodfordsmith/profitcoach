@@ -41,6 +41,8 @@ export function audienceItemSourceLabel(source: string): string {
       return "Google Maps";
     case "google_search":
       return "Google Search";
+    case "a_leads":
+      return "Find Leads";
     case "manual":
       return "Added";
     case "mixed":

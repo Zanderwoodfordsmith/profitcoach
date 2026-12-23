@@ -9,7 +9,7 @@ figureLabel: "profit in 5 years"
 summary: "Stephen Ward worked 12-hour days, six days a week, and was arranging another loan to fund growth. Five years on, profit grew from £200k to £2m and he works 3 hours a week. The business went on to attract £10m to £100m of private equity investment."
 timeframe: "5 years"
 photo: "/summit/clients/clerksroom-stephen-ward-and-john.jpg"
-pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/clerksroom-the-barrister-group.pdf"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/clerksroom-the-barrister-group-dec-2026.pdf"
 order: "1"
 confirm: "From John's case study PDF (ticket 858, Dec 2026): £200k to £1m profit in 3 years, £2m in 5; turnover £6m to £60m; 12 hrs/day 6+ days to 3 hrs/week; £30k loan not needed after month 1; debts cleared in 2 years; only 3 extra employees; ~2,000 enquiries a month; LDC eight-figure investment about 6.5 years in. New Zealand 'within 2 years' and the £10m to £100m investment range confirmed by John in his edits doc (ticket 858, 14 Dec); he can't give the exact figure."
 ---

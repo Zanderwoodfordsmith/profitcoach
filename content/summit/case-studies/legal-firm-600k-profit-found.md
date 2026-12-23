@@ -10,7 +10,7 @@ summary: "To grow, Kim hired senior people on big salaries. They didn't bring in
 timeframe: "4 weeks"
 photo: "/summit/clients/law365-kim-simmonds.jpg"
 photoText: "£600k extra profit"
-pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/law-365.pdf"
+pdf: "https://qpqqwuxjzwwclebqcrfj.supabase.co/storage/v1/object/public/community-posts/summit/case-studies/law-365-dec-2026.pdf"
 order: "4"
 confirm: "From John's Profit Dashboard PDF (ticket 858, Dec 2026): 1 owner, 14 staff, £1.5m revenue, starting net profit 'minimal'; legal tech business also £1.5m; dashboard showed one department making £226,695, one losing £37,284; profit increase £300k law firm + £300k legal tech, under 'Actual results (within 6 months)'. Ask John: was the £600k banked within 6 months? If yes, status Delivered and 'made', not 'found'. 'One month now makes the profit a year used to' confirmed by John in his edits doc (ticket 858, 14 Dec), now in the summary. '3 years stuck at £1.5m' still left off."
 ---

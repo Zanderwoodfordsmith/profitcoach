@@ -112,3 +112,42 @@ export function cleanCampaignStepsForSave(
   }
   return cleaned;
 }
+
+type ExistingStep = {
+  id: string;
+  step_type: string;
+  body?: string | null;
+  wait_hours?: number | string | null;
+};
+
+/**
+ * Ava and templates write a whole sequence without step ids. Saved like that,
+ * every step is new and the old ones take their send records with them, so
+ * changing one word cleared a coach's sent counts (Octave, SUP-0909). Give each
+ * step the id of the one it replaces: the same step word for word first, then
+ * the next one of its type. Steps that already carry ids come from the editor,
+ * which knows which are new, so those are left alone.
+ */
+export function reuseStepIds(
+  steps: CleanedCampaignStep[],
+  existing: ExistingStep[]
+): CleanedCampaignStep[] {
+  if (steps.some((s) => s.id)) return steps;
+  const left = [...existing];
+  const take = (match: (old: ExistingStep) => boolean) => {
+    const i = left.findIndex(match);
+    return i < 0 ? undefined : left.splice(i, 1)[0]!.id;
+  };
+  const ids = steps.map((s) =>
+    take(
+      (old) =>
+        old.step_type === s.step_type &&
+        (old.body ?? "") === (s.body ?? "") &&
+        Number(old.wait_hours ?? 0) === Number(s.wait_hours ?? 0)
+    )
+  );
+  return steps.map((s, i) => {
+    const id = ids[i] ?? take((old) => old.step_type === s.step_type);
+    return id ? { ...s, id } : s;
+  });
+}

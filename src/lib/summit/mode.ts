@@ -10,5 +10,8 @@ export function summitMode() {
   };
 }
 
-/** Search engines stay out until the site moves to John's own domain. */
-export const summitRobots = { index: false, follow: false };
+/** Search engines stay out until the site is on John's own domain (NEXT_PUBLIC_SUMMIT_DOMAIN set in production). */
+export const summitRobots =
+  process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SUMMIT_DOMAIN
+    ? { index: true, follow: true }
+    : { index: false, follow: false };

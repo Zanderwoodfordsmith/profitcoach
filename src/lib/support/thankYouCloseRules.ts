@@ -88,3 +88,43 @@ export function thanksVerdict(ticket: ThanksTicket, replies: ThanksReply[]): Tha
   }
   return { kind: "ask", candidate: { reply: last, text, bcaReply: before } };
 }
+
+export type SharingVerdict =
+  | { kind: "ask"; run: ThanksReply[]; earlier: ThanksReply[] }
+  | { kind: "keep"; replies: ThanksReply[] }
+  | { kind: "none" };
+
+/** More unanswered messages than this in a row are left for BCA. */
+export const SHARING_MAX_MESSAGES = 10;
+/** Messages before the new ones that Ava reads for context. */
+export const SHARING_CONTEXT_MESSAGES = 4;
+
+/** BCA reacted to it, or Ava already closed the chat on it. */
+function dealtWith(reply: ThanksReply): boolean {
+  return Boolean(
+    reply.seen_at ||
+      reply.seen_reaction ||
+      reply.ava_thanks_check === "closed" ||
+      reply.ava_thanks_check === "shared"
+  );
+}
+
+/**
+ * WhatsApp only (21 Dec): coaches who are friends with the team send jokes,
+ * videos and links (John McCarthy to Pam). The coach's messages since BCA last
+ * wrote or dealt with one go to Ava together, once one is new to her. If she
+ * already kept one of them open, the chat stays open without asking.
+ */
+export function sharingVerdict(ticket: ThanksTicket, replies: ThanksReply[]): SharingVerdict {
+  if (ticket.source !== "whatsapp") return { kind: "none" };
+  let start = replies.length;
+  while (start > 0 && fromCoach(ticket, replies[start - 1]) && !dealtWith(replies[start - 1])) start -= 1;
+  const run = replies.slice(start);
+  const unread = run.filter((r) => !r.ava_thanks_check);
+  if (unread.length === 0) return { kind: "none" };
+  if (run.length > SHARING_MAX_MESSAGES || run.some((r) => r.ava_thanks_check === "kept")) {
+    return { kind: "keep", replies: unread };
+  }
+  const earlier = replies.slice(Math.max(0, start - SHARING_CONTEXT_MESSAGES), start);
+  return { kind: "ask", run, earlier };
+}

@@ -14,6 +14,7 @@ export type ProspectSourceValue = ProspectSourceKind | "ghl" | "linkedin_campaig
 export const POOL_IMPORT_SOURCES = new Set([
   "google_maps",
   "google_search",
+  "a_leads",
   "sales_nav",
   "sales_nav_csv",
   "sales_navigator",

@@ -59,6 +59,8 @@ export type PoolRecordInput = PoolIdentityInput & {
   last_name: string | null;
   job_title: string | null;
   company: string | null;
+  team_size?: string | null;
+  industry?: string | null;
   location?: string | null;
   match_reason?: string | null;
   raw?: Record<string, unknown>;
