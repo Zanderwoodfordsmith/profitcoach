@@ -27,10 +27,17 @@ export function cleanMessage<T>(message: T): T {
   return message;
 }
 
+/** Every AI feature fails the same way when the credit runs out, so BCA hears about it from here. */
+async function tellIfOutOfCredit(err: unknown): Promise<never> {
+  const { alertIfOutOfCredit } = await import("./creditAlert");
+  await alertIfOutOfCredit(err);
+  throw err;
+}
+
 function cleanCreate(api: { create: unknown }) {
   const create = (api.create as (...args: unknown[]) => Promise<unknown>).bind(api);
   api.create = (params: { stream?: boolean }, ...rest: unknown[]) => {
     const reply = create(params, ...rest);
-    return params?.stream ? reply : reply.then(cleanMessage);
+    return params?.stream ? reply : reply.then(cleanMessage, tellIfOutOfCredit);
   };
 }

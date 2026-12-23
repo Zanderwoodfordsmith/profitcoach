@@ -14,6 +14,7 @@ import {
   loadCoachAiContextRow,
   loadLadderSummaryForUser,
 } from "@/lib/profitCoachAi/loadCoachPromptContext";
+import { alertIfOutOfCredit } from "@/lib/ai/creditAlert";
 import { addUsage, emptyTally, logAiUsage } from "@/lib/ai/usageLog";
 import { resolveAnthropicModel } from "@/lib/anthropicModel";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -352,6 +353,7 @@ export async function POST(request: Request) {
         finish();
       } catch (err) {
         fail(err);
+        await alertIfOutOfCredit(err);
       }
     },
   });

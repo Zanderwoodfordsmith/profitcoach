@@ -8,14 +8,17 @@ import type { AgentActor } from "./auth";
 import {
   APP_EVENT_TAG,
   saveChat,
+  saveCompaction,
   WORKING_STATE_TAG,
   type AgentChatRow,
   type StoredMessage,
 } from "./chatStore";
+import { COMPACT_AT_TOKENS, COMPACT_BETA, cutPoint, messagesToSend, stillSent } from "./compaction";
 import { refreshAgentContextOverrides } from "./agentOverrides";
 import { coachCard } from "./coachCard";
 import { loadAgentCoach } from "./coaches";
-import { addUsage, emptyTally, logAiUsage, type UsageTally } from "@/lib/ai/usageLog";
+import { alertIfOutOfCredit, isOutOfCredit } from "@/lib/ai/creditAlert";
+import { addCompactionUsage, addUsage, emptyTally, logAiUsage, type UsageTally } from "@/lib/ai/usageLog";
 import { launchScreenLines } from "./launchScreen";
 import { bcaPageWork, blueprintPageFromPath } from "./pageWork";
 
@@ -249,6 +252,7 @@ function revealedTools(messages: StoredMessage[]): Set<string> {
   return names;
 }
 
+/** Runs one turn. A long chat hands back a job that shortens it, to run once the person has their reply. */
 export async function runAgentTurn(opts: {
   actor: AgentActor;
   chat: AgentChatRow;
@@ -259,7 +263,7 @@ export async function runAgentTurn(opts: {
   /** They are talking to her, and her reply is read aloud. */
   spoken?: boolean;
   emit: Emit;
-}): Promise<void> {
+}): Promise<(() => Promise<void>) | null> {
   const { actor, chat, emit } = opts;
   await refreshAgentContextOverrides();
   const mode = chat.mode;
@@ -279,12 +283,15 @@ export async function runAgentTurn(opts: {
       : chatCoachId
         ? await loadAgentCoach(chatCoachId)
         : null;
-  const revealed = revealedTools(chat.api_messages);
+  // In a long chat the model no longer sees the older messages, so tools and skills opened there have to be opened again.
+  const seen = messagesToSend(chat.api_messages, chat.compaction);
+  const revealed = revealedTools(seen);
   // A capability counts as open only if it is still allowed (Admin → Ava → Skills) and its tools are still revealed.
   const opened = new Set(
     (chat.opened_capabilities ?? []).filter(
       (id) =>
         capabilityFor(id) !== null &&
+        (!chat.compaction || stillSent(seen, capabilityContract(capabilityFor(id)!))) &&
         (!toolChanges ||
           (capabilityFor(id)?.tools ?? []).every((name) => {
             const tool = getAgentTool(name);
@@ -361,6 +368,7 @@ export async function runAgentTurn(opts: {
   const betas = [
     ...(toolChanges ? [TOOL_CHANGES_BETA] : []),
     ...(modelSupportsDefaultFallback(model) ? [DEFAULT_FALLBACK_BETA] : []),
+    ...(chat.compaction ? [COMPACT_BETA] : []),
   ];
   const system = systemPrompt(mode, limited);
   // What Ava knows about the coach before the first word (card 178): their About You and launch jobs.
@@ -368,8 +376,15 @@ export async function runAgentTurn(opts: {
     console.error("agent coach card failed:", err instanceof Error ? err.message : err);
     return null;
   }) : null;
+  // Two cached blocks: the shared prompt (same for everyone), then this coach's card.
+  const systemBlocks = [
+    { type: "text", text: system, cache_control: { type: "ephemeral" } },
+    ...(card ? [{ type: "text", text: card, cache_control: { type: "ephemeral" } }] : []),
+  ];
   const tally = emptyTally();
   const client = anthropicClient();
+  /** How big the chat was at the last model call, reply included. */
+  let chatTokens = 0;
 
   async function runTool(block: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<{
     content: string;
@@ -497,13 +512,9 @@ export async function runAgentTurn(opts: {
       const params = {
         model,
         max_tokens: 16_000,
-        // Two cached blocks: the shared prompt (same for everyone), then this coach's card.
-        system: [
-          { type: "text", text: system, cache_control: { type: "ephemeral" } },
-          ...(card ? [{ type: "text", text: card, cache_control: { type: "ephemeral" } }] : []),
-        ],
+        system: systemBlocks,
         tools,
-        messages,
+        messages: messagesToSend(messages, chat.compaction),
         ...(betas.length ? { betas } : {}),
         ...(modelSupportsDefaultFallback(model) ? { fallbacks: "default" } : {}),
         ...(modelSupportsEffort(model) ? { output_config: { effort: opts.spoken ? "low" : "medium" } } : {}),
@@ -522,6 +533,11 @@ export async function runAgentTurn(opts: {
       const rest = dashes.flush();
       if (rest) emit({ type: "text", delta: rest });
       addUsage(tally, final.model || model, final.usage);
+      chatTokens =
+        final.usage.input_tokens +
+        (final.usage.cache_read_input_tokens ?? 0) +
+        (final.usage.cache_creation_input_tokens ?? 0) +
+        final.usage.output_tokens;
       messages.push({ role: "assistant", content: final.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
 
       if (final.stop_reason === "refusal") {
@@ -577,11 +593,13 @@ export async function runAgentTurn(opts: {
     console.error("agent turn failed:", err);
     emit({
       type: "error",
-      message:
-        err instanceof Anthropic.APIError
+      message: isOutOfCredit(err)
+        ? "Ava is offline right now. BCA knows and is fixing it. Your chat is saved."
+        : err instanceof Anthropic.APIError
           ? "The AI service had a problem. Try again in a moment."
           : "Something went wrong. Try again.",
     });
+    await alertIfOutOfCredit(err);
   } finally {
     // Keep only complete steps, so the next turn sends a valid transcript.
     const kept = messages.slice(0, committed);
@@ -621,4 +639,42 @@ export async function runAgentTurn(opts: {
     if (title || fallback) emit({ type: "title", title: (title || fallback)! });
     emit({ type: "done" });
   }
+
+  if (chatTokens < COMPACT_AT_TOKENS) return null;
+  const full = messages.slice(0, committed);
+  return async () => {
+    const cut = cutPoint(full, chat.compaction);
+    const summaryTally = emptyTally();
+    try {
+      // The same model, prompt, tools and effort as the chat, so it reads from the cache and Ava's earlier thinking stays valid.
+      const response = await client.beta.messages.create({
+        model,
+        max_tokens: 16_000,
+        system: systemBlocks,
+        tools,
+        messages: messagesToSend(full.slice(0, cut), chat.compaction),
+        betas: [...(toolChanges ? [TOOL_CHANGES_BETA] : []), COMPACT_BETA],
+        ...(modelSupportsEffort(model) ? { output_config: { effort: opts.spoken ? "low" : "medium" } } : {}),
+        cache_control: { type: "ephemeral" },
+        compaction: { type: "summarize" },
+      } as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
+      addCompactionUsage(summaryTally, response.model || model, response.usage);
+      const block = response.content.find((b) => b.type === "compaction");
+      // No summary this time: the chat stays as it was, and the next long turn asks again.
+      if (response.stop_reason !== "compaction" || !block) throw new Error(`no summary (${response.stop_reason})`);
+      await saveCompaction(chat.id, { up_to: cut, block });
+    } catch (err) {
+      console.error("agent compaction failed:", chat.id, err instanceof Error ? err.message : err);
+    }
+    await logAiUsage({
+      surface: "ava",
+      mode,
+      actorUserId: actor.actorUserId,
+      coachId: mode === "admin" ? (coach?.id ?? null) : actor.actorUserId,
+      chatId: chat.id,
+      skills: ["chat-summary"],
+      model,
+      tally: summaryTally,
+    });
+  };
 }

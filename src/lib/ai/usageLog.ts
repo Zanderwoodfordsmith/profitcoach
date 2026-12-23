@@ -1,4 +1,4 @@
-import { priceFor } from "@/lib/evals/usage";
+import { cacheReadPrice, priceFor } from "@/lib/evals/usage";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
@@ -11,6 +11,8 @@ type ApiUsage = {
   output_tokens?: number | null;
   cache_read_input_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
+  /** Writing a chat summary is billed here, not in the totals above. */
+  iterations?: Array<{ type: string } & Omit<NonNullable<ApiUsage>, "iterations">> | null;
 } | null | undefined;
 
 export type UsageTally = {
@@ -26,7 +28,7 @@ export function emptyTally(): UsageTally {
   return { modelCalls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0 };
 }
 
-/** Add one model call. Cache reads cost 0.1x input, cache writes 1.25x (same as the evals). */
+/** Add one model call, priced the same as the evals. */
 export function addUsage(tally: UsageTally, model: string, usage: ApiUsage): void {
   if (!usage) return;
   const [inPrice, outPrice] = priceFor(model);
@@ -39,7 +41,12 @@ export function addUsage(tally: UsageTally, model: string, usage: ApiUsage): voi
   tally.outputTokens += output;
   tally.cacheReadTokens += cacheRead;
   tally.cacheWriteTokens += cacheWrite;
-  tally.costUsd += (input * inPrice + output * outPrice + cacheRead * inPrice * 0.1 + cacheWrite * inPrice * 1.25) / 1e6;
+  tally.costUsd += (input * inPrice + output * outPrice + cacheRead * cacheReadPrice(model) + cacheWrite * inPrice * 1.25) / 1e6;
+}
+
+/** Add a call that wrote a chat summary (compaction on demand). Its own totals are zero. */
+export function addCompactionUsage(tally: UsageTally, model: string, usage: ApiUsage): void {
+  for (const part of usage?.iterations ?? []) if (part.type === "compaction") addUsage(tally, model, part);
 }
 
 /** Save one turn. Never throws: a missed usage row must not break the chat. */

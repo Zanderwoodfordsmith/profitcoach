@@ -11,7 +11,7 @@ import type { ModelUsage } from "./types";
  * case that is running through AsyncLocalStorage. Eval scripts only.
  */
 
-/** $ per million tokens: input, output. Cache reads 0.1x input, writes 1.25x. */
+/** $ per million tokens: input, output. Cache writes 1.25x input; reads: cacheReadPrice. */
 const PRICES: Record<string, [number, number]> = {
   "claude-opus-5-5": [4, 20],
   "claude-opus-5": [5, 25],
@@ -31,6 +31,12 @@ export function priceFor(model: string): [number, number] {
   return key ? PRICES[key]! : [5, 25];
 }
 
+/** $ per million tokens read from the cache: 0.1x input, but 0.05x on Opus and Sonnet 5.5 and 0.025x on Fable 5.1. */
+export function cacheReadPrice(model: string): number {
+  const share = /^claude-(opus|sonnet)-5-5/.test(model) ? 0.05 : model.startsWith("claude-fable-5-1") ? 0.025 : 0.1;
+  return priceFor(model)[0] * share;
+}
+
 export function usageFromResponse(model: string, response: Anthropic.Messages.Message, ms: number): ModelUsage {
   const u = response.usage;
   const [inPrice, outPrice] = priceFor(response.model || model);
@@ -38,7 +44,7 @@ export function usageFromResponse(model: string, response: Anthropic.Messages.Me
   const output = u.output_tokens ?? 0;
   const cacheRead = u.cache_read_input_tokens ?? 0;
   const cacheWrite = u.cache_creation_input_tokens ?? 0;
-  const cost = (input * inPrice + output * outPrice + cacheRead * inPrice * 0.1 + cacheWrite * inPrice * 1.25) / 1e6;
+  const cost = (input * inPrice + output * outPrice + cacheRead * cacheReadPrice(response.model || model) + cacheWrite * inPrice * 1.25) / 1e6;
   return {
     model: response.model || model,
     input_tokens: input,

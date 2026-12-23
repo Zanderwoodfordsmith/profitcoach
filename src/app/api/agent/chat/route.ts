@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { loadChatActions } from "@/lib/agent/actions";
 import { resolveAgentActor } from "@/lib/agent/auth";
@@ -89,6 +89,10 @@ export async function POST(request: Request) {
   }
 
   const turnChat = chat;
+  // A long chat is shortened after the reply, so nobody waits for it.
+  let turnOver: (shorten: (() => Promise<void>) | null) => void = () => {};
+  const turn = new Promise<(() => Promise<void>) | null>((resolve) => (turnOver = resolve));
+  after(async () => (await turn)?.());
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -101,9 +105,11 @@ export async function POST(request: Request) {
           open = false;
         }
       };
+      let shorten: (() => Promise<void>) | null = null;
       try {
-        await runAgentTurn({ actor, chat: turnChat, input, screenPath, people: picked?.people ?? null, spoken: body.spoken === true, emit });
+        shorten = await runAgentTurn({ actor, chat: turnChat, input, screenPath, people: picked?.people ?? null, spoken: body.spoken === true, emit });
       } finally {
+        turnOver(shorten);
         open = false;
         try {
           controller.close();

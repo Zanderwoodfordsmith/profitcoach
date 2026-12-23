@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
+import type { ChatCompaction } from "./compaction";
 import { getCapability } from "./context";
 import { getAgentTool } from "./tools";
 import type { AgentActionView, AgentDisplayItem, AgentMode } from "./types";
@@ -29,10 +30,12 @@ export type AgentChatRow = {
   updated_at: string;
   /** Set when the person renamed the chat: Ava keeps their name. */
   renamed_at: string | null;
+  /** A long chat's summary, sent to the model in place of its older messages. */
+  compaction: ChatCompaction | null;
 };
 
 const CHAT_SELECT =
-  "id, actor_user_id, mode, coach_id, title, api_messages, opened_capabilities, model, updated_at, renamed_at";
+  "id, actor_user_id, mode, coach_id, title, api_messages, opened_capabilities, model, updated_at, renamed_at, compaction";
 
 export const WORKING_STATE_TAG = "working_state";
 export const APP_EVENT_TAG = "app_event";
@@ -71,6 +74,15 @@ export async function saveChat(
     .from("ai_agent_chats")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", chatId);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Save a long chat's summary. On its own, so it can't clash with a message sent
+ * while the summary was being written. Leaves updated_at alone.
+ */
+export async function saveCompaction(chatId: string, compaction: ChatCompaction) {
+  const { error } = await supabaseAdmin.from("ai_agent_chats").update({ compaction }).eq("id", chatId);
   if (error) throw new Error(error.message);
 }
 
