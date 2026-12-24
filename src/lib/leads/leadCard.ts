@@ -40,6 +40,9 @@ export type LeadCard = {
   about: string | null;
   /** Time in current role, e.g. "9 yrs in role". */
   tenure: string | null;
+  /** When they followed the coach on LinkedIn, and when an email to them bounced. */
+  followedAt: string | null;
+  bouncedAt: string | null;
   company: LeadCompany | null;
 };
 
@@ -310,6 +313,35 @@ function companyKey(name: string | null | undefined): string {
     .trim();
 }
 
+/** What this person has done with this coach that the shared cache can't know. */
+async function loadWithCoach(coachId: string, linkedinUrl: string): Promise<Pick<LeadCard, "followedAt" | "bouncedAt">> {
+  const urls = linkedinUrlVariants(linkedinUrl);
+  const [{ data: follow }, { data: contacts }] = await Promise.all([
+    supabaseAdmin
+      .from("coach_intent_signals")
+      .select("signal_at")
+      .eq("coach_id", coachId)
+      .eq("kind", "follow")
+      .in("profile_url", urls)
+      .limit(1),
+    supabaseAdmin.from("contacts").select("email").eq("coach_id", coachId).in("linkedin_url", urls).not("email", "is", null).limit(5),
+  ]);
+  const emails = (contacts ?? []).map((c) => String(c.email).trim().toLowerCase()).filter(Boolean);
+  const { data: bounced } = emails.length
+    ? await supabaseAdmin
+        .from("email_preferences")
+        .select("bounced_at")
+        .eq("coach_id", coachId)
+        .in("email", emails)
+        .not("bounced_at", "is", null)
+        .limit(1)
+    : { data: null };
+  return {
+    followedAt: (follow?.[0]?.signal_at as string | undefined) ?? null,
+    bouncedAt: (bounced?.[0]?.bounced_at as string | undefined) ?? null,
+  };
+}
+
 /** The person from the shared Sales Nav cache, plus their company. */
 export async function loadLeadCard(
   coachId: string,
@@ -320,13 +352,18 @@ export async function loadLeadCard(
   let cacheLocation: string | null = null;
   let cacheCompany: string | null = null;
   let cacheWebsite: string | null = null;
+  let withCoach: Pick<LeadCard, "followedAt" | "bouncedAt"> = { followedAt: null, bouncedAt: null };
   if (input.linkedinUrl) {
-    const { data } = await supabaseAdmin
-      .from("leadrocks_leads")
-      .select("location, company, company_website, raw")
-      .in("linkedin_url", linkedinUrlVariants(input.linkedinUrl))
-      .order("last_seen_at", { ascending: false })
-      .limit(1);
+    const [{ data }, own] = await Promise.all([
+      supabaseAdmin
+        .from("leadrocks_leads")
+        .select("location, company, company_website, raw")
+        .in("linkedin_url", linkedinUrlVariants(input.linkedinUrl))
+        .order("last_seen_at", { ascending: false })
+        .limit(1),
+      loadWithCoach(coachId, input.linkedinUrl),
+    ]);
+    withCoach = own;
     const row = (data ?? [])[0] as
       | { location: string | null; company: string | null; company_website: string | null; raw: unknown }
       | undefined;
@@ -358,6 +395,7 @@ export async function loadLeadCard(
     location: asString(sn?.location, 120) ?? cacheLocation,
     about: asString(sn?.summary),
     tenure: tenureLabel(job),
+    ...withCoach,
     company,
   };
 }

@@ -1,10 +1,12 @@
 /** One v2 webhook event, from "who is this for" to the app's usual handlers. */
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { recordBouncedEmail } from "@/lib/email/emailPreferences";
+import { recordFollower } from "@/lib/intentSignals";
 import { recordConnectedAccount } from "@/lib/unipile/accountConnected";
 import { v2EmailRoles, v2GetAccount, v2GetChat } from "@/lib/unipile/v2/api";
 import { readConnectState } from "@/lib/unipile/v2/connect";
-import { v1WebhookBody, type V2Event, type V2EventLookups } from "@/lib/unipile/v2/events";
+import { deadAddresses, v1WebhookBody, type V2Event, type V2EventLookups } from "@/lib/unipile/v2/events";
 import { onlyNewSinceSwitch, takeFrom, v2SwitchedAt } from "@/lib/unipile/v2/switchover";
 import { dispatchUnipileWebhookPayload } from "@/lib/unipile/webhooks";
 
@@ -99,6 +101,19 @@ export async function receiveV2Event(event: V2Event, request: Request): Promise<
 
   const owner = await ownerOf(event.account_id);
   if (!owner) return "account_not_in_use";
+
+  if (event.type === "email.new.bounce") {
+    const dead = owner.coachId ? deadAddresses(event.payload ?? {}) : [];
+    for (const address of dead) {
+      await recordBouncedEmail(owner.coachId!, address, String(event.payload?.type ?? "bounced"));
+    }
+    return `bounced: ${dead.length} stopped`;
+  }
+  if (event.type === "follower.new") {
+    if (!owner.coachId || event.account_provider !== "linkedin") return "nothing_to_do";
+    await recordFollower(owner.coachId, event.payload ?? {}, event.created_at);
+    return "follower";
+  }
 
   const body = await v1WebhookBody(event, lookups);
   if (!body) return "nothing_to_do";

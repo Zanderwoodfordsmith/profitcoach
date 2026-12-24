@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { v1WebhookBody, type V2Event, type V2EventLookups } from "@/lib/unipile/v2/events";
+import { deadAddresses, v1WebhookBody, type V2Event, type V2EventLookups } from "@/lib/unipile/v2/events";
 import { isSignedByUnipile } from "@/lib/unipile/v2/signature";
 
 const chat = {
@@ -93,4 +93,14 @@ test("only Unipile's own, recent signature is let in", () => {
   assert.equal(check(null), false);
   assert.equal(check("t=abc,v0=00"), false);
   assert.equal(check(sig(t, rawBody, ""), ""), false);
+});
+
+test("only an address nobody is at counts as bounced", () => {
+  const addresses = "Jane@Example.com, bob@example.co.uk";
+  assert.deepEqual(deadAddresses({ type: "no_such_recipient", addresses }), ["jane@example.com", "bob@example.co.uk"]);
+  assert.deepEqual(deadAddresses({ code: 550, type: "action_not_taken", addresses: "<jane@example.com>" }), ["jane@example.com"]);
+  assert.deepEqual(deadAddresses({ code: "550", type: "spam_content", addresses }), []);
+  assert.deepEqual(deadAddresses({ code: "552", type: "mailbox_over_quota", addresses }), []);
+  assert.deepEqual(deadAddresses({ code: "450", type: "rate_limited", addresses }), []);
+  assert.deepEqual(deadAddresses({ type: "no_such_recipient" }), []);
 });

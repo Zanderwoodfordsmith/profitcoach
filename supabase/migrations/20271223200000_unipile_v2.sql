@@ -56,6 +56,18 @@ create policy unipile_webhook_events_no_client
   using (false)
   with check (false);
 
+-- v2 tells us when an email bounces and when someone follows the coach.
+-- email_preferences is checked before every automatic email, so a bounced
+-- address is held there: no more go to it.
+alter table public.email_preferences
+  add column if not exists bounced_at timestamptz,
+  add column if not exists bounce_reason text;
+alter table public.coach_intent_signals
+  drop constraint if exists coach_intent_signals_kind_check;
+alter table public.coach_intent_signals
+  add constraint coach_intent_signals_kind_check
+  check (kind in ('post_comment', 'post_reaction', 'invite_received', 'profile_view', 'follow'));
+
 -- Moves one account between versions in a single transaction, so it is never
 -- left half moved. Each jsonb is {"old id": "new id"}, except p_invites, which
 -- is {"LinkedIn person id": "their invitation id now"}. Run by

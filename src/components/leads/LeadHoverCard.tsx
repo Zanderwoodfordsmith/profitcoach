@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Building2, CalendarDays, Clock, Globe, MapPin, Users } from "lucide-react";
+import { Building2, CalendarDays, Clock, Globe, MailX, MapPin, UserPlus, Users } from "lucide-react";
 import { LinkedInSolidIcon } from "@/components/icons/LinkedInSolidIcon";
 import { badgeClass, type BadgeTone } from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/Button";
@@ -76,6 +76,8 @@ function siteLabel(url: string): string {
 function siteHref(url: string): string {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
+
+const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 type Fact = { icon: typeof MapPin; text: string };
 
@@ -277,6 +279,8 @@ export function LeadHoverCard({
   const personFacts = [
     card?.location || person.location ? { icon: MapPin, text: (card?.location || person.location)! } : null,
     card?.tenure ? { icon: Clock, text: card.tenure } : null,
+    card?.followedAt ? { icon: UserPlus, text: `Followed you ${dayLabel(card.followedAt)}` } : null,
+    card?.bouncedAt ? { icon: MailX, text: `Email bounced ${dayLabel(card.bouncedAt)}` } : null,
   ].filter((f): f is Fact => Boolean(f));
 
   const panel =

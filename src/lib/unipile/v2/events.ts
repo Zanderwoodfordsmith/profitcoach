@@ -71,6 +71,21 @@ function people(message: Rec, chat: Rec | null): Rec {
   };
 }
 
+/** Codes that mean nobody is there. The rest (full, busy, seen as spam) can work another day. */
+const NO_SUCH_ADDRESS = new Set(["550", "551", "553"]);
+
+/** The addresses a bounce says don't exist. Empty for one that may get through later. */
+export function deadAddresses(payload: Rec): string[] {
+  const type = str(payload.type) ?? "";
+  const dead =
+    type === "no_such_recipient" ||
+    (NO_SUCH_ADDRESS.has(String(payload.code ?? "")) && !/spam|auth|quota/.test(type));
+  if (!dead) return [];
+  return [
+    ...new Set((str(payload.addresses) ?? "").toLowerCase().match(/[^\s,;<>"]+@[^\s,;<>"]+\.[^\s,;<>"]+/g) ?? []),
+  ];
+}
+
 export async function v1WebhookBody(event: V2Event, look: V2EventLookups): Promise<Rec | null> {
   const p = rec(event.payload);
   const base = {
