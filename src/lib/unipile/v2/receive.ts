@@ -116,12 +116,13 @@ export async function claimV2Event(event: V2Event): Promise<boolean> {
     .insert({ id: event.id, type: event.type, account_id: event.account_id });
   if (!error) return true;
   if (error.code !== "23505") throw new Error(error.message);
-  // One that failed may be sent again (Unipile's replay): let that through once.
+  // One that failed, or never finished, may be sent again (scripts/unipile-replay.ts).
+  const stuckBefore = new Date(Date.now() - 5 * 60_000).toISOString();
   const { data } = await supabaseAdmin
     .from("unipile_webhook_events")
     .update({ status: "received", detail: null, finished_at: null })
     .eq("id", event.id)
-    .eq("status", "failed")
+    .or(`status.eq.failed,and(status.eq.received,created_at.lt."${stuckBefore}")`)
     .select("id");
   return Boolean(data?.length);
 }

@@ -293,6 +293,13 @@ export async function createHostedAuthLink(input: {
   microsoft_scopes?: string;
   instagram?: { allow_methods: string[] };
 }): Promise<UnipileResult<{ object: string; url: string }>> {
+  // WhatsApp can't be copied across, so scanning again is how it moves to v2.
+  const movesWhatsApp =
+    input.reconnect_account &&
+    !isUnipileV2AccountId(input.reconnect_account) &&
+    [input.providers ?? []].flat().join() === "WHATSAPP" &&
+    newUnipileAccountsOnV2();
+  if (movesWhatsApp) return v2HostedAuthLink({ ...input, reconnect_account: undefined });
   if (
     input.reconnect_account
       ? isUnipileV2AccountId(input.reconnect_account)
@@ -906,20 +913,6 @@ export async function deleteUnipileWebhook(id: string) {
   return unipileFetch<{ object?: string }>(
     "DELETE",
     `/api/v1/webhooks/${encodeURIComponent(id)}`
-  );
-}
-
-export async function syncUnipileChatHistory(chatId: string) {
-  return unipileFetch<Record<string, unknown>>(
-    "GET",
-    `/api/v1/chats/${encodeURIComponent(chatId)}/sync`
-  );
-}
-
-export async function syncUnipileAccountMessaging(accountId: string) {
-  return unipileFetch<Record<string, unknown>>(
-    "GET",
-    `/api/v1/accounts/${encodeURIComponent(accountId)}/sync`
   );
 }
 

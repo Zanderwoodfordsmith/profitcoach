@@ -91,7 +91,9 @@ begin
   update linkedin_outreach_accounts
   set unipile_account_id = p_to,
       v2_switched_at = case when to_v2 then p_switched_at end,
-      sync_backoff_until = null
+      sync_backoff_until = null,
+      -- Due straight away: the next inbox run catches up on the new side.
+      last_synced_at = null
   where unipile_account_id = p_from;
   get diagnostics n = row_count;
   done := done || jsonb_build_object('coach_accounts', n);

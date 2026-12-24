@@ -13,6 +13,25 @@ import {
 
 type Rec = Record<string, unknown>;
 
+/** Every kind of update we ask Unipile to send. */
+export const V2_EVENTS = [
+  "account.add",
+  "account.reconnect",
+  "account.remove",
+  "account.status.running",
+  "account.status.disconnected",
+  "account.status.errored",
+  "account.status.degraded",
+  "account.status.partial",
+  "message.new",
+  "message.receipt.read",
+  "message.reaction.new",
+  "email.new",
+  "email.new.bounce",
+  "relation.new",
+  "follower.new",
+] as const;
+
 export type V2Event = {
   id: string;
   type: string;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronRequest } from "@/lib/cronAuth";
 import { requireAdmin } from "@/lib/requireAdmin";
+import { isUnipilePaused } from "@/lib/unipile/pause";
 import { processDueScheduledMessages } from "@/lib/messaging/scheduledMessages";
 
 export const maxDuration = 60;
@@ -24,6 +25,8 @@ async function run(request: Request) {
     if (admin.error) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+  } else if (await isUnipilePaused()) {
+    return NextResponse.json({ ok: true, paused: true });
   }
 
   try {

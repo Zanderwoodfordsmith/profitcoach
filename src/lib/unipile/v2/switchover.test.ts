@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { withoutTwins } from "@/lib/unipile/liveAccounts";
 import { readConnectState, signConnectState } from "@/lib/unipile/v2/connect";
 import { v1StyleError } from "@/lib/unipile/v2/errors";
+import { isPausedNow } from "@/lib/unipile/pause";
+import { isSameNumber, matchIds, pairIds } from "@/lib/unipile/v2/switchAccount";
 import { emailReplyId, isAlreadyHeld, type HeldMessage } from "@/lib/unipile/v2/switchover";
 
 const at = Date.parse("2026-12-28T10:00:00Z");
@@ -62,4 +64,34 @@ test("v2 refusals read as v1's, so the sender reacts the same way", () => {
     /connection note exceeds the character limit/
   );
   assert.equal(v1StyleError(500, null, "bad gateway").error, "bad gateway");
+});
+
+test("v1's lists pair old ids with new ones, either way round", () => {
+  const items = [{ id: V1, provider_id: "2-abc" }, { id: "x", provider_id: null }, { provider_id: "2-z" }];
+  assert.deepEqual([...pairIds(items, true)], [[V1, "2-abc"]]);
+  assert.deepEqual([...pairIds(items, false)], [["2-abc", V1]]);
+});
+
+test("a chat with no match, or a second copy of one, is reported and left alone", () => {
+  const pairs = new Map([["a", "2-a"], ["b", "2-b"], ["b2", "2-b"]]);
+  assert.deepEqual(matchIds(["a", "b", "b2", "gone", "a"], pairs), {
+    ids: { a: "2-a", b: "2-b" },
+    missing: ["gone"],
+    doubled: ["b2"],
+  });
+});
+
+test("only the same phone takes over a WhatsApp's chats", () => {
+  assert.equal(isSameNumber("447911123456", "+44 7911 123456"), true);
+  assert.equal(isSameNumber("07911123456", "447911123456"), true);
+  assert.equal(isSameNumber("447911123456", "447911999999"), false);
+  assert.equal(isSameNumber("447911123456", null), true);
+});
+
+test("a pause runs out by itself", () => {
+  const until = (minutes: number) => ({ until: new Date(at + minutes * 60_000).toISOString() });
+  assert.equal(isPausedNow(until(20), at), true);
+  assert.equal(isPausedNow(until(-1), at), false);
+  assert.equal(isPausedNow(until(600), at), false);
+  assert.equal(isPausedNow(null, at), false);
 });

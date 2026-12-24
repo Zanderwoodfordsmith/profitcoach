@@ -32,6 +32,7 @@ import {
   storageExtForMime,
   type CommunityPostMediaItem,
 } from "@/lib/communityPostMedia";
+import { takeOverWhatsApp } from "@/lib/unipile/v2/switchAccount";
 import { randomUUID } from "crypto";
 import {
   createHostedAuthLink,
@@ -168,7 +169,9 @@ export async function upsertSupportWhatsAppLine(input: {
   const got = await getUnipileAccount(input.unipileAccountId);
   const raw = (got.data ?? { id: input.unipileAccountId }) as Record<string, unknown>;
   const existing = await supportWhatsAppLineForAdmin(input.adminId);
-  if (existing && existing.unipile_account_id !== input.unipileAccountId) {
+  // Scanned again on v2: its chats move over, and the v1 link stays as the way back.
+  const moved = await takeOverWhatsApp(existing?.unipile_account_id, input.unipileAccountId);
+  if (existing && !moved && existing.unipile_account_id !== input.unipileAccountId) {
     await deleteUnipileAccount(existing.unipile_account_id).catch(() => null);
   }
   const { data, error } = await supabaseAdmin
