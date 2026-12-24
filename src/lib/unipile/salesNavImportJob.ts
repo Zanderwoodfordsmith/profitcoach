@@ -9,7 +9,8 @@
  * can continue past LinkedIn’s extract cap.
  */
 
-import { SalesNavImportRejectedError } from "@/lib/salesNavigator/classifySalesNavUrl";
+import { salesNavLeadListId, SalesNavImportRejectedError } from "@/lib/salesNavigator/classifySalesNavUrl";
+import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
 import { isSalesNavSearchUrl } from "@/lib/salesNavigator/isSalesNavSearchUrl";
 import { toSalesNavImportLeadSnapshot } from "@/lib/salesNavigator/importLeadSnapshot";
 import {
@@ -243,7 +244,7 @@ export async function createUnipileSalesNavImportJob(opts: {
   }
 
   const salesNavUrl = opts.salesNavUrl.trim();
-  if (!isSalesNavSearchUrl(salesNavUrl)) {
+  if (!isSalesNavSearchUrl(salesNavUrl) && !salesNavLeadListId(salesNavUrl)) {
     throw new Error(
       "Provide a Sales Navigator people-search URL (linkedin.com/sales/search/people…)."
     );
@@ -259,6 +260,7 @@ export async function createUnipileSalesNavImportJob(opts: {
     segments = planSalesNavImportSegments({
       salesNavUrl,
       targetLeadCount: targetCount,
+      leadLists: isUnipileV2AccountId(unipileAccountId),
     });
   } catch (err) {
     if (err instanceof SalesNavImportRejectedError) throw err;
@@ -394,7 +396,7 @@ async function syncUnipileSalesNavImportJobInner(
     const searchUrl = salesNavUrlForUnipile(
       current?.salesNavUrl?.trim() || job.sales_nav_url?.trim() || ""
     );
-    if (!isSalesNavSearchUrl(searchUrl)) {
+    if (!isSalesNavSearchUrl(searchUrl) && !salesNavLeadListId(searchUrl)) {
       return markFailed(job, "Missing Sales Navigator search URL.", snapshot);
     }
 

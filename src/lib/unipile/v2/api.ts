@@ -4,6 +4,7 @@
  */
 
 import type { UnipileResult } from "@/lib/unipile/client";
+import { salesNavLeadListId } from "@/lib/salesNavigator/classifySalesNavUrl";
 import { decodeUnipileSearchCursor, salesNavUrlForUnipile } from "@/lib/unipile/linkedinSearchCursor";
 import {
   adaptAccount,
@@ -514,18 +515,21 @@ export async function v2LinkedInSearch(
     return { ok: false as const, status: 400, error: "Start this search again from its link." };
   }
   const sales = /linkedin\.com\/sales\//i.test(url);
+  const listId = salesNavLeadListId(url);
   const offset = Math.max(0, Number(from?.start) || 0);
   const limit = Math.min(
     sales ? SALES_NAV_PAGE : CLASSIC_PAGE,
     Math.max(1, Math.floor(input.limit ?? (Number(from?.limit) || 25)))
   );
-  const path = url
+  const path = listId
+    ? v2Path(input.account_id, "linkedin", "sales-navigator", "lead-lists", listId)
+    : url
     ? v2Path(input.account_id, "linkedin", ...(sales ? ["sales-navigator"] : []), "search")
     : v2Path(input.account_id, "linkedin", "search", "people");
   const res = await unipileV2Fetch<{ data?: Rec[]; total_count?: number }>(
     "POST",
     `${path}${v2Query({ offset: offset || undefined, limit })}`,
-    url ? { url: salesNavUrlForUnipile(url) } : { keywords },
+    listId ? {} : url ? { url: salesNavUrlForUnipile(url) } : { keywords },
     { timeoutMs: input.timeoutMs ?? 45_000 }
   );
   return mapped(res, (page) => {
@@ -545,6 +549,23 @@ export async function v2LinkedInSearch(
       : null;
     return { items, cursor, paging: { start: offset, page_count: items.length, total_count: total } };
   });
+}
+
+export async function v2LeadLists(accountId: string) {
+  return mapped(
+    await unipileV2Fetch<Rec>(
+      "GET",
+      `${v2Path(accountId, "linkedin", "sales-navigator", "lead-lists")}${v2Query({ limit: 100 })}`,
+      undefined,
+      { timeoutMs: 20_000 }
+    ),
+    (page) =>
+      adaptList(page, (l) => ({
+        id: asText(l.id),
+        name: asText(l.name) || "Lead list",
+        count: typeof l.items_count === "number" ? l.items_count : null,
+      })).items
+  );
 }
 
 export async function v2SavedPeopleSearches(accountId: string, timeoutMs?: number) {

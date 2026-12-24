@@ -67,6 +67,7 @@ import {
 } from "@/lib/googleMaps/searchTerms";
 import { GoogleMapsImportWaitPanel } from "@/components/campaigns/GoogleMapsImportWaitPanel";
 import { SalesNavBlueprintSuggest } from "@/components/campaigns/SalesNavBlueprintSuggest";
+import { SalesNavLeadListPicker } from "@/components/campaigns/SalesNavLeadListPicker";
 import { buttonClass } from "@/components/ui/Button";
 import { cardClass } from "@/components/ui/Card";
 import { useGlassPlacement } from "@/components/ui/Modal";
@@ -394,6 +395,8 @@ export function ImportPoolModal({
   const [notice, setNotice] = useState<string | null>(null);
 
   const [searchUrl, setSearchUrl] = useState("");
+  /** Their LinkedIn can open a lead list's own page. */
+  const [leadLists, setLeadLists] = useState(false);
   /** Another Sales Navigator import is going: ask whether to wait for it or cancel it. */
   const [busyImport, setBusyImport] = useState<{ id: string; name: string | null; progressCount: number } | null>(null);
   const [salesNavSource, setSalesNavSource] = useState<SalesNavSource | null>(
@@ -542,7 +545,7 @@ export function ImportPoolModal({
     stateCode: visibleDraft.usState || null,
   });
   const mapsLocationReady = !("error" in mapsResolvedLocation);
-  const salesNavPaste = classifySalesNavUrl(searchUrl.trim());
+  const salesNavPaste = classifySalesNavUrl(searchUrl.trim(), { leadLists });
   const salesNavUrlReady = salesNavPaste.kind !== "rejected";
   const salesNavSingleNote = salesNavSingleSearchNote(salesNavPaste);
   const importTeamBase = salesNavPaste.kind === "query"
@@ -611,7 +614,7 @@ export function ImportPoolModal({
 
   async function startSalesNavImport(ifRunning?: "queue" | "stop") {
     const url = searchUrl.trim();
-    const paste = classifySalesNavUrl(url);
+    const paste = classifySalesNavUrl(url, { leadLists });
     if (paste.kind === "rejected") {
       setError(paste.message);
       return;
@@ -1122,6 +1125,16 @@ export function ImportPoolModal({
                   setExtraTeamSizes([]);
                   setSearchUrl(url);
                 }}
+              />
+              <SalesNavLeadListPicker
+                selectedUrl={salesNavSource === "custom" ? searchUrl : ""}
+                onUse={(url) => {
+                  setError(null);
+                  setSalesNavSource("custom");
+                  setExtraTeamSizes([]);
+                  setSearchUrl(url);
+                }}
+                onReady={() => setLeadLists(true)}
               />
               <div className="flex flex-col gap-2">
                 <a

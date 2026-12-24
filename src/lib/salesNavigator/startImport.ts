@@ -7,8 +7,10 @@ import {
 } from "@/lib/leadLists/audienceLists";
 import {
   prepareSalesNavImportUrl,
+  salesNavLeadListId,
   SalesNavImportRejectedError,
 } from "@/lib/salesNavigator/classifySalesNavUrl";
+import { coachLeadLists } from "@/lib/salesNavigator/leadLists";
 import { ownedImportList } from "@/lib/leadLists/importIntoList";
 import { currentSalesNavImport, type CurrentSalesNavImport } from "@/lib/salesNavigator/importJob";
 import { aiSalesNavImportListName } from "@/lib/salesNavigator/importListName";
@@ -70,7 +72,9 @@ export async function startSalesNavImport(
   /** BCA started it (Launch, an admin on the coach's page): may borrow Zander's Sales Navigator. */
   opts: { allowBca?: boolean } = {}
 ) {
-  const prepared = prepareSalesNavImportUrl(input.salesNavUrl?.trim() || "");
+  const pasted = input.salesNavUrl?.trim() || "";
+  const leadLists = salesNavLeadListId(pasted) ? await coachLeadLists(coachId) : null;
+  const prepared = prepareSalesNavImportUrl(pasted, { leadLists: leadLists !== null });
   const salesNavUrl = prepared.url;
   const classified = prepared.classified;
   if (classified.kind === "rejected") {
@@ -113,6 +117,8 @@ export async function startSalesNavImport(
       );
     }
     suggestedName = saved?.title ?? null;
+  } else if (classified.kind === "lead_list") {
+    suggestedName = leadLists?.find((list) => list.id === classified.id)?.name ?? null;
   } else if (
     !input.saveListName?.trim() &&
     !input.saveListId &&

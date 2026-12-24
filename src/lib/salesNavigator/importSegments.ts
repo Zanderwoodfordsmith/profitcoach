@@ -85,6 +85,8 @@ export type PlanSalesNavImportSegmentsInput = {
   targetLeadCount: number;
   /** When false, import the URL as-is (escape hatch). */
   autoSegment?: boolean;
+  /** The LinkedIn it runs on can open a lead list's own page. */
+  leadLists?: boolean;
 };
 
 function segmentId(parts: string[]): string {
@@ -241,7 +243,7 @@ export function planSalesNavImportSegments(
   input: PlanSalesNavImportSegmentsInput
 ): SalesNavImportSegmentPlan[] {
   const autoSegment = input.autoSegment !== false;
-  const classified = classifySalesNavUrl(input.salesNavUrl);
+  const classified = classifySalesNavUrl(input.salesNavUrl, { leadLists: input.leadLists });
   if (classified.kind === "rejected") {
     throw new SalesNavImportRejectedError(
       classified.message,
@@ -255,7 +257,7 @@ export function planSalesNavImportSegments(
         ? "Saved search"
         : classified.kind === "recent_people"
           ? "Recent search"
-          : classified.kind === "lead_list_search"
+          : classified.kind === "lead_list_search" || classified.kind === "lead_list"
             ? "Lead list"
             : "Import";
     return [

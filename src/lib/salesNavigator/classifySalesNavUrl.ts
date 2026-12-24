@@ -19,6 +19,7 @@ export type SalesNavUrlRejection =
 export type ClassifiedSalesNavUrl =
   | { kind: "query"; url: string }
   | { kind: "lead_list_search"; url: string }
+  | { kind: "lead_list"; url: string; id: string }
   | { kind: "saved_people"; url: string; id: string }
   | { kind: "recent_people"; url: string; id: string }
   | { kind: "passthrough"; url: string }
@@ -79,7 +80,15 @@ export function includesSalesNavLeadList(url: string): boolean {
   return filter.includes("selectionType:INCLUDED");
 }
 
-export function classifySalesNavUrl(raw: string): ClassifiedSalesNavUrl {
+/** A lead list's own page opens only for a LinkedIn that is on Unipile v2. */
+export type SalesNavUrlOptions = { leadLists?: boolean };
+
+export const salesNavLeadListUrl = (id: string) => `https://www.linkedin.com/sales/lists/people/${id}`;
+
+export const salesNavLeadListId = (url: string): string | null =>
+  url.match(/linkedin\.com\/sales\/lists\/people\/(\d+)/i)?.[1] ?? null;
+
+export function classifySalesNavUrl(raw: string, opts: SalesNavUrlOptions = {}): ClassifiedSalesNavUrl {
   const url = normalizePaste(raw);
   let parsed: URL;
   try {
@@ -115,6 +124,8 @@ export function classifySalesNavUrl(raw: string): ClassifiedSalesNavUrl {
     );
   }
   if (/\/sales\/lists\/people(\/|$)/.test(path)) {
+    const listId = opts.leadLists ? salesNavLeadListId(url) : null;
+    if (listId) return { kind: "lead_list", url: salesNavLeadListUrl(listId), id: listId };
     return rejected(
       url,
       "lead_list",
@@ -180,6 +191,9 @@ export function salesNavUrlImports(url: string): boolean {
 export function salesNavSingleSearchNote(
   classified: ClassifiedSalesNavUrl
 ): string | null {
+  if (classified.kind === "lead_list") {
+    return "Lead list. We import everyone on it, up to 2,500 people, whatever their company size.";
+  }
   if (classified.kind === "lead_list_search") {
     return "Lead list search. We import everyone on the list, whatever their company size. Sales Navigator only returns the first 2,500 people from one search.";
   }
@@ -221,7 +235,7 @@ export type PreparedSalesNavUrl = {
  * search. Those make the website show nobody. Keep the filter query when it
  * is there; otherwise keep a saved-search id the coach actually owns.
  */
-export function prepareSalesNavImportUrl(raw: string): PreparedSalesNavUrl {
+export function prepareSalesNavImportUrl(raw: string, opts: SalesNavUrlOptions = {}): PreparedSalesNavUrl {
   const trimmed = raw.trim().replace(/^['"]|['"]$/g, "");
   const adjustments: string[] = [];
   let url = withoutParams(trimmed, ["sessionId", "sessionid"]);
@@ -230,7 +244,8 @@ export function prepareSalesNavImportUrl(raw: string): PreparedSalesNavUrl {
       "Removed the session id. It belongs to the person who copied the link, and Sales Navigator shows an empty search for anyone else."
     );
   }
-  let classified = classifySalesNavUrl(url);
+  let classified = classifySalesNavUrl(url, opts);
+  if (classified.kind === "lead_list") return { url: classified.url, classified, adjustments: [] };
   const filtersInLink = () =>
     classified.kind === "query" || classified.kind === "lead_list_search";
   if (filtersInLink() && /[?&#]savedSearchId=\d+/i.test(url)) {
