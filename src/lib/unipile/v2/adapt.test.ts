@@ -62,6 +62,14 @@ describe("v2 answers read by the app's own v1 parsers", () => {
     assert.match(who.profileUrl ?? "", /jane-smith/);
   });
 
+  it("an Instagram chat keeps the messaging id v1 gave the person", () => {
+    const user = { id: "25468402", display_name: "Adam", specifics: { messaging_identifier: "107039577360232" } };
+    const chat = adaptChat({ id: "107039577360232", type: "1to1", user_id: user.id, user, provider: "instagram" }, "acc_1");
+    assert.equal(chat.attendee_provider_id, "107039577360232");
+    assert.equal(parseUnipileAttendee((chat.attendees as unknown[])[0])?.provider_id, "107039577360232");
+    assert.equal(adaptProfile(user, NOW).provider_messaging_id, "107039577360232");
+  });
+
   it("a LinkedIn post keeps the ids v1 gave it, and goes back out as v2's", () => {
     const wrapped = "WyJhY3Rpdml0eTo3NTE4MjIwMzk1OTQ3NDA1MzE0Il0=";
     const post = adaptPost({ id: wrapped });

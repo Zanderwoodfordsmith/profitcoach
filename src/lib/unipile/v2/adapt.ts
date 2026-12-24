@@ -27,13 +27,17 @@ export function adaptList<T>(
   };
 }
 
+/** Instagram gives people a second id for messages. v1 used that one on chats, and it is the one to send to. */
+const chatPersonId = (user: Rec) =>
+  str(rec(user.specifics).messaging_identifier) ?? str(user.id);
+
 /** Person on a chat, as v1's chat attendee. */
 export function adaptAttendee(user: unknown, provider?: unknown, isSelf = false): Rec {
   const u = rec(user);
   const specifics = rec(u.specifics);
   return {
     id: u.id,
-    provider_id: u.id,
+    provider_id: chatPersonId(u),
     name: str(u.display_name),
     picture_url: str(u.public_picture_url),
     profile_url: str(u.profile_url),
@@ -66,7 +70,7 @@ export function adaptChat(raw: unknown, accountId: string): Rec {
     provider_id: c.id,
     account_type: str(c.provider)?.toUpperCase(),
     timestamp: c.last_message_timestamp ?? null,
-    attendee_provider_id: type === 0 ? (str(c.user_id) ?? str(user.id)) : undefined,
+    attendee_provider_id: type === 0 ? (chatPersonId(user) ?? str(c.user_id)) : undefined,
     attendee_public_identifier: type === 0 ? str(user.public_identifier) : undefined,
     attendees: chatAttendees(c),
   };
@@ -314,6 +318,7 @@ export function adaptProfile(raw: unknown, now = Date.now()): Rec {
     ...p,
     ...splitName(p),
     provider_id: p.id,
+    provider_messaging_id: str(s.messaging_identifier),
     name: str(p.display_name),
     headline: str(p.description),
     summary: str(p.bio),

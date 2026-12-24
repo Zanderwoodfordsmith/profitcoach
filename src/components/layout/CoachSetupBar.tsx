@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, UserRound, X } from "lucide-react";
+import { Check, Loader2, RefreshCw, UserRound, X } from "lucide-react";
 
 import { LinkedInSolidIcon } from "@/components/icons/LinkedInSolidIcon";
 import { getCoachAuthHeaders } from "@/lib/coachAuthHeaders";
@@ -19,13 +19,28 @@ const ABOUT_YOU_HREF = "/coach/blueprint/about";
 type LinkedInState = "ok" | "connect" | "reconnect" | "sales_navigator";
 type OpenQuestion = { path: string; sectionKey: string; section: string; ask: string };
 type AboutYou = { state: "not_started" | "started" | "done"; left: number; open?: OpenQuestion[] };
-type Need = "about_start" | "about_finish" | "connect" | "reconnect" | "sales_navigator";
+type Need = "about_start" | "about_finish" | "connect" | "reconnect" | "sales_navigator" | `again_${Again}`;
+
+/** Accounts we couldn't move to the new connection for them: they sign in once more. */
+const AGAIN = {
+  LINKEDIN: { name: "LinkedIn", ask: "Sign in once more to keep your campaigns running." },
+  GOOGLE: { name: "Google", ask: "Sign in once more to keep your email and calendar working." },
+  OUTLOOK: { name: "Outlook", ask: "Sign in once more to keep your email and calendar working." },
+  WHATSAPP: { name: "WhatsApp", ask: "Scan the code once more to keep your chats coming in." },
+  INSTAGRAM: { name: "Instagram", ask: "Sign in once more to keep your messages coming in." },
+  MESSENGER: { name: "Facebook", ask: "Sign in once more to keep your messages coming in." },
+};
+type Again = keyof typeof AGAIN;
+const isAgain = (need: Need): need is `again_${Again}` => need.startsWith("again_");
+const againOf = (need: `again_${Again}`) => need.slice("again_".length) as Again;
 
 /**
- * One thing at a time, the biggest blocker first: About You not started, then
- * LinkedIn not connected, then About You not finished, then Sales Navigator.
+ * One thing at a time, the biggest blocker first: an account to sign in to
+ * again, then About You not started, then LinkedIn not connected, then About
+ * You not finished, then Sales Navigator.
  */
-function pickNeed(aboutYou: AboutYou, linkedin: LinkedInState): Need | null {
+function pickNeed(aboutYou: AboutYou, linkedin: LinkedInState, again?: Again | null): Need | null {
+  if (again && again in AGAIN) return `again_${again}`;
   if (aboutYou.state === "not_started") return "about_start";
   if (linkedin === "connect" || linkedin === "reconnect") return linkedin;
   if (aboutYou.state === "started") return "about_finish";
@@ -34,6 +49,10 @@ function pickNeed(aboutYou: AboutYou, linkedin: LinkedInState): Need | null {
 }
 
 function copyFor(need: Need, left: number): { text: string; button: string } {
+  if (isAgain(need)) {
+    const { name, ask } = AGAIN[againOf(need)];
+    return { text: `We've updated how the app connects to ${name}. ${ask}`, button: `Reconnect ${name}` };
+  }
   switch (need) {
     case "about_start":
       return {
@@ -110,9 +129,9 @@ export function CoachSetupBar({
     const headers = await getCoachAuthHeaders(coachId);
     if (!headers) return;
     const res = await fetch("/api/coach/setup-status", { headers }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { aboutYou?: AboutYou; linkedin?: LinkedInState; thanks?: boolean } | null;
+    const body = (await res?.json().catch(() => null)) as { aboutYou?: AboutYou; linkedin?: LinkedInState; again?: Again | null; thanks?: boolean } | null;
     if (!body?.aboutYou || !body.linkedin) return;
-    const next = pickNeed(body.aboutYou, body.linkedin);
+    const next = pickNeed(body.aboutYou, body.linkedin, body.again);
     // Finished just now: thank them first. On later visits anything still to do comes first.
     const justFinished = aboutState.current !== null && aboutState.current !== "done" && body.aboutYou.state === "done";
     aboutState.current = body.aboutYou.state;
@@ -176,6 +195,7 @@ export function CoachSetupBar({
   if (!need || hidden) return null;
   const copy = copyFor(need, left);
   const aboutYou = need === "about_start" || need === "about_finish";
+  const again = isAgain(need) ? againOf(need) : null;
 
   async function connect() {
     setError(null);
@@ -186,7 +206,7 @@ export function CoachSetupBar({
       const res = await fetch("/api/coach/integrations/accounts", {
         method: "POST",
         headers,
-        body: JSON.stringify({ provider: "LINKEDIN", returnTo: "settings" }),
+        body: JSON.stringify({ provider: again ?? "LINKEDIN", reconnect: Boolean(again), returnTo: "settings" }),
       });
       const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok || !body.url) throw new Error(body.error || "Could not start connecting.");
@@ -215,6 +235,8 @@ export function CoachSetupBar({
       <div className="max-md:contents md:flex md:min-w-0 md:items-center md:gap-3 md:px-8">
       {aboutYou ? (
         <UserRound className="h-4 w-4 shrink-0 text-white max-md:mt-0.5" aria-hidden />
+      ) : again && again !== "LINKEDIN" ? (
+        <RefreshCw className="h-4 w-4 shrink-0 text-white max-md:mt-0.5" aria-hidden />
       ) : (
         <LinkedInSolidIcon className="h-4 w-4 ring-1 ring-white/80 max-md:mt-0.5" />
       )}

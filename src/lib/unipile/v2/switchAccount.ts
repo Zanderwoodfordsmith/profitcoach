@@ -27,6 +27,7 @@ import { isUnipileV2AccountId, v2OurId } from "@/lib/unipile/v2/http";
 
 type Rec = Record<string, unknown>;
 type Ids = Record<string, string>;
+type NamedId = { id: string; name: string };
 
 export type AccountInUse = {
   accountId: string;
@@ -47,6 +48,7 @@ export type SwitchPlan = {
   emails: Ids;
   messages: Ids;
   invites: Ids;
+  calendars: Ids;
   /** Any of these means it isn't safe to switch this account yet. */
   stop: string[];
   notes: string[];
@@ -444,7 +446,21 @@ async function checkSamePerson(plan: SwitchPlan) {
   else if (!from) plan.notes.push("could not read their profile where it is now, to compare");
 }
 
-async function checkCalendars(plan: SwitchPlan) {
+/** Outlook calendars have new ids on v2. The name finds them, when only one has it. */
+export function pairCalendars(ids: string[], before: NamedId[], after: NamedId[]): { ids: Ids; lost: string[] } {
+  const pairs: Ids = {};
+  const lost: string[] = [];
+  for (const id of new Set(ids)) {
+    if (after.some((c) => c.id === id)) continue;
+    const name = before.find((c) => c.id === id)?.name;
+    const same = after.filter((c) => c.name === name);
+    if (name && same.length === 1 && before.filter((c) => c.name === name).length === 1) pairs[id] = same[0].id;
+    else lost.push(id);
+  }
+  return { ids: pairs, lost };
+}
+
+async function planCalendars(plan: SwitchPlan) {
   const { data, error } = await supabaseAdmin
     .from("coach_unipile_calendar_prefs")
     .select("event_calendar_id, busy_calendar_ids")
@@ -456,11 +472,36 @@ async function checkCalendars(plan: SwitchPlan) {
     plan.stop.push(`their calendar does not open on the other version: ${listed.error ?? listed.status}`);
     return;
   }
-  const ids = new Set((listed.data ?? []).map((c) => c.id));
-  const lost = data
-    .flatMap((r) => [r.event_calendar_id as string | null, ...((r.busy_calendar_ids as string[] | null) ?? [])])
-    .filter((id) => id && !ids.has(id));
-  if (lost.length) plan.stop.push("a calendar they use for bookings has a different id on the other version");
+  const after = listed.data ?? [];
+  const used = data
+    .flatMap((r) => [text(r.event_calendar_id), ...((r.busy_calendar_ids as string[] | null) ?? [])])
+    .filter(Boolean);
+  if (used.every((id) => after.some((c) => c.id === id))) return;
+  const before = must("calendars where they are now", await listUnipileCalendars(plan.from));
+  const { ids, lost } = pairCalendars(used, before, after);
+  plan.calendars = ids;
+  if (lost.length) plan.stop.push("a calendar they use for bookings can't be found on the other version");
+}
+
+/** Safe to run twice: ids already changed are left as they are. */
+async function moveCalendars(plan: SwitchPlan) {
+  if (!Object.keys(plan.calendars).length) return;
+  const { data, error } = await supabaseAdmin
+    .from("coach_unipile_calendar_prefs")
+    .select("coach_id, event_calendar_id, busy_calendar_ids")
+    .eq("unipile_account_id", plan.to);
+  if (error) throw new Error(`moved, but not their calendar choice: ${error.message}`);
+  const now = (id: string) => plan.calendars[id] ?? id;
+  for (const row of data ?? []) {
+    const { error: failed } = await supabaseAdmin
+      .from("coach_unipile_calendar_prefs")
+      .update({
+        event_calendar_id: row.event_calendar_id && now(row.event_calendar_id as string),
+        busy_calendar_ids: ((row.busy_calendar_ids as string[] | null) ?? []).map(now),
+      })
+      .eq("coach_id", row.coach_id);
+    if (failed) throw new Error(`moved, but not their calendar choice: ${failed.message}`);
+  }
 }
 
 /** What switching this account would change. Reads only. */
@@ -472,7 +513,7 @@ export async function planSwitch(
   const from = account.accountId;
   const toV2 = isUnipileV2AccountId(to);
   const plan: SwitchPlan = {
-    from, to, account, chats: {}, emails: {}, messages: {}, invites: {}, stop: [], notes: [],
+    from, to, account, chats: {}, emails: {}, messages: {}, invites: {}, calendars: {}, stop: [], notes: [],
   };
   if (toV2 === isUnipileV2AccountId(from)) throw new Error("Both ids are on the same version.");
   const v1Account = toV2 ? from : to;
@@ -504,7 +545,7 @@ export async function planSwitch(
   if (account.isSupportMailbox) await planSupportEmails(plan, v1Account, toV2);
   await planInvites(plan);
   if (!toV2) await planMessagesBack(plan, v1Account);
-  if (isMailingProvider(account.provider)) await checkCalendars(plan);
+  if (isMailingProvider(account.provider)) await planCalendars(plan);
   return plan;
 }
 
@@ -521,6 +562,7 @@ export async function applySwitch(plan: SwitchPlan, switchedAt: string): Promise
     p_invites: plan.invites,
   });
   if (error) throw new Error(error.message);
+  await moveCalendars(plan);
   return (data ?? {}) as Record<string, number>;
 }
 
@@ -532,15 +574,37 @@ export function isSameNumber(a: unknown, b: unknown): boolean {
   return x.length < 8 || y.length < 8 || x.slice(-9) === y.slice(-9);
 }
 
+type HeldAccount = { unipile_account_id: string; display_name: string | null };
+
 /**
- * A WhatsApp scanned again on v2 takes over from its v1 connection, chats and
- * all. False when there was nothing to take over.
+ * The v1 connection a new v2 sign-in replaces: the one v2 copied it from, or
+ * else the same phone or address. A coach only ever has one LinkedIn.
  */
-export async function takeOverWhatsApp(oldId: string | null | undefined, newId: string): Promise<boolean> {
+export function replacedV1Account(live: Rec, provider: string, held: HeldAccount[]): string | null {
+  const onV1 = held.filter((row) => row.unipile_account_id && !isUnipileV2AccountId(row.unipile_account_id));
+  const copiedFrom = text((live.metadata as Rec | undefined)?.v1_account_id);
+  const name = text(live.name).toLowerCase();
+  const old =
+    onV1.find((row) => row.unipile_account_id === copiedFrom) ??
+    onV1.find((row) =>
+      provider === "LINKEDIN"
+        ? true
+        : provider === "WHATSAPP"
+          ? isSameNumber(row.display_name, live.name)
+          : Boolean(name) && text(row.display_name).toLowerCase() === name
+    );
+  return old?.unipile_account_id ?? null;
+}
+
+/**
+ * An account signed in to again on v2 takes over from its v1 connection, chats
+ * and all. False when there was nothing to take over.
+ */
+export async function takeOverOnV2(oldId: string | null | undefined, newId: string): Promise<boolean> {
   if (!oldId || isUnipileV2AccountId(oldId) || !isUnipileV2AccountId(newId)) return false;
   const account = (await accountsInUse()).find((a) => a.accountId === oldId);
   if (!account) return false;
-  const plan = await planSwitch(account, newId, { justScanned: true });
+  const plan = await planSwitch(account, newId, { justScanned: account.provider === "WHATSAPP" });
   await applySwitch(plan, new Date().toISOString());
   return true;
 }

@@ -54,7 +54,7 @@ export async function createAlertsWhatsAppConnectLink(adminUserId: string, appBa
     failure_redirect_url: `${appBase}/admin/ava/replies?whatsapp=failed`,
     notify_url: `${appBase}/api/unipile/notify`,
     bypass_success_screen: true,
-    ...(existing ? { reconnect_account: existing.unipile_account_id } : {}),
+    ...(existing ? { reconnect_account: existing.unipile_account_id, moves_to_v2: true } : {}),
   });
   if (!result.ok || !result.data?.url) throw new Error(result.error || "Could not create a WhatsApp connect link.");
   return { url: result.data.url };

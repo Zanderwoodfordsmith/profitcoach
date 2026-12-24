@@ -32,7 +32,7 @@ import {
   storageExtForMime,
   type CommunityPostMediaItem,
 } from "@/lib/communityPostMedia";
-import { takeOverWhatsApp } from "@/lib/unipile/v2/switchAccount";
+import { takeOverOnV2 } from "@/lib/unipile/v2/switchAccount";
 import { randomUUID } from "crypto";
 import {
   createHostedAuthLink,
@@ -154,7 +154,7 @@ export async function createSupportWhatsAppConnectLink(
     failure_redirect_url: `${appBase}/admin/support?tab=settings&whatsapp=failed`,
     notify_url: `${appBase}/api/unipile/notify`,
     bypass_success_screen: true,
-    ...(existing ? { reconnect_account: existing.unipile_account_id } : {}),
+    ...(existing ? { reconnect_account: existing.unipile_account_id, moves_to_v2: true } : {}),
   });
   if (!result.ok || !result.data?.url) {
     throw new Error(result.error || "Could not create a WhatsApp connect link.");
@@ -170,7 +170,7 @@ export async function upsertSupportWhatsAppLine(input: {
   const raw = (got.data ?? { id: input.unipileAccountId }) as Record<string, unknown>;
   const existing = await supportWhatsAppLineForAdmin(input.adminId);
   // Scanned again on v2: its chats move over, and the v1 link stays as the way back.
-  const moved = await takeOverWhatsApp(existing?.unipile_account_id, input.unipileAccountId);
+  const moved = await takeOverOnV2(existing?.unipile_account_id, input.unipileAccountId);
   if (existing && !moved && existing.unipile_account_id !== input.unipileAccountId) {
     await deleteUnipileAccount(existing.unipile_account_id).catch(() => null);
   }

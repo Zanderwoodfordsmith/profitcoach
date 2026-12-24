@@ -5,7 +5,8 @@ import { readConnectState, signConnectState } from "@/lib/unipile/v2/connect";
 import { v1StyleError } from "@/lib/unipile/v2/errors";
 import { isPausedNow } from "@/lib/unipile/pause";
 import { v2Path } from "@/lib/unipile/v2/http";
-import { chatIdOnV2, isSameNumber, matchIds, pairIds } from "@/lib/unipile/v2/switchAccount";
+import { signInAgain } from "@/lib/unipile/v2/signInAgain";
+import { chatIdOnV2, isSameNumber, matchIds, pairCalendars, pairIds, replacedV1Account } from "@/lib/unipile/v2/switchAccount";
 import { emailReplyId, isAlreadyHeld, type HeldMessage } from "@/lib/unipile/v2/switchover";
 
 const at = Date.parse("2026-12-28T10:00:00Z");
@@ -102,6 +103,32 @@ test("only the same phone takes over a WhatsApp's chats", () => {
   assert.equal(isSameNumber("07911123456", "447911123456"), true);
   assert.equal(isSameNumber("447911123456", "447911999999"), false);
   assert.equal(isSameNumber("447911123456", null), true);
+});
+
+test("a new sign-in takes over from the right v1 account", () => {
+  const row = (unipile_account_id: string, display_name: string) => ({ unipile_account_id, display_name });
+  const held = [row("acc_9", "sam@x.com"), row(V1, "jo@x.com"), row("other-v1", "Sam@x.com")];
+  assert.equal(replacedV1Account({ name: "sam@x.com" }, "GOOGLE", held), "other-v1");
+  assert.equal(replacedV1Account({ name: "new@x.com" }, "GOOGLE", held), null);
+  assert.equal(replacedV1Account({ name: "new@x.com", metadata: { v1_account_id: V1 } }, "GOOGLE", held), V1);
+  assert.equal(replacedV1Account({ name: "Jane" }, "LINKEDIN", [row(V1, "Jane S")]), V1);
+  assert.equal(replacedV1Account({ name: "Jane" }, "LINKEDIN", [row("acc_1", "Jane")]), null);
+});
+
+test("an Outlook calendar is found by its name, unless two share it", () => {
+  const before = [{ id: "a", name: "Calendar" }, { id: "b", name: "Work" }, { id: "c", name: "Same" }];
+  const after = [{ id: "A", name: "Calendar" }, { id: "b", name: "Work" }, { id: "C", name: "Same" }, { id: "D", name: "Same" }];
+  assert.deepEqual(pairCalendars(["a", "b", "a"], before, after), { ids: { a: "A" }, lost: [] });
+  assert.deepEqual(pairCalendars(["c", "gone"], before, after), { ids: {}, lost: ["c", "gone"] });
+});
+
+test("the band asks only about accounts left on v1, one at a time, once v2 is on", () => {
+  const acc = (provider: string, status: string, id = V1) => ({ provider, status, unipile_account_id: id });
+  const mine = [acc("WHATSAPP", "OK"), acc("GOOGLE", "OK"), acc("LINKEDIN", "OK", "acc_1"), acc("MESSENGER", "CONNECTING")];
+  assert.equal(signInAgain(mine, false), null);
+  assert.equal(signInAgain(mine, true), "GOOGLE");
+  assert.equal(signInAgain([mine[0], mine[2], mine[3]], true), "WHATSAPP");
+  assert.equal(signInAgain([mine[2], mine[3], acc("LINKEDIN", "STOPPED")], true), null);
 });
 
 test("a pause runs out by itself", () => {

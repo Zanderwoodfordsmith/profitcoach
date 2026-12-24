@@ -14,7 +14,7 @@ import {
   UNIPILE_CONNECT_PROVIDERS,
 } from "@/lib/unipile/providers";
 import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
-import { isSameNumber, takeOverWhatsApp } from "@/lib/unipile/v2/switchAccount";
+import { replacedV1Account, takeOverOnV2 } from "@/lib/unipile/v2/switchAccount";
 
 export {
   createLinkedInConnectLink,
@@ -294,15 +294,14 @@ export async function upsertOutreachAccountFromNotify(input: {
   const provider = normalizeUnipileProvider(
     String(raw.type || raw.provider || "LINKEDIN")
   );
-  if (provider === "WHATSAPP" && isUnipileV2AccountId(input.unipileAccountId) && !existingOwner) {
+  if (isUnipileV2AccountId(input.unipileAccountId) && !existingOwner) {
     const { data: before } = await supabaseAdmin
       .from("linkedin_outreach_accounts")
       .select("unipile_account_id, display_name")
       .eq("coach_id", input.coachId)
-      .eq("provider", "WHATSAPP")
+      .eq("provider", provider)
       .order("created_at", { ascending: false });
-    const old = (before ?? []).find((row) => isSameNumber(row.display_name, raw.name));
-    await takeOverWhatsApp(old?.unipile_account_id as string | undefined, input.unipileAccountId);
+    await takeOverOnV2(replacedV1Account(raw, provider, before ?? []), input.unipileAccountId);
   }
   const { error } = await supabaseAdmin.from("linkedin_outreach_accounts").upsert(
     {

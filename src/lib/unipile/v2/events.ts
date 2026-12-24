@@ -58,12 +58,12 @@ function people(message: Rec, chat: Rec | null): Rec {
   const attendees = chat ? chatAttendees(chat).filter((a) => a.is_self !== 1) : [];
   if (message.is_sender === true) return { attendees };
   const sender =
-    attendees.find((a) => a.provider_id === message.sender_id) ??
+    attendees.find((a) => a.id === message.sender_id || a.provider_id === message.sender_id) ??
     (attendees.length === 1 ? attendees[0] : undefined);
   return {
     attendees,
     sender: {
-      attendee_provider_id: str(message.sender_id) ?? sender?.provider_id,
+      attendee_provider_id: sender?.provider_id ?? str(message.sender_id),
       attendee_name: sender?.name,
       attendee_picture_url: sender?.picture_url,
       attendee_profile_url: sender?.profile_url,

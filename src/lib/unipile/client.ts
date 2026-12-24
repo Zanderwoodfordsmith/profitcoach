@@ -10,7 +10,7 @@
 import { namedFileFromBlob } from "@/lib/messaging/messageAttachments";
 import * as v2 from "@/lib/unipile/v2/api";
 import { newUnipileAccountsOnV2, v2HostedAuthLink } from "@/lib/unipile/v2/connect";
-import { isUnipileV2AccountId, isUnipileV2Configured } from "@/lib/unipile/v2/http";
+import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
 
 export type UnipileResult<T> = {
   ok: boolean;
@@ -292,15 +292,17 @@ export async function createHostedAuthLink(input: {
   google_scopes?: string;
   microsoft_scopes?: string;
   instagram?: { allow_methods: string[] };
+  /** Our side can move this account to v2 once it's signed in there. */
+  moves_to_v2?: boolean;
 }): Promise<UnipileResult<{ object: string; url: string }>> {
-  // A WhatsApp's sign-in can't be copied across, so scanning again is how it moves
-  // to v2: into the signed-out copy v2 already holds, as it won't take a second one.
-  const movesWhatsApp =
+  // Signing in again is how an account still on v1 moves to v2: into the
+  // signed-out copy v2 already holds, as it won't take a second one.
+  const moves =
+    input.moves_to_v2 &&
     input.reconnect_account &&
     !isUnipileV2AccountId(input.reconnect_account) &&
-    [input.providers ?? []].flat().join() === "WHATSAPP" &&
     newUnipileAccountsOnV2();
-  if (movesWhatsApp) {
+  if (moves) {
     const copy = await v2.v2CopyOf(input.reconnect_account!);
     return v2HostedAuthLink({ ...input, reconnect_account: copy ?? undefined });
   }
