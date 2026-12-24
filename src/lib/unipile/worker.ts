@@ -174,6 +174,7 @@ async function stoppedSendWent(input: {
   }
   if (input.stepType === "message" && lead.unipile_chat_id) {
     const res = await listUnipileChatMessages({
+      account_id: input.accountId,
       chat_id: String(lead.unipile_chat_id),
       limit: 5,
       timeoutMs: 12_000,

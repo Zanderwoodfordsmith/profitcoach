@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { supportWhatsAppMessageRef } from "@/lib/support/whatsapp";
 import { deleteUnipileMessage, editUnipileMessage } from "@/lib/unipile/client";
 
 export const runtime = "nodejs";
@@ -45,11 +46,11 @@ export async function POST(
   const text = String(reply.body || "").trim();
   if (action === "edit" && !text) return NextResponse.json({ ok: true, whatsapp: null });
 
+  // Before replying: a delete removes the row this is looked up from.
+  const ref = await supportWhatsAppMessageRef(messageId);
   after(async () => {
     const result =
-      action === "edit"
-        ? await editUnipileMessage({ message_id: messageId, text })
-        : await deleteUnipileMessage(messageId);
+      action === "edit" ? await editUnipileMessage({ ...ref, text }) : await deleteUnipileMessage(ref);
     if (!result.ok) console.warn(`support whatsapp ${action}:`, result.error);
   });
   return NextResponse.json({ ok: true, whatsapp: "queued" });

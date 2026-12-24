@@ -38,17 +38,18 @@ import {
   deleteUnipileAccount,
   downloadUnipileMessageAttachment,
   getUnipileAccount,
+  getUnipileChat,
   getUnipileMessage,
   getUnipileDsn,
   isUnipileConfigured,
-  listUnipileAccounts,
   listUnipileChatMessages,
   listUnipileChats,
   reactUnipileMessage,
   sendUnipileChatMessage,
   startUnipileChat,
-  unipileFetch,
+  type UnipileMessageRef,
 } from "@/lib/unipile/client";
+import { listLiveUnipileAccounts } from "@/lib/unipile/liveAccounts";
 import { whatsAppChatPhone } from "@/lib/unipile/whatsappIdentity";
 
 export const SUPPORT_WHATSAPP_NOTIFY_PREFIX = "support-whatsapp";
@@ -197,7 +198,7 @@ export async function upsertSupportWhatsAppLine(input: {
 export async function claimSupportWhatsAppFromUnipile(
   adminId: string
 ): Promise<SupportWhatsAppLine | null> {
-  const listed = await listUnipileAccounts();
+  const listed = await listLiveUnipileAccounts();
   if (!listed.ok) throw new Error(listed.error || "Could not list Unipile accounts.");
   const [{ data: coachRows }, { data: platformRows }, { data: lineRows }] = await Promise.all([
     supabaseAdmin.from("linkedin_outreach_accounts").select("unipile_account_id"),
@@ -319,6 +320,8 @@ type IncomingFile = {
 
 type IncomingMessage = {
   id: string;
+  /** The chat it is in: Unipile's newer version needs it to fetch the files. */
+  chatId: string;
   text: string;
   isSender: boolean;
   createdAt: string;
@@ -342,6 +345,7 @@ function messageFromUnipile(raw: Record<string, unknown>): IncomingMessage | nul
   const parsed = stamp ? Date.parse(stamp) : NaN;
   return {
     id,
+    chatId: String(raw.chat_id || "").trim(),
     text: flags.text,
     isSender: Boolean(raw.is_sender),
     createdAt: Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString(),
@@ -365,6 +369,7 @@ function messageFromUnipile(raw: Record<string, unknown>): IncomingMessage | nul
  * Support storage so they show in the chat. Files we can't copy are skipped.
  */
 async function importWhatsAppFiles(
+  accountId: string,
   msg: IncomingMessage,
   ownerId: string
 ): Promise<CommunityPostMediaItem[]> {
@@ -376,11 +381,19 @@ async function importWhatsAppFiles(
       mediaKindForMime(listedType) === "video" ? SUPPORT_MAX_VIDEO_BYTES : maxBytesForCommunityPostMime(listedType);
     if (file.size && file.size > maxBytes) continue;
     // A voice note can still be uploading when the webhook fires: wait and try again.
-    let got = await downloadUnipileMessageAttachment({ messageId: msg.id, attachmentId: file.id, maxBytes });
+    const download = () =>
+      downloadUnipileMessageAttachment({
+        account_id: accountId,
+        chat_id: msg.chatId,
+        message_id: msg.id,
+        attachmentId: file.id,
+        maxBytes,
+      });
+    let got = await download();
     for (const waitMs of [3_000, 8_000]) {
       if (got.ok && got.data) break;
       await new Promise((r) => setTimeout(r, waitMs));
-      got = await downloadUnipileMessageAttachment({ messageId: msg.id, attachmentId: file.id, maxBytes });
+      got = await download();
     }
     if (!got.ok || !got.data) continue;
     const mime = resolveMediaMimeFromName(file.name || "", listedMime || String(got.data.contentType || ""));
@@ -584,7 +597,7 @@ async function ingestCoachMessage(input: {
   const authorId = msg.isSender ? line.admin_id : coachId;
   const withName = await firstNameOf(line.admin_id);
   let reportId = await reportForMessage({ line, coachId });
-  const media = msg.files.length ? await importWhatsAppFiles(msg, authorId) : [];
+  const media = msg.files.length ? await importWhatsAppFiles(line.unipile_account_id, msg, authorId) : [];
   // The same message to lots of coaches is an announcement: it mustn't change the chat's status.
   const maybeBlast = msg.isSender && couldBeBlast(msg.text);
   const undoIfBlast = async (id: string, statusBefore: string | null) => {
@@ -684,14 +697,12 @@ export async function backfillSupportWhatsAppFiles(
       .limit(opts.limit ?? 200);
     for (const row of (rows ?? []) as unknown as Array<Record<string, unknown>>) {
       checked += 1;
-      const got = await unipileFetch<Record<string, unknown>>(
-        "GET",
-        `/api/v1/messages/${encodeURIComponent(String(row.whatsapp_message_id))}`
-      );
+      const ref = await supportWhatsAppMessageRef(String(row.whatsapp_message_id));
+      const got = await getUnipileMessage(ref);
       if (!got.ok || !got.data) continue;
       const msg = messageFromUnipile(got.data);
       if (!msg?.files.length) continue;
-      const media = await importWhatsAppFiles(msg, String(row[ownerCol]));
+      const media = await importWhatsAppFiles(ref.account_id, msg, String(row[ownerCol]));
       if (!media.length) continue;
       await supabaseAdmin
         .from(table)
@@ -703,11 +714,39 @@ export async function backfillSupportWhatsAppFiles(
   return { checked, fixed };
 }
 
-async function getUnipileChat(chatId: string) {
-  return unipileFetch<Record<string, unknown>>(
-    "GET",
-    `/api/v1/chats/${encodeURIComponent(chatId)}`
-  );
+/** Which phone and chat a saved WhatsApp message is in. */
+export async function supportWhatsAppMessageRef(messageId: string): Promise<UnipileMessageRef> {
+  const { data: reply } = await supabaseAdmin
+    .from("community_feedback_replies")
+    .select("report_id")
+    .eq("whatsapp_message_id", messageId)
+    .limit(1)
+    .maybeSingle();
+  const reports = supabaseAdmin
+    .from("community_feedback_reports")
+    .select("created_by, whatsapp_admin_id");
+  const { data: report } = await (
+    reply?.report_id ? reports.eq("id", reply.report_id) : reports.eq("whatsapp_message_id", messageId)
+  )
+    .limit(1)
+    .maybeSingle();
+  const line = report?.whatsapp_admin_id
+    ? await supportWhatsAppLineForAdmin(String(report.whatsapp_admin_id))
+    : null;
+  const { data: chat } = line
+    ? await supabaseAdmin
+        .from("support_whatsapp_chats")
+        .select("unipile_chat_id")
+        .eq("line_id", line.id)
+        .eq("coach_id", report?.created_by)
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  return {
+    account_id: line?.unipile_account_id ?? "",
+    chat_id: String(chat?.unipile_chat_id ?? ""),
+    message_id: messageId,
+  };
 }
 
 /** Webhook: one message on a linked BCA WhatsApp. */
@@ -732,7 +771,7 @@ export async function handleSupportWhatsAppWebhook(
     .maybeSingle();
   let coachId = (known?.coach_id as string | undefined) ?? null;
   if (!coachId) {
-    const chat = await getUnipileChat(chatId);
+    const chat = await getUnipileChat(line.unipile_account_id, chatId);
     if (!chat.ok || !chat.data) return "chat_lookup_failed";
     coachId = coachIdForChat(chat.data, await loadCoachPhoneIndex());
   }
@@ -787,7 +826,11 @@ export async function syncSupportWhatsAppLine(
       const chatId = String(chat.id || "").trim();
       if (!chatId) continue;
       chats += 1;
-      const pulled = await listUnipileChatMessages({ chat_id: chatId, limit: 50 });
+      const pulled = await listUnipileChatMessages({
+        account_id: line.unipile_account_id,
+        chat_id: chatId,
+        limit: 50,
+      });
       if (!pulled.ok) continue;
       // Reactions ride on the message they're on, which may be older than sinceIso.
       for (const raw of pulled.data?.items ?? []) {
@@ -1087,7 +1130,11 @@ export async function handleSupportWhatsAppReactionWebhook(
   let fromBca = reactionFromBca(body, line.phone);
   // WhatsApp hid the phone number (@lid): Unipile's copy of the message says whose it is.
   if (fromBca == null) {
-    const held = await getUnipileMessage(messageId);
+    const held = await getUnipileMessage({
+      account_id: line.unipile_account_id,
+      chat_id: String(body.chat_id || "").trim(),
+      message_id: messageId,
+    });
     if (held.ok && held.data) fromBca = reactionFromBcaOnMessage(body, reaction, held.data);
   }
   return applySupportWhatsAppReaction({ line, messageId, reaction, fromBca });
@@ -1099,7 +1146,7 @@ export async function reactOnSupportWhatsApp(input: {
   reaction: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const sent = await reactUnipileMessage({
-    message_id: input.whatsappMessageId,
+    ...(await supportWhatsAppMessageRef(input.whatsappMessageId)),
     reaction: input.reaction ?? "",
   });
   if (!sent.ok) return { ok: false, error: sent.error || "WhatsApp did not take the reaction." };

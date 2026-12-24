@@ -48,7 +48,13 @@ export async function resolveConversationLinkedInUrl(input: {
   }
 
   if (input.fetchAttendees !== false && input.unipileChatId) {
+    const { data: conv } = await supabaseAdmin
+      .from("messaging_conversations")
+      .select("unipile_account_id")
+      .eq("id", input.conversationId)
+      .maybeSingle();
     const listed = await listUnipileChatAttendees({
+      account_id: String(conv?.unipile_account_id ?? ""),
       chat_id: input.unipileChatId,
     });
     if (listed.ok) {

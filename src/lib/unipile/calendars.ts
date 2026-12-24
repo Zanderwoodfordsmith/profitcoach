@@ -1,4 +1,13 @@
 import { unipileFetch, type UnipileResult } from "@/lib/unipile/client";
+import {
+  v2CalendarEventsPage,
+  v2CalendarsPage,
+  v2CreateCalendarEvent,
+  v2DeleteCalendarEvent,
+  v2GetCalendarEvent,
+  v2PatchCalendarEvent,
+} from "@/lib/unipile/v2/calendars";
+import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
 
 export type UnipileCalendar = {
   object?: "Calendar";
@@ -110,10 +119,12 @@ export async function listUnipileCalendars(
       limit: "50",
     });
     if (cursor) qs.set("cursor", cursor);
-    const result = await unipileFetch<Paginated<UnipileCalendar>>(
-      "GET",
-      `/api/v1/calendars?${qs.toString()}`
-    );
+    const result = isUnipileV2AccountId(accountId)
+      ? await v2CalendarsPage(accountId, 50, cursor)
+      : await unipileFetch<Paginated<UnipileCalendar>>(
+          "GET",
+          `/api/v1/calendars?${qs.toString()}`
+        );
     if (!result.ok) {
       return {
         ok: false,
@@ -224,10 +235,12 @@ export async function listUnipileCalendarEvents(input: {
     if (input.busy) qs.set("busy", "true");
     if (input.expandRecurring !== false) qs.set("expand_recurring", "true");
     if (cursor) qs.set("cursor", cursor);
-    const result = await unipileFetch<Paginated<UnipileCalendarEvent>>(
-      "GET",
-      `${calendarPath(input.calendarId, "/events")}?${qs.toString()}`
-    );
+    const result = isUnipileV2AccountId(input.accountId)
+      ? await v2CalendarEventsPage(input, 100, cursor)
+      : await unipileFetch<Paginated<UnipileCalendarEvent>>(
+          "GET",
+          `${calendarPath(input.calendarId, "/events")}?${qs.toString()}`
+        );
     if (!result.ok) {
       return {
         ok: false,
@@ -263,7 +276,7 @@ export async function createUnipileCalendarEvent(input: {
   };
 }): Promise<UnipileResult<{ object?: string; event_id: string }>> {
   const qs = new URLSearchParams({ account_id: input.accountId });
-  const body: Record<string, unknown> = {
+  const body: Record<string, unknown> & Pick<typeof input, "start" | "end" | "notify"> = {
     title: input.title,
     attendees: input.attendees,
     start: input.start,
@@ -280,6 +293,9 @@ export async function createUnipileCalendarEvent(input: {
       ...(input.conference.url ? { url: input.conference.url } : {}),
     };
   }
+  if (isUnipileV2AccountId(input.accountId)) {
+    return v2CreateCalendarEvent(input.accountId, input.calendarId, body);
+  }
   return unipileFetch<{ object?: string; event_id: string }>(
     "POST",
     `${calendarPath(input.calendarId, "/events")}?${qs.toString()}`,
@@ -292,6 +308,7 @@ export async function deleteUnipileCalendarEvent(input: {
   calendarId: string;
   eventId: string;
 }): Promise<UnipileResult<unknown>> {
+  if (isUnipileV2AccountId(input.accountId)) return v2DeleteCalendarEvent(input);
   const qs = new URLSearchParams({ account_id: input.accountId });
   return unipileFetch(
     "DELETE",
@@ -304,6 +321,7 @@ export async function getUnipileCalendarEvent(input: {
   calendarId: string;
   eventId: string;
 }): Promise<UnipileResult<UnipileCalendarEvent>> {
+  if (isUnipileV2AccountId(input.accountId)) return v2GetCalendarEvent(input);
   const qs = new URLSearchParams({ account_id: input.accountId });
   return unipileFetch<UnipileCalendarEvent>(
     "GET",
@@ -326,6 +344,7 @@ export async function patchUnipileCalendarEvent(input: {
   if (input.body != null) patch.body = input.body;
   if (input.location != null) patch.location = input.location;
   if (input.notify != null) patch.notify = input.notify;
+  if (isUnipileV2AccountId(input.accountId)) return v2PatchCalendarEvent(input, patch);
   return unipileFetch<UnipileCalendarEvent>(
     "PATCH",
     `${calendarPath(input.calendarId, `/events/${encodeURIComponent(input.eventId)}`)}?${qs.toString()}`,

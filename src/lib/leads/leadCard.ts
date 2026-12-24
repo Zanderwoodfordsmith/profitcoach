@@ -10,7 +10,7 @@
 
 import { anthropicClient } from "@/lib/ai/anthropicClient";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { unipileFetch } from "@/lib/unipile/client";
+import { getUnipileCompany } from "@/lib/unipile/client";
 import { normalizeLinkedInProfileUrl } from "@/lib/unipile/linkedinUrl";
 import { getOkLinkedInAccount } from "@/lib/unipile/outreachAccounts";
 
@@ -164,13 +164,11 @@ export async function loadCompany(coachId: string, companyId: string | null): Pr
   const accountId = account?.unipile_account_id?.trim();
   if (!accountId) return stored ? companyOf(stored) : null;
 
-  const qs = new URLSearchParams({ account_id: accountId });
-  const res = await unipileFetch<Record<string, unknown>>(
-    "GET",
-    `/api/v1/linkedin/company/${encodeURIComponent(companyId)}?${qs.toString()}`,
-    undefined,
-    { timeoutMs: 12_000 }
-  );
+  const res = await getUnipileCompany({
+    account_id: accountId,
+    company_id: companyId,
+    timeoutMs: 12_000,
+  });
   if (!res.ok) {
     // 404: no page. Remember that; anything else (limits, LinkedIn down) try another day.
     if (res.status === 404) {

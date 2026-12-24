@@ -2,7 +2,7 @@ import { ACCEPT_BUTTON_KIND, isAcceptButtonText } from "@/lib/unipile/acceptButt
 import { after } from "next/server";
 import { conversationActivityPatch } from "@/lib/messaging/conversationActivity";
 import { unipileEmailBodyText } from "@/lib/messaging/emailBody";
-import { getUnipileEmail, unipileFetch } from "@/lib/unipile/client";
+import { getUnipileChat, getUnipileEmail } from "@/lib/unipile/client";
 import { linkedInPublicIdentifier } from "@/lib/unipile/linkedinUrl";
 import {
   extractReactionEmoji,
@@ -271,10 +271,7 @@ export async function handleUnipileMessageReceived(
   // own number. Groups have no number and stop here: nothing is stored.
   let waPhone: string | null = null;
   if (channel === "whatsapp") {
-    const chat = await unipileFetch<Record<string, unknown>>(
-      "GET",
-      `/api/v1/chats/${encodeURIComponent(chatId)}`
-    );
+    const chat = await getUnipileChat(accountId, chatId);
     if (!chat.ok || !chat.data) {
       if (chat.status === 404) return "chat_not_found";
       // Throw so the webhook returns 500 and Unipile retries.

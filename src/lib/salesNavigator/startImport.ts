@@ -18,7 +18,7 @@ import {
   requestedTakePagesFromTargetCount,
 } from "@/lib/salesNavigator/importSizing";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { unipileFetch } from "@/lib/unipile/client";
+import { listSavedPeopleSearches } from "@/lib/unipile/client";
 import { requireLiveLinkedInUnipileAccount } from "@/lib/unipile/linkedinSearchAccount";
 import { createUnipileSalesNavImportJob } from "@/lib/unipile/salesNavImportJob";
 
@@ -56,14 +56,7 @@ async function findCoachSavedSearch(
   savedSearchId: string
 ): Promise<{ found: boolean; title: string | null } | null> {
   const accountId = await requireLiveLinkedInUnipileAccount(coachId);
-  const res = await unipileFetch<{
-    items?: Array<{ id?: string | number; title?: string | null }>;
-  }>(
-    "GET",
-    `/api/v1/linkedin/search/parameters?account_id=${encodeURIComponent(accountId)}&type=SAVED_SEARCHES&limit=100`,
-    undefined,
-    { timeoutMs: 15_000 }
-  );
+  const res = await listSavedPeopleSearches(accountId, 15_000);
   if (!res.ok) return null;
   const hit = (res.data?.items ?? []).find(
     (item) => String(item.id ?? "") === savedSearchId

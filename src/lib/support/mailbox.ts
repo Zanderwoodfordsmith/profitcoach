@@ -39,10 +39,10 @@ import {
   getUnipileDsn,
   getUnipileEmail,
   isUnipileConfigured,
-  listUnipileAccounts,
   listUnipileEmails,
   updateUnipileEmail,
 } from "@/lib/unipile/client";
+import { listLiveUnipileAccounts } from "@/lib/unipile/liveAccounts";
 import {
   displayNameFromUnipileAccount,
   isMailingProvider,
@@ -265,7 +265,7 @@ export async function claimSupportMailboxFromUnipile(
     throw new Error("Unipile is not configured.");
   }
 
-  const listed = await listUnipileAccounts();
+  const listed = await listLiveUnipileAccounts();
   if (!listed.ok) {
     throw new Error(listed.error || "Could not list Unipile accounts.");
   }

@@ -50,6 +50,8 @@ import {
   patchMessageReactionsByUnipileId,
 } from "@/lib/messaging/messageReactionsStore";
 import { markContactRepliedOnInbound } from "@/lib/prospects/markContactReplied";
+import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
+import { emailReplyId, onlyNewSinceSwitch, takeFrom, v2SwitchedAt } from "@/lib/unipile/v2/switchover";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   counterpartForChat,
@@ -126,6 +128,8 @@ type PagedList = {
   accountMissing?: boolean;
   disconnected?: boolean;
   rateLimited?: boolean;
+  /** Unipile's own limiter said when to come back. */
+  retryAfterSeconds?: number;
   error?: string;
 };
 
@@ -168,6 +172,7 @@ async function listUnipileEmailsPaged(input: {
         accountMissing: isUnipileAccountNotFound(listed),
         disconnected: isUnipileAccountDisconnected(listed),
         rateLimited: isUnipileRateLimited(listed),
+        retryAfterSeconds: listed.retryAfterSeconds,
         error: listed.error,
       };
     }
@@ -215,6 +220,7 @@ async function listUnipileChatsPaged(input: {
         accountMissing: isUnipileAccountNotFound(listed),
         disconnected: isUnipileAccountDisconnected(listed),
         rateLimited: isUnipileRateLimited(listed),
+        retryAfterSeconds: listed.retryAfterSeconds,
         error: listed.error,
       };
     }
@@ -237,6 +243,15 @@ async function listUnipileChatsPaged(input: {
 export const LINKEDIN_INBOX_SOFT_SYNC_MS = 2 * 60 * 60 * 1000;
 export const UNIPILE_INBOX_SOFT_SYNC_MS = LINKEDIN_INBOX_SOFT_SYNC_MS;
 
+/** Just under four hours, so the hourly run that lands on the fourth isn't missed. */
+const V2_LINKEDIN_POLL_MS = 4 * 60 * 60 * 1000 - 10 * 60 * 1000;
+
+/** The later of the sync's own marker and the moment the account moved to v2. */
+function sinceSwitch(after: string | null | undefined, switchedAt: number | null): string | null {
+  if (!switchedAt) return after ?? null;
+  return new Date(Math.max(takeFrom(switchedAt), after ? Date.parse(after) : 0)).toISOString();
+}
+
 type AccountSyncResult = {
   chats: number;
   messages: number;
@@ -248,6 +263,7 @@ type AccountSyncResult = {
   disconnected?: boolean;
   /** Provider said slow down; stop and back off. */
   rateLimited?: boolean;
+  retryAfterSeconds?: number;
   error?: string;
 };
 
@@ -332,6 +348,7 @@ async function loadAttendeesByProviderId(
 }
 
 async function resolveChatCounterpart(input: {
+  unipileAccountId: string;
   chat: Record<string, unknown>;
   chatId: string;
   channel: UnipileAppChannel;
@@ -339,14 +356,23 @@ async function resolveChatCounterpart(input: {
   leadName: string | null;
   fetchIfMissing?: boolean;
 }): Promise<ChatCounterpart> {
+  // On v2 each chat carries its own people instead of one list per account.
+  const inChat = Array.isArray(input.chat.attendees)
+    ? input.chat.attendees
+        .map(parseUnipileAttendee)
+        .filter((a): a is UnipileChatAttendee => Boolean(a))
+    : [];
   const fromList = counterpartForChat(
     input.chat,
-    input.attendeesByProviderId,
+    inChat.length ? indexAttendeesByProviderId(inChat) : input.attendeesByProviderId,
     input.channel
   );
   let counterpart = fromList;
   if (!counterpart.name && input.fetchIfMissing !== false) {
-    const fetched = await listUnipileChatAttendees({ chat_id: input.chatId });
+    const fetched = await listUnipileChatAttendees({
+      account_id: input.unipileAccountId,
+      chat_id: input.chatId,
+    });
     if (fetched.ok) {
       const attendees = (fetched.data?.items ?? [])
         .map(parseUnipileAttendee)
@@ -376,7 +402,7 @@ async function backfillUnnamedChatIdentities(input: {
   deadlineAt?: number;
 }): Promise<void> {
   const columns =
-    "id, unipile_chat_id, prospect_name, subject, prospect_avatar_url, prospect_linkedin_url";
+    "id, unipile_chat_id, unipile_account_id, prospect_name, subject, prospect_avatar_url, prospect_linkedin_url";
   // Unnamed threads first, so an older "Unknown contact" is not skipped forever.
   const { data: unnamed } = await supabaseAdmin
     .from("messaging_conversations")
@@ -413,7 +439,10 @@ async function backfillUnnamedChatIdentities(input: {
     if (fetched >= 25) break;
     if (input.deadlineAt && Date.now() > input.deadlineAt) break;
 
-    const listed = await listUnipileChatAttendees({ chat_id: chatId });
+    const listed = await listUnipileChatAttendees({
+      account_id: String(row.unipile_account_id ?? ""),
+      chat_id: chatId,
+    });
     fetched += 1;
     if (isUnipileRateLimited(listed)) break;
     if (!listed.ok) continue;
@@ -496,9 +525,12 @@ function identityPatch(input: {
  * a page at a time until we reach a message we have (a burst of new ones).
  */
 async function pullChatMessages(input: {
+  unipileAccountId: string;
   chatId: string;
   existingConversationId: string | null;
   deadlineAt?: number;
+  /** Epoch ms: older messages came in before the account moved to v2. */
+  notBefore?: number | null;
 }): Promise<{
   ok: boolean;
   items: Array<Record<string, unknown>>;
@@ -512,6 +544,7 @@ async function pullChatMessages(input: {
   for (let page = 0; page < CHAT_MESSAGE_MAX_PAGES; page += 1) {
     if (page > 0 && input.deadlineAt && Date.now() > input.deadlineAt) break;
     const res = await listUnipileChatMessages({
+      account_id: input.unipileAccountId,
       chat_id: input.chatId,
       limit: CHAT_MESSAGE_PAGE_SIZE,
       cursor,
@@ -533,6 +566,10 @@ async function pullChatMessages(input: {
     items.push(...pageItems);
     cursor = res.data?.cursor ?? null;
     if (!cursor || pageItems.length === 0 || !input.existingConversationId) {
+      break;
+    }
+    const notBefore = input.notBefore;
+    if (notBefore && pageItems.some((m) => Date.parse(String(m.timestamp ?? "")) < notBefore)) {
       break;
     }
     const ids = pageItems
@@ -592,11 +629,12 @@ async function syncMessagingAccount(input: {
   let cutShort = false;
   let rateLimited = false;
   let lastError: string | undefined;
+  const switchedAt = await v2SwitchedAt(input.unipileAccountId);
   const listed = await listUnipileChatsPaged({
     accountId: input.unipileAccountId,
     maxPages: input.maxPages ?? CHAT_SOFT_PAGES,
     deadlineAt: input.deadlineAt,
-    after: input.after ?? null,
+    after: sinceSwitch(input.after, switchedAt),
   });
   if (!listed.ok) {
     return {
@@ -606,6 +644,7 @@ async function syncMessagingAccount(input: {
       accountMissing: listed.accountMissing,
       disconnected: listed.disconnected,
       rateLimited: listed.rateLimited,
+      retryAfterSeconds: listed.retryAfterSeconds,
       error: listed.error,
     };
   }
@@ -716,6 +755,7 @@ async function syncMessagingAccount(input: {
     }
 
     const counterpart = await resolveChatCounterpart({
+      unipileAccountId: input.unipileAccountId,
       chat,
       chatId,
       channel: input.channel,
@@ -1026,11 +1066,13 @@ async function syncMessagingAccount(input: {
     if (!shouldPullMessages) continue;
 
     const pulled = await pullChatMessages({
+      unipileAccountId: input.unipileAccountId,
       chatId,
       existingConversationId: existingConv?.id
         ? (existingConv.id as string)
         : null,
       deadlineAt: input.deadlineAt,
+      notBefore: switchedAt ? takeFrom(switchedAt) : null,
     });
     if (pulled.rateLimited) {
       rateLimited = true;
@@ -1045,6 +1087,19 @@ async function syncMessagingAccount(input: {
       }
       continue;
     }
+
+    const freshItems = switchedAt
+      ? await onlyNewSinceSwitch({
+          items: pulled.items,
+          key: (m) => ({
+            direction: m.is_sender ? "outbound" : "inbound",
+            text: parseUnipileMessageFlags(m).text,
+            at: Date.parse(String(m.timestamp ?? "")),
+          }),
+          switchedAt,
+          conversationId: conversationId,
+        })
+      : pulled.items;
 
     let latestAt: string | null = null;
     let latestPreview: string | null = null;
@@ -1069,7 +1124,7 @@ async function syncMessagingAccount(input: {
       createdAt: string;
     }> = [];
 
-    for (const msg of pulled.items) {
+    for (const msg of freshItems) {
       const messageId = String(msg.id || msg.message_id || "");
       if (!messageId) continue;
       const flags = parseUnipileMessageFlags(msg as Record<string, unknown>);
@@ -1320,6 +1375,7 @@ async function syncMailingAccount(input: {
       accountMissing: listed.accountMissing,
       disconnected: listed.disconnected,
       rateLimited: listed.rateLimited,
+      retryAfterSeconds: listed.retryAfterSeconds,
       error: listed.error,
     };
   }
@@ -1365,6 +1421,25 @@ async function syncMailingAccount(input: {
           ? (row.metadata as Record<string, unknown>)
           : null;
       storedById.set(String(row.unipile_message_id), {
+        id: row.id as string,
+        body_text: (row.body_text as string | null) ?? null,
+        metadata,
+      });
+    }
+  }
+  // v1 gave emails its own id and kept the mailbox's beside it; v2 uses the mailbox's.
+  if (listedIds.length && isUnipileV2AccountId(input.unipileAccountId)) {
+    const { data: heldRows } = await supabaseAdmin
+      .from("messaging_messages")
+      .select("id, body_text, metadata")
+      .eq("coach_id", input.coachId)
+      .eq("channel", "email")
+      .in("metadata->>provider_id", listedIds);
+    for (const row of heldRows ?? []) {
+      const metadata = (row.metadata ?? {}) as Record<string, unknown>;
+      const ownId = String(metadata.provider_id ?? "");
+      if (storedById.has(ownId)) continue;
+      storedById.set(ownId, {
         id: row.id as string,
         body_text: (row.body_text as string | null) ?? null,
         metadata,
@@ -1733,6 +1808,17 @@ async function syncOneAccount(input: {
   if (inBackoff(account, startedAt)) {
     return { chats: 0, messages: 0, outcome: "backoff" };
   }
+  // v2 tells us about messages as they happen and caps how often a LinkedIn
+  // inbox can be read, so the hourly run only looks every few hours.
+  if (
+    input.trigger === "cron" &&
+    provider === "LINKEDIN" &&
+    isUnipileV2AccountId(account.unipile_account_id) &&
+    account.last_synced_at &&
+    startedAt - Date.parse(account.last_synced_at) < V2_LINKEDIN_POLL_MS
+  ) {
+    return { chats: 0, messages: 0, outcome: "done" };
+  }
 
   // Quick sync: only what changed since the marker, minus an overlap.
   // First-ever or nightly deep pass: newest pages, no date filter.
@@ -1814,7 +1900,7 @@ async function syncOneAccount(input: {
       .from("linkedin_outreach_accounts")
       .update({
         sync_backoff_until: new Date(
-          Date.now() + RATE_LIMIT_BACKOFF_MS
+          Date.now() + (result.retryAfterSeconds ? result.retryAfterSeconds * 1000 : RATE_LIMIT_BACKOFF_MS)
         ).toISOString(),
         last_sync_error: (result.error || "Provider asked us to slow down.").slice(0, 500),
       })
@@ -2099,10 +2185,7 @@ export async function replyUnipileConversation(input: {
       .limit(1)
       .maybeSingle();
 
-    const replyTo =
-      (lastMsg?.unipile_message_id as string) ||
-      ((lastMsg?.metadata as { provider_id?: string } | null)?.provider_id) ||
-      undefined;
+    const replyTo = emailReplyId(conv.unipile_account_id as string, lastMsg);
 
     const res = await sendCoachEmail(input.coachId, {
       account_id: conv.unipile_account_id as string,

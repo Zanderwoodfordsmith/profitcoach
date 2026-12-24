@@ -4,9 +4,9 @@ import {
   getUnipileAccount,
   isUnipileAccountNotFound,
   isUnipileWorkspaceApiKeyError,
-  listUnipileAccounts,
   UNIPILE_WORKSPACE_API_KEY_ERROR,
 } from "@/lib/unipile/client";
+import { listLiveUnipileAccounts } from "@/lib/unipile/liveAccounts";
 import {
   displayNameFromUnipileAccount,
   isMailingProvider,
@@ -138,7 +138,7 @@ export async function getOkMailingAccount(
 
 /** Persist / refresh accounts for a coach from Unipile list. */
 export async function syncOutreachAccountsForCoach(coachId: string) {
-  const listed = await listUnipileAccounts();
+  const listed = await listLiveUnipileAccounts();
   if (!listed.ok) {
     throw new Error(
       isUnipileWorkspaceApiKeyError(listed)
