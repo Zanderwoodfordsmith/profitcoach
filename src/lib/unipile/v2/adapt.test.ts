@@ -11,10 +11,12 @@ import {
   adaptEmail,
   adaptList,
   adaptMessage,
+  adaptPost,
   adaptProfile,
   adaptRelation,
   adaptSearchPerson,
   adaptSentInvitation,
+  wrapLinkedInPostId,
 } from "@/lib/unipile/v2/adapt";
 
 const NOW = Date.UTC(2026, 11, 23);
@@ -30,26 +32,26 @@ const jane = {
 describe("v2 answers read by the app's own v1 parsers", () => {
   it("a renamed group chat is not a reaction", () => {
     const flags = parseUnipileMessageFlags(
-      adaptMessage({ id: "m1", text: "", is_event: true, event_type: 1 })
+      adaptMessage({ id: "m1", text: "", is_event: true, event_type: 1 }, "acc_1")
     );
     assert.equal(isUnipileReactionEvent(flags), false);
   });
 
   it("a v2 reaction is a reaction, tied to its message", () => {
     const flags = parseUnipileMessageFlags(
-      adaptMessage({ id: "m2", is_event: true, event_type: 8, event_metadata: { message_id: "m1" } })
+      adaptMessage({ id: "m2", is_event: true, event_type: 8, event_metadata: { message_id: "m1" } }, "acc_1")
     );
     assert.equal(isUnipileReactionEvent(flags), true);
-    assert.equal(flags.parentId, "m1");
+    assert.equal(flags.parentId, "acc_1:m1");
   });
 
   it("a hidden message stays hidden and a plain one keeps its text", () => {
-    assert.equal(parseUnipileMessageFlags(adaptMessage({ id: "m", is_hidden: true })).hidden, true);
-    assert.equal(parseUnipileMessageFlags(adaptMessage({ id: "m", text: "Hi" })).text, "Hi");
+    assert.equal(parseUnipileMessageFlags(adaptMessage({ id: "m", is_hidden: true }, "acc_1")).hidden, true);
+    assert.equal(parseUnipileMessageFlags(adaptMessage({ id: "m", text: "Hi" }, "acc_1")).text, "Hi");
   });
 
   it("a one-to-one chat names the other person", () => {
-    const chat = adaptChat({ id: "c1", type: "1to1", user_id: "ACoAjane", user: jane, provider: "linkedin" });
+    const chat = adaptChat({ id: "c1", type: "1to1", user_id: "ACoAjane", user: jane, provider: "linkedin" }, "acc_1");
     assert.equal(chat.type, 0);
     assert.equal(chat.attendee_provider_id, "ACoAjane");
     const who = counterpartFromAttendees(
@@ -60,8 +62,18 @@ describe("v2 answers read by the app's own v1 parsers", () => {
     assert.match(who.profileUrl ?? "", /jane-smith/);
   });
 
+  it("a LinkedIn post keeps the ids v1 gave it, and goes back out as v2's", () => {
+    const wrapped = "WyJhY3Rpdml0eTo3NTE4MjIwMzk1OTQ3NDA1MzE0Il0=";
+    const post = adaptPost({ id: wrapped });
+    assert.equal(post.id, "7518220395947405314");
+    assert.equal(post.social_id, "urn:li:activity:7518220395947405314");
+    assert.equal(wrapLinkedInPostId(String(post.id)), wrapped);
+    assert.equal(wrapLinkedInPostId(String(post.social_id)), wrapped);
+    assert.equal(adaptPost({ id: "3012_77" }).id, "3012_77");
+  });
+
   it("a group chat is never one-to-one", () => {
-    const chat = adaptChat({ id: "g", type: "group", user_id: "x" });
+    const chat = adaptChat({ id: "g", type: "group", user_id: "x" }, "acc_1");
     assert.equal(chat.type, 1);
     assert.equal(chat.attendee_provider_id, undefined);
   });

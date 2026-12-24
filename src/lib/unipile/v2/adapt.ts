@@ -4,6 +4,8 @@
  * Pure functions only: no network, no database.
  */
 
+import { v2OurId } from "@/lib/unipile/v2/http";
+
 type Rec = Record<string, unknown>;
 
 const rec = (v: unknown): Rec =>
@@ -53,12 +55,13 @@ function chatType(chat: Rec): 0 | 1 | 2 {
   return 0;
 }
 
-export function adaptChat(raw: unknown): Rec {
+export function adaptChat(raw: unknown, accountId: string): Rec {
   const c = rec(raw);
   const type = chatType(c);
   const user = rec(c.user);
   return {
     ...c,
+    id: v2OurId(accountId, c.id),
     type,
     provider_id: c.id,
     account_type: str(c.provider)?.toUpperCase(),
@@ -90,14 +93,16 @@ export function adaptEventType(raw: unknown): number | null {
   return raw === V2_REACTION_EVENT ? 1 : 100 + raw;
 }
 
-export function adaptMessage(raw: unknown): Rec {
+export function adaptMessage(raw: unknown, accountId: string): Rec {
   const m = rec(raw);
   const event = rec(m.event_metadata);
   const isReaction = m.event_type === V2_REACTION_EVENT;
   return {
     ...m,
+    id: v2OurId(accountId, m.id),
+    chat_id: v2OurId(accountId, m.chat_id),
     text: str(m.text) ?? "",
-    message_id: m.id,
+    message_id: v2OurId(accountId, m.id),
     provider_id: m.id,
     hidden: m.is_hidden === true,
     seen: m.is_seen === true,
@@ -105,7 +110,7 @@ export function adaptMessage(raw: unknown): Rec {
     edited: m.is_edited === true,
     delivered: m.is_delivered === true,
     event_type: adaptEventType(m.event_type),
-    parent: isReaction ? str(event.message_id) : undefined,
+    parent: isReaction ? v2OurId(accountId, event.message_id) : undefined,
     reactions: list(m.reactions_counter).map((r) => ({ value: r.reaction })),
     attachments: list(m.attachments).map(adaptMessageAttachment),
   };
@@ -368,11 +373,28 @@ const adaptAuthor = (raw: unknown): Rec => {
   };
 };
 
+/**
+ * v2 wraps a LinkedIn post's id up (`["activity:123"]` in base64). We hold posts by
+ * LinkedIn's own number and `urn:li:activity:123`, so unwrap it coming in and
+ * wrap it again going out.
+ */
+export function linkedInPostUrn(id: unknown): string | undefined {
+  const inside = Buffer.from(str(id) ?? "", "base64").toString("utf8").match(/^\["(\w+:\d+)"\]$/);
+  return inside ? `urn:li:${inside[1]}` : undefined;
+}
+
+export function wrapLinkedInPostId(id: string): string {
+  const inside = id.match(/^urn:li:(\w+:\d+)$/)?.[1] ?? (/^\d+$/.test(id) ? `activity:${id}` : null);
+  return inside ? Buffer.from(`["${inside}"]`).toString("base64") : id;
+}
+
 export function adaptPost(raw: unknown): Rec {
   const p = rec(raw);
+  const urn = linkedInPostUrn(p.id);
   return {
     ...p,
-    social_id: p.id,
+    id: urn?.split(":").pop() ?? p.id,
+    social_id: urn ?? p.id,
     parsed_datetime: p.created_at,
     article: rec(p.specifics).article,
     author: adaptAuthor(p.author),

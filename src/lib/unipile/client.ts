@@ -293,13 +293,17 @@ export async function createHostedAuthLink(input: {
   microsoft_scopes?: string;
   instagram?: { allow_methods: string[] };
 }): Promise<UnipileResult<{ object: string; url: string }>> {
-  // WhatsApp can't be copied across, so scanning again is how it moves to v2.
+  // A WhatsApp's sign-in can't be copied across, so scanning again is how it moves
+  // to v2: into the signed-out copy v2 already holds, as it won't take a second one.
   const movesWhatsApp =
     input.reconnect_account &&
     !isUnipileV2AccountId(input.reconnect_account) &&
     [input.providers ?? []].flat().join() === "WHATSAPP" &&
     newUnipileAccountsOnV2();
-  if (movesWhatsApp) return v2HostedAuthLink({ ...input, reconnect_account: undefined });
+  if (movesWhatsApp) {
+    const copy = await v2.v2CopyOf(input.reconnect_account!);
+    return v2HostedAuthLink({ ...input, reconnect_account: copy ?? undefined });
+  }
   if (
     input.reconnect_account
       ? isUnipileV2AccountId(input.reconnect_account)

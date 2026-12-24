@@ -54,7 +54,7 @@ it("a lead list is read page by page until everyone on it is in", async () => {
 });
 
 it("lead lists come back with their name and how many are on them", async () => {
-  standIn(() => ({ data: [{ id: "7", name: "Kent owners", items_count: 212 }, { id: "8", name: "" }] }));
+  standIn(() => ({ data: [{ id: "LEAD_7", name: "Kent owners", items_count: 212 }, { id: "8", name: "" }] }));
   const res = await v2LeadLists("acc_1");
   assert.deepEqual(res.data, [
     { id: "7", name: "Kent owners", count: 212 },

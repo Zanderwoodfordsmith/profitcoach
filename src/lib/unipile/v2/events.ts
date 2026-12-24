@@ -10,6 +10,7 @@ import {
   adaptMessage,
   chatAttendees,
 } from "@/lib/unipile/v2/adapt";
+import { v2OurId } from "@/lib/unipile/v2/http";
 
 type Rec = Record<string, unknown>;
 
@@ -93,6 +94,11 @@ export async function v1WebhookBody(event: V2Event, look: V2EventLookups): Promi
     account_type: event.account_provider === "facebook" ? "MESSENGER" : event.account_provider?.toUpperCase(),
   };
 
+  const ids = {
+    chat_id: v2OurId(event.account_id, p.chat_id),
+    message_id: v2OurId(event.account_id, p.message_id),
+  };
+
   switch (event.type) {
     case "message.new": {
       const chatId = str(p.chat_id);
@@ -102,7 +108,7 @@ export async function v1WebhookBody(event: V2Event, look: V2EventLookups): Promi
       if (p.is_hidden === true) return null;
       const chat = await look.chat(event.account_id, chatId);
       return {
-        ...adaptMessage(p),
+        ...adaptMessage(p, event.account_id),
         ...base,
         ...people(p, chat),
         event: "message_received",
@@ -111,16 +117,15 @@ export async function v1WebhookBody(event: V2Event, look: V2EventLookups): Promi
     }
 
     case "message.receipt.read":
-      return { ...base, event: "message_read", chat_id: p.chat_id, message_id: p.message_id };
+      return { ...base, ...ids, event: "message_read" };
 
     case "message.reaction.new": {
       const reaction = rec(p.reaction);
       const sender = rec(reaction.sender);
       return {
         ...base,
+        ...ids,
         event: "message_reaction",
-        chat_id: p.chat_id,
-        message_id: p.message_id,
         reaction: reaction.value,
         is_sender: reaction.is_sender === true,
         sender_id: sender.id,

@@ -23,8 +23,9 @@ import {
   adaptSearchPerson,
   adaptSentInvitation,
   chatAttendees,
+  wrapLinkedInPostId,
 } from "@/lib/unipile/v2/adapt";
-import { unipileV2Fetch, unipileV2FetchBinary, v2Path, v2Query } from "@/lib/unipile/v2/http";
+import { unipileV2Fetch, unipileV2FetchBinary, v2OurId, v2Path, v2Query } from "@/lib/unipile/v2/http";
 
 type Rec = Record<string, unknown>;
 type Page<T> = { items: T[]; cursor: string | null; total_count?: number };
@@ -73,6 +74,16 @@ export async function v2DeleteAccount(accountId: string) {
     "DELETE",
     `/accounts/${encodeURIComponent(accountId)}`
   );
+}
+
+/** The v2 copy of a v1 account, signed in or not. */
+export async function v2CopyOf(v1AccountId: string): Promise<string | null> {
+  const listed = await v2ListAccounts();
+  if (!listed.ok) throw new Error(`v2 accounts: ${listed.error ?? listed.status}`);
+  const copy = listed.data?.items.find(
+    (a) => (a.metadata as { v1_account_id?: string } | undefined)?.v1_account_id === v1AccountId
+  );
+  return copy?.id ?? null;
 }
 
 export async function v2ListAccounts(): Promise<
@@ -234,11 +245,9 @@ export async function v2ListRelations(input: {
 // Chats and messages
 
 /** LinkedIn sorts chats into inboxes; new and listed chats use the main one. */
-const LINKEDIN_INBOX = "CLASSIC_PRIMARY";
-
-async function chatsPath(accountId: string): Promise<string> {
+async function chatsPath(accountId: string, inbox = "CLASSIC_PRIMARY"): Promise<string> {
   return (await providerOf(accountId)) === "linkedin"
-    ? v2Path(accountId, "inboxes", LINKEDIN_INBOX, "chats")
+    ? v2Path(accountId, "inboxes", inbox, "chats")
     : v2Path(accountId, "chats");
 }
 
@@ -250,21 +259,29 @@ export async function v2ListChats(
     after?: string | null;
   } & Call
 ) {
-  return mapped(
-    await unipileV2Fetch<Rec>(
-      "GET",
-      `${await chatsPath(input.account_id)}${pageQuery(input, { after: input.after })}`,
-      undefined,
-      { timeoutMs: input.timeoutMs }
-    ),
-    (page) => adaptList(page, adaptChat)
-  );
+  const page = async (inbox?: string) =>
+    mapped(
+      await unipileV2Fetch<Rec>(
+        "GET",
+        `${await chatsPath(input.account_id, inbox)}${pageQuery(input, { after: input.after })}`,
+        undefined,
+        { timeoutMs: input.timeoutMs }
+      ),
+      (p) => adaptList(p, (c) => adaptChat(c, input.account_id))
+    );
+  const chats = await page();
+  // v1 listed Sales Navigator chats with the rest. Not everyone has it, so a refusal is fine.
+  if (chats.ok && !input.cursor && (await providerOf(input.account_id)) === "linkedin") {
+    const more = await page("SALES_NAVIGATOR_PRIMARY");
+    chats.data?.items.push(...(more.data?.items ?? []));
+  }
+  return chats;
 }
 
 export async function v2GetChat(accountId: string, chatId: string) {
   return mapped(
     await unipileV2Fetch<Rec>("GET", v2Path(accountId, "chats", chatId)),
-    adaptChat
+    (c) => adaptChat(c, accountId)
   );
 }
 
@@ -278,7 +295,7 @@ export async function v2FindChatWithUser(
     v2Path(accountId, "users", userId, "chat")
   );
   if (!res.ok && res.status === 404) return { ok: true, status: 200, data: null };
-  return mapped(res, (r) => r.data?.[0]?.chat_id ?? null);
+  return mapped(res, (r) => v2OurId(accountId, r.data?.[0]?.chat_id) ?? null);
 }
 
 export async function v2ListChatAttendees(accountId: string, chatId: string) {
@@ -307,7 +324,7 @@ export async function v2ListMessages(
       undefined,
       { timeoutMs: input.timeoutMs }
     ),
-    (page) => adaptList(page, adaptMessage)
+    (page) => adaptList(page, (m) => adaptMessage(m, input.account_id))
   );
 }
 
@@ -333,8 +350,8 @@ export async function v2StartChat(input: {
     res,
     (r) => ({
       object: "ChatStarted",
-      chat_id: asText(r.chat_id) || undefined,
-      message_id: firstId(r.message_id),
+      chat_id: v2OurId(input.account_id, r.chat_id),
+      message_id: v2OurId(input.account_id, firstId(r.message_id)),
     })
   );
 }
@@ -365,7 +382,10 @@ export async function v2SendMessage(input: {
   if (/^provider\/(insufficient_permissions|access_restricted|unprocessable_entity)$/.test(v2Type)) {
     return { ...res, error: `Invalid message. ${res.error}` } as UnipileResult<never>;
   }
-  return mapped(res, (r) => ({ object: "MessageSent", message_id: firstId(r.message_id) }));
+  return mapped(res, (r) => ({
+    object: "MessageSent",
+    message_id: v2OurId(input.account_id, firstId(r.message_id)),
+  }));
 }
 
 type MessageRef = { account_id: string; chat_id: string; message_id: string };
@@ -373,7 +393,9 @@ const messagePath = (m: MessageRef, ...rest: string[]) =>
   v2Path(m.account_id, "chats", m.chat_id, "messages", m.message_id, ...rest);
 
 export async function v2GetMessage(ref: MessageRef) {
-  return mapped(await unipileV2Fetch<Rec>("GET", messagePath(ref)), adaptMessage);
+  return mapped(await unipileV2Fetch<Rec>("GET", messagePath(ref)), (m) =>
+    adaptMessage(m, ref.account_id)
+  );
 }
 
 export async function v2EditMessage(ref: MessageRef, text: string) {
@@ -429,9 +451,14 @@ export async function v2ListUserPosts(input: {
   );
 }
 
+async function postPath(accountId: string, postId: string, ...rest: string[]): Promise<string> {
+  const id = (await providerOf(accountId)) === "linkedin" ? wrapLinkedInPostId(postId) : postId;
+  return v2Path(accountId, "posts", id, ...rest);
+}
+
 export async function v2GetPost(accountId: string, postId: string) {
   return mapped(
-    await unipileV2Fetch<Rec>("GET", v2Path(accountId, "posts", postId)),
+    await unipileV2Fetch<Rec>("GET", await postPath(accountId, postId)),
     adaptPost
   );
 }
@@ -443,7 +470,7 @@ export async function v2ListPostActivity(
   return mapped(
     await unipileV2Fetch<Rec>(
       "GET",
-      `${v2Path(input.account_id, "posts", input.post_id, kind)}${pageQuery(input)}`
+      `${await postPath(input.account_id, input.post_id, kind)}${pageQuery(input)}`
     ),
     (page) => adaptList(page, kind === "comments" ? adaptComment : adaptReaction)
   );
@@ -451,7 +478,7 @@ export async function v2ListPostActivity(
 
 export async function v2CommentPost(accountId: string, postId: string, text: string) {
   return mapped(
-    await unipileV2Fetch<Rec>("POST", v2Path(accountId, "posts", postId, "comments"), { text }),
+    await unipileV2Fetch<Rec>("POST", await postPath(accountId, postId, "comments"), { text }),
     (c) => ({ object: "CommentSent", comment_id: asText(c.id) || undefined })
   );
 }
@@ -460,7 +487,7 @@ export async function v2ReactPost(accountId: string, postId: string, reaction: s
   const provider = (await providerOf(accountId)) || "linkedin";
   return unipileV2Fetch<{ object?: string }>(
     "POST",
-    v2Path(accountId, "posts", postId, "reactions"),
+    await postPath(accountId, postId, "reactions"),
     { reaction: `${provider}_${reaction}` }
   );
 }
@@ -482,12 +509,12 @@ export async function v2CreatePost(input: {
       text,
       ...(files.length ? { attachments: files } : {}),
       ...(input.as_organization ? { post_as: input.as_organization } : {}),
-      ...(input.repost ? { quoted_post_id: input.repost } : {}),
+      ...(input.repost ? { quoted_post_id: wrapLinkedInPostId(input.repost) } : {}),
     }),
     (p) => ({
       object: "PostCreated",
       // Still processing on LinkedIn's side: the post sits inside the draft.
-      post_id: asText(p.draft_id ? (p.post as Rec | undefined)?.id : p.id) || null,
+      post_id: asText(adaptPost(p.draft_id ? p.post : p).id) || null,
     })
   );
 }
@@ -561,7 +588,8 @@ export async function v2LeadLists(accountId: string) {
     ),
     (page) =>
       adaptList(page, (l) => ({
-        id: asText(l.id),
+        // The number in the list's own link; v2 puts LEAD_ in front.
+        id: asText(l.id).replace(/^LEAD_/, ""),
         name: asText(l.name) || "Lead list",
         count: typeof l.items_count === "number" ? l.items_count : null,
       })).items

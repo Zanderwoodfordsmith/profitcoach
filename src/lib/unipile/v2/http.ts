@@ -24,9 +24,18 @@ export function isUnipileV2Configured(): boolean {
   return Boolean(v2Key());
 }
 
-/** `/{account}/a/b` with every part encoded. */
+/**
+ * v2 gives a chat and its messages the same ids for everyone in them, so two
+ * coaches writing to each other would clash. Ours have the account in front.
+ */
+export function v2OurId(accountId: string, id: unknown): string | undefined {
+  return typeof id === "string" && id.trim() ? `${accountId}:${id.trim()}` : undefined;
+}
+
+/** `/{account}/a/b` with every part encoded, and our own ids back to v2's. */
 export function v2Path(accountId: string, ...parts: string[]): string {
-  return `/${[accountId, ...parts].map(encodeURIComponent).join("/")}`;
+  const own = parts.map((p) => (p.startsWith(`${accountId}:`) ? p.slice(accountId.length + 1) : p));
+  return `/${[accountId, ...own].map(encodeURIComponent).join("/")}`;
 }
 
 /** Drops empty values, so callers can pass optional filters straight through. */

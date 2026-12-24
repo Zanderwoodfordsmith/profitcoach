@@ -4,7 +4,8 @@ import { withoutTwins } from "@/lib/unipile/liveAccounts";
 import { readConnectState, signConnectState } from "@/lib/unipile/v2/connect";
 import { v1StyleError } from "@/lib/unipile/v2/errors";
 import { isPausedNow } from "@/lib/unipile/pause";
-import { isSameNumber, matchIds, pairIds } from "@/lib/unipile/v2/switchAccount";
+import { v2Path } from "@/lib/unipile/v2/http";
+import { chatIdOnV2, isSameNumber, matchIds, pairIds } from "@/lib/unipile/v2/switchAccount";
 import { emailReplyId, isAlreadyHeld, type HeldMessage } from "@/lib/unipile/v2/switchover";
 
 const at = Date.parse("2026-12-28T10:00:00Z");
@@ -70,6 +71,21 @@ test("v1's lists pair old ids with new ones, either way round", () => {
   const items = [{ id: V1, provider_id: "2-abc" }, { id: "x", provider_id: null }, { provider_id: "2-z" }];
   assert.deepEqual([...pairIds(items, true)], [[V1, "2-abc"]]);
   assert.deepEqual([...pairIds(items, false)], [["2-abc", V1]]);
+});
+
+test("a LinkedIn chat's v2 id has its inbox in front, and ours the account", () => {
+  const on = (folder: string[], more = {}) =>
+    chatIdOnV2({ id: V1, provider_id: "2-abc", folder: ["INBOX", ...folder], ...more }, "LINKEDIN", "acc_1");
+  assert.equal(on(["INBOX_LINKEDIN_CLASSIC"]), "acc_1:CLASSIC_2-abc");
+  assert.equal(on(["INBOX_LINKEDIN_SALES_NAVIGATOR"]), "acc_1:SALES_NAVIGATOR_2-abc");
+  assert.equal(on(["INBOX_LINKEDIN_ORGANIZATION"], { mailbox_id: "77" }), "acc_1:COMPANY_77_2-abc");
+  assert.equal(on([]), "");
+  assert.equal(chatIdOnV2({ provider_id: "555" }, "INSTAGRAM", "acc_1"), "acc_1:555");
+});
+
+test("v2 is asked for its own id, without the account we put in front", () => {
+  assert.equal(v2Path("acc_1", "chats", "acc_1:CLASSIC_2-a=="), "/acc_1/chats/CLASSIC_2-a%3D%3D");
+  assert.equal(v2Path("acc_1", "chats", "acc_2:CLASSIC_2-a"), "/acc_1/chats/acc_2%3ACLASSIC_2-a");
 });
 
 test("a chat with no match, or a second copy of one, is reported and left alone", () => {

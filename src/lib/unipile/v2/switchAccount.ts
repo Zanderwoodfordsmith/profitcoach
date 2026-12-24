@@ -3,7 +3,8 @@
  * nothing is written until applySwitch, which does it all in one database step.
  *
  * v1 gave chats, messages and emails ids of its own and kept the provider's as
- * `provider_id`; v2 uses the provider's. So v1's own lists pair the two up.
+ * `provider_id`; v2 uses the provider's, with the inbox in front for LinkedIn
+ * chats. So v1's own lists pair the two up.
  */
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -22,7 +23,7 @@ import {
 import { listUnipileCalendars } from "@/lib/unipile/calendars";
 import { isMailingProvider, normalizeUnipileProvider } from "@/lib/unipile/providers";
 import { v2GetAccount } from "@/lib/unipile/v2/api";
-import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
+import { isUnipileV2AccountId, v2OurId } from "@/lib/unipile/v2/http";
 
 type Rec = Record<string, unknown>;
 type Ids = Record<string, string>;
@@ -157,12 +158,36 @@ export async function accountsInUse(): Promise<AccountInUse[]> {
   ].filter((a) => a.accountId);
 }
 
-/** v1's id and the provider's id for each thing in a v1 list, as old → new. */
-export function pairIds(items: Rec[], toV2: boolean): Map<string, string> {
+/**
+ * What v2 puts before a LinkedIn id: the inbox it sits in. Its guide says the ids
+ * are v1's `provider_id` as they are; its answers say otherwise (24 Dec 2026).
+ */
+export function linkedInBox(chat: Rec): string | null {
+  const folders = Array.isArray(chat.folder) ? chat.folder.map(text) : [];
+  if (folders.includes("INBOX_LINKEDIN_CLASSIC")) return "CLASSIC_";
+  if (folders.includes("INBOX_LINKEDIN_SALES_NAVIGATOR")) return "SALES_NAVIGATOR_";
+  const page = text(chat.mailbox_id);
+  if (folders.includes("INBOX_LINKEDIN_ORGANIZATION") && page) return `COMPANY_${page}_`;
+  return null;
+}
+
+/** The id we keep for a v1 chat once its account is on v2. */
+export function chatIdOnV2(chat: Rec, provider: string, v2Account: string): string {
+  const own = text(chat.provider_id);
+  const box = provider === "LINKEDIN" ? linkedInBox(chat) : "";
+  return (own && box !== null && v2OurId(v2Account, `${box}${own}`)) || "";
+}
+
+/** v1's id and v2's id for each thing in a v1 list, as old → new. */
+export function pairIds(
+  items: Rec[],
+  toV2: boolean,
+  idOnV2: (item: Rec) => string = (item) => text(item.provider_id)
+): Map<string, string> {
   const pairs = new Map<string, string>();
   for (const item of items) {
     const v1 = text(item.id);
-    const own = text(item.provider_id);
+    const own = idOnV2(item);
     if (v1 && own) pairs.set(toV2 ? v1 : own, toV2 ? own : v1);
   }
   return pairs;
@@ -250,12 +275,13 @@ async function planChats(plan: SwitchPlan, v1Account: string, toV2: boolean, jus
   const held = await heldChats(plan.account, toV2);
   if (!held.length) return;
   const wanted = new Set(held.map((c) => c.id));
+  const idOnV2 = (chat: Rec) => chatIdOnV2(chat, plan.account.provider, toV2 ? plan.to : plan.from);
   let pairs = new Map<string, string>();
   await allItems(
     "v1 chats",
     (cursor) => listUnipileChats({ account_id: v1Account, limit: 250, cursor, timeoutMs: 30_000 }),
     (items) => {
-      pairs = pairIds(items, toV2);
+      pairs = pairIds(items, toV2, idOnV2);
       return [...wanted].every((id) => pairs.has(id));
     }
   );
@@ -264,8 +290,8 @@ async function planChats(plan: SwitchPlan, v1Account: string, toV2: boolean, jus
   for (const id of missing.slice(0, MAX_LOOKUPS)) {
     if (toV2) {
       const chat = await getUnipileChat(v1Account, id);
-      const own = text((chat.data as Rec | undefined)?.provider_id);
-      if (chat.ok && own) {
+      const own = chat.ok ? idOnV2(chat.data as Rec) : "";
+      if (own) {
         pairs.set(id, own);
         continue;
       }
@@ -397,8 +423,11 @@ async function planMessagesBack(plan: SwitchPlan, v1Account: string) {
     for (const row of busy) {
       const chat = plan.chats[text(row.unipile_chat_id)];
       if (!chat) continue;
+      // A message carries the same words in front as its chat.
+      const box = text(row.unipile_chat_id).match(/:((?:CLASSIC|SALES_NAVIGATOR|COMPANY_\d+)_)/)?.[1] ?? "";
+      const idOnV2 = (m: Rec) => v2OurId(plan.from, `${box}${text(m.provider_id)}`) ?? "";
       const page = await listUnipileChatMessages({ account_id: v1Account, chat_id: chat, limit: 100, timeoutMs: 30_000 });
-      if (page.ok) for (const [own, v1] of pairIds(page.data?.items ?? [], false)) pairs.set(own, v1);
+      if (page.ok) for (const [own, v1] of pairIds(page.data?.items ?? [], false, idOnV2)) pairs.set(own, v1);
     }
   }
   plan.messages = Object.fromEntries(pairs);

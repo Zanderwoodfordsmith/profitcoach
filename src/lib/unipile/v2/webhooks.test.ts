@@ -27,7 +27,7 @@ test("a new message says who it is from, as v1 did", async () => {
   const body = await v1WebhookBody(
     event("message.new", {
       id: "m1",
-      chat_id: "2-abc",
+      chat_id: "CLASSIC_2-abc",
       text: "Hi there",
       sender_id: "ACoAjane",
       is_sender: false,
@@ -37,7 +37,8 @@ test("a new message says who it is from, as v1 did", async () => {
   assert.equal(body?.event, "message_received");
   assert.equal(body?.account_id, "acc_1");
   assert.equal(body?.account_type, "LINKEDIN");
-  assert.equal(body?.chat_id, "2-abc");
+  assert.equal(body?.chat_id, "acc_1:CLASSIC_2-abc");
+  assert.equal(body?.message_id, "acc_1:m1");
   assert.equal(body?.message, "Hi there");
   const sender = body?.sender as Record<string, unknown>;
   assert.equal(sender.attendee_provider_id, "ACoAjane");
