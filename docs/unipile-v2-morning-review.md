@@ -8,7 +8,10 @@ The move is built and waiting on a branch called `unipile-v2` (job 282). The liv
 
 1. **Add the V2 keys to Vercel**: `UNIPILE_V2_API_KEY`, and the updates key I make in step 1 of moving day.
 2. **Say ship.** The code goes live with everyone still on V1.
-3. **Pick the day.** I suggest your own accounts today, and everyone else on Christmas Day, when few messages go out.
+3. **Have the two Support phones to hand** (07540 888016 and 07981 269644), to scan WhatsApp again.
+4. **Two people for the test sends**: one you're connected to on LinkedIn, and one you aren't.
+
+**The day: everything on Christmas Day** (Zander, 24 Dec). Campaigns are already off then for all 23 coaches sending, and stay off until Monday 28 December. No posts, scheduled messages or calls are booked from the 25th to the 27th either. So the first campaign sends on V2 are on Monday from 7am: check them that morning.
 
 LinkedIn, Google, Outlook, Instagram and Messenger move without anyone reconnecting. WhatsApp has to be scanned again: 9 coaches who have it working, and our 2 Support lines. Coaches' WhatsApp stays on V1 until each one does it. The blue band at the top of the app asks them.
 
@@ -61,13 +64,14 @@ Coaches see the lead lists, bounces and followers only once their account is on 
 - The database step that moves an account: forward, twice, back, and a failure half way. Other coaches' data was not touched.
 - Unipile's updates to us: fakes and old ones are turned away, repeats are dropped, and we answer in under half a second.
 - The lead list picker and "Followed you", on screen as Zander Demo with made-up data. My test rows are removed.
+- **This work and the other sessions' unsaved work together** (24 Dec, 14:00): typecheck passes, and so do all the tests but that same one.
 
 ## Not proven yet
 
 - Someone signing in again through the band, start to finish. Watch the first one.
 - Unipile's live updates, which need the code to be live first.
 - A real send of each kind: connection request, message, InMail, email, post, WhatsApp, Messenger.
-- Campaign videos. LinkedIn on V2 allows 20 MB of attachments on a message, and we allow videos up to 50 MB. Large ones may be refused.
+- Large campaign videos. LinkedIn on V2 allows 20 MB of attachments on a message, and we allow videos up to 50 MB. The three in running campaigns are all under 6 MB, so they're fine.
 
 ## Not built
 
