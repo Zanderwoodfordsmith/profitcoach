@@ -483,6 +483,14 @@ export async function planSwitch(
     plan.stop.push(`not signed in on the other version (${target.ok ? status : target.error ?? target.status})`);
     return plan;
   }
+  // Calendar or Sales Navigator can come across signed out while the rest is fine.
+  const { status: whole, metadata } = (target.data ?? {}) as Rec;
+  if (!justScanned && toV2 && whole === "partial") {
+    const parts = Object.entries(((metadata as Rec)?.products_connection_status ?? {}) as Rec);
+    const out = parts.filter(([, state]) => state !== "running").map(([name]) => name);
+    plan.stop.push(`signed out on v2: ${out.join(", ") || "part of it"}. They need to reconnect first`);
+    return plan;
+  }
   const { count, error } = await supabaseAdmin
     .from("sales_nav_import_runs")
     .select("id", { count: "exact", head: true })
