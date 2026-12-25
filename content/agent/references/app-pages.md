@@ -7,11 +7,11 @@ Written from the app's code by `scripts/ava-app-map.ts`; do not edit by hand (ru
 
 ## Pages
 - **Campaigns** `/coach/(get-calls)/campaigns`: Get Calls → Campaigns. Open the LinkedIn campaigns area, where a coach manages campaigns that start conversations.
-- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Run one outreach campaign: switch it on or off, see how it is doing, manage the people in it, and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
+- **One campaign** `/coach/(get-calls)/campaigns/[id]`: Get Calls → Campaigns, then click a campaign. Turn one outreach campaign on or off, see how it is doing, manage the people in it and write its steps. Tabs: **Overview**, **Prospects**, **Steps**.
 - **Pending connection requests** `/coach/(get-calls)/campaigns/invites`: Get Calls → Campaigns, then open the pending connection requests page (the "← Campaigns" link on this page takes you back). Withdraw old pending LinkedIn connection requests, by hand or automatically, so new invites can keep going out.
 - **Contacts** `/coach/(get-calls)/contacts`: Get Calls → Contacts. See everyone you know or could reach, in one place.
 - **Lead Magnets** `/coach/(get-calls)/lead-magnets`: Get Calls → Content → Lead Magnets. Open your BOSS Score and other pages people can sign up on.
-- **One lead magnet** `/coach/(get-calls)/lead-magnets/[magnetId]`: Content → Lead Magnets (from Get Calls → Content), then open a lead magnet such as the BOSS Score. See who opted in, started and finished one lead magnet, share its link, and edit the follow-up emails. Tabs: **Overview**, **People**, **Sequences**.
+- **One lead magnet** `/coach/(get-calls)/lead-magnets/[magnetId]`: Get Calls → Content → Lead Magnets, then open one (such as the BOSS Score). See who opted in, started and finished a lead magnet, share its link, and edit the follow-up emails sent to them. Tabs: **Overview**, **People**, **Sequences**.
 - **Classroom** `/coach/academy/classroom`: Academy → Classroom. Browse the Classroom courses, see your progress on each, and open a course, the Portfolio System map or the Vault.
 - **System** `/coach/academy/classroom/system`: Academy → Classroom → System (open the Classroom, then the lead flow map). See the whole path from finding ideal clients to keeping clients on one map, and open the lesson behind each step.
 - **Weekly Focus** `/coach/academy/classroom/weekly-focus`: Academy → Classroom → This Week's Focus. Read this week's focus, do its action, and look back at past weeks' focuses.
