@@ -1,5 +1,6 @@
 import { connectionNoteLength } from "@/lib/campaigns/connectionNote";
 import { dominantSector } from "@/lib/campaigns/sectorTiers";
+import { campaignEventFrom, eventIsOver, eventWaitOutOfOrder, hasEventWait, waitLabel, type TimedStep } from "@/lib/unipile/eventWait";
 import { resolveMergeField } from "@/lib/unipile/mergeFields";
 
 /**
@@ -179,11 +180,34 @@ export function checkCampaign(input: { steps: CheckStep[]; leads: CheckLead[]; c
   });
 }
 
+/** Reminders before a date need the date. A campaign switched on before can finish its follow-ups. */
+export function eventDateIssue(input: {
+  steps: TimedStep[];
+  eventAt: string | null;
+  status: string;
+  now?: Date;
+}): CheckIssue | null {
+  if (!hasEventWait(input.steps)) return null;
+  if (!input.eventAt) {
+    return { level: "blocker", code: "no_event_date", message: "Set the date your steps are timed from. It's at the top of Steps." };
+  }
+  const event = campaignEventFrom({ event_at: input.eventAt });
+  if (input.status === "draft" && event && eventIsOver(input.steps, event, input.now ?? new Date())) {
+    return { level: "blocker", code: "event_date_passed", message: "The date your steps are timed from has passed. Set the new one at the top of Steps." };
+  }
+  const early = eventWaitOutOfOrder(input.steps);
+  if (early) {
+    return { level: "warning", code: "event_wait_order", message: `"${waitLabel(early)}" comes after a step with a later time, so what follows it can't go out on time. Put the steps in date order.` };
+  }
+  return null;
+}
+
 /** Load a campaign's steps and a sample of its people, then check it. Server only. */
 export async function checkCampaignById(coachId: string, campaignId: string): Promise<CheckIssue[]> {
   const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
-  const [{ data: steps }, { data: leads }] = await Promise.all([
-    supabaseAdmin.from("linkedin_campaign_steps").select("position, step_type, body, variants").eq("campaign_id", campaignId),
+  const [{ data: steps }, { data: campaign }, { data: leads }] = await Promise.all([
+    supabaseAdmin.from("linkedin_campaign_steps").select("position, step_type, body, variants, wait_hours, config").eq("campaign_id", campaignId),
+    supabaseAdmin.from("linkedin_campaigns").select("status, event_at").eq("id", campaignId).eq("coach_id", coachId).maybeSingle(),
     supabaseAdmin
       .from("linkedin_campaign_leads")
       .select("title, company, metadata")
@@ -191,7 +215,12 @@ export async function checkCampaignById(coachId: string, campaignId: string): Pr
       .eq("coach_id", coachId)
       .limit(300),
   ]);
-  return checkCampaign({
+  const dateIssue = eventDateIssue({
+    steps: (steps ?? []) as TimedStep[],
+    eventAt: (campaign?.event_at as string | null) ?? null,
+    status: String(campaign?.status ?? ""),
+  });
+  const issues = checkCampaign({
     steps: (steps ?? []).map((s) => ({
       position: Number(s.position),
       step_type: String(s.step_type),
@@ -207,4 +236,5 @@ export async function checkCampaignById(coachId: string, campaignId: string): Pr
       };
     }),
   });
+  return dateIssue ? [dateIssue, ...issues] : issues;
 }

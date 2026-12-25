@@ -12,6 +12,7 @@ import {
   toCampaignTokens,
   type CampaignHandoff,
 } from "@/lib/practiceKnowledge/campaignHandoff";
+import { waitEventSide } from "@/lib/unipile/campaignStepTypes";
 import { replaceCampaignSteps, type CampaignStepInput } from "@/lib/unipile/campaigns";
 
 import type { AgentToolContext, AgentToolDef, AgentToolInput, GateDecision } from "../types";
@@ -32,6 +33,8 @@ type DraftStep = {
   body?: string;
   variant_b?: string;
   wait_hours?: number;
+  before_date?: boolean;
+  after_date?: boolean;
   send_mode?: "auto" | "remind";
 };
 
@@ -52,7 +55,16 @@ export function stepsFromDraft(raw: unknown): { steps: CampaignStepInput[] } | {
     if (draft.step_type === "wait") {
       const hours = Number(draft.wait_hours);
       if (!Number.isFinite(hours) || hours <= 0) return { error: `Step ${index + 1}: a wait needs wait_hours.` };
-      steps.push({ position: index, step_type: "wait", wait_hours: hours });
+      steps.push({
+        position: index,
+        step_type: "wait",
+        wait_hours: hours,
+        ...(draft.before_date === true
+          ? { config: { before_event: true } }
+          : draft.after_date === true
+            ? { config: { after_event: true } }
+            : {}),
+      });
       continue;
     }
     const body = toCampaignTokens(typeof draft.body === "string" ? draft.body.trim() : "");
@@ -90,6 +102,9 @@ export function stepsFromDraft(raw: unknown): { steps: CampaignStepInput[] } | {
 
 function summariseSteps(steps: CampaignStepInput[]): string {
   const messages = steps.filter((s) => s.step_type !== "wait").length;
+  if (steps.some((s) => s.step_type === "wait" && waitEventSide(s.config))) {
+    return `${plural(messages, "step")}, timed around the campaign's date`;
+  }
   const days = steps.reduce((sum, s) => sum + (s.step_type === "wait" ? Number(s.wait_hours ?? 0) : 0), 0) / 24;
   return `${plural(messages, "step")} over about ${Math.max(1, Math.round(days))} days`;
 }
@@ -246,6 +261,16 @@ export const messagingTools: AgentToolDef[] = [
               body: { type: "string" },
               variant_b: { type: "string", description: "Optional B version for an A/B test" },
               wait_hours: { type: "number", description: "Wait steps only" },
+              before_date: {
+                type: "boolean",
+                description:
+                  "Wait steps only. True makes wait_hours count back from the campaign's date (a webinar or event): 168 is 1 week before. Keep it on waits that already have it. The coach sets the date at the top of Steps.",
+              },
+              after_date: {
+                type: "boolean",
+                description:
+                  "Wait steps only. The same, but wait_hours counts on from the date's start time: 24 is 1 day after. Never set both.",
+              },
               send_mode: { type: "string", enum: ["auto", "remind"] },
             },
             required: ["step_type"],

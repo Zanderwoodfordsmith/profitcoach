@@ -76,9 +76,17 @@ import { EmailOptedOutError } from "@/lib/email/emailPreferences";
 import { emailTopicForCampaign } from "@/lib/email/emailTopics";
 import { sendsAtAnyHour } from "@/lib/unipile/campaignSendWindow";
 import { coachNames, raiseOutreachAlert } from "@/lib/unipile/outreachAlerts";
+import {
+  loadDueReminders,
+  reminderTiming,
+  reminderStepIds,
+  skipMissedReminders,
+} from "@/lib/unipile/campaignEventDate";
 
 /** Jobs claimed per cron tick, one per coach, run side by side. */
 const MAX_JOBS_PER_TICK = 40;
+/** Emails timed from a campaign's date go on top of that, together. */
+const MAX_REMINDER_EMAILS_PER_TICK = 60;
 /** A running campaign's due job waiting longer than this is stuck: alert. */
 const STUCK_ALERT_MS = 2 * 3600_000;
 
@@ -385,6 +393,11 @@ async function deferCampaignJobs(input: {
     .eq("status", "pending")
     .lt("scheduled_for", input.deferUntil.toISOString());
   if (stepIds) query = query.in("step_id", stepIds);
+  // Steps timed from the campaign's date keep their time; each is checked when it's due.
+  if (input.scope === "campaign" || "stepType" in input.scope) {
+    const reminders = await reminderStepIds(input.campaignId);
+    if (reminders.length) query = query.not("step_id", "in", `(${reminders.join(",")})`);
+  }
   // A scorecard's results email goes out at any hour: send hours never hold it back.
   if (/^Outside sending hours/.test(input.reason)) {
     const resultsStepId = await resultsStepIdFor(input.campaignId);
@@ -484,7 +497,9 @@ function isInmailNotAccepted(err: unknown): boolean {
  * Prefer earlier scheduled_for, then higher-priority campaigns.
  */
 async function pickJobsOnePerAccount(
-  candidates: Array<Record<string, unknown>>
+  candidates: Array<Record<string, unknown>>,
+  /** Steps timed from a campaign's date: they go ahead of everything else. */
+  firstIds: Set<string>
 ): Promise<Array<Record<string, unknown>>> {
   if (!candidates.length) return [];
   const campaignIds = [
@@ -499,6 +514,8 @@ async function pickJobsOnePerAccount(
   );
 
   const ranked = [...candidates].sort((a, b) => {
+    const first = Number(firstIds.has(String(b.id))) - Number(firstIds.has(String(a.id)));
+    if (first !== 0) return first;
     const ca = byId.get(String(a.campaign_id));
     const cb = byId.get(String(b.campaign_id));
     const pa = Number(ca?.outreach_priority ?? 100);
@@ -658,6 +675,8 @@ export async function advanceLeadAfterStep(input: {
   coachId: string;
   nextPosition: number;
   patch?: Record<string, unknown>;
+  /** They are already waiting at nextPosition: count from when it is due, not from now. */
+  alreadyWaiting?: boolean;
 }) {
   const { jobStatusForStep } = await import("@/lib/unipile/remindQueue");
   const { data: steps } = await supabaseAdmin
@@ -678,6 +697,7 @@ export async function advanceLeadAfterStep(input: {
     campaignId: input.campaignId,
     coachId: input.coachId,
     startPosition: input.nextPosition,
+    alreadyWaiting: input.alreadyWaiting,
   });
 
   const pos = consumed.position;
@@ -691,7 +711,7 @@ export async function advanceLeadAfterStep(input: {
     .from("linkedin_campaign_leads")
     .update({
       current_step_position: pos,
-      next_action_at: status === "completed" ? null : nextAction.toISOString(),
+      next_action_at: status === "completed" ? null : nextAction?.toISOString() ?? null,
       status:
         status === "completed"
           ? "completed"
@@ -721,6 +741,7 @@ export async function advanceLeadAfterStep(input: {
   if (
     status !== "completed" &&
     finalStep &&
+    nextAction &&
     campaignStepCreatesJob(String(finalStep.step_type), finalStep.config)
   ) {
     const jobStatus = jobStatusForStep(
@@ -809,6 +830,15 @@ export async function processOutreachJobsTick(options?: {
   // Each side queue is fenced off: if one throws, sends still run.
   let fallback = { processed: 0, succeeded: 0, failed: 0, errors: [] as string[] };
   if (!only) {
+    // Before anything sends: "starts in an hour" must not go out after the start.
+    try {
+      await skipMissedReminders();
+    } catch (err) {
+      await raiseOutreachAlert({
+        title: "Campaigns: moving on from missed reminders failed",
+        details: `People whose reminder before a webinar or event was missed were not moved on to the next one.\n\nError: ${errText(err)}`,
+      });
+    }
     try {
       const { processRemindFallbacks } = await import("@/lib/unipile/remindQueue");
       fallback = await processRemindFallbacks();
@@ -830,11 +860,31 @@ export async function processOutreachJobsTick(options?: {
   }
 
   const now = new Date().toISOString();
-  const candidates = only
+  let reminders: Awaited<ReturnType<typeof loadDueReminders>> = { emails: [], first: [] };
+  if (!only) {
+    try {
+      reminders = await loadDueReminders();
+    } catch (err) {
+      await raiseOutreachAlert({
+        title: "Campaigns: finding due reminders failed",
+        details: `Messages timed around a webinar or event were left in the ordinary queue, so some may be late.\n\nError: ${errText(err)}`,
+      });
+    }
+  }
+  const emailIds = new Set(reminders.emails.map((j) => String(j.id)));
+  const firstIds = new Set(reminders.first.map((j) => String(j.id)));
+  const oldest = only
     ? await loadJobsById(only, now)
     : await loadOldestDueJobPerRunningCampaign(now);
+  const candidates = [
+    ...reminders.first,
+    ...oldest.filter((j) => !emailIds.has(String(j.id)) && !firstIds.has(String(j.id))),
+  ];
 
-  const jobs = await pickJobsOnePerAccount(candidates);
+  const jobs = [
+    ...(await pickJobsOnePerAccount(candidates, firstIds)),
+    ...reminders.emails.slice(0, MAX_REMINDER_EMAILS_PER_TICK),
+  ];
 
   let processed = 0;
   let succeeded = 0;
@@ -891,6 +941,22 @@ export async function processOutreachJobsTick(options?: {
         .eq("id", job.lead_id)
         .maybeSingle();
       if (!step || !lead) throw new Error("Step or lead missing.");
+
+      // The date can move right up to the send: go by what it says now.
+      const reminder = await reminderTiming(campaign, Number(step.position));
+      const reminderDue = reminder?.due ?? null;
+      if (reminderDue && reminderDue.getTime() > Date.now() + 60_000) {
+        await supabaseAdmin
+          .from("linkedin_send_jobs")
+          .update({
+            status: "pending",
+            scheduled_for: reminderDue.toISOString(),
+            last_error: null,
+          })
+          .eq("id", job.id);
+        return;
+      }
+      const reminderEmail = reminderDue != null && step.step_type === "email";
 
       // A connection request the coach sends by hand: nobody already connected
       // is asked again, they go straight to the first message.
@@ -986,20 +1052,28 @@ export async function processOutreachJobsTick(options?: {
         { ok: false }
       > | null = null;
 
-      const safety = await checkOutreachSendSafety({
-        coachId: job.coach_id,
-        campaign: {
-          id: String(campaign.id),
-          timezone: campaign.timezone as string | null,
-          send_rules: campaign.send_rules,
-          daily_invite_limit: campaign.daily_invite_limit as number | null,
-          daily_message_limit: campaign.daily_message_limit as number | null,
-          outreach_account_id: campaign.outreach_account_id as string | null,
-        },
-        kind: sendKind,
-        sendAccount,
-        anyHour: sendsAtAnyHour(campaign.source_playbook_id, step.position),
-      });
+      // An email reminder has a time to keep, and LinkedIn's limits aren't about email.
+      const safety: Pick<
+        Awaited<ReturnType<typeof checkOutreachSendSafety>>,
+        "result" | "sendAccount"
+      > = reminderEmail
+        ? { result: { ok: true }, sendAccount }
+        : await checkOutreachSendSafety({
+            coachId: job.coach_id,
+            campaign: {
+              id: String(campaign.id),
+              timezone: campaign.timezone as string | null,
+              send_rules: campaign.send_rules,
+              daily_invite_limit: campaign.daily_invite_limit as number | null,
+              daily_message_limit: campaign.daily_message_limit as number | null,
+              outreach_account_id: campaign.outreach_account_id as string | null,
+            },
+            kind: sendKind,
+            sendAccount,
+            anyHour:
+              reminder?.anyHour ||
+              sendsAtAnyHour(campaign.source_playbook_id, step.position),
+          });
       sendAccount = safety.sendAccount;
       if (!safety.result.ok && blocksWholeCampaign(safety.result.reason)) {
         await supabaseAdmin
@@ -1015,7 +1089,7 @@ export async function processOutreachJobsTick(options?: {
             campaignId: job.campaign_id,
             deferUntil: safety.result.deferUntil,
             reason: safety.result.reason,
-            scope: "campaign",
+            scope: reminderDue ? { stepId: String(step.id) } : "campaign",
           });
         }
         return;
@@ -1049,7 +1123,7 @@ export async function processOutreachJobsTick(options?: {
               campaignId: job.campaign_id,
               deferUntil: safety.result.deferUntil,
               reason: safety.result.reason,
-              scope: { stepType },
+              scope: reminderDue ? { stepId: String(step.id) } : { stepType },
             });
           }
           return;
@@ -1753,8 +1827,9 @@ export async function processOutreachJobsTick(options?: {
       }
 
       // Space out next actions for this account (one outbound at a time).
+      // Reminder emails go out together, so they don't hold up the next send.
       try {
-        await recordSuccessfulOutreachSend({
+        if (!reminderEmail) await recordSuccessfulOutreachSend({
           coachId: job.coach_id,
           jobId: job.id,
           outreachAccountId:

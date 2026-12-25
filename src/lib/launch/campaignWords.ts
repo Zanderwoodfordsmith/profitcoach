@@ -2,6 +2,8 @@ import { campaignPlan, handoffForSection } from "@/lib/practiceKnowledge/campaig
 import type { BlueprintBlock } from "@/lib/practiceKnowledge/types";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import type { CampaignStepInput } from "@/lib/unipile/campaigns";
+import { waitEventSide } from "@/lib/unipile/campaignStepTypes";
+import { waitLabel } from "@/lib/unipile/eventWait";
 
 import { unfilledGaps, wordsIntoSteps } from "./jobs";
 
@@ -16,7 +18,7 @@ export const CONNECT_KEY = "campaigns:messaging";
 
 type Words = { label: string; body: string; note?: string };
 type Section = { key: string; title: string; blocks: BlueprintBlock[]; drafted_at: string };
-type StepRow = { campaign_id: string; step_type: string; body: string | null; wait_hours: number | null; variants: { key: string; body: string }[] | null };
+type StepRow = { campaign_id: string; step_type: string; body: string | null; wait_hours: number | null; config?: unknown; variants: { key: string; body: string }[] | null };
 type Message = Extract<BlueprintBlock, { type: "message" }>;
 
 export const isRequest = (label?: string) => /^connection request/i.test(label ?? "");
@@ -32,10 +34,12 @@ export function stepMessages(steps: StepRow[]): Words[] {
   const out: Words[] = [];
   const plain = (text: string) => text.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, "{$1}");
   let wait = 0;
+  let fromDate = "";
   let n = 0;
   for (const step of steps) {
     if (step.step_type === "wait") {
-      wait += step.wait_hours ?? 0;
+      if (waitEventSide(step.config)) fromDate = waitLabel(step);
+      else wait += step.wait_hours ?? 0;
       continue;
     }
     if (step.step_type === "invite") {
@@ -44,9 +48,10 @@ export function stepMessages(steps: StepRow[]): Words[] {
       if (b?.body) out.push({ label: "Connection request B", body: plain(b.body) });
     } else if (step.body?.trim()) {
       n += 1;
-      out.push({ label: `Message ${n}`, body: plain(step.body), note: wait ? `${waitText(wait)}.` : undefined });
+      out.push({ label: `Message ${n}`, body: plain(step.body), note: fromDate ? `${fromDate}.` : wait ? `${waitText(wait)}.` : undefined });
     }
     wait = 0;
+    fromDate = "";
   }
   return out;
 }
@@ -77,7 +82,7 @@ const pointsAt = (i: Readable) => (i.kind === "draft" && (i.status ?? "open") ==
 export async function withRealWords<T extends Readable>(items: T[]): Promise<T[]> {
   const ids = [...new Set(items.flatMap((i) => pointsAt(i) ?? []))];
   if (!ids.length) return items;
-  const { data, error } = await supabaseAdmin.from("linkedin_campaign_steps").select("campaign_id, step_type, body, wait_hours, variants").in("campaign_id", ids).order("position");
+  const { data, error } = await supabaseAdmin.from("linkedin_campaign_steps").select("campaign_id, step_type, body, wait_hours, variants, config").in("campaign_id", ids).order("position");
   if (error) throw new Error(error.message);
   const steps = (data ?? []) as StepRow[];
   return items.map((item) => {

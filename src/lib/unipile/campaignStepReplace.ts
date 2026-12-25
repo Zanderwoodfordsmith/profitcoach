@@ -151,3 +151,18 @@ export function reuseStepIds(
     return id ? { ...s, id } : s;
   });
 }
+
+/** Steps this save switches from "You send this yourself" to automatic. Calls always wait for the coach. */
+export function stepIdsNowAuto(
+  cleaned: Array<{ id?: string; step_type: string; send_mode: "auto" | "remind" }>,
+  oldSteps: Array<{ id: string; send_mode?: string | null }>
+): string[] {
+  return cleaned
+    .filter(
+      (s) =>
+        s.step_type !== "call" &&
+        s.send_mode === "auto" &&
+        oldSteps.some((old) => old.id === s.id && old.send_mode === "remind")
+    )
+    .map((s) => s.id as string);
+}

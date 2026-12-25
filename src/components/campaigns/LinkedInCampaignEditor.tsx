@@ -47,6 +47,7 @@ import {
   defaultStepConfig,
   parseManualFallbackHours,
   sequenceMessageSendMode,
+  waitEventSide,
   type CampaignStepMediaKind,
   type CampaignStepType,
 } from "@/lib/unipile/campaignStepTypes";
@@ -132,6 +133,7 @@ type Campaign = {
   stop_on_reply?: boolean | null;
   manual_fallback_hours?: number | null;
   scheduled_start_at?: string | null;
+  event_at?: string | null;
 };
 
 type Step = {
@@ -236,6 +238,7 @@ function asCampaign(row: unknown): Campaign | null {
     manual_fallback_hours: parseManualFallbackHours(c.manual_fallback_hours),
     scheduled_start_at:
       typeof c.scheduled_start_at === "string" ? c.scheduled_start_at : null,
+    event_at: typeof c.event_at === "string" ? c.event_at : null,
   };
 }
 
@@ -720,8 +723,8 @@ export function LinkedInCampaignEditor({
     }
   }
 
-  async function saveSettings(patch: Record<string, unknown>) {
-    if (!campaignId) return;
+  async function saveSettings(patch: Record<string, unknown>): Promise<boolean> {
+    if (!campaignId) return false;
     const prev = campaign;
     const isStatusToggle = typeof patch.status === "string";
     // Flip On/Off immediately — do not wait on job enqueue for large pools.
@@ -742,9 +745,11 @@ export function LinkedInCampaignEditor({
       if (!res.ok) throw new Error(body.error || "Update failed.");
       if (body.campaign) setCampaign(body.campaign);
       else if (!isStatusToggle) await load();
+      return true;
     } catch (err) {
       if (prev) setCampaign(prev);
       setError(err instanceof Error ? err.message : "Update failed.");
+      return false;
     } finally {
       if (!isStatusToggle) setBusy(false);
     }
@@ -1022,6 +1027,22 @@ export function LinkedInCampaignEditor({
     void saveSteps(stepsRef.current);
   }
 
+  /** The people waiting move with the date, so read them again. Not the steps: one may be half typed. */
+  async function saveEventAt(iso: string) {
+    if (!campaignId || !campaign) return;
+    setCampaign({ ...campaign, event_at: iso });
+    if (!(await saveSettings({ event_at: iso }))) return;
+    const [core] = await Promise.all([
+      fetchHubQuery(
+        campaignCoreQueryKey(campaignId, impersonatingCoachId),
+        () => loadCampaignCorePayload(campaignId, impersonatingCoachId),
+        { force: true }
+      ),
+      loadExtras({ force: true }),
+    ]);
+    setLeads(asLeads(core.leads));
+  }
+
   function deleteStep(index: number) {
     const removed = steps[index];
     const next = steps
@@ -1163,6 +1184,9 @@ export function LinkedInCampaignEditor({
             campaigns={otherCampaigns}
             mergeFields={mergeFieldPickerForPlaybook(campaign.source_playbook_id)}
             manualFallbackHours={campaign.manual_fallback_hours ?? null}
+            eventAt={campaign.event_at ?? null}
+            timeZone={campaign.timezone ?? null}
+            onEventAtChange={(iso) => void saveEventAt(iso)}
           />
         ) : null}
       </div>
@@ -1384,7 +1408,7 @@ export function LinkedInCampaignEditor({
       {campaignId && activeCampaign.status !== "archived" ? (
         <CampaignLaunchCheck
           campaignId={campaignId}
-          refreshKey={steps.map((s) => `${s.position}:${s.step_type}:${(s.body ?? "").length}`).join("|")}
+          refreshKey={`${campaign.event_at ?? ""}|${steps.map((s) => `${s.position}:${s.step_type}:${(s.body ?? "").length}:${waitEventSide(s.config)}:${s.wait_hours}`).join("|")}`}
           getHeaders={launchCheckHeaders}
         />
       ) : null}
@@ -1517,6 +1541,9 @@ export function LinkedInCampaignEditor({
           onChooseTemplate={() => setTemplatePickerOpen(true)}
           mergeFields={mergeFieldPickerForPlaybook(campaign.source_playbook_id)}
           manualFallbackHours={campaign.manual_fallback_hours ?? null}
+          eventAt={campaign.event_at ?? null}
+          timeZone={campaign.timezone ?? null}
+          onEventAtChange={(iso) => void saveEventAt(iso)}
           onManualFallbackHoursChange={(hours) => {
             setCampaign({ ...campaign, manual_fallback_hours: hours });
             void saveSettings({ manual_fallback_hours: hours });

@@ -1,5 +1,10 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { clampWaitHours } from "@/lib/unipile/waitDuration";
+import {
+  campaignEventFrom,
+  hasEventWait,
+  nextSendFrom,
+  type CampaignEvent,
+} from "@/lib/unipile/eventWait";
 import {
   addToCampaignIdFrom,
   callWaitFrom,
@@ -20,53 +25,59 @@ export async function consumeNonOutboundSteps(input: {
   campaignId: string;
   coachId: string;
   startPosition: number;
+  /** The campaign's date, when the caller has it. Looked up if a wait needs it. */
+  event?: CampaignEvent | null;
+  /** They are already waiting at startPosition: count from when it is due. */
+  alreadyWaiting?: boolean;
 }): Promise<{
   position: number;
-  nextAction: Date;
+  /** Null while a dated wait has no date yet: nothing to book. */
+  nextAction: Date | null;
   completed: boolean;
 }> {
-  let pos = input.startPosition;
-  let nextAction = new Date();
+  const event =
+    input.event !== undefined
+      ? input.event
+      : hasEventWait(input.steps)
+        ? await loadCampaignEvent(input.campaignId)
+        : null;
+  const next = nextSendFrom({
+    steps: input.steps,
+    position: input.startPosition,
+    event,
+    now: new Date(),
+    alreadyWaiting: input.alreadyWaiting,
+  });
 
-  while (true) {
-    const step = input.steps.find((s) => s.position === pos);
-    if (!step) {
-      return { position: pos, nextAction, completed: true };
-    }
-    const type = String(step.step_type);
-    if (type === "wait") {
-      const hours = clampWaitHours(Number(step.wait_hours ?? 24));
-      nextAction = new Date(Date.now() + hours * 3600 * 1000);
-      pos += 1;
-      continue;
-    }
-    if (type === "notify") {
-      pos += 1;
-      continue;
-    }
-    if (type === "add_to_campaign") {
+  for (const { step, at, missed } of next.passed) {
+    if (step.step_type === "add_to_campaign") {
       await enrollLeadInOtherCampaign({
         coachId: input.coachId,
         sourceCampaignId: input.campaignId,
         targetCampaignId: addToCampaignIdFrom(step.config),
         lead: input.lead,
       });
-      pos += 1;
-      continue;
-    }
-    if (type === "call" && !callWaitFrom(step.config)) {
+    } else if (step.step_type === "call" && !callWaitFrom(step.config) && !missed) {
       await enqueueCallReminderJob({
         coachId: input.coachId,
         campaignId: input.campaignId,
         leadId: String(input.lead.id),
         stepId: step.id,
-        scheduledFor: nextAction,
+        scheduledFor: at,
       });
-      pos += 1;
-      continue;
     }
-    return { position: pos, nextAction, completed: false };
   }
+  return { position: next.position, nextAction: next.at, completed: next.completed };
+}
+
+async function loadCampaignEvent(campaignId: string): Promise<CampaignEvent | null> {
+  const { data, error } = await supabaseAdmin
+    .from("linkedin_campaigns")
+    .select("event_at, timezone")
+    .eq("id", campaignId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return campaignEventFrom(data);
 }
 
 async function enqueueCallReminderJob(input: {

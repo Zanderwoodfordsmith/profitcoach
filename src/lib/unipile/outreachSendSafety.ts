@@ -272,7 +272,8 @@ export async function checkOutreachSendSafety(input: {
   const sendRules = parseCampaignSendRules(
     sendAccount?.send_rules ?? input.campaign.send_rules
   );
-  const daysOff = sendAccount ? parseDaysOff(sendAccount.days_off) : null;
+  // Email campaigns have no account: they keep the standard days off.
+  const daysOff = parseDaysOff(sendAccount?.days_off);
   const sendAt = input.anyHour
     ? now
     : nextCampaignSendAt({ timezone, rules: sendRules, now, daysOff });

@@ -45,6 +45,13 @@ export type CallStepConfig = {
   wait: boolean;
 };
 
+export type WaitStepConfig = {
+  /** wait_hours counts back from the campaign's date, not on from the last send. */
+  before_event: boolean;
+  /** wait_hours counts on from the campaign's date. */
+  after_event: boolean;
+};
+
 export type CampaignStepMediaKind = "voice" | "video";
 
 export type CampaignStepMedia = {
@@ -78,6 +85,7 @@ const OPEN_PROFILE_MESSAGE_STORE_MAX = 4000;
 export type CampaignStepConfig = NotifyStepConfig &
   AddToCampaignStepConfig &
   CallStepConfig &
+  WaitStepConfig &
   MessageStepConfig &
   InviteStepConfig;
 
@@ -87,6 +95,8 @@ const EMPTY_CONFIG: CampaignStepConfig = {
   whatsapp: false,
   campaign_id: null,
   wait: false,
+  before_event: false,
+  after_event: false,
   media_kind: null,
   media: null,
   on_no_connect: "none",
@@ -186,6 +196,10 @@ export function sanitizeStepConfig(
   }
   if (type === "call") {
     return { wait: raw.wait === true };
+  }
+  if (type === "wait") {
+    const side = waitEventSide(raw);
+    return side ? { [`${side}_event`]: true } : {};
   }
   if (type === "message") {
     return sanitizeMessageMediaPatch({
@@ -299,6 +313,14 @@ export function callWaitFrom(config: unknown): boolean {
       ? (config as Record<string, unknown>)
       : {};
   return raw.wait === true;
+}
+
+/** Which side of the campaign's date a wait counts to ("1 week before", "1 day after"). Null for an ordinary wait. */
+export function waitEventSide(config: unknown): "before" | "after" | null {
+  if (config == null || typeof config !== "object") return null;
+  const raw = config as Record<string, unknown>;
+  if (raw.before_event === true) return "before";
+  return raw.after_event === true ? "after" : null;
 }
 
 export function notifyChannelSummary(config: unknown): string {

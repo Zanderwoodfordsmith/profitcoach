@@ -185,7 +185,7 @@ async function jobCampaigns(coachId: string, spec: LaunchJobSpec): Promise<JobCa
     Promise.all([openOf(coachId, "page:campaigns", "draft"), agreedCampaign(coachId)]),
     supabaseAdmin
       .from("linkedin_campaign_steps")
-      .select("campaign_id, step_type, body, wait_hours, variants")
+      .select("campaign_id, step_type, body, wait_hours, variants, config")
       .in("campaign_id", mine.map((c) => c.id))
       .order("position"),
     ...mine.map((c) => supabaseAdmin.from("linkedin_campaign_leads").select("id", { count: "exact", head: true }).eq("campaign_id", c.id)),

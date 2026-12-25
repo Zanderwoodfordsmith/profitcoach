@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cleanCampaignStepsForSave, reuseStepIds } from "./campaignStepReplace";
+import { cleanCampaignStepsForSave, reuseStepIds, stepIdsNowAuto } from "./campaignStepReplace";
 
 describe("cleanCampaignStepsForSave", () => {
   it("keeps invite A/B variants and reindexes positions", () => {
@@ -156,6 +156,32 @@ describe("reuseStepIds", () => {
         { step_type: "message", body: "Added in the editor" },
       ]),
       [id(1), undefined]
+    );
+  });
+});
+
+describe("stepIdsNowAuto", () => {
+  it("picks only the steps switched from manual to automatic, never calls", () => {
+    const old = [
+      { id: "invite", send_mode: "remind" },
+      { id: "message", send_mode: "remind" },
+      { id: "still-manual", send_mode: "remind" },
+      { id: "always-auto", send_mode: "auto" },
+      { id: "call", send_mode: "remind" },
+    ];
+    assert.deepEqual(
+      stepIdsNowAuto(
+        [
+          { id: "invite", step_type: "invite", send_mode: "auto" },
+          { id: "message", step_type: "message", send_mode: "auto" },
+          { id: "still-manual", step_type: "message", send_mode: "remind" },
+          { id: "always-auto", step_type: "message", send_mode: "auto" },
+          { id: "call", step_type: "call", send_mode: "auto" },
+          { step_type: "message", send_mode: "auto" },
+        ],
+        old
+      ),
+      ["invite", "message"]
     );
   });
 });

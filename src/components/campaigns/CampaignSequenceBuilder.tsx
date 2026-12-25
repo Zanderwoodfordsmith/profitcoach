@@ -5,6 +5,7 @@ import { TabOverflowMenu } from "@/components/table/TabOverflowMenu";
 import type { LucideIcon } from "lucide-react";
 import {
   Bell,
+  CalendarClock,
   ChartColumn,
   ChevronDown,
   CircleAlert,
@@ -55,16 +56,24 @@ import {
   messageMediaKindFrom,
   notifyChannelSummary,
   notifyConfigFrom,
+  waitEventSide,
   type CampaignStepMedia,
   type CampaignStepMediaKind,
   type CampaignStepType,
 } from "@/lib/unipile/campaignStepTypes";
 import { CampaignOnOffToggle } from "@/components/campaigns/CampaignOnOffToggle";
 import { moveSequenceItem } from "@/lib/unipile/campaignStepReorder";
+import { CampaignEventDate } from "@/components/campaigns/CampaignEventDate";
+import { scheduledStartLabel } from "@/lib/campaigns/scheduledStart";
+import {
+  campaignEventFrom,
+  hasEventWait,
+  eventWaitTime,
+  waitLabel,
+} from "@/lib/unipile/eventWait";
 import {
   WAIT_UNITS,
   WAIT_UNIT_MAX,
-  formatWaitDuration,
   inferWaitDuration,
   waitToHours,
   type WaitUnit,
@@ -1162,6 +1171,50 @@ function WaitPeopleChip({
   );
 }
 
+const WAIT_FROM = [
+  { side: null, label: "After the last step" },
+  { side: "before", label: "Before the date" },
+  { side: "after", label: "After the date" },
+] as const;
+
+/** Count on from the last step, or from the campaign's date. */
+function WaitFromToggle({
+  side,
+  onChange,
+}: {
+  side: ReturnType<typeof waitEventSide>;
+  onChange: (side: ReturnType<typeof waitEventSide>) => void;
+}) {
+  return (
+    <div
+      className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-slate-200"
+      role="group"
+      aria-label="Count the wait from"
+    >
+      {WAIT_FROM.map((option) => {
+        const selected = side === option.side;
+        return (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => {
+              if (!selected) onChange(option.side);
+            }}
+            className={`rounded-full px-2.5 py-1 text-caption font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c5290]/40 ${
+              selected
+                ? "bg-[#0c5290] text-white"
+                : "text-slate-400 hover:text-slate-700"
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function WaitRow({
   step,
   stepIndex,
@@ -1176,6 +1229,9 @@ function WaitRow({
   onReorderDragStart,
   onReorderDragEnd,
   showPeople = true,
+  canUseDate,
+  eventAt,
+  timeZone,
 }: {
   step: SequenceStep;
   stepIndex: number;
@@ -1190,7 +1246,16 @@ function WaitRow({
   onReorderDragStart: () => void;
   onReorderDragEnd: () => void;
   showPeople?: boolean;
+  /** This campaign can have a date, so a wait can count from it. */
+  canUseDate: boolean;
+  eventAt: string | null;
+  timeZone: string | null;
 }) {
+  const side = waitEventSide(step.config);
+  const event = side ? campaignEventFrom({ event_at: eventAt, timezone: timeZone }) : null;
+  const goesAt = event ? eventWaitTime(event, step) : null;
+  const [now] = useState(() => Date.now());
+  const WaitIcon = side ? CalendarClock : Clock;
   const inferred = inferWaitDuration(step.wait_hours);
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState(inferred.amount);
@@ -1255,9 +1320,11 @@ function WaitRow({
         {editing ? (
           <div
             ref={editorRef}
-            className="flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#0c5290]/25 bg-sky-50 py-1.5 pl-3 pr-2"
+            className={`flex flex-wrap items-center justify-center gap-2 border border-[#0c5290]/25 bg-sky-50 py-1.5 pl-3 pr-2 ${
+              canUseDate ? "rounded-lg" : "rounded-full"
+            }`}
           >
-            <Clock className="h-4 w-4 text-[#0c5290]" aria-hidden />
+            <WaitIcon className="h-4 w-4 text-[#0c5290]" aria-hidden />
             <input
               type="number"
               min={1}
@@ -1287,16 +1354,40 @@ function WaitRow({
                 applyHours(waitToHours(nextAmount, nextUnit));
               }}
             />
+            {canUseDate ? (
+              <WaitFromToggle
+                side={side}
+                onChange={(next) =>
+                  onChange({
+                    config: {
+                      ...(step.config ?? {}),
+                      before_event: next === "before",
+                      after_event: next === "after",
+                    },
+                  })
+                }
+              />
+            ) : null}
           </div>
         ) : (
           <button
             type="button"
             onClick={beginEdit}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-[#0c5290] shadow-sm hover:border-[#0c5290] hover:bg-sky-50"
+            className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-[#0c5290] shadow-sm hover:border-[#0c5290] hover:bg-sky-50 ${
+              goesAt ? "max-sm:rounded-lg" : ""
+            }`}
           >
-            <Clock className="h-4 w-4" aria-hidden />
-            Wait {formatWaitDuration(step.wait_hours)}
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+            <WaitIcon className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="flex items-center gap-x-1.5 max-sm:flex-col">
+              {waitLabel(step)}
+              {goesAt ? (
+                <span className="font-normal text-slate-500">
+                  {scheduledStartLabel(goesAt.toISOString(), event?.timeZone)}
+                  {goesAt.getTime() <= now ? " (passed)" : ""}
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
           </button>
         )}
         <div className="absolute left-full top-1/2 ml-2 -translate-y-1/2">
@@ -2216,6 +2307,9 @@ export function CampaignSequenceBuilder({
   mergeFields = DEFAULT_MERGE_FIELD_PICKER,
   manualFallbackHours = null,
   onManualFallbackHoursChange,
+  eventAt = null,
+  timeZone = null,
+  onEventAtChange,
   reading = false,
 }: {
   steps: SequenceStep[];
@@ -2245,6 +2339,10 @@ export function CampaignSequenceBuilder({
   mergeFields?: MergeFieldPickerContext;
   manualFallbackHours?: number | null;
   onManualFallbackHoursChange?: (hours: number | null) => void;
+  /** The campaign's date, which "before the date" waits count back from. */
+  eventAt?: string | null;
+  timeZone?: string | null;
+  onEventAtChange?: (iso: string) => void;
   /** BCA reading it on the Launch page: every message starts open, without the list of steps to add. */
   reading?: boolean;
 }) {
@@ -2660,6 +2758,10 @@ export function CampaignSequenceBuilder({
         </div>
         ) : null}
 
+        {onEventAtChange && hasEventWait(steps) ? (
+          <CampaignEventDate steps={steps} eventAt={eventAt} timeZone={timeZone} onSave={onEventAtChange} />
+        ) : null}
+
         {steps.length === 0 ? (
           <div
             className={`rounded-2xl border border-dashed px-6 transition ${
@@ -2858,7 +2960,7 @@ export function CampaignSequenceBuilder({
                           onOpenLeads({
                             kind: "wait",
                             position: stepPosition,
-                            title: `Wait ${formatWaitDuration(step.wait_hours)}`,
+                            title: waitLabel(step),
                           })
                         }
                         onChange={(patch) => onPatchStep(idx, patch)}
@@ -2871,6 +2973,9 @@ export function CampaignSequenceBuilder({
                           setDropAt(null);
                         }}
                         showPeople={!library}
+                        canUseDate={library || Boolean(onEventAtChange)}
+                        eventAt={eventAt}
+                        timeZone={timeZone}
                       />
                     </div>
                   ) : (

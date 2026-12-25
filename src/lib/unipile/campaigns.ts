@@ -17,7 +17,14 @@ import {
   type CampaignStepMediaKind,
   type CampaignStepType,
 } from "@/lib/unipile/campaignStepTypes";
-import { cleanCampaignStepsForSave, reuseStepIds } from "@/lib/unipile/campaignStepReplace";
+import { cleanCampaignStepsForSave, reuseStepIds, stepIdsNowAuto } from "@/lib/unipile/campaignStepReplace";
+import {
+  campaignCountsBack,
+  loadTimedSteps,
+  moveCampaignEvent,
+  syncReminderTimes,
+} from "@/lib/unipile/campaignEventDate";
+import { campaignEventFrom, eventIsOver, hasEventWait, isReminderStep } from "@/lib/unipile/eventWait";
 import {
   isOpenLeadStatus,
   patchesAfterDeletedWait,
@@ -386,8 +393,9 @@ export async function getCampaign(
       : 20;
 
   // Older enrollments stamped every lead "due now". Re-pace once when the
-  // queue is clearly over today's invite capacity.
-  {
+  // queue is clearly over today's invite capacity. Not with a date set: people
+  // waiting for a reminder keep its time.
+  if (!campaign.event_at) {
     const { data: queuedProbe } = await fetchAllSupabasePages<{
       id: string;
       next_action_at: string | null;
@@ -721,6 +729,7 @@ export async function updateCampaign(
     "outreach_weight",
     "manual_fallback_hours",
     "scheduled_start_at",
+    "event_at",
   ];
   const update: Record<string, unknown> = {};
   for (const key of allowed) {
@@ -785,6 +794,9 @@ export async function updateCampaign(
     update.name = (update.name as string).trim() || "Untitled campaign";
   }
 
+  const eventMove =
+    "event_at" in update ? await checkNewEventDate(coachId, campaignId, update) : null;
+
   const { data, error } = await supabaseAdmin
     .from("linkedin_campaigns")
     .update(update)
@@ -793,7 +805,47 @@ export async function updateCampaign(
     .select("*")
     .maybeSingle();
   if (error) throw new Error(error.message);
+  if (data && eventMove) {
+    await moveCampaignEvent(campaignId, eventMove.from, eventMove.to);
+    if (data.status === "running") await enqueuePendingJobsForCampaign(coachId, campaignId);
+  }
   return data;
+}
+
+/**
+ * A new date for the campaign (its webinar), tidied in `update`. Refused if it
+ * has passed with nothing left to send: everyone waiting would skip the lot.
+ */
+async function checkNewEventDate(
+  coachId: string,
+  campaignId: string,
+  update: Record<string, unknown>
+): Promise<{ from: Date | null; to: Date } | null> {
+  const asked = campaignEventFrom({ event_at: update.event_at });
+  const to = asked?.at ?? null;
+  const { data: current, error } = await supabaseAdmin
+    .from("linkedin_campaigns")
+    .select("event_at")
+    .eq("id", campaignId)
+    .eq("coach_id", coachId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!current) return null;
+  const from = campaignEventFrom(current)?.at ?? null;
+  if (!asked || !to) {
+    if (await campaignCountsBack(campaignId)) {
+      throw new Error("Steps in this campaign are timed from the date. Change it instead of clearing it.");
+    }
+    update.event_at = null;
+    return null;
+  }
+  update.event_at = to.toISOString();
+  if (from?.getTime() === to.getTime()) return null;
+  const now = new Date();
+  if (to <= now && eventIsOver(await loadTimedSteps(campaignId), asked, now)) {
+    throw new Error("Pick a date that hasn't passed yet.");
+  }
+  return { from, to };
 }
 
 export async function replaceCampaignSteps(
@@ -821,25 +873,17 @@ export async function replaceCampaignSteps(
   );
   if (error) throw new Error(error.message);
 
-  // Ava switched a manual step to automatic: clear what was parked for the
-  // coach on it, so the queueing below sends it by itself.
-  if (!steps.some((s) => s.id)) {
-    const nowAuto = cleaned
-      .filter(
-        (s) =>
-          s.send_mode === "auto" &&
-          oldSteps.some((old) => old.id === s.id && old.send_mode === "remind")
-      )
-      .map((s) => s.id as string);
-    if (nowAuto.length) {
-      const { error: parkedError } = await supabaseAdmin
-        .from("linkedin_send_jobs")
-        .delete()
-        .eq("campaign_id", campaignId)
-        .in("step_id", nowAuto)
-        .eq("status", "awaiting_coach");
-      if (parkedError) throw new Error(parkedError.message);
-    }
+  // A manual step was switched to automatic: clear what was parked for the
+  // coach on it, so the queueing below sends it by itself (SUP-0855).
+  const nowAuto = stepIdsNowAuto(cleaned, oldSteps);
+  if (nowAuto.length) {
+    const { error: parkedError } = await supabaseAdmin
+      .from("linkedin_send_jobs")
+      .delete()
+      .eq("campaign_id", campaignId)
+      .in("step_id", nowAuto)
+      .eq("status", "awaiting_coach");
+    if (parkedError) throw new Error(parkedError.message);
   }
 
   if (releaseWaitPosition != null) {
@@ -852,6 +896,9 @@ export async function replaceCampaignSteps(
       );
     }
   }
+
+  // "2 weeks before" changed to "1 week before": people waiting on it move too.
+  if (hasEventWait(cleaned)) await syncReminderTimes(campaignId);
 
   // Changed or new steps drop the send jobs of the steps they replace
   // (cascade). Queue them again on a live campaign, or it stays On and
@@ -2200,10 +2247,11 @@ export async function enqueuePendingJobsForCampaign(
 ) {
   const { data: campaign } = await supabaseAdmin
     .from("linkedin_campaigns")
-    .select("timezone, send_rules, daily_invite_limit, source_playbook_id")
+    .select("timezone, send_rules, daily_invite_limit, source_playbook_id, event_at")
     .eq("id", campaignId)
     .eq("coach_id", coachId)
     .maybeSingle();
+  const event = campaignEventFrom(campaign);
 
   const { jobStatusForStep } = await import("@/lib/unipile/remindQueue");
   const { data: steps } = await supabaseAdmin
@@ -2300,7 +2348,11 @@ export async function enqueuePendingJobsForCampaign(
     // Invite already sent (by us or Sales Robot): wait for the accept, never invite twice.
     if (lead.status === "invited" && step.step_type === "invite") continue;
 
-    if (!campaignStepCreatesJob(String(step.step_type), step.config)) {
+    // Waiting for a reminder: its time comes from the date, and may have gone.
+    const forReminder = isReminderStep(steps, position);
+    if (forReminder && openJobKeys.has(`${lead.id}:${step.id}`)) continue;
+
+    if (forReminder || !campaignStepCreatesJob(String(step.step_type), step.config)) {
       const consumed = await consumeNonOutboundSteps({
         steps: steps as Array<{
           id?: string;
@@ -2313,6 +2365,8 @@ export async function enqueuePendingJobsForCampaign(
         campaignId,
         coachId,
         startPosition: position,
+        event,
+        alreadyWaiting: forReminder,
       });
       await supabaseAdmin
         .from("linkedin_campaign_leads")
@@ -2320,11 +2374,11 @@ export async function enqueuePendingJobsForCampaign(
           current_step_position: consumed.position,
           next_action_at: consumed.completed
             ? null
-            : consumed.nextAction.toISOString(),
+            : consumed.nextAction?.toISOString() ?? null,
           ...(consumed.completed ? { status: "completed" } : {}),
         })
         .eq("id", lead.id);
-      if (consumed.completed) continue;
+      if (consumed.completed || !consumed.nextAction) continue;
       position = consumed.position;
       desired = consumed.nextAction;
       step = steps.find((s) => s.position === position);
@@ -2338,7 +2392,8 @@ export async function enqueuePendingJobsForCampaign(
     if (openJobKeys.has(`${lead.id}:${step.id}`)) continue;
 
     const scheduled = (
-      sendsAtAnyHour(campaign?.source_playbook_id, step.position)
+      sendsAtAnyHour(campaign?.source_playbook_id, step.position) ||
+      isReminderStep(steps, step.position)
         ? desired
         : nextCampaignSendAt({ now: desired, timezone, rules: sendRules })
     ).toISOString();

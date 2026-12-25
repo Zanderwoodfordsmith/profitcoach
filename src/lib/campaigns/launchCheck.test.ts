@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkCampaign, unknownTokens } from "./launchCheck";
+import type { TimedStep } from "@/lib/unipile/eventWait";
+import { checkCampaign, eventDateIssue, unknownTokens } from "./launchCheck";
 
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code).sort();
 
@@ -61,5 +62,27 @@ describe("campaign launch check", () => {
     const issues = checkCampaign({ steps: [], leads });
     assert.deepEqual(codes(issues), ["low_linkedin_sector"]);
     assert.match(issues[0]!.message, /engineering & manufacturing, which scores 4\/10/);
+  });
+
+  it("blocks turning on until reminders have a date that hasn't passed", () => {
+    const now = new Date("2027-01-10T09:00:00Z");
+    const reminders = [
+      { position: 0, step_type: "wait", wait_hours: 168, config: { before_event: true } },
+      { position: 1, step_type: "email" },
+    ];
+    const ordinary = [{ position: 0, step_type: "wait", wait_hours: 168, config: {} }];
+    const check = (steps: TimedStep[], eventAt: string | null, status = "draft") =>
+      eventDateIssue({ steps, eventAt, status, now })?.code ?? null;
+    assert.equal(check(reminders, null), "no_event_date");
+    assert.equal(check(reminders, "2027-01-09T09:00:00Z"), "event_date_passed");
+    assert.equal(check(reminders, "2027-01-20T09:00:00Z"), null);
+    assert.equal(check(reminders, "2027-01-09T09:00:00Z", "running"), null);
+    assert.equal(check(ordinary, null), null);
+    // Yesterday's webinar, with a follow-up still to come, can be turned on.
+    const thanks = [...reminders, { position: 2, step_type: "wait", wait_hours: 48, config: { after_event: true } }, { position: 3, step_type: "email" }];
+    assert.equal(check(thanks, "2027-01-09T09:00:00Z"), null);
+    assert.equal(check(thanks, "2027-01-02T09:00:00Z"), "event_date_passed");
+    const swapped = thanks.map((s) => ({ ...s, position: (s.position + 2) % 4 }));
+    assert.equal(check(swapped, "2027-01-20T09:00:00Z"), "event_wait_order");
   });
 });

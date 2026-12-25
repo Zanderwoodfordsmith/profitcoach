@@ -23,6 +23,7 @@ import {
 import {
   DAILY_MESSAGE_LIMIT_MAX,
 } from "@/lib/unipile/campaignSendWindow";
+import { waitEventSide } from "@/lib/unipile/campaignStepTypes";
 import { loadCoachLinkedInSendSettings } from "@/lib/unipile/accountSendPlan";
 import { effectiveWeeklyCap, recommendedWeeklyInvites } from "@/lib/unipile/accountSendSafety";
 
@@ -64,10 +65,13 @@ function priorityOf(row: { outreach_priority?: number | null; outreach_weight?: 
 
 function stepPreview(step: Record<string, unknown>) {
   const body = typeof step.body === "string" ? step.body : "";
+  const side = waitEventSide(step.config);
   return {
     position: step.position,
     type: step.step_type,
-    ...(step.step_type === "wait" ? { wait_hours: step.wait_hours } : {}),
+    ...(step.step_type === "wait"
+      ? { wait_hours: step.wait_hours, ...(side ? { [`${side}_date`]: true } : {}) }
+      : {}),
     ...(step.send_mode ? { send_mode: step.send_mode } : {}),
     ...(body ? { body: body.length > 1_500 ? `${body.slice(0, 1_500)}… [preview shortened]` : body } : {}),
   };
@@ -222,6 +226,7 @@ export const campaignTools: AgentToolDef[] = [
         channel: campaign.channel ?? "linkedin",
         priority: priorityOf(campaign as CampaignRow),
         daily_messages: campaign.daily_message_limit,
+        event_date: campaign.event_at ?? null,
         linkedin_account: campaign.outreach_account_id
           ? "attached"
           : (await loadCoachLinkedInSendSettings(coach.id).catch(() => null))

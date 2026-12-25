@@ -284,6 +284,13 @@ export function leadIsHeldByWait(input: {
   const waitIndex = steps.findIndex((s) => s.position === input.waitPosition);
   if (waitIndex < 0 || steps[waitIndex]?.step_type !== "wait") return false;
   if (steps[waitIndex + 1]?.step_type === "wait") return false;
+  // A wait timed from the date, with no date set yet: they stop at the wait itself.
+  if (
+    input.lead.current_step_position === input.waitPosition &&
+    ["connected", "in_sequence"].includes(input.lead.status)
+  ) {
+    return true;
+  }
 
   const nextAction = nextOutboundAfterWait(steps, waitIndex);
   if (!nextAction) return false;
