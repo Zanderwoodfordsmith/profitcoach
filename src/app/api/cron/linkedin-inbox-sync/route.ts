@@ -4,6 +4,7 @@ import { requireOutreachCoach } from "@/lib/unipile/requireOutreachCoach";
 import { syncLinkedInInboxForCoach } from "@/lib/unipile/inboxSync";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isUnipilePaused } from "@/lib/unipile/pause";
 
 export const maxDuration = 300;
 
@@ -18,6 +19,7 @@ const CRON_COACH_CONCURRENCY = 4;
 export async function POST(request: Request) {
   const cron = isCronRequest(request);
   if (cron) {
+    if (await isUnipilePaused()) return NextResponse.json({ ok: true, paused: true });
     const startedAt = Date.now();
     // Nightly safety net: re-read the newest pages for everyone, ignoring
     // the quick-sync markers, to catch anything a quick sync could miss.

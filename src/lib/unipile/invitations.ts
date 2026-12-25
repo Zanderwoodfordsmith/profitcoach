@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { utcToZonedParts } from "@/lib/booking/bookingTime";
+import { linkedinUrlVariants } from "@/lib/leads/leadCard";
 import {
   cancelSentInvitation,
   listSentInvitations,
@@ -107,6 +108,35 @@ async function matchLeadsByInviteIds(coachId: string, invitationIds: string[]) {
   return leadByInvite;
 }
 
+/** Invites whose id we don't hold, matched on the person instead: their LinkedIn id, then their profile link. */
+async function matchLeadsByPerson(coachId: string, invites: UnipileSentInvitation[]) {
+  const leadByInvite = new Map<string, { id: string; campaign_id: string }>();
+  const people: Array<["linkedin_provider_id" | "linkedin_url", Map<string, string>]> = [
+    ["linkedin_provider_id", new Map()],
+    ["linkedin_url", new Map()],
+  ];
+  for (const invite of invites) {
+    const slug = invite.invited_user_public_id?.trim();
+    if (invite.invited_user_id) people[0][1].set(invite.invited_user_id, invite.id);
+    if (slug) for (const url of linkedinUrlVariants(`https://www.linkedin.com/in/${slug}`)) people[1][1].set(url, invite.id);
+  }
+  for (const [column, inviteOf] of people) {
+    const keys = [...inviteOf].filter(([, id]) => !leadByInvite.has(id)).map(([key]) => key);
+    for (let i = 0; i < keys.length; i += 100) {
+      const { data: leads } = await supabaseAdmin
+        .from("linkedin_campaign_leads")
+        .select(`id, campaign_id, ${column}`)
+        .eq("coach_id", coachId)
+        .eq("status", "invited")
+        .in(column, keys.slice(i, i + 100));
+      for (const lead of (leads ?? []) as unknown as Array<Record<string, string>>) {
+        leadByInvite.set(inviteOf.get(lead[column])!, { id: lead.id, campaign_id: lead.campaign_id });
+      }
+    }
+  }
+  return leadByInvite;
+}
+
 export async function listPendingInvitesForCoach(
   coachId: string,
   options?: {
@@ -181,6 +211,8 @@ export async function listPendingInvitesForCoach(
   const forReturn = items.slice(0, returnLimit);
   const invitationIds = forReturn.map((i) => i.id).filter(Boolean);
   const leadByInvite = await matchLeadsByInviteIds(coachId, invitationIds);
+  const byPerson = await matchLeadsByPerson(coachId, forReturn.filter((i) => i.id && !leadByInvite.has(i.id)));
+  for (const [id, lead] of byPerson) leadByInvite.set(id, lead);
 
   const invitations: PendingInviteRow[] = forReturn.map((item) => {
     const match = leadByInvite.get(item.id);

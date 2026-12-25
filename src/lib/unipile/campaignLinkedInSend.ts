@@ -3,7 +3,7 @@ import {
   listUnipileChatMessages,
   sendUnipileChatMessage,
   startUnipileChat,
-  unipileFetch,
+  findUnipileChatWithUser,
 } from "@/lib/unipile/client";
 import {
   isUnipileReactionEvent,
@@ -52,18 +52,21 @@ export async function chatStopReasonBeforeSend(input: {
 }): Promise<ChatStopReason | null> {
   let chatId = input.chatId;
   if (!chatId && input.providerId) {
-    const found = await unipileFetch<{ items?: Array<Record<string, unknown>> }>(
-      "GET",
-      `/api/v1/chat_attendees/${encodeURIComponent(input.providerId)}/chats?account_id=${encodeURIComponent(input.accountId)}&limit=10`
-    );
-    if (!found.ok && found.status !== 404) {
+    const found = await findUnipileChatWithUser({
+      account_id: input.accountId,
+      provider_id: input.providerId,
+    });
+    if (!found.ok) {
       throw new Error(found.error || "Could not check the LinkedIn chat before sending.");
     }
-    const oneToOne = (found.data?.items ?? []).find((c) => Number(c.type) === 0 && c.id);
-    chatId = oneToOne ? String(oneToOne.id) : null;
+    chatId = found.data ?? null;
   }
   if (!chatId) return null;
-  const res = await listUnipileChatMessages({ chat_id: chatId, limit: 100 });
+  const res = await listUnipileChatMessages({
+    account_id: input.accountId,
+    chat_id: chatId,
+    limit: 100,
+  });
   if (!res.ok) {
     throw new Error(res.error || "Could not check the LinkedIn chat before sending.");
   }

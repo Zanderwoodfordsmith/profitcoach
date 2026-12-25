@@ -132,6 +132,7 @@ export async function createProviderConnectLink(
     failure_redirect_url: `${base}${failurePath}${failurePath.includes("?") ? "&" : "?"}failed_provider=${provider}`,
     notify_url: `${base}/api/unipile/notify`,
     bypass_success_screen: true,
+    moves_to_v2: true,
     ...hostedAuthMailCalendarScopes(provider),
     // Instagram often blocks Unipile's password sign-in ("too many attempts"),
     // so also offer the cookie sign-in on Unipile's page.

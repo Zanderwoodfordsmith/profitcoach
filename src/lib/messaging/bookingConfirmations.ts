@@ -25,6 +25,7 @@ import {
   orientationReminderSubject,
   orientationReminderText,
 } from "@/lib/messaging/orientationReminderEmail";
+import { emailReplyId } from "@/lib/unipile/v2/switchover";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendCoachEmail } from "@/lib/email/sendCoachEmail";
 import { getOkMailingAccount } from "@/lib/unipile/outreachAccounts";
@@ -242,19 +243,19 @@ async function linkConversationToEmailThread(args: {
 }
 
 async function lastUnipileEmailId(
-  conversationId: string
+  conversationId: string,
+  accountId: string
 ): Promise<string | null> {
   const { data } = await supabaseAdmin
     .from("messaging_messages")
-    .select("unipile_message_id")
+    .select("unipile_message_id, metadata")
     .eq("conversation_id", conversationId)
     .eq("channel", "email")
     .not("unipile_message_id", "is", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const id = (data?.unipile_message_id as string | null)?.trim();
-  return id || null;
+  return emailReplyId(accountId, data) ?? null;
 }
 
 async function sendBookingEmail(args: {
@@ -331,7 +332,7 @@ async function sendBookingEmail(args: {
   }
 
   const replyTo = args.threadReply
-    ? await lastUnipileEmailId(args.conversationId)
+    ? await lastUnipileEmailId(args.conversationId, mailbox.unipile_account_id)
     : undefined;
 
   let res = await sendCoachEmail(args.input.coachId, {

@@ -9,6 +9,7 @@ import {
   publishScheduledRowViaUnipile,
 } from "@/lib/unipile/publishing";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isUnipilePaused } from "@/lib/unipile/pause";
 import type { LinkedInPostType } from "@/lib/linkedinPublishing";
 
 export const maxDuration = 300;
@@ -103,6 +104,8 @@ export async function POST(request: Request) {
         );
       }
       scopeUserId = auth.userId;
+    } else if (await isUnipilePaused()) {
+      return NextResponse.json({ processed: 0, published: 0, results: [], paused: true });
     }
 
     const items = await loadDue(scopeUserId ?? undefined);

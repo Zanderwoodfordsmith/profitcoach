@@ -1,9 +1,16 @@
 /**
  * Minimal Unipile HTTP client (LinkedIn outreach).
  * Auth: X-API-KEY from env. Base URL from UNIPILE_DSN.
+ *
+ * Two versions of Unipile run side by side. An account whose id starts `acc_`
+ * lives on v2 and is sent there; every answer comes back in v1's shape, so
+ * nothing outside this folder needs to know which version an account is on.
  */
 
 import { namedFileFromBlob } from "@/lib/messaging/messageAttachments";
+import * as v2 from "@/lib/unipile/v2/api";
+import { newUnipileAccountsOnV2, v2HostedAuthLink } from "@/lib/unipile/v2/connect";
+import { isUnipileV2AccountId } from "@/lib/unipile/v2/http";
 
 export type UnipileResult<T> = {
   ok: boolean;
@@ -11,6 +18,14 @@ export type UnipileResult<T> = {
   data?: T;
   error?: string;
   raw?: unknown;
+  /** v2 only: Unipile's own limiter says when to try again. */
+  retryAfterSeconds?: number;
+};
+
+type UnipileList<T = Record<string, unknown>> = {
+  object?: string;
+  items?: T[];
+  cursor?: string | null;
 };
 
 /** Dashboard copy-paste is often `api22.unipile.com:15238` with no scheme. */
@@ -45,7 +60,10 @@ export function isUnipileWorkspaceApiKeyError(
   result: UnipileResult<unknown>
 ): boolean {
   if (result.ok) return false;
-  const type = (result.raw as { type?: string } | undefined)?.type ?? "";
+  const raw = result.raw as { type?: string; v2_type?: string } | undefined;
+  // v2 also answers 401 when one coach's LinkedIn has signed out.
+  if (raw?.v2_type?.startsWith("provider/")) return false;
+  const type = raw?.type ?? "";
   const blob = `${result.error ?? ""} ${type}`.toLowerCase();
   return (
     result.status === 401 ||
@@ -250,7 +268,10 @@ export async function listUnipileAccounts() {
   );
 }
 
-export async function getUnipileAccount(accountId: string) {
+export async function getUnipileAccount(accountId: string): Promise<UnipileResult<UnipileAccount>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2GetAccount(accountId);
+  }
   return unipileFetch<UnipileAccount>(
     "GET",
     `/api/v1/accounts/${encodeURIComponent(accountId)}`
@@ -271,7 +292,27 @@ export async function createHostedAuthLink(input: {
   google_scopes?: string;
   microsoft_scopes?: string;
   instagram?: { allow_methods: string[] };
-}) {
+  /** Our side can move this account to v2 once it's signed in there. */
+  moves_to_v2?: boolean;
+}): Promise<UnipileResult<{ object: string; url: string }>> {
+  // Signing in again is how an account still on v1 moves to v2: into the
+  // signed-out copy v2 already holds, as it won't take a second one.
+  const moves =
+    input.moves_to_v2 &&
+    input.reconnect_account &&
+    !isUnipileV2AccountId(input.reconnect_account) &&
+    newUnipileAccountsOnV2();
+  if (moves) {
+    const copy = await v2.v2CopyOf(input.reconnect_account!);
+    return v2HostedAuthLink({ ...input, reconnect_account: copy ?? undefined });
+  }
+  if (
+    input.reconnect_account
+      ? isUnipileV2AccountId(input.reconnect_account)
+      : newUnipileAccountsOnV2()
+  ) {
+    return v2HostedAuthLink(input);
+  }
   const body: Record<string, unknown> = {
     type: input.type,
     api_url: input.apiUrl,
@@ -304,7 +345,12 @@ export async function resolveUnipileUser(
   identifier: string,
   accountId: string,
   options?: { notify?: boolean }
-) {
+): Promise<UnipileResult<Record<string, unknown>>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return options?.notify
+      ? v2.v2VisitProfile(accountId, identifier)
+      : v2.v2GetProfile(accountId, identifier);
+  }
   const qs = new URLSearchParams({ account_id: accountId });
   if (options?.notify) qs.set("notify", "true");
   return unipileFetch<Record<string, unknown>>(
@@ -316,7 +362,10 @@ export async function resolveUnipileUser(
 export async function followUnipileUser(input: {
   account_id: string;
   identifier: string;
-}) {
+}): Promise<UnipileResult<{ object?: string; invitation_id?: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2Follow(input.account_id, input.identifier);
+  }
   return unipileFetch<{ object?: string; invitation_id?: string }>(
     "POST",
     "/api/v1/users/follow",
@@ -331,7 +380,10 @@ export async function sendUnipileInvitation(input: {
   account_id: string;
   provider_id: string;
   message?: string;
-}) {
+}): Promise<UnipileResult<{ object: string; invitation_id: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2SendInvitation(input);
+  }
   return unipileFetch<{ object: string; invitation_id: string }>(
     "POST",
     "/api/v1/users/invite",
@@ -349,7 +401,10 @@ export async function startUnipileChat(input: {
   text: string;
   /** LinkedIn InMail / Open Profile (does not require a 1st-degree connection). */
   inmail?: boolean;
-}) {
+}): Promise<UnipileResult<{ object?: string; chat_id?: string; message_id?: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2StartChat(input);
+  }
   return unipileFetch<{ object?: string; chat_id?: string; message_id?: string }>(
     "POST",
     "/api/v1/chats",
@@ -369,7 +424,10 @@ export async function sendUnipileChatMessage(input: {
   attachments?: Array<{ blob: Blob; filename: string }>;
   voice_message?: { blob: Blob; filename: string };
   video_message?: { blob: Blob; filename: string };
-}) {
+}): Promise<UnipileResult<{ object?: string; message_id?: string }>> {
+  if (input.account_id && isUnipileV2AccountId(input.account_id)) {
+    return v2.v2SendMessage({ ...input, account_id: input.account_id });
+  }
   const hasFiles =
     (input.attachments?.length ?? 0) > 0 ||
     Boolean(input.voice_message) ||
@@ -431,7 +489,10 @@ export async function listUnipileChats(input: {
   /** ISO time: only chats with activity after this. */
   after?: string | null;
   timeoutMs?: number;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListChats({ ...input, limit: input.limit ?? 50 });
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(input.limit ?? 50),
@@ -454,7 +515,11 @@ export async function listUnipileAttendees(input: {
   account_id: string;
   limit?: number;
   cursor?: string | null;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  // v2 has no such list: each chat already carries the people in it.
+  if (isUnipileV2AccountId(input.account_id)) {
+    return { ok: true, status: 200, data: { items: [], cursor: null } };
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(input.limit ?? 250),
@@ -468,9 +533,13 @@ export async function listUnipileAttendees(input: {
 }
 
 export async function listUnipileChatAttendees(input: {
+  account_id: string;
   chat_id: string;
   limit?: number;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListChatAttendees(input.account_id, input.chat_id);
+  }
   const qs = new URLSearchParams({
     limit: String(input.limit ?? 20),
   });
@@ -485,11 +554,15 @@ export async function listUnipileChatAttendees(input: {
 }
 
 export async function listUnipileChatMessages(input: {
+  account_id: string;
   chat_id: string;
   limit?: number;
   cursor?: string | null;
   timeoutMs?: number;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListMessages({ ...input, limit: input.limit ?? 50 });
+  }
   const qs = new URLSearchParams({
     limit: String(input.limit ?? 50),
   });
@@ -506,7 +579,10 @@ export async function listUnipileChatMessages(input: {
   );
 }
 
-export async function deleteUnipileAccount(accountId: string) {
+export async function deleteUnipileAccount(accountId: string): Promise<UnipileResult<{ object?: string }>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2DeleteAccount(accountId);
+  }
   return unipileFetch<{ object?: string }>(
     "DELETE",
     `/api/v1/accounts/${encodeURIComponent(accountId)}`
@@ -537,7 +613,10 @@ export async function listSentInvitations(input: {
   limit?: number;
   cursor?: string | null;
   timeoutMs?: number;
-}) {
+}): Promise<UnipileResult<UnipileList<UnipileSentInvitation>>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListSentInvitations(input);
+  }
   const limit = Math.min(
     UNIPILE_SENT_INVITE_PAGE_MAX,
     Math.max(1, Math.floor(input.limit ?? 100))
@@ -559,7 +638,10 @@ export async function listSentInvitations(input: {
 export async function cancelSentInvitation(input: {
   account_id: string;
   invitation_id: string;
-}) {
+}): Promise<UnipileResult<{ object?: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2CancelInvitation(input.account_id, input.invitation_id);
+  }
   const qs = new URLSearchParams({ account_id: input.account_id });
   return unipileFetch<{ object?: string }>(
     "DELETE",
@@ -568,7 +650,10 @@ export async function cancelSentInvitation(input: {
 }
 
 /** Own profile of a connected account (LinkedIn provider id, public identifier). */
-export async function getUnipileOwnProfile(accountId: string) {
+export async function getUnipileOwnProfile(accountId: string): Promise<UnipileResult<Record<string, unknown>>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2GetProfile(accountId, "me");
+  }
   const qs = new URLSearchParams({ account_id: accountId });
   return unipileFetch<Record<string, unknown>>("GET", `/api/v1/users/me?${qs.toString()}`);
 }
@@ -578,7 +663,10 @@ export async function listReceivedInvitations(input: {
   account_id: string;
   limit?: number;
   cursor?: string | null;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListReceivedInvitations(input);
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(Math.min(100, Math.max(1, Math.floor(input.limit ?? 100)))),
@@ -613,7 +701,10 @@ export async function listUnipileRelations(input: {
   account_id: string;
   limit?: number;
   cursor?: string | null;
-}) {
+}): Promise<UnipileResult<UnipileList<UnipileRelation>>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListRelations(input);
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(Math.min(1000, Math.max(1, Math.floor(input.limit ?? 1000)))),
@@ -637,7 +728,10 @@ export async function createUnipilePost(input: {
   as_organization?: string | null;
   mentions?: Array<{ name: string; profile_id: string; is_company?: boolean }>;
   repost?: string | null;
-}) {
+}): Promise<UnipileResult<{ object?: string; post_id?: string | null }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2CreatePost(input);
+  }
   const form = new FormData();
   form.append("account_id", input.account_id);
   form.append("text", input.text);
@@ -657,7 +751,10 @@ export async function createUnipilePost(input: {
   );
 }
 
-export async function getUnipilePost(postId: string, accountId: string) {
+export async function getUnipilePost(postId: string, accountId: string): Promise<UnipileResult<Record<string, unknown>>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2GetPost(accountId, postId);
+  }
   const qs = new URLSearchParams({ account_id: accountId });
   return unipileFetch<Record<string, unknown>>(
     "GET",
@@ -670,7 +767,10 @@ export async function listUnipilePostComments(input: {
   account_id: string;
   limit?: number;
   cursor?: string | null;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListPostActivity("comments", { ...input, limit: input.limit ?? 50 });
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(input.limit ?? 50),
@@ -691,7 +791,10 @@ export async function listUnipilePostReactions(input: {
   account_id: string;
   limit?: number;
   cursor?: string | null;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListPostActivity("reactions", { ...input, limit: input.limit ?? 50 });
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(input.limit ?? 50),
@@ -711,7 +814,10 @@ export async function commentUnipilePost(input: {
   post_id: string;
   account_id: string;
   text: string;
-}) {
+}): Promise<UnipileResult<{ object?: string; comment_id?: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2CommentPost(input.account_id, input.post_id, input.text);
+  }
   return unipileFetch<{ object?: string; comment_id?: string }>(
     "POST",
     `/api/v1/posts/${encodeURIComponent(input.post_id)}/comments`,
@@ -726,7 +832,10 @@ export async function reactUnipilePost(input: {
   account_id: string;
   post_id: string;
   reaction_type?: string;
-}) {
+}): Promise<UnipileResult<{ object?: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ReactPost(input.account_id, input.post_id, input.reaction_type ?? "like");
+  }
   return unipileFetch<{ object?: string }>("POST", "/api/v1/posts/reaction", {
     account_id: input.account_id,
     post_id: input.post_id,
@@ -734,16 +843,31 @@ export async function reactUnipilePost(input: {
   });
 }
 
+/** v1 found a message by its id alone; v2 needs the account and chat it is in. */
+export type UnipileMessageRef = {
+  account_id: string;
+  chat_id: string;
+  message_id: string;
+};
+
 /** One chat message as Unipile holds it now, with its reactions. */
-export async function getUnipileMessage(messageId: string) {
+export async function getUnipileMessage(
+  ref: UnipileMessageRef
+): Promise<UnipileResult<Record<string, unknown>>> {
+  if (isUnipileV2AccountId(ref.account_id)) {
+    return v2.v2GetMessage(ref);
+  }
   return unipileFetch<Record<string, unknown>>(
     "GET",
-    `/api/v1/messages/${encodeURIComponent(messageId)}`
+    `/api/v1/messages/${encodeURIComponent(ref.message_id)}`
   );
 }
 
 /** React to a chat message (WhatsApp, LinkedIn…) with a native emoji; "" takes it off. */
-export async function reactUnipileMessage(input: { message_id: string; reaction: string }) {
+export async function reactUnipileMessage(input: UnipileMessageRef & { reaction: string }): Promise<UnipileResult<{ object?: string; success?: boolean }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ReactMessage(input, input.reaction);
+  }
   return unipileFetch<{ object?: string; success?: boolean }>(
     "POST",
     `/api/v1/messages/${encodeURIComponent(input.message_id)}/reaction`,
@@ -752,7 +876,10 @@ export async function reactUnipileMessage(input: { message_id: string; reaction:
 }
 
 /** WhatsApp: may be refused (or quietly ignored) after ~15 minutes. */
-export async function editUnipileMessage(input: { message_id: string; text: string }) {
+export async function editUnipileMessage(input: UnipileMessageRef & { text: string }): Promise<UnipileResult<{ object?: string }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2EditMessage(input, input.text);
+  }
   return unipileFetch<{ object?: string }>(
     "PATCH",
     `/api/v1/messages/${encodeURIComponent(input.message_id)}`,
@@ -761,10 +888,15 @@ export async function editUnipileMessage(input: { message_id: string; text: stri
 }
 
 /** Deletes for everyone (the only option Unipile has). */
-export async function deleteUnipileMessage(messageId: string) {
+export async function deleteUnipileMessage(
+  ref: UnipileMessageRef
+): Promise<UnipileResult<{ object?: string }>> {
+  if (isUnipileV2AccountId(ref.account_id)) {
+    return v2.v2DeleteMessage(ref);
+  }
   return unipileFetch<{ object?: string }>(
     "DELETE",
-    `/api/v1/messages/${encodeURIComponent(messageId)}`
+    `/api/v1/messages/${encodeURIComponent(ref.message_id)}`
   );
 }
 
@@ -790,26 +922,15 @@ export async function deleteUnipileWebhook(id: string) {
   );
 }
 
-export async function syncUnipileChatHistory(chatId: string) {
-  return unipileFetch<Record<string, unknown>>(
-    "GET",
-    `/api/v1/chats/${encodeURIComponent(chatId)}/sync`
-  );
-}
-
-export async function syncUnipileAccountMessaging(accountId: string) {
-  return unipileFetch<Record<string, unknown>>(
-    "GET",
-    `/api/v1/accounts/${encodeURIComponent(accountId)}/sync`
-  );
-}
-
 export async function listUnipileUserPosts(input: {
   identifier: string;
   account_id: string;
   limit?: number;
   cursor?: string | null;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListUserPosts({ ...input, limit: input.limit ?? 10 });
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(input.limit ?? 10),
@@ -876,7 +997,22 @@ export async function linkedInSearch(input: {
   limit?: number;
   timeoutMs?: number;
   [key: string]: unknown;
-}) {
+}): Promise<
+  UnipileResult<
+    UnipileList & {
+      next_cursor?: string | null;
+      paging?: {
+        cursor?: string | null;
+        start?: number | null;
+        page_count?: number;
+        total_count?: number | null;
+      };
+    }
+  >
+> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2LinkedInSearch(input);
+  }
   const { account_id, cursor, limit, timeoutMs, url, ...rest } = input;
   const { path, body } = unipileLinkedInSearchRequest({
     account_id,
@@ -913,6 +1049,12 @@ export async function fetchOwnLinkedInSsi(unipileAccountId: string) {
       error: "Missing Unipile account id.",
     };
   }
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2LinkedInRaw(accountId, LINKEDIN_OWN_SSI_URL, {
+      timeoutMs: 12_000,
+      maxBytes: 200_000,
+    });
+  }
   return unipileFetch<{ object?: string; data?: unknown }>(
     "POST",
     "/api/v1/linkedin",
@@ -935,7 +1077,10 @@ export async function listUnipileEmails(input: {
   /** ISO time: only emails dated after this. */
   after?: string | null;
   timeoutMs?: number;
-}) {
+}): Promise<UnipileResult<UnipileList>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2ListEmails({ ...input, limit: input.limit ?? 40 });
+  }
   const qs = new URLSearchParams({
     account_id: input.account_id,
     limit: String(input.limit ?? 40),
@@ -965,7 +1110,10 @@ export async function updateUnipileEmail(
     folders?: string[];
     categories?: string[];
   }
-) {
+): Promise<UnipileResult<{ object?: string }>> {
+  if (patch.account_id && isUnipileV2AccountId(patch.account_id)) {
+    return v2.v2UpdateEmail(patch.account_id, emailId, patch);
+  }
   const qs = new URLSearchParams();
   if (patch.account_id) qs.set("account_id", patch.account_id);
   const path = qs.toString()
@@ -982,7 +1130,10 @@ export async function updateUnipileEmail(
 export async function deleteUnipileEmail(
   emailId: string,
   accountId?: string | null
-) {
+): Promise<UnipileResult<{ object?: string }>> {
+  if (accountId && isUnipileV2AccountId(accountId)) {
+    return v2.v2TrashEmail(accountId, emailId);
+  }
   const qs = new URLSearchParams();
   if (accountId) qs.set("account_id", accountId);
   const path = qs.toString()
@@ -1016,6 +1167,9 @@ export async function getUnipileEmail(
     has_attachments?: boolean;
   }>
 > {
+  if (accountId && isUnipileV2AccountId(accountId)) {
+    return v2.v2GetEmail(accountId, emailId, options);
+  }
   const qs = new URLSearchParams();
   if (accountId) qs.set("account_id", accountId);
   const path = qs.toString()
@@ -1100,6 +1254,9 @@ export async function downloadUnipileEmailAttachment(input: {
   accountId?: string | null;
   maxBytes?: number;
 }): Promise<UnipileResult<{ bytes: Uint8Array; contentType: string | null }>> {
+  if (input.accountId && isUnipileV2AccountId(input.accountId)) {
+    return v2.v2EmailAttachment({ ...input, accountId: input.accountId });
+  }
   const qs = new URLSearchParams();
   if (input.accountId) qs.set("account_id", input.accountId);
   const path = `/api/v1/emails/${encodeURIComponent(input.emailId)}/attachments/${encodeURIComponent(input.attachmentId)}${
@@ -1112,12 +1269,13 @@ export async function downloadUnipileEmailAttachment(input: {
 }
 
 /** Download one chat message attachment (WhatsApp photo, voice note, file). */
-export async function downloadUnipileMessageAttachment(input: {
-  messageId: string;
-  attachmentId: string;
-  maxBytes?: number;
-}): Promise<UnipileResult<{ bytes: Uint8Array; contentType: string | null }>> {
-  const path = `/api/v1/messages/${encodeURIComponent(input.messageId)}/attachments/${encodeURIComponent(input.attachmentId)}`;
+export async function downloadUnipileMessageAttachment(
+  input: UnipileMessageRef & { attachmentId: string; maxBytes?: number }
+): Promise<UnipileResult<{ bytes: Uint8Array; contentType: string | null }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2MessageAttachment(input, input.attachmentId, input.maxBytes);
+  }
+  const path = `/api/v1/messages/${encodeURIComponent(input.message_id)}/attachments/${encodeURIComponent(input.attachmentId)}`;
   return unipileFetchBinary(path, {
     timeoutMs: 25_000,
     maxBytes: input.maxBytes,
@@ -1134,7 +1292,10 @@ export async function sendUnipileEmail(input: {
   from?: { identifier: string; display_name?: string };
   custom_headers?: Array<{ name: string; value: string }>;
   attachments?: Array<{ blob: Blob; filename: string }>;
-}) {
+}): Promise<UnipileResult<{ object?: string; tracking_id?: string; provider_id?: string | null }>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2SendEmail(input);
+  }
   const form = new FormData();
   form.append("account_id", input.account_id);
   form.append("body", input.body);
@@ -1153,4 +1314,72 @@ export async function sendUnipileEmail(input: {
     tracking_id?: string;
     provider_id?: string | null;
   }>("/api/v1/emails", form);
+}
+
+/** One chat, whichever provider it is on. */
+export async function getUnipileChat(
+  accountId: string,
+  chatId: string
+): Promise<UnipileResult<Record<string, unknown>>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2GetChat(accountId, chatId);
+  }
+  return unipileFetch<Record<string, unknown>>(
+    "GET",
+    `/api/v1/chats/${encodeURIComponent(chatId)}`
+  );
+}
+
+/** The one-to-one chat already open with this person, or null when there is none. */
+export async function findUnipileChatWithUser(input: {
+  account_id: string;
+  provider_id: string;
+}): Promise<UnipileResult<string | null>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2FindChatWithUser(input.account_id, input.provider_id);
+  }
+  const res = await unipileFetch<UnipileList>(
+    "GET",
+    `/api/v1/chat_attendees/${encodeURIComponent(input.provider_id)}/chats?account_id=${encodeURIComponent(input.account_id)}&limit=10`
+  );
+  if (!res.ok) {
+    if (res.status === 404) return { ok: true, status: 200, data: null };
+    return { ok: false, status: res.status, error: res.error, raw: res.raw };
+  }
+  const oneToOne = (res.data?.items ?? []).find((c) => Number(c.type) === 0 && c.id);
+  return { ok: true, status: res.status, data: oneToOne ? String(oneToOne.id) : null };
+}
+
+/** A LinkedIn company page. */
+export async function getUnipileCompany(input: {
+  account_id: string;
+  company_id: string;
+  timeoutMs?: number;
+}): Promise<UnipileResult<Record<string, unknown>>> {
+  if (isUnipileV2AccountId(input.account_id)) {
+    return v2.v2GetCompany(input.account_id, input.company_id, input.timeoutMs);
+  }
+  const qs = new URLSearchParams({ account_id: input.account_id });
+  return unipileFetch<Record<string, unknown>>(
+    "GET",
+    `/api/v1/linkedin/company/${encodeURIComponent(input.company_id)}?${qs.toString()}`,
+    undefined,
+    { timeoutMs: input.timeoutMs }
+  );
+}
+
+/** The people searches saved on this account's Sales Navigator. */
+export async function listSavedPeopleSearches(
+  accountId: string,
+  timeoutMs?: number
+): Promise<UnipileResult<{ items?: Array<{ id?: string | number; title?: string | null }> }>> {
+  if (isUnipileV2AccountId(accountId)) {
+    return v2.v2SavedPeopleSearches(accountId, timeoutMs);
+  }
+  return unipileFetch(
+    "GET",
+    `/api/v1/linkedin/search/parameters?account_id=${encodeURIComponent(accountId)}&type=SAVED_SEARCHES&limit=100`,
+    undefined,
+    { timeoutMs }
+  );
 }

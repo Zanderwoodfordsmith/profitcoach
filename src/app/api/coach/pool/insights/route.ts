@@ -15,6 +15,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const MAX_PEOPLE = 15_000;
 const ENGAGED_DAYS = 90;
+/** What someone did, the most telling first. */
+const ENGAGED: Record<string, string> = { post_comment: "Commented", post_reaction: "Liked", follow: "Followed you" };
 
 type Position = { company?: string | null; role?: string | null; industry?: string[] | null };
 type Lead = {
@@ -123,7 +125,7 @@ export async function POST(request: Request) {
         .from("coach_intent_signals")
         .select("kind, provider_id, profile_url, signal_at")
         .eq("coach_id", coachId)
-        .in("kind", ["post_comment", "post_reaction"])
+        .in("kind", Object.keys(ENGAGED))
         .gte("signal_at", new Date(Date.now() - ENGAGED_DAYS * 86_400_000).toISOString())
         .order("signal_at", { ascending: false })
         .limit(1000),
@@ -155,8 +157,9 @@ export async function POST(request: Request) {
     const engaged = new Map<string, { kind: string; at: string }>();
     for (const s of signals.data ?? []) {
       for (const key of [s.provider_id as string | null, linkedInSlugFromUrl(s.profile_url as string | null)]) {
-        // A comment says more than a like.
-        if (key && (!engaged.has(key) || (s.kind === "post_comment" && engaged.get(key)!.kind !== "post_comment"))) {
+        // A comment says more than a like, and a like more than a follow.
+        const rank = (kind: string) => Object.keys(ENGAGED).indexOf(kind);
+        if (key && (!engaged.has(key) || rank(s.kind as string) < rank(engaged.get(key)!.kind))) {
           engaged.set(key, { kind: s.kind as string, at: s.signal_at as string });
         }
       }
@@ -185,7 +188,7 @@ export async function POST(request: Request) {
         connectedAt: link?.at ?? null,
         posts: Number(lead?.posts) || 0,
         postsCheckedAt: lead?.posts_at ?? null,
-        engaged: signal ? (signal.kind === "post_comment" ? "Commented" : "Liked") : null,
+        engaged: signal ? ENGAGED[signal.kind] : null,
         engagedAt: signal?.at ?? null,
         waitingSince: unanswered?.at ?? null,
       };

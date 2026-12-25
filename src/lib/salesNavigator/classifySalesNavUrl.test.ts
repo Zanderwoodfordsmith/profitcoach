@@ -50,6 +50,18 @@ describe("classifySalesNavUrl", () => {
     if (classified.kind === "rejected") assert.equal(classified.reason, "lead_list");
   });
 
+  it("imports a lead list when the coach's LinkedIn can open one", () => {
+    const pasted = "https://www.linkedin.com/sales/lists/people/12345?sortCriteria=CREATED_TIME&sessionId=abc";
+    const prepared = prepareSalesNavImportUrl(pasted, { leadLists: true });
+    assert.deepEqual(prepared.classified, {
+      kind: "lead_list",
+      url: "https://www.linkedin.com/sales/lists/people/12345",
+      id: "12345",
+    });
+    assert.equal(prepared.url, "https://www.linkedin.com/sales/lists/people/12345");
+    assert.equal(classifySalesNavUrl("https://www.linkedin.com/sales/lists/people/", { leadLists: true }).kind, "rejected");
+  });
+
   it("rejects a people URL that has no filters", () => {
     const classified = classifySalesNavUrl(
       "https://www.linkedin.com/sales/search/people?sessionId=abc"

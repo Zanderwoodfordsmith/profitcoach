@@ -35,7 +35,7 @@ async function main() {
   for (let from = 0; ; from += 1000) {
     let query = supabaseAdmin
       .from("messaging_conversations")
-      .select("id, coach_id, prospect_name, prospect_email, unipile_chat_id")
+      .select("id, coach_id, prospect_name, prospect_email, unipile_chat_id, unipile_account_id")
       .eq("last_channel", "linkedin")
       .not("unipile_chat_id", "is", null)
       .order("id")
@@ -60,6 +60,7 @@ async function main() {
   let fixed = 0;
   for (const row of unknown) {
     const listed = await listUnipileChatAttendees({
+      account_id: String(row.unipile_account_id ?? ""),
       chat_id: String(row.unipile_chat_id),
     });
     if (!listed.ok) {

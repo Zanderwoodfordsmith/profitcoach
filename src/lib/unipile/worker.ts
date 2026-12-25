@@ -72,7 +72,7 @@ import {
   type OutreachSendSafetyDecision,
 } from "@/lib/unipile/outreachSendSafety";
 import { normalizeUnipileProvider } from "@/lib/unipile/providers";
-import { EmailOptedOutError } from "@/lib/email/emailPreferences";
+import { EmailBouncedError, EmailOptedOutError } from "@/lib/email/emailPreferences";
 import { emailTopicForCampaign } from "@/lib/email/emailTopics";
 import { sendsAtAnyHour } from "@/lib/unipile/campaignSendWindow";
 import { coachNames, raiseOutreachAlert } from "@/lib/unipile/outreachAlerts";
@@ -182,6 +182,7 @@ async function stoppedSendWent(input: {
   }
   if (input.stepType === "message" && lead.unipile_chat_id) {
     const res = await listUnipileChatMessages({
+      account_id: input.accountId,
       chat_id: String(lead.unipile_chat_id),
       limit: 5,
       timeoutMs: 12_000,
@@ -1695,9 +1696,12 @@ export async function processOutreachJobsTick(options?: {
               status: "succeeded",
               provider_ref: null,
               sent_by: "worker",
-              last_error: optedOut
-                ? "Skipped: they unsubscribed from these emails."
-                : "Skipped: no email on this lead.",
+              last_error:
+                err instanceof EmailBouncedError
+                  ? "Skipped: their email address bounced."
+                  : optedOut
+                    ? "Skipped: they unsubscribed from these emails."
+                    : "Skipped: no email on this lead.",
             })
             .eq("id", job.id);
           succeeded += 1;

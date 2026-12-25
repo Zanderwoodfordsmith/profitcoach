@@ -7,8 +7,10 @@ import {
 } from "@/lib/leadLists/audienceLists";
 import {
   prepareSalesNavImportUrl,
+  salesNavLeadListId,
   SalesNavImportRejectedError,
 } from "@/lib/salesNavigator/classifySalesNavUrl";
+import { coachLeadLists } from "@/lib/salesNavigator/leadLists";
 import { ownedImportList } from "@/lib/leadLists/importIntoList";
 import { currentSalesNavImport, type CurrentSalesNavImport } from "@/lib/salesNavigator/importJob";
 import { aiSalesNavImportListName } from "@/lib/salesNavigator/importListName";
@@ -18,7 +20,7 @@ import {
   requestedTakePagesFromTargetCount,
 } from "@/lib/salesNavigator/importSizing";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { unipileFetch } from "@/lib/unipile/client";
+import { listSavedPeopleSearches } from "@/lib/unipile/client";
 import { requireLiveLinkedInUnipileAccount } from "@/lib/unipile/linkedinSearchAccount";
 import { createUnipileSalesNavImportJob } from "@/lib/unipile/salesNavImportJob";
 
@@ -56,14 +58,7 @@ async function findCoachSavedSearch(
   savedSearchId: string
 ): Promise<{ found: boolean; title: string | null } | null> {
   const accountId = await requireLiveLinkedInUnipileAccount(coachId);
-  const res = await unipileFetch<{
-    items?: Array<{ id?: string | number; title?: string | null }>;
-  }>(
-    "GET",
-    `/api/v1/linkedin/search/parameters?account_id=${encodeURIComponent(accountId)}&type=SAVED_SEARCHES&limit=100`,
-    undefined,
-    { timeoutMs: 15_000 }
-  );
+  const res = await listSavedPeopleSearches(accountId, 15_000);
   if (!res.ok) return null;
   const hit = (res.data?.items ?? []).find(
     (item) => String(item.id ?? "") === savedSearchId
@@ -77,7 +72,9 @@ export async function startSalesNavImport(
   /** BCA started it (Launch, an admin on the coach's page): may borrow Zander's Sales Navigator. */
   opts: { allowBca?: boolean } = {}
 ) {
-  const prepared = prepareSalesNavImportUrl(input.salesNavUrl?.trim() || "");
+  const pasted = input.salesNavUrl?.trim() || "";
+  const leadLists = salesNavLeadListId(pasted) ? await coachLeadLists(coachId) : null;
+  const prepared = prepareSalesNavImportUrl(pasted, { leadLists: leadLists !== null });
   const salesNavUrl = prepared.url;
   const classified = prepared.classified;
   if (classified.kind === "rejected") {
@@ -120,6 +117,8 @@ export async function startSalesNavImport(
       );
     }
     suggestedName = saved?.title ?? null;
+  } else if (classified.kind === "lead_list") {
+    suggestedName = leadLists?.find((list) => list.id === classified.id)?.name ?? null;
   } else if (
     !input.saveListName?.trim() &&
     !input.saveListId &&

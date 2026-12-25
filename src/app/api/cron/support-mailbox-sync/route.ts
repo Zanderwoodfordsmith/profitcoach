@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isCronRequest } from "@/lib/cronAuth";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { syncSupportMailboxInbound } from "@/lib/support/mailbox";
+import { isUnipilePaused } from "@/lib/unipile/pause";
 import { backfillSupportWhatsAppFiles } from "@/lib/support/whatsapp";
 
 export const maxDuration = 60;
@@ -18,6 +19,8 @@ export async function GET(request: Request) {
     if (admin.error) {
       return NextResponse.json({ error: admin.error }, { status: 401 });
     }
+  } else if (await isUnipilePaused()) {
+    return NextResponse.json({ ok: true, paused: true });
   }
 
   try {

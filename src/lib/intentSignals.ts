@@ -18,7 +18,7 @@ import {
  * collected (the coach can still see them on LinkedIn).
  */
 
-export type IntentKind = "post_comment" | "post_reaction" | "invite_received";
+export type IntentKind = "post_comment" | "post_reaction" | "invite_received" | "follow";
 
 type Signal = {
   kind: IntentKind;
@@ -65,7 +65,31 @@ export function openerFor(signal: Pick<Signal, "kind" | "name" | "context">): st
       return `${hi}, saw you liked ${topic}. Curious, is that a live issue for you right now or more of a "one day"?`;
     case "invite_received":
       return `${hi}, thanks for connecting. What made you reach out? Always keen to know what people are working on.`;
+    case "follow":
+      return `${hi}, thanks for following. What made you click? Always keen to know what people are working on.`;
   }
+}
+
+/** Someone followed the coach on LinkedIn (Unipile v2 tells us). Following again changes nothing. */
+export async function recordFollower(coachId: string, user: Record<string, unknown>, at?: string): Promise<void> {
+  const id = str(user.id);
+  if (!id) return;
+  const name = str(user.display_name);
+  const slug = str(user.public_identifier);
+  const { error } = await supabaseAdmin.from("coach_intent_signals").upsert(
+    {
+      coach_id: coachId,
+      kind: "follow",
+      provider_id: id,
+      name,
+      headline: str(user.description),
+      profile_url: slug ? `https://www.linkedin.com/in/${slug}` : str(user.profile_url),
+      signal_at: at ?? new Date().toISOString(),
+      opener: openerFor({ kind: "follow", name, context: null }),
+    },
+    { onConflict: "coach_id,kind,provider_id", ignoreDuplicates: true }
+  );
+  if (error) throw new Error(`Could not save the follower: ${error.message}`);
 }
 
 function personFrom(raw: Record<string, unknown>): { id: string | null; name: string | null; headline: string | null; url: string | null } {
@@ -177,7 +201,7 @@ export async function refreshIntentSignals(
   const fresh = signals.filter((s) => !s.signal_at || new Date(s.signal_at).getTime() >= cutoff);
   // A comment beats a reaction for the same person.
   const best = new Map<string, Signal>();
-  const rank: Record<IntentKind, number> = { invite_received: 3, post_comment: 2, post_reaction: 1 };
+  const rank: Record<IntentKind, number> = { invite_received: 3, post_comment: 2, post_reaction: 1, follow: 0 };
   for (const s of fresh) {
     const prev = best.get(s.provider_id);
     if (!prev || rank[s.kind] > rank[prev.kind]) best.set(s.provider_id, s);
@@ -211,6 +235,8 @@ export async function listIntentSignals(coachId: string) {
     .select("id, kind, name, headline, profile_url, context, signal_at, opener, status, created_at")
     .eq("coach_id", coachId)
     .eq("status", "new")
+    // Followers show on the person, not as something to act on.
+    .neq("kind", "follow")
     .order("signal_at", { ascending: false, nullsFirst: false })
     .limit(100);
   if (error) throw new Error(error.message);

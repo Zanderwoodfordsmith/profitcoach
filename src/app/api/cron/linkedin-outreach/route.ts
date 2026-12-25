@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronRequest } from "@/lib/cronAuth";
 import { requireAdmin } from "@/lib/requireAdmin";
+import { isUnipilePaused } from "@/lib/unipile/pause";
 import { processOutreachJobsTick } from "@/lib/unipile/worker";
 import { raiseOutreachAlert } from "@/lib/unipile/outreachAlerts";
 import { startScheduledCampaigns } from "@/lib/unipile/scheduledCampaignStart";
@@ -14,6 +15,8 @@ export async function GET(request: Request) {
     if (admin.error) {
       return NextResponse.json({ error: admin.error }, { status: 401 });
     }
+  } else if (await isUnipilePaused()) {
+    return NextResponse.json({ ok: true, paused: true });
   }
   // Campaigns scheduled to start: turned On first, so their people queue in this run. Fenced off from sends.
   let scheduled = { started: 0, failed: 0 };
